@@ -1,0 +1,56 @@
+{
+  "expo": {
+    "name": "Devbhoomi Safar",
+    "slug": "devbhoomi-safar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location"
+        ]
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ],
+      "package": "com.devbhoomisafar.app",
+      "versionCode": 1
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "description": "DEVBOOMI SAFAR is an all-in-one Uttarakhand travel and tourism app. It brings Customers, Drivers, Hotel Owners, and Admins together on one platform.\n\nMain Features:\n\n- Local and Outstation Taxi Booking\n- Personal and Sharing Taxi Services\n- Hotel and Homestay Booking\n- Char Dham and Uttarakhand Tour Packages\n- Parcel Booking Service\n- Driver Registration and Ride Management\n- Hotel Owner Registration and Room Management\n- Admin Dashboard for Approvals, Fare Management, Advertisements, and Reports\n- Hindi and English Language Support\n- Customer Support and Emergency Assistance\n\nOur mission is to make travel, taxi services, hotel bookings, and tourism easier and more convenient across Uttarakhand.\n\nProject Name: DEVBOOMI SAFAR",
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Devbhoomi Safar pickup aur active taxi ride ke liye location access chahta hai.",
+          "locationAlwaysAndWhenInUsePermission": "Active taxi ride ke dauran customer ko driver ki location dikhane ke liye Devbhoomi Safar background location use karta hai.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "0311583a-5978-4d5f-adcd-8f2b8b551bee"
+      }
+    }
+  }
+}
