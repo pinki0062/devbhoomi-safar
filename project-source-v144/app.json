@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Devbhoomi Safar",
+    "slug": "devbhoomi-safar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": { "UIBackgroundModes": ["location"] }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_LOCATION"],
+      "package": "com.devbhoomisafar.app",
+      "versionCode": 1
+    },
+    "web": { "favicon": "./assets/favicon.png" },
+    "description": "DEVBOOMI SAFAR is an all-in-one Uttarakhand travel and tourism app for Customers, Drivers, Hotel Owners, and Admins.",
+    "plugins": [
+      ["expo-location", {
+        "locationWhenInUsePermission": "Devbhoomi Safar pickup aur active taxi ride ke liye location access chahta hai.",
+        "locationAlwaysAndWhenInUsePermission": "Active taxi ride ke dauran customer ko driver ki location dikhane ke liye Devbhoomi Safar background location use karta hai.",
+        "isAndroidBackgroundLocationEnabled": true,
+        "isAndroidForegroundServiceEnabled": true,
+        "isIosBackgroundLocationEnabled": true
+      }]
+    ]
+  }
+}
