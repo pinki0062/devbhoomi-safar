@@ -88,3 +88,11 @@ The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as inc
 - The conditional status update plus clearing hold_expires_at makes subsequent runs skip already-expired groups; inventory restoration occurs only when the group update found a matching pending/unpaid row.
 - Important scheduling gap: pg_cron is not installed and cron.job is not visible in this project. The only public function definition found that calls expire_hotel_booking_holds() is create_hotel_booking(). Thus expiry is invoked when a new hotel booking is created, but no periodic scheduler was found in the inspected database catalog. If no external scheduler/Edge Function invokes it, abandoned holds may remain pending past 15 minutes until another booking attempt calls the expiry routine.
 - No test booking, row update, migration, or database mutation was performed. Scheduler conclusion is limited to the inspected PostgreSQL pg_cron/catalog state; external schedulers must be checked separately.
+
+### External expiry scheduler / Edge Function cross-check (read-only)
+- Supabase Edge Function inventory contains one active function only: google-maps-proxy (version 4, JWT verification enabled).
+- Retrieved its deployed source. It handles Google Places autocomplete/details, Google Routes, and a taxi-booking action; it contains no hotel-hold expiry call or scheduling logic.
+- The v144 ZIP contains only supabase/functions/google-maps-proxy/index.ts under supabase/functions/. A source-wide scan found no pg_cron reference and no separate hotel-expiry Edge Function/scheduler implementation.
+- PostgreSQL catalog inspection found pg_cron is not installed, cron.job is not visible, and only create_hotel_booking() calls expire_hotel_booking_holds().
+- Conclusion: no in-project periodic expiry scheduler is evidenced by the deployed Edge Function inventory, deployed function source, archive function inventory, or inspected PostgreSQL cron catalog. This does not rule out an external scheduler outside Supabase/project source (for example, an external worker or platform scheduler); no such external system was accessible for inspection.
+- No Edge Function was deployed or modified; no database migration or data mutation was performed.
