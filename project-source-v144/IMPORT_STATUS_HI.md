@@ -8,13 +8,41 @@
 - Additional source includes Supabase client/maps services, tourism master data, assets, setup guides and historical v18work folder.
 - Import branch: import/devbhoomi-safar-v144.
 
-## Live Supabase migration-history check (1 Dec 2026)
+## Live Supabase migration-history check
 - Connected project: azxlgjqxhncamdykdzjn (ACTIVE_HEALTHY).
 - Supabase list_migrations returned 135 migration records.
 - The v144 archive contains 75 SQL files. These are not a one-to-one match with the live migration ledger: several filenames/timestamp schemes differ, and the live ledger contains migration records not represented by the 75 archive filenames.
 - This is a count and inventory-level comparison only, not proof that every SQL definition is identical or that the archive is the exact deployed source.
 - No migration was applied, rolled back, repaired, or otherwise changed during this check. Do not replay the archive migrations blindly.
-- Next database audit: compare normalized migration versions and inspect the actual deployed definitions of the hotel booking/inventory RPCs before proposing any change.
+
+## Live Hotel RPC inspection (read-only)
+Inspected the deployed PostgreSQL function catalog, function definitions, grants and related table constraints. No test booking or data mutation was performed.
+
+### create_hotel_booking
+- Deployed signature: create_hotel_booking(p_hotel_id uuid, p_check_in date, p_check_out date, p_guests integer, p_payment_method text, p_items jsonb), returns uuid.
+- SECURITY DEFINER; search_path is set to public, pg_temp.
+- EXECUTE: authenticated=true; anon=false.
+- Checks authenticated customer, hotel/date validity, guest count and booking item inputs.
+- Calls expire_hotel_booking_holds(), locks matching room_inventory rows in consistent room/date order using FOR UPDATE, checks that every night has inventory configured, checks available_count against requested quantity, inserts a pending booking group/hold, conditionally decrements inventory, and checks the affected row count before writing booking items.
+- Related room_inventory has UNIQUE(room_id, stay_date) and CHECK(available_count >= 0).
+- This is positive evidence of transaction-level inventory protection in the deployed function definition; still requires controlled concurrent end-to-end tests and inspection of the hold-expiry routine.
+
+### cancel_hotel_booking
+- Deployed signature: cancel_hotel_booking(p_group_id uuid), returns boolean.
+- SECURITY DEFINER; search_path is set to public, pg_temp.
+- EXECUTE: authenticated=true; anon=false.
+- Requires auth.uid(); updates only a booking group owned by the caller where booking_status='pending' and payment_status='pending'; if no row matches, raises an exception.
+- On successful group update, releases the reserved quantity back into room_inventory, capped at each room's total_inventory.
+- No explicit SELECT ... FOR UPDATE appears in this function. The conditional UPDATE itself obtains the row lock; race behavior against hold expiry and concurrent operations still needs a controlled test.
+- This function does not cancel paid/completed bookings; no refund workflow is evidenced by this function.
+
+### owner_update_room_inventory
+- Deployed signature: owner_update_room_inventory(p_room_id uuid, p_stay_date date, p_new_available_count integer, p_price_override numeric), returns boolean.
+- SECURITY DEFINER; search_path is set to public, pg_temp.
+- EXECUTE: authenticated=true; anon=false.
+- Checks login, non-negative availability/price, and verifies the room belongs to auth.uid() via hotels.owner_id.
+- Important limitation in the deployed definition: the update only succeeds when p_new_available_count <= the existing ri.available_count and <= total_inventory. So this RPC cannot increase existing availability for a date. It raises an exception when inventory is missing or the requested count would increase availability. Confirm whether this is intended before changing it.
+- This is a functional limitation to verify with the product requirement, not an applied fix.
 
 ## Important source-derived status
 The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as incomplete or awaiting live verification. Do not treat this archive as a production-complete app merely because the UI and migrations exist.
@@ -22,14 +50,14 @@ The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as inc
 ### Hotel
 - Customer hotel listing and existing multi-room booking RPC calls are present.
 - Hotel owner inventory, hotel media review and owner/Admin support chat UI/service paths are described in the archive.
-- The archive's HOTEL_FINAL_REVIEW_AND_BLOCKERS_HI.md says deployed definitions for create_hotel_booking, cancel_hotel_booking(p_group_id), and owner_update_room_inventory were not verified from included migrations/live DB. Transaction-level inventory locking, cancellation ownership/status/inventory release/audit, and live Android/RLS/storage testing remain unverified.
+- The deployed RPC signatures now have been confirmed as above; remaining work is live Android/RLS/storage tests, controlled concurrency/expiry tests, and confirming intended inventory-increase behavior.
 - Payment/refund settlement is intentionally pending.
 
 ### Admin and Taxi
 - The archive documents Admin controls, taxi fare/security work, driver approvals, sharing taxi and hill driving windows.
 - TAXI_SECURITY_AUDIT_V138_HI.md reports migration v137/v138 applied and server-side quote hardening, but real customer/driver end-to-end testing, concurrent sharing-seat tests, Google Maps secret/runtime verification, and Android build remain pending.
 - SERVICE_SWITCHES_V143_TEST_STATUS_HI.md reports the v143 migration applied and static checks passed; live Admin toggle, customer visibility refresh, and ON/OFF booking rejection/acceptance tests remain pending.
-- Hill driving time configuration is represented by migration/admin feature v135; do not assume actual field/device behavior is validated without live tests.
+- Hill driving time configuration is represented by migrations/admin features; actual field/device behavior still needs live tests.
 
 ### Android build
 - ANDROID_APK_BUILD_GUIDE_V144_HI.md describes EAS preview APK configuration and a cloud build procedure. It explicitly says configuration only; no APK build or device test is claimed.
@@ -45,6 +73,7 @@ The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as inc
 1. Transfer remaining archive files without overwriting the existing main branch.
 2. Review package/app config against the actual archive before calling the staging folder runnable.
 3. Complete a filename/version-by-version reconciliation of the 75 included SQL files against the 135 live migration records. Never replay migrations blindly.
-4. Resolve/verify the Hotel booking/cancellation/inventory RPC definitions against the actual deployed schema.
-5. Run real controlled Android and Supabase end-to-end tests before declaring production readiness.
-6. Keep Supabase service_role credentials out of the mobile app and GitHub.
+4. Inspect expire_hotel_booking_holds() and verify its locking, ownership, inventory release and audit behavior.
+5. Confirm whether hotel owners must be able to increase availability; if yes, design a safe adjustment that respects reserved rooms and concurrency before changing the RPC.
+6. Run real controlled Android, concurrency, expiry, Supabase RLS/storage and payment tests before declaring production readiness.
+7. Keep Supabase service_role credentials out of the mobile app and GitHub.
