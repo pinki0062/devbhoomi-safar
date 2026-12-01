@@ -31,8 +31,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: build-src/package-lock.json
 
       - name: Generate and verify npm lockfile
         working-directory: build-src
