@@ -104,3 +104,10 @@ The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as inc
 - The deployed expiry routine already filters to expired pending/unpaid holds, uses FOR UPDATE SKIP LOCKED, conditionally changes status before restoring inventory, and caps restored inventory at total_inventory. This makes it suitable for repeated periodic invocation based on the inspected function body. The one-minute cadence means release may occur up to roughly one scheduler interval after the 15-minute hold expiry, subject to job execution delays.
 - Before production enablement, confirm pg_cron availability for this project/region/plan in Supabase Dashboard, schedule under a sufficiently privileged database role, use a stable unique job name, verify cron.job and cron.job_run_details after setup, and test with controlled staging bookings (including concurrent expiry/cancel/booking) before relying on it in production.
 - No extension was enabled, no cron job was created, no migration was applied, and no database data or Edge Function was changed in this design review.
+
+### Hotel hold expiry scheduler deployed (1 Dec 2026)
+- Confirmed pg_cron is available in pg_available_extensions (default version 1.6.4), then applied migration schedule_hotel_hold_expiry_every_minute.
+- Migration successfully enabled pg_cron and scheduled job name devbhoomi-hotel-hold-expiry with schedule * * * * *.
+- Read-only verification of cron.job confirms jobid=1, active=true, username=postgres, database=postgres, command exactly: SELECT public.expire_hotel_booking_holds();.
+- Immediate read of cron.job_run_details returned no rows yet. Therefore job registration and active status are verified, but successful execution is NOT yet verified. Recheck cron.job_run_details after the next scheduler interval and confirm a succeeded run before claiming runtime success.
+- No booking rows were created or changed as part of deployment. No Edge Function was deployed.
