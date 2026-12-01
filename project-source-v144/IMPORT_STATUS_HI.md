@@ -8,6 +8,14 @@
 - Additional source includes Supabase client/maps services, tourism master data, assets, setup guides and historical v18work folder.
 - Import branch: import/devbhoomi-safar-v144.
 
+## Live Supabase migration-history check (1 Dec 2026)
+- Connected project: azxlgjqxhncamdykdzjn (ACTIVE_HEALTHY).
+- Supabase list_migrations returned 135 migration records.
+- The v144 archive contains 75 SQL files. These are not a one-to-one match with the live migration ledger: several filenames/timestamp schemes differ, and the live ledger contains migration records not represented by the 75 archive filenames.
+- This is a count and inventory-level comparison only, not proof that every SQL definition is identical or that the archive is the exact deployed source.
+- No migration was applied, rolled back, repaired, or otherwise changed during this check. Do not replay the archive migrations blindly.
+- Next database audit: compare normalized migration versions and inspect the actual deployed definitions of the hotel booking/inventory RPCs before proposing any change.
+
 ## Important source-derived status
 The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as incomplete or awaiting live verification. Do not treat this archive as a production-complete app merely because the UI and migrations exist.
 
@@ -36,8 +44,7 @@ The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as inc
 ## Safety / next actions
 1. Transfer remaining archive files without overwriting the existing main branch.
 2. Review package/app config against the actual archive before calling the staging folder runnable.
-3. Compare the 75 included SQL files against the connected Supabase migration history before applying anything. Never replay migrations blindly.
+3. Complete a filename/version-by-version reconciliation of the 75 included SQL files against the 135 live migration records. Never replay migrations blindly.
 4. Resolve/verify the Hotel booking/cancellation/inventory RPC definitions against the actual deployed schema.
 5. Run real controlled Android and Supabase end-to-end tests before declaring production readiness.
 6. Keep Supabase service_role credentials out of the mobile app and GitHub.
-
