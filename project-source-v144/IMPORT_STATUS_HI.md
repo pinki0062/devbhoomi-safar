@@ -77,3 +77,14 @@ The archive's own INTEGRATION_STATUS_HI.md explicitly lists several flows as inc
 5. Confirm whether hotel owners must be able to increase availability; if yes, design a safe adjustment that respects reserved rooms and concurrency before changing the RPC.
 6. Run real controlled Android, concurrency, expiry, Supabase RLS/storage and payment tests before declaring production readiness.
 7. Keep Supabase service_role credentials out of the mobile app and GitHub.
+
+### expire_hotel_booking_holds (read-only live audit)
+- Deployed signature: expire_hotel_booking_holds(), returns integer.
+- SECURITY DEFINER; search_path is set to public, pg_temp; owner is postgres.
+- EXECUTE: anon=false; authenticated=false. The function is not directly callable by either client role.
+- Selects only groups where booking_status='pending', payment_status='pending', hold_expires_at is not null, and hold_expires_at <= now().
+- Processes eligible groups ordered by expiry time using FOR UPDATE SKIP LOCKED, then conditionally marks the group booking_status='expired', payment_status='expired', and clears hold_expires_at.
+- For successfully expired groups, restores each booking item's quantity to room_inventory for every stay date (check_in through check_out - 1), capped at hotel_rooms.total_inventory.
+- The conditional status update plus clearing hold_expires_at makes subsequent runs skip already-expired groups; inventory restoration occurs only when the group update found a matching pending/unpaid row.
+- Important scheduling gap: pg_cron is not installed and cron.job is not visible in this project. The only public function definition found that calls expire_hotel_booking_holds() is create_hotel_booking(). Thus expiry is invoked when a new hotel booking is created, but no periodic scheduler was found in the inspected database catalog. If no external scheduler/Edge Function invokes it, abandoned holds may remain pending past 15 minutes until another booking attempt calls the expiry routine.
+- No test booking, row update, migration, or database mutation was performed. Scheduler conclusion is limited to the inspected PostgreSQL pg_cron/catalog state; external schedulers must be checked separately.
