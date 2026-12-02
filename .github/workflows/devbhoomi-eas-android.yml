@@ -18,10 +18,10 @@ jobs:
         with:
           ref: android-source-import
 
-      - name: Extract and validate v167 source archive
+      - name: Extract and validate v190 source archive
         run: |
-          ARCHIVE="Devbhoomi-Safar-EAS-Linked-v167.zip"
-          test -s "$ARCHIVE" || { echo "::error::Verified v167 ZIP is missing from android-source-import."; exit 1; }
+          ARCHIVE="Devbhoomi-Safar-EAS-Linked-v190.zip"
+          test -s "$ARCHIVE" || { echo "::error::Verified v190 ZIP is missing from android-source-import."; exit 1; }
           mkdir -p build-src
           unzip -q "$ARCHIVE" -d build-src
           if [ -f build-src/package.json ]; then
@@ -64,15 +64,15 @@ jobs:
 
       - name: Save verified lockfile and config to Android branch
         run: |
-          mkdir -p project-source-v167
-          cp "$PROJECT_DIR/package.json" project-source-v167/package.json
-          cp "$PROJECT_DIR/package-lock.json" project-source-v167/package-lock.json
-          cp "$PROJECT_DIR/app.json" project-source-v167/app.json
-          cp "$PROJECT_DIR/.npmrc" project-source-v167/.npmrc
+          mkdir -p project-source-v190
+          cp "$PROJECT_DIR/package.json" project-source-v190/package.json
+          cp "$PROJECT_DIR/package-lock.json" project-source-v190/package-lock.json
+          cp "$PROJECT_DIR/app.json" project-source-v190/app.json
+          cp "$PROJECT_DIR/.npmrc" project-source-v190/.npmrc
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-source-v167
-          git commit -m "Add verified npm lockfile for v167 Android source" || echo "No lockfile changes to commit"
+          git add project-source-v190
+          git commit -m "Add verified npm lockfile for v190 Android source" || echo "No lockfile changes to commit"
           git push origin HEAD:android-source-import
 
       - name: Verify Expo authentication
