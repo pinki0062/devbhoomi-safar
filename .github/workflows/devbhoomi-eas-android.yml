@@ -18,10 +18,10 @@ jobs:
         with:
           ref: android-source-import
 
-      - name: Extract and validate v192 source archive
+      - name: Extract and validate v190 source archive
         run: |
-          ARCHIVE="Devbhoomi-Safar-Complaints-Finance-Audit-v192.zip"
-          test -s "$ARCHIVE" || { echo "::error::Verified v192 ZIP is missing from android-source-import."; exit 1; }
+          ARCHIVE="Devbhoomi-Safar-Complaints-Finance-Audit-v190.zip"
+          test -s "$ARCHIVE" || { echo "::error::Verified v190 ZIP is missing from android-source-import."; exit 1; }
           mkdir -p build-src
           unzip -q "$ARCHIVE" -d build-src
           if [ -f build-src/package.json ]; then
@@ -34,6 +34,20 @@ jobs:
           fi
           test -s "$PROJECT_DIR/app.json" || { echo "::error::app.json is missing."; exit 1; }
           test -s "$PROJECT_DIR/eas.json" || { echo "::error::eas.json is missing."; exit 1; }
+          # Correct the case-sensitive Supabase publishable key in the archived v190 source.
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("$PROJECT_DIR/src/services/supabase.js")
+          s = p.read_text()
+          old = "sb_publishable_9lgVekzwMY2pAOdxEjxiEw_xNrTtR_n"
+          new = "sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n"
+          if old in s:
+              s = s.replace(old, new)
+              p.write_text(s)
+          if new not in p.read_text():
+              raise SystemExit("Supabase publishable key verification failed")
+          print("Supabase key corrected and verified (value hidden).")
+          PY
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Verify Expo project ID and Android package
@@ -64,15 +78,15 @@ jobs:
 
       - name: Save verified lockfile and config to Android branch
         run: |
-          mkdir -p project-source-v192
-          cp "$PROJECT_DIR/package.json" project-source-v192/package.json
-          cp "$PROJECT_DIR/package-lock.json" project-source-v192/package-lock.json
-          cp "$PROJECT_DIR/app.json" project-source-v192/app.json
-          cp "$PROJECT_DIR/.npmrc" project-source-v192/.npmrc
+          mkdir -p project-source-v190
+          cp "$PROJECT_DIR/package.json" project-source-v190/package.json
+          cp "$PROJECT_DIR/package-lock.json" project-source-v190/package-lock.json
+          cp "$PROJECT_DIR/app.json" project-source-v190/app.json
+          cp "$PROJECT_DIR/.npmrc" project-source-v190/.npmrc
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-source-v192
-          git commit -m "Add verified npm lockfile for v192 Android source" || echo "No lockfile changes to commit"
+          git add project-source-v190
+          git commit -m "Add verified npm lockfile for v190 Android source" || echo "No lockfile changes to commit"
           git pull --rebase origin android-source-import
           git push origin HEAD:android-source-import
 
