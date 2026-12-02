@@ -34,6 +34,12 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install project dependencies
+        working-directory: build-src
+        run: |
+          # Install Expo before invoking the Expo CLI.
+          npm install --legacy-peer-deps
+
       - name: Align Expo SDK native dependencies
         working-directory: build-src
         run: |
