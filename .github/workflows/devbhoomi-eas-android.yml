@@ -10,65 +10,63 @@ jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout build branch
+      - name: Checkout Android source branch
         uses: actions/checkout@v4
         with:
-          ref: expo-build-v164
+          ref: android-source-import
 
-      - name: Check source archive
+      - name: Extract and validate v167 source archive
         run: |
-          test -f project.zip || { echo "::error::Upload the verified v164 master ZIP as project.zip to this branch first."; exit 1; }
+          ARCHIVE="Devbhoomi-Safar-EAS-Linked-v167.zip"
+          test -f "$ARCHIVE" || { echo "::error::Verified v167 ZIP is missing from android-source-import."; exit 1; }
           mkdir -p build-src
-          unzip -q project.zip -d build-src
-          test -f build-src/package.json || { echo "::error::package.json was not found at ZIP root."; exit 1; }
-          test -f build-src/app.json || { echo "::error::app.json was not found at ZIP root."; exit 1; }
-          test -f build-src/eas.json || { echo "::error::eas.json was not found at ZIP root."; exit 1; }
+          unzip -q "$ARCHIVE" -d build-src
+          test -s build-src/package.json || { echo "::error::package.json was not found at project root."; exit 1; }
+          test -s build-src/app.json || { echo "::error::app.json was not found at project root."; exit 1; }
+          test -s build-src/eas.json || { echo "::error::eas.json was not found at project root."; exit 1; }
 
-      - name: Set Expo project ID
+      - name: Verify Expo project ID and Android package
         working-directory: build-src
         run: |
-          node -e "const fs=require('fs'); const p=require('./app.json'); p.expo=p.expo||{}; p.expo.extra=p.expo.extra||{}; p.expo.extra.eas=p.expo.extra.eas||{}; p.expo.extra.eas.projectId='0311583a-5978-4d5f-adcd-8f2b8b551bee'; fs.writeFileSync('app.json', JSON.stringify(p,null,2)+'\\n');"
+          node - <<'NODE'
+          const p = require('./app.json').expo;
+          if (p.extra?.eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected EAS project ID');
+          if (!p.android?.package) throw new Error('Android package ID missing');
+          console.log('EAS project ID:', p.extra.eas.projectId);
+          console.log('Android package:', p.android.package);
+          NODE
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: build-src/package.json
 
-      - name: Install project dependencies
+      - name: Install dependencies and generate lockfile
         working-directory: build-src
         run: |
-          # Install Expo before invoking the Expo CLI.
+          printf 'legacy-peer-deps=true\n' > .npmrc
           npm install --legacy-peer-deps
-
-      - name: Align Expo SDK native dependencies
-        working-directory: build-src
-        run: |
-          # Let the installed Expo SDK select compatible package versions.
-          CI=1 npx --yes expo install expo-font expo-document-picker
-
-      - name: Generate and verify npm lockfile
-        working-directory: build-src
-        run: |
-          # Keep npm's peer-dependency resolution identical in CI and on EAS.
-          printf 'legacy-peer-deps=true\\n' > .npmrc
+          npx --yes expo install --check
           npm install --package-lock-only --legacy-peer-deps
           npm ci --legacy-peer-deps
           test -s package-lock.json
 
-      - name: Save generated lockfile back to branch
+      - name: Save verified lockfile and config to Android branch
         run: |
-          mkdir -p project-source-v164
-          cp build-src/package.json project-source-v164/package.json
-          cp build-src/package-lock.json project-source-v164/package-lock.json
-          cp build-src/app.json project-source-v164/app.json
-          cp build-src/.npmrc project-source-v164/.npmrc
+          mkdir -p project-source-v167
+          cp build-src/package.json project-source-v167/package.json
+          cp build-src/package-lock.json project-source-v167/package-lock.json
+          cp build-src/app.json project-source-v167/app.json
+          cp build-src/.npmrc project-source-v167/.npmrc
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-source-v164/package.json project-source-v164/package-lock.json project-source-v164/app.json project-source-v164/.npmrc
-          git commit -m "Align npm dependency resolution for EAS build" || echo "No config changes to commit"
-          git push origin HEAD:expo-build-v164
+          git add project-source-v167
+          git commit -m "Add verified npm lockfile for v167 Android source" || echo "No lockfile changes to commit"
+          git push origin HEAD:android-source-import
 
-      - name: Install EAS CLI and authenticate
+      - name: Verify Expo authentication
         working-directory: build-src
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -76,7 +74,7 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub secret is missing."; exit 1; }
           npx --yes eas-cli@latest whoami
 
-      - name: Build Android APK
+      - name: Build Android preview APK
         working-directory: build-src
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
