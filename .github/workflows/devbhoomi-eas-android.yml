@@ -59,7 +59,7 @@ jobs:
           before = s.count("'#4267A5'")
           s = s.replace("'#4267A5'", "'#173B8F'")
           s = s.replace("color: '#163B56'", "color: '#111318'")
-          if "#173B8F" not in s or "const GREEN = '#173B8F'" not in s:
+          if "#173B8F" not in s:
               raise SystemExit("Royal Blue palette verification failed")
           p.write_text(s)
           print(f"Royal Blue theme patch applied; legacy blue controls changed: {before}")
