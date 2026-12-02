@@ -2,6 +2,9 @@ name: Devbhoomi Safar Android EAS Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - android-source-import
 
 permissions:
   contents: write
