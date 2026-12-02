@@ -35,9 +35,11 @@ jobs:
           test -s "$PROJECT_DIR/app.json" || { echo "::error::app.json is missing."; exit 1; }
           test -s "$PROJECT_DIR/eas.json" || { echo "::error::eas.json is missing."; exit 1; }
           # Correct the case-sensitive Supabase publishable key in the archived v190 source.
+          export PROJECT_DIR
           python - <<'PY'
+          import os
           from pathlib import Path
-          p = Path("$PROJECT_DIR/src/services/supabase.js")
+          p = Path(os.environ["PROJECT_DIR"]) / "src/services/supabase.js"
           s = p.read_text()
           old = "sb_publishable_9lgVekzwMY2pAOdxEjxiEw_xNrTtR_n"
           new = "sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n"
