@@ -13,11 +13,11 @@ jobs:
       - name: Checkout build branch
         uses: actions/checkout@v4
         with:
-          ref: expo-build-v164
+          ref: zip201-master
 
       - name: Check source archive
         run: |
-          test -f project.zip || { echo "::error::Upload the verified v164 master ZIP as project.zip to this branch first."; exit 1; }
+          test -f project.zip || { echo "::error::Upload the verified ZIP201 master archive as project.zip to zip201-master first." ; exit 1; }
           mkdir -p build-src
           unzip -q project.zip -d build-src
           test -f build-src/package.json || { echo "::error::package.json was not found at ZIP root."; exit 1; }
@@ -57,16 +57,16 @@ jobs:
 
       - name: Save generated lockfile back to branch
         run: |
-          mkdir -p project-source-v164
-          cp build-src/package.json project-source-v164/package.json
+          mkdir -p project-source-v201
+          cp build-src/package.json project-source-v201/package.json
           cp build-src/package-lock.json project-source-v164/package-lock.json
           cp build-src/app.json project-source-v164/app.json
           cp build-src/.npmrc project-source-v164/.npmrc
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add project-source-v164/package.json project-source-v164/package-lock.json project-source-v164/app.json project-source-v164/.npmrc
-          git commit -m "Align npm dependency resolution for EAS build" || echo "No config changes to commit"
-          git push origin HEAD:expo-build-v164
+          git commit -m "Prepare ZIP201 npm lockfile for EAS build" || echo "No config changes to commit"
+          git push origin HEAD:zip201-master
 
       - name: Install EAS CLI and authenticate
         working-directory: build-src
