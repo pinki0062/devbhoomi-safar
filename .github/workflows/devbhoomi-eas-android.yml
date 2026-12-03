@@ -17,9 +17,9 @@ jobs:
 
       - name: Check source archive
         run: |
-          test -f project.zip || { echo "::error::Upload the verified ZIP201 master archive as project.zip to zip201-master first." ; exit 1; }
+          test -f Devbhoomi-Safar-OpenRouteService-Free-v201.zip || { echo "::error::Upload the verified ZIP201 master archive as Devbhoomi-Safar-OpenRouteService-Free-v201.zip to zip201-master first." ; exit 1; }
           mkdir -p build-src
-          unzip -q project.zip -d build-src
+          unzip -q Devbhoomi-Safar-OpenRouteService-Free-v201.zip -d build-src
           test -f build-src/package.json || { echo "::error::package.json was not found at ZIP root."; exit 1; }
           test -f build-src/app.json || { echo "::error::app.json was not found at ZIP root."; exit 1; }
           test -f build-src/eas.json || { echo "::error::eas.json was not found at ZIP root."; exit 1; }
