@@ -85,7 +85,7 @@ jobs:
       - name: Install dependencies and generate lockfile
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          printf 'legacy-peer-deps=true\n' > .npmrc
+          printf 'legacy-peer-deps=true\\n' > .npmrc
           npm install --legacy-peer-deps
           npx --yes expo install --check
           npm install --package-lock-only --legacy-peer-deps
@@ -118,4 +118,30 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
+        run: |
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait --json > "$GITHUB_WORKSPACE/eas-build-result.json"
+          node - <<'NODE'
+          const fs = require('fs');
+          const result = JSON.parse(fs.readFileSync('eas-build-result.json', 'utf8'));
+          const build = Array.isArray(result) ? result[result.length - 1] : result;
+          const url = build?.artifacts?.buildUrl || build?.artifacts?.applicationArchiveUrl;
+          if (!url) {
+            console.error('EAS build completed but no APK download URL was found in its JSON result.');
+            console.error(JSON.stringify(build, null, 2));
+            process.exit(1);
+          }
+          fs.writeFileSync('apk-download-url.txt', url);
+          console.log('EAS build finished; APK download URL found.');
+          NODE
+          mkdir -p "$GITHUB_WORKSPACE/apk"
+          curl --fail --location --retry 3 --retry-delay 5 "$(cat apk-download-url.txt)" --output "$GITHUB_WORKSPACE/apk/devbhoomi-safar-preview.apk"
+          test -s "$GITHUB_WORKSPACE/apk/devbhoomi-safar-preview.apk"
+          file "$GITHUB_WORKSPACE/apk/devbhoomi-safar-preview.apk"
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: devbhoomi-safar-android-apk
+          path: apk/devbhoomi-safar-preview.apk
+          if-no-files-found: error
+          retention-days: 14
