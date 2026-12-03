@@ -29,6 +29,28 @@ jobs:
           test -s build-src/eas.json || { echo "::error::eas.json was not found at ZIP root."; exit 1; }
           echo "ZIP201 source extracted and required Expo files verified."
 
+      - name: Audit taxi map and booking implementation
+        working-directory: build-src
+        run: |
+          python - <<'PY'
+          import os,re
+          exts=('.js','.jsx','.ts','.tsx','.json')
+          files=[]
+          for root,dirs,names in os.walk('.'):
+            dirs[:]=[d for d in dirs if d not in ('node_modules','.git','android','ios')]
+            for name in names:
+              if name.endswith(exts): files.append(os.path.join(root,name))
+          print('SOURCE FILES:',len(files))
+          pats=re.compile(r'MapView|react-native-maps|expo-location|Location\\.|requestForegroundPermissions|OpenRouteService|ORS|pickup|drop|route|stop|booking|fare',re.I)
+          for path in files:
+            try: lines=open(path,encoding='utf-8').read().splitlines()
+            except: continue
+            hits=[(i+1,l.strip()[:220]) for i,l in enumerate(lines) if pats.search(l)]
+            if hits:
+              print('\\n###',path)
+              for n,line in hits[:45]: print(f'{n}: {line}')
+          PY
+
       - name: Verify Android app identity and configure EAS
         working-directory: build-src
         run: |
