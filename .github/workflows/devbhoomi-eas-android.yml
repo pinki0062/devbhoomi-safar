@@ -42,13 +42,13 @@ jobs:
           p.expo.extra = p.expo.extra || {};
           p.expo.extra.eas = p.expo.extra.eas || {};
           p.expo.extra.eas.projectId = '0311583a-5978-4d5f-adcd-8f2b8b551bee';
-          fs.writeFileSync('app.json', JSON.stringify(p, null, 2) + '\\n');
+          fs.writeFileSync('app.json', JSON.stringify(p, null, 2) + '\n');
 
           const eas = require('./eas.json');
           if (!eas.build?.preview) throw new Error('eas.json is missing the preview build profile');
           eas.build.preview.android = eas.build.preview.android || {};
           eas.build.preview.android.buildType = 'apk';
-          fs.writeFileSync('eas.json', JSON.stringify(eas, null, 2) + '\\n');
+          fs.writeFileSync('eas.json', JSON.stringify(eas, null, 2) + '\n');
           console.log('Android package, EAS project ID, and APK build profile verified.');
           NODE
 
