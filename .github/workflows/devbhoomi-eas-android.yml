@@ -10,15 +10,15 @@ jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout v205 build branch
+      - name: Checkout v215 build branch
         uses: actions/checkout@v4
         with:
           ref: expo-build-v164
 
-      - name: Check and extract v205 source archive
+      - name: Check and extract v215 source archive
         run: |
-          ARCHIVE="Devbhoomi-Safar-v205-Simple-Booking.zip"
-          test -f "$ARCHIVE" || { echo "::error::v205 source archive not found on expo-build-v164."; exit 1; }
+          ARCHIVE="Devbhoomi-Safar-v215-Simple-Booking.zip"
+          test -f "$ARCHIVE" || { echo "::error::v215 source archive not found on expo-build-v164."; exit 1; }
           mkdir -p build-src
           unzip -q "$ARCHIVE" -d build-src
           test -f build-src/package.json || { echo "::error::package.json was not found at ZIP root."; exit 1; }
@@ -55,15 +55,15 @@ jobs:
 
       - name: Save generated lockfile back to branch
         run: |
-          mkdir -p project-source-v205
-          cp build-src/package.json project-source-v205/package.json
-          cp build-src/package-lock.json project-source-v205/package-lock.json
-          cp build-src/app.json project-source-v205/app.json
-          cp build-src/.npmrc project-source-v205/.npmrc
+          mkdir -p project-source-v215
+          cp build-src/package.json project-source-v215/package.json
+          cp build-src/package-lock.json project-source-v215/package-lock.json
+          cp build-src/app.json project-source-v215/app.json
+          cp build-src/.npmrc project-source-v215/.npmrc
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-source-v205/package.json project-source-v205/package-lock.json project-source-v205/app.json project-source-v205/.npmrc
-          git commit -m "Save v205 Expo lockfile and build config" || echo "No config changes to commit"
+          git add project-source-v215/package.json project-source-v215/package-lock.json project-source-v215/app.json project-source-v215/.npmrc
+          git commit -m "Save v215 Expo lockfile and build config" || echo "No config changes to commit"
           git push origin HEAD:expo-build-v164
 
       - name: Install EAS CLI and authenticate
@@ -74,7 +74,7 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub secret is missing."; exit 1; }
           npx --yes eas-cli@latest whoami
 
-      - name: Build Android APK from v205
+      - name: Build Android APK from v215
         working-directory: build-src
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
