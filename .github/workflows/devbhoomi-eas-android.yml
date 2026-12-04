@@ -17,7 +17,7 @@ jobs:
 
       - name: Check and extract v215 source archive
         run: |
-          ARCHIVE="Devbhoomi-Safar-v215-Simple-Booking.zip"
+          ARCHIVE="Devbhoomi-Safar-v215-Project-Root-Fix.zip"
           test -f "$ARCHIVE" || { echo "::error::v215 source archive not found on expo-build-v164."; exit 1; }
           mkdir -p build-src
           unzip -q "$ARCHIVE" -d build-src
