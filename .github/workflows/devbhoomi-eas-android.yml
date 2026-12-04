@@ -10,16 +10,17 @@ jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout build branch
+      - name: Checkout v204 build branch
         uses: actions/checkout@v4
         with:
           ref: expo-build-v164
 
-      - name: Check source archive
+      - name: Check and extract v204 source archive
         run: |
-          test -f project.zip || { echo "::error::Upload the verified v164 master ZIP as project.zip to this branch first."; exit 1; }
+          ARCHIVE="Devbhoomi-Safar-Subscription-GoogleMaps-ORS-Fallback-v204.zip"
+          test -f "$ARCHIVE" || { echo "::error::v204 source archive not found on expo-build-v164."; exit 1; }
           mkdir -p build-src
-          unzip -q project.zip -d build-src
+          unzip -q "$ARCHIVE" -d build-src
           test -f build-src/package.json || { echo "::error::package.json was not found at ZIP root."; exit 1; }
           test -f build-src/app.json || { echo "::error::app.json was not found at ZIP root."; exit 1; }
           test -f build-src/eas.json || { echo "::error::eas.json was not found at ZIP root."; exit 1; }
@@ -37,19 +38,16 @@ jobs:
       - name: Install project dependencies
         working-directory: build-src
         run: |
-          # Install Expo before invoking the Expo CLI.
           npm install --legacy-peer-deps
 
       - name: Align Expo SDK native dependencies
         working-directory: build-src
         run: |
-          # Let the installed Expo SDK select compatible package versions.
           CI=1 npx --yes expo install expo-font expo-document-picker
 
       - name: Generate and verify npm lockfile
         working-directory: build-src
         run: |
-          # Keep npm's peer-dependency resolution identical in CI and on EAS.
           printf 'legacy-peer-deps=true\\n' > .npmrc
           npm install --package-lock-only --legacy-peer-deps
           npm ci --legacy-peer-deps
@@ -57,15 +55,15 @@ jobs:
 
       - name: Save generated lockfile back to branch
         run: |
-          mkdir -p project-source-v164
-          cp build-src/package.json project-source-v164/package.json
-          cp build-src/package-lock.json project-source-v164/package-lock.json
-          cp build-src/app.json project-source-v164/app.json
-          cp build-src/.npmrc project-source-v164/.npmrc
+          mkdir -p project-source-v204
+          cp build-src/package.json project-source-v204/package.json
+          cp build-src/package-lock.json project-source-v204/package-lock.json
+          cp build-src/app.json project-source-v204/app.json
+          cp build-src/.npmrc project-source-v204/.npmrc
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-source-v164/package.json project-source-v164/package-lock.json project-source-v164/app.json project-source-v164/.npmrc
-          git commit -m "Align npm dependency resolution for EAS build" || echo "No config changes to commit"
+          git add project-source-v204/package.json project-source-v204/package-lock.json project-source-v204/app.json project-source-v204/.npmrc
+          git commit -m "Save v204 Expo lockfile and build config" || echo "No config changes to commit"
           git push origin HEAD:expo-build-v164
 
       - name: Install EAS CLI and authenticate
@@ -76,7 +74,7 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub secret is missing."; exit 1; }
           npx --yes eas-cli@latest whoami
 
-      - name: Build Android APK
+      - name: Build Android APK from v204
         working-directory: build-src
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
