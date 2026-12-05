@@ -35,9 +35,10 @@ jobs:
       - name: Generate and verify npm lockfile
         working-directory: build-src
         run: |
-          npm install --package-lock-only --legacy-peer-deps
-          npm ci --legacy-peer-deps
+          npm install --package-lock-only --include=dev
+          npm ci --include=dev
           test -s package-lock.json
+          npm ls --all --depth=0
 
       - name: Save generated lockfile back to branch
         run: |
