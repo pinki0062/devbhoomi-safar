@@ -2,6 +2,11 @@ name: Devbhoomi Safar Taxi v224b Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - taxi-v224b-build
+    paths:
+      - '.github/workflows/taxi-v224b-apk.yml'
 
 permissions:
   contents: read
@@ -21,12 +26,17 @@ jobs:
           test -s "$ARCHIVE" || { echo "::error::Upload $ARCHIVE to branch taxi-v224b-build first."; exit 1; }
           mkdir -p extracted
           unzip -q "$ARCHIVE" -d extracted
-          APP_DIR="$(find extracted -mindepth 1 -maxdepth 3 -type f -name app.json -printf '%h\n' | head -n 1)"
+          APP_DIR="$(find extracted -mindepth 1 -maxdepth 3 -type f -name app.json -printf '%h\\n' | head -n 1)"
           test -n "$APP_DIR" || { echo "::error::app.json not found in archive."; exit 1; }
           test -s "$APP_DIR/package.json"
           test -s "$APP_DIR/package-lock.json"
           test -s "$APP_DIR/eas.json"
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+      - name: Configure npm peer dependency resolution for EAS
+        run: |
+          printf 'legacy-peer-deps=true\\n' > "$APP_DIR/.npmrc"
+          cat "$APP_DIR/.npmrc"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
