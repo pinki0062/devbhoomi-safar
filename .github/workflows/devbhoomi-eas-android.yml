@@ -1,66 +1,72 @@
-name: Devbhoomi Safar Android EAS Build
+name: Devbhoomi Safar Taxi v224b Android APK
 
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   android-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout build branch
+      - name: Checkout Taxi v224b build branch
         uses: actions/checkout@v4
 
-      - name: Check source archive
+      - name: Verify and extract v224b source
+        id: source
+        shell: bash
         run: |
-          test -f project.zip || { echo "::error::Upload the verified v164 master ZIP as project.zip to this branch first."; exit 1; }
+          ARCHIVE="Devbhoomi-Safar-Taxi-Only-v224b-Source.zip"
+          test -s "$ARCHIVE" || { echo "::error::Upload $ARCHIVE to the root of taxi-v224b-build branch first."; exit 1; }
           mkdir -p build-src
-          unzip -q project.zip -d build-src
-          test -f build-src/package.json || { echo "::error::package.json was not found at ZIP root."; exit 1; }
-          test -f build-src/app.json || { echo "::error::app.json was not found at ZIP root."; exit 1; }
-          test -f build-src/eas.json || { echo "::error::eas.json was not found at ZIP root."; exit 1; }
+          unzip -q "$ARCHIVE" -d build-src
+          APP_JSON="$(find build-src -mindepth 2 -maxdepth 3 -name app.json -print -quit)"
+          test -n "$APP_JSON" || { echo "::error::app.json not found in source archive."; exit 1; }
+          APP_DIR="$(dirname "$APP_JSON")"
+          test -s "$APP_DIR/package.json"
+          test -s "$APP_DIR/package-lock.json"
+          test -s "$APP_DIR/eas.json"
+          node - "$APP_DIR" <<'NODE'
+          const fs=require('fs');
+          const p=process.argv[2];
+          const app=require(p+'/app.json').expo;
+          const pkg=require(p+'/package.json');
+          const lock=require(p+'/package-lock.json');
+          if(app.android.package!=='com.devbhoomisafar.app') throw new Error('Unexpected Android package ID');
+          if(app.android.versionCode!==224) throw new Error('Expected Android versionCode 224');
+          if(app.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('EAS project ID mismatch');
+          if(lock.packages?.['']?.version && pkg.version!==lock.packages[''].version) throw new Error('package.json and lockfile versions differ');
+          console.log('Verified app root:',p);
+          console.log('Package:',app.android.package,'versionCode:',app.android.versionCode);
+          NODE
+          echo "app_dir=$APP_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Set Expo project ID
-        working-directory: build-src
-        run: |
-          node -e "const fs=require('fs'); const p=require('./app.json'); p.expo=p.expo||{}; p.expo.extra=p.expo.extra||{}; p.expo.extra.eas=p.expo.extra.eas||{}; p.expo.extra.eas.projectId='0311583a-5978-4d5f-adcd-8f2b8b551bee'; fs.writeFileSync('app.json', JSON.stringify(p,null,2)+'\\n');"
-
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ steps.source.outputs.app_dir }}/package-lock.json
 
-      - name: Generate and verify npm lockfile
-        working-directory: build-src
+      - name: Install and verify dependencies
+        working-directory: ${{ steps.source.outputs.app_dir }}
         run: |
-          npm install --package-lock-only --include=dev
-          npm ci --include=dev
-          test -s package-lock.json
-          npm ls --all --depth=0
+          printf 'legacy-peer-deps=true\n' > .npmrc
+          npm ci --legacy-peer-deps
+          npx --yes expo config --type public > /tmp/expo-config.json
+          test -s /tmp/expo-config.json
 
-      - name: Save generated lockfile back to branch
-        run: |
-          mkdir -p project-source-v164
-          cp build-src/package-lock.json project-source-v164/package-lock.json
-          cp build-src/app.json project-source-v164/app.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add project-source-v164/package-lock.json project-source-v164/app.json
-          git commit -m "Generate verified Expo lockfile and set EAS project ID" || echo "No config changes to commit"
-          git push
-
-      - name: Install EAS CLI and authenticate
-        working-directory: build-src
+      - name: Authenticate with Expo
+        working-directory: ${{ steps.source.outputs.app_dir }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub secret is missing."; exit 1; }
+          test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub Actions secret is missing."; exit 1; }
           npx --yes eas-cli@latest whoami
 
-      - name: Build Android APK
-        working-directory: build-src
+      - name: Build Android APK with EAS
+        working-directory: ${{ steps.source.outputs.app_dir }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
