@@ -35,7 +35,7 @@ jobs:
 
       - name: Configure npm peer dependency resolution for EAS
         run: |
-          printf 'legacy-peer-deps=true\\n' > "$APP_DIR/.npmrc"
+          printf 'legacy-peer-deps=true\n' > "$APP_DIR/.npmrc"
           cat "$APP_DIR/.npmrc"
 
       - name: Set up Node.js
