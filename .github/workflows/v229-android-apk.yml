@@ -31,9 +31,8 @@ jobs:
           mkdir -p build-src
           unzip -q "$ARCHIVE" -d build-src
           if [ ! -s build-src/package.json ]; then
-            SOURCE_ROOT="$(find build-src -mindepth 2 -maxdepth 3 -type f -name package.json -printf '%h\\n' | head -n 1)"
-            test -n "$SOURCE_ROOT" || { echo "::error::package.json not found inside source ZIP."; exit 1; }
-            cp -a "$SOURCE_ROOT"/. build-src/
+            test -s build-src/devbhoomi_final_audit/package.json || { echo "::error::Expected v229 source folder not found."; exit 1; }
+            cp -a build-src/devbhoomi_final_audit/. build-src/
           fi
           test -s build-src/package.json
           test -s build-src/package-lock.json
