@@ -2,6 +2,12 @@ name: Devbhoomi Safar v229 Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - v229-apk-build-prep
+    paths:
+      - 'Devbhoomi-Safar-v229-Full-Audit-Source.zip'
+      - '.github/workflows/v229-android-apk.yml'
 
 permissions:
   contents: read
