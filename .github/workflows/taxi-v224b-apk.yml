@@ -1,0 +1,70 @@
+name: Devbhoomi Safar Taxi v224b Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout selected build branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Verify and extract v224b source
+        id: source
+        shell: bash
+        run: |
+          ARCHIVE="Devbhoomi-Safar-Taxi-Only-v224b-Source.zip"
+          test -s "$ARCHIVE" || { echo "::error::Upload $ARCHIVE to the root of taxi-v224b-build branch first."; exit 1; }
+          mkdir -p build-src
+          unzip -q "$ARCHIVE" -d build-src
+          APP_JSON="$(find build-src -mindepth 2 -maxdepth 3 -name app.json -print -quit)"
+          test -n "$APP_JSON" || { echo "::error::app.json not found in source archive."; exit 1; }
+          APP_DIR="$(dirname "$APP_JSON")"
+          test -s "$APP_DIR/package.json"
+          test -s "$APP_DIR/package-lock.json"
+          test -s "$APP_DIR/eas.json"
+          node - "$APP_DIR" <<'NODE'
+          const p=process.argv[2];
+          const app=require(p+'/app.json').expo;
+          if(app.android.package!=='com.devbhoomisafar.app') throw new Error('Unexpected Android package ID');
+          if(app.android.versionCode!==224) throw new Error('Expected Android versionCode 224');
+          if(app.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('EAS project ID mismatch');
+          console.log('Verified app root:',p);
+          console.log('Package:',app.android.package,'versionCode:',app.android.versionCode);
+          NODE
+          echo "app_dir=$APP_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ steps.source.outputs.app_dir }}/package-lock.json
+
+      - name: Install and verify dependencies
+        working-directory: ${{ steps.source.outputs.app_dir }}
+        run: |
+          printf 'legacy-peer-deps=true\n' > .npmrc
+          npm ci --legacy-peer-deps
+          npx --yes expo config --type public > /tmp/expo-config.json
+          test -s /tmp/expo-config.json
+
+      - name: Authenticate with Expo
+        working-directory: ${{ steps.source.outputs.app_dir }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub Actions secret is missing."; exit 1; }
+          npx --yes eas-cli@latest whoami
+
+      - name: Build Android APK with EAS
+        working-directory: ${{ steps.source.outputs.app_dir }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
