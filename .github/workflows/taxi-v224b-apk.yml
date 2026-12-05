@@ -1,0 +1,56 @@
+name: Devbhoomi Safar Taxi v224b Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout taxi build branch
+        uses: actions/checkout@v4
+        with:
+          ref: taxi-v224b-build
+
+      - name: Extract and validate v224b source
+        run: |
+          ARCHIVE="Devbhoomi-Safar-Taxi-Only-v224b-Source.zip"
+          test -s "$ARCHIVE" || { echo "::error::Upload $ARCHIVE to branch taxi-v224b-build first."; exit 1; }
+          mkdir -p extracted
+          unzip -q "$ARCHIVE" -d extracted
+          APP_DIR="$(find extracted -mindepth 1 -maxdepth 3 -type f -name app.json -printf '%h\n' | head -n 1)"
+          test -n "$APP_DIR" || { echo "::error::app.json not found in archive."; exit 1; }
+          test -s "$APP_DIR/package.json"
+          test -s "$APP_DIR/package-lock.json"
+          test -s "$APP_DIR/eas.json"
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm ci --legacy-peer-deps
+          npx --yes expo --version
+
+      - name: Authenticate Expo
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::GitHub Actions secret EXPO_TOKEN is missing."; exit 1; }
+          npx --yes eas-cli@latest whoami
+
+      - name: Build Android APK
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
