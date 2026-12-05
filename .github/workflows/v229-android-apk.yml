@@ -30,11 +30,16 @@ jobs:
           test -s "$ARCHIVE" || { echo "::error::Upload $ARCHIVE to the repository root on branch v229-apk-build-prep."; exit 1; }
           mkdir -p build-src
           unzip -q "$ARCHIVE" -d build-src
+          if [ ! -s build-src/package.json ]; then
+            SOURCE_ROOT="$(find build-src -mindepth 2 -maxdepth 3 -type f -name package.json -printf '%h\\n' | head -n 1)"
+            test -n "$SOURCE_ROOT" || { echo "::error::package.json not found inside source ZIP."; exit 1; }
+            cp -a "$SOURCE_ROOT"/. build-src/
+          fi
           test -s build-src/package.json
           test -s build-src/package-lock.json
           test -s build-src/app.json
           test -s build-src/eas.json
-          node -e "const p=require('./build-src/package.json'); const a=require('./build-src/app.json').expo; if(!p.name) throw Error('package.json name missing'); if(a.android.package!=='com.devboomisafar.app') throw Error('Unexpected Android package'); if(a.versionCode!==226) throw Error('Expected Android versionCode 226, got '+a.versionCode); if(a.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw Error('Unexpected EAS project ID'); console.log('v229 project metadata verified');"
+          node -e "const p=require('./build-src/package.json'); const a=require('./build-src/app.json').expo; if(!p.name) throw Error('package.json name missing'); if(a.android.package!=='com.devboomisafar.app') throw Error('Unexpected Android package'); if(a.android.versionCode!==226) throw Error('Expected Android versionCode 226, got '+a.android.versionCode); if(a.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw Error('Unexpected EAS project ID'); console.log('v229 project metadata verified');"
 
       - name: Setup Node
         uses: actions/setup-node@v4
