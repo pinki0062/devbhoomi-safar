@@ -8,6 +8,7 @@ on:
     paths:
       - 'Devbhoomi-Safar-v229-Full-Audit-Source.zip'
       - '.github/workflows/v229-android-apk.yml'
+      - 'APK_BUILD_TRIGGER.txt'
 
 permissions:
   contents: read
