@@ -1,0 +1,59 @@
+name: Devbhoomi Safar v229 Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout v229 source archive
+        uses: actions/checkout@v4
+        with:
+          ref: v229-apk-build-prep
+
+      - name: Verify and extract v229 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v229-Full-Audit-Source.zip"
+          test -s "$ARCHIVE" || { echo "::error::Upload $ARCHIVE to the repository root on branch v229-apk-build-prep."; exit 1; }
+          mkdir -p build-src
+          unzip -q "$ARCHIVE" -d build-src
+          test -s build-src/package.json
+          test -s build-src/package-lock.json
+          test -s build-src/app.json
+          test -s build-src/eas.json
+          node -e "const p=require('./build-src/package.json'); const a=require('./build-src/app.json').expo; if(!p.name) throw Error('package.json name missing'); if(a.android.package!=='com.devboomisafar.app') throw Error('Unexpected Android package'); if(a.versionCode!==226) throw Error('Expected Android versionCode 226, got '+a.versionCode); if(a.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw Error('Unexpected EAS project ID'); console.log('v229 project metadata verified');"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: build-src/package-lock.json
+
+      - name: Install dependencies
+        working-directory: build-src
+        run: npm ci --legacy-peer-deps
+
+      - name: Validate Expo configuration
+        working-directory: build-src
+        run: npx expo config --type public
+
+      - name: Authenticate with Expo
+        working-directory: build-src
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::Add EXPO_TOKEN in GitHub repository Actions secrets."; exit 1; }
+          npx --yes eas-cli@latest whoami
+
+      - name: Build Android preview APK
+        working-directory: build-src
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
