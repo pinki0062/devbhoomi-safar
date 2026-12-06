@@ -1,4 +1,4 @@
-# Android APK build workflow for the uploaded v236 source archive
+# Android APK build workflow for v236 source with the v237 auth-session guard
 name: Android APK Fixed Build
 
 on:
@@ -16,10 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout v236 source archive
+      - name: Checkout source archive
         uses: actions/checkout@v4
 
-      - name: Verify, extract, and correct Android version code
+      - name: Verify, extract, patch auth guard, and set Android version
         shell: bash
         run: |
           set -euo pipefail
@@ -31,9 +31,29 @@ jobs:
           APP_JSON="$(find build-src -path '*/v18work/*' -prune -o -name app.json -type f -print -quit)"
           test -n "$APP_JSON" || { echo "app.json not found"; exit 12; }
           PROJECT_DIR="$(dirname "$APP_JSON")"
+          test -s "$PROJECT_DIR/App.js" || { echo "App.js not found beside app.json"; exit 13; }
           test -s "$PROJECT_DIR/package.json"
           test -s "$PROJECT_DIR/package-lock.json"
           test -s "$PROJECT_DIR/eas.json"
+          node - "$PROJECT_DIR/App.js" <<'NODE'
+          const fs = require('fs');
+          const file = process.argv[2];
+          let source = fs.readFileSync(file, 'utf8');
+          const oldLine = 'const activeUser = authData?.session?.user || sessionUser;';
+          const newLine = 'const activeUser = authData?.session?.user || null;';
+          if (source.includes(newLine)) {
+            console.log('Auth session guard already patched.');
+          } else {
+            const count = source.split(oldLine).length - 1;
+            if (count !== 1) throw new Error('Expected exactly one stale auth fallback; found ' + count);
+            source = source.replace(oldLine, newLine);
+            fs.writeFileSync(file, source);
+            console.log('Patched stale React-state fallback in openPartnerPanel.');
+          }
+          if (!source.includes('const activeUser = authData?.session?.user || null;')) {
+            throw new Error('Auth guard verification failed');
+          }
+          NODE
           node - "$APP_JSON" <<'NODE'
           const fs = require('fs');
           const file = process.argv[2];
@@ -45,10 +65,10 @@ jobs:
             throw new Error('Unexpected EAS project ID');
           }
           const oldCode = data.expo.android.versionCode;
-          data.expo.android.versionCode = 236;
+          data.expo.android.versionCode = 237;
           fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
           console.log('Android package:', data.expo.android.package);
-          console.log('Corrected Android versionCode:', oldCode, '->', data.expo.android.versionCode);
+          console.log('Android versionCode:', oldCode, '->', data.expo.android.versionCode);
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -90,13 +110,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN repository secret is missing"; exit 11; }
-          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v236.apk"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v237.apk"
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v236-Android-APK
-          path: Devbhoomi-Safar-v236.apk
+          name: Devbhoomi-Safar-v237-Android-APK
+          path: Devbhoomi-Safar-v237.apk
           if-no-files-found: error
           retention-days: 14
