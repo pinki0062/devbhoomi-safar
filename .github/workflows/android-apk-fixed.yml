@@ -1,4 +1,4 @@
-# Android APK build workflow for corrected navigation; enforce Android versionCode 237
+# Android APK build workflow for corrected navigation; enforce Android versionCode 238
 name: Android APK Fixed Build
 
 on:
@@ -67,18 +67,15 @@ jobs:
           const end = s.indexOf(endMarker, start);
           if (start < 0 || end < 0) throw new Error('Could not locate the duplicate More Services panel');
           s = s.slice(0, start) + s.slice(end);
-          const hotelTab = "            { key:'hotel', icon:'🏨', hi:'होटल मालिक', en:'Hotel Owner' },";
-          if (!s.includes(hotelTab)) throw new Error('Hotel bottom navigation item not found');
-          s = s.replace(hotelTab, hotelTab + "\n            { key:'parcel', icon:'📦', hi:'पार्सल', en:'Parcel' },");
-          const branch = "              } else if (item.key === 'driver' || item.key === 'hotel') {";
-          if (!s.includes(branch)) throw new Error('Bottom navigation click handler not found');
-          s = s.replace(branch, "              } else if (item.key === 'parcel') { setRole('customer'); setForm({}); go('parcel');\n              } else if (item.key === 'driver' || item.key === 'hotel') {");
+          const hotelCard = "{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे बुकिंग',en:'Hotel / Homestay Booking',subHi:'होटल खोजें, कमरे और किराया देखें',subEn:'Find stays, rooms and prices'}";
+          if (!s.includes(hotelCard)) throw new Error('Hotel booking service card not found');
+          if (s.includes("{ key:'parcel', icon:'📦'")) throw new Error('Unexpected Parcel bottom navigation item');
+          s = s.replace(hotelCard, hotelCard + ",{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और पार्सल बुक करें',subEn:'Send items and book parcel service'}");
           fs.writeFileSync(p, s);
-          console.log('Removed duplicate service panel; added Parcel bottom tab beside Hotel.');
-          NODE
+          console.log('Removed duplicate service panel; added Parcel service card beside Hotel on Home.');
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Apply home navigation fix and verify Android versionCode 237
+      - name: Apply home navigation fix and verify Android versionCode 238
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
@@ -89,12 +86,12 @@ jobs:
           const config = JSON.parse(fs.readFileSync(p, 'utf8'));
           config.expo = config.expo || {};
           config.expo.android = config.expo.android || {};
-          config.expo.android.versionCode = 237;
+          config.expo.android.versionCode = 238;
           if (config.expo.android.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package ID');
           fs.writeFileSync(p, JSON.stringify(config, null, 2) + '\n');
           const check = JSON.parse(fs.readFileSync(p, 'utf8'));
           console.log({ package: check.expo.android.package, versionCode: check.expo.android.versionCode });
-          if (check.expo.android.versionCode !== 237) process.exit(1);
+          if (check.expo.android.versionCode !== 238) process.exit(1);
           NODE
 
       - name: Setup Node
@@ -135,13 +132,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN repository secret is missing"; exit 11; }
-          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v237.apk"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v238.apk"
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v237-Android-APK
-          path: Devbhoomi-Safar-v237.apk
+          name: Devbhoomi-Safar-v238-Android-APK
+          path: Devbhoomi-Safar-v238.apk
           if-no-files-found: error
           retention-days: 14
