@@ -1,0 +1,75 @@
+name: Devbhoomi Safar v232 Hotel Owner Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - v232-hotel-owner-apk
+    paths:
+      - 'Devbhoomi-Safar-v232-Android-APK-Source.zip'
+      - '.github/workflows/v232-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout v232 source branch
+        uses: actions/checkout@v4
+        with:
+          ref: v232-hotel-owner-apk
+
+      - name: Extract and validate v232 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v232-Android-APK-Source.zip"
+          test -s "$ARCHIVE" || { echo "::error::Upload the v232 source ZIP to the repository root on branch v232-hotel-owner-apk."; exit 1; }
+          mkdir -p extracted build-src
+          unzip -q "$ARCHIVE" -d extracted
+          ROOT="$(find extracted -type f -name package.json -not -path '*/node_modules/*' -printf '%h\n' | head -n 1)"
+          test -n "$ROOT" || { echo "::error::package.json not found in v232 ZIP."; exit 1; }
+          cp -a "$ROOT/." build-src/
+          test -s build-src/package.json
+          test -s build-src/package-lock.json
+          test -s build-src/app.json
+          test -s build-src/eas.json
+          node -e "const p=require('./build-src/package.json'); const a=require('./build-src/app.json').expo; if(!p.dependencies) throw Error('package dependencies missing'); if(a.android.package!=='com.devbhoomisafar.app') throw Error('Unexpected Android package'); if(a.android.versionCode!==227) throw Error('Expected Android versionCode 227, got '+a.android.versionCode); if(a.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw Error('Unexpected EAS project ID'); console.log('v232 metadata verified: package ID and versionCode 227');"
+          grep -q 'होटल मालिक' build-src/App.js || { echo "::error::Hotel Owner label missing from App.js."; exit 1; }
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: build-src/package-lock.json
+
+      - name: Install dependencies
+        working-directory: build-src
+        run: npm ci --legacy-peer-deps
+
+      - name: Validate Expo config
+        working-directory: build-src
+        run: npx expo config --type public
+
+      - name: Configure npm peer dependency resolution
+        working-directory: build-src
+        run: |
+          printf 'legacy-peer-deps=true\n' > .npmrc
+          npm config get legacy-peer-deps
+
+      - name: Authenticate with Expo
+        working-directory: build-src
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::EXPO_TOKEN GitHub Actions secret is missing."; exit 1; }
+          npx --yes eas-cli@latest whoami
+
+      - name: Build Android preview APK
+        working-directory: build-src
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
