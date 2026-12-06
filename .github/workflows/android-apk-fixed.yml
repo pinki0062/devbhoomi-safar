@@ -1,0 +1,85 @@
+name: Android APK Fixed Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Devbhoomi-Safar-v232-Android-APK-Source.zip"
+      - ".github/workflows/android-apk-fixed.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source archive
+        uses: actions/checkout@v4
+
+      - name: Verify and extract ZIP232
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Devbhoomi-Safar-v232-Android-APK-Source.zip
+          unzip -t Devbhoomi-Safar-v232-Android-APK-Source.zip
+          mkdir -p build-src
+          unzip -q Devbhoomi-Safar-v232-Android-APK-Source.zip -d build-src
+          APP_JSON="$(find build-src -name app.json -type f -print -quit)"
+          test -n "$APP_JSON"
+          PROJECT_DIR="$(dirname "$APP_JSON")"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/eas.json"
+          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devbhoomisafar.app') process.exit(2); if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3)"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: build-src/Devbhoomi-Safar-v232-ready/package-lock.json
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Repair lockfile in the actual Expo project directory
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          NPM_CONFIG_LEGACY_PEER_DEPS: "true"
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --include=dev --ignore-scripts
+          npm ci --include=dev --ignore-scripts
+          node -e "const p=require('./package.json'); const l=require('./package-lock.json'); if(l.packages[''].dependencies['react-native-maps']!==p.dependencies['react-native-maps']) process.exit(1); console.log('package.json and lockfile synchronized')"
+
+      - name: Verify Expo configuration
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx expo config --type public
+
+      - name: Build Android APK locally
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NPM_CONFIG_LEGACY_PEER_DEPS: "true"
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v232-fixed.apk"
+
+      - name: Upload APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v232-Android-APK
+          path: Devbhoomi-Safar-v232-fixed.apk
+          if-no-files-found: error
+          retention-days: 14
