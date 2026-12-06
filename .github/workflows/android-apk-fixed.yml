@@ -1,4 +1,4 @@
-# Android APK build workflow for v236 source with the v237 auth-session guard
+# Android APK build workflow for v236 source; enforce Android versionCode 236
 name: Android APK Fixed Build
 
 on:
@@ -60,6 +60,27 @@ jobs:
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Set and verify Android versionCode 236
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const files = ['app.config.js', 'app.json'];
+          let changed = false;
+          for (const file of files) {
+            if (!fs.existsSync(file)) continue;
+            let s = fs.readFileSync(file, 'utf8');
+            const before = s;
+            s = s.replace(/(versionCode\\s*[:=]\\s*)\\d+/g, '$1' + '236');
+            if (s !== before) { fs.writeFileSync(file, s); changed = true; console.log('Updated ' + file); }
+          }
+          if (!changed) throw new Error('Could not find a numeric versionCode in app.config.js or app.json');
+          NODE
+          npx expo config --type public --json > /tmp/expo-config.json
+          node -e "const c=require('/tmp/expo-config.json'); const id=c.android?.package; const v=c.android?.versionCode; console.log({package:id, versionCode:v}); if(id!=='com.devbhoomisafar.app'||v!==236) process.exit(1)"
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -98,13 +119,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN repository secret is missing"; exit 11; }
-          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v237.apk"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v236.apk"
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v237-Android-APK
+          name: Devbhoomi-Safar-v236-Android-APK
           path: Devbhoomi-Safar-v237.apk
           if-no-files-found: error
           retention-days: 14
