@@ -28,13 +28,37 @@ jobs:
           unzip -t "$SOURCE_ZIP"
           mkdir -p build-src
           unzip -q "$SOURCE_ZIP" -d build-src
-          APP_JSON="$(find build-src -path '*/v18work/*' -prune -o -name app.json -type f -print -quit)"
-          test -n "$APP_JSON" || { echo "app.json not found"; exit 12; }
-          PROJECT_DIR="$(dirname "$APP_JSON")"
-          test -s "$PROJECT_DIR/App.js" || { echo "App.js not found beside app.json"; exit 13; }
-          test -s "$PROJECT_DIR/package.json"
-          test -s "$PROJECT_DIR/package-lock.json"
-          test -s "$PROJECT_DIR/eas.json"
+          PROJECT_DIR="$(node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          function walk(dir) {
+            let out = [];
+            for (const e of fs.readdirSync(dir, {withFileTypes:true})) {
+              const p = path.join(dir,e.name);
+              if (e.isDirectory()) out.push(...walk(p));
+              else if (e.name === 'app.json') out.push(p);
+            }
+            return out;
+          }
+          for (const p of walk('build-src')) {
+            const dir = path.dirname(p);
+            try {
+              const cfg = JSON.parse(fs.readFileSync(p,'utf8'));
+              if (cfg.expo?.android?.package !== 'com.devbhoomisafar.app' ||
+                  cfg.expo?.extra?.eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') continue;
+              for (const n of ['App.js','package.json','package-lock.json','eas.json'])
+                if (!fs.existsSync(path.join(dir,n))) continue;
+              const src = fs.readFileSync(path.join(dir,'App.js'),'utf8');
+              if (!src.includes('openPartnerPanel') || !src.includes('authData?.session?.user')) continue;
+              console.log(dir); process.exit(0);
+            } catch (_) {}
+          }
+          throw new Error('Matching app project with Auth panel code not found');
+          NODE
+          )"
+          test -n "$PROJECT_DIR" || { echo "Project directory not found"; exit 12; }
+          APP_JSON="$PROJECT_DIR/app.json"
+          echo "Selected project: $PROJECT_DIR"
           node - "$PROJECT_DIR/App.js" <<'NODE'
           const fs = require('fs');
           const file = process.argv[2];
