@@ -73,6 +73,7 @@ jobs:
           s = s.replace(hotelCard, hotelCard + ",{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और पार्सल बुक करें',subEn:'Send items and book parcel service'}");
           fs.writeFileSync(p, s);
           console.log('Removed duplicate service panel; added Parcel service card beside Hotel on Home.');
+          NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Apply home navigation fix and verify Android versionCode 238
