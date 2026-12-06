@@ -1,0 +1,75 @@
+name: Devbhoomi Safar v232 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Devbhoomi-Safar-v232-Android-APK-Source.zip'
+      - '.github/workflows/v232-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ZIP232 source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify and extract ZIP232
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v232-Android-APK-Source.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p build-src
+          unzip -q "$ARCHIVE" -d build-src
+          APP_JSON="$(find build-src -name app.json -type f -print -quit)"
+          test -n "$APP_JSON" || { echo "::error::app.json not found in ZIP232"; exit 1; }
+          PROJECT_DIR="$(dirname "$APP_JSON")"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/eas.json"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devbhoomisafar.app') process.exit(2); if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3); console.log('ZIP232 app identity verified; versionCode='+p.expo.android.versionCode)"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '${{ env.PROJECT_DIR }}/package-lock.json'
+
+      - name: Install dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -s package-lock.json ]; then
+            npm ci --legacy-peer-deps
+          else
+            npm install --legacy-peer-deps
+          fi
+
+      - name: Verify Expo configuration
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx --yes expo config --type public
+
+      - name: Authenticate with Expo
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::GitHub secret EXPO_TOKEN is missing"; exit 1; }
+          npx --yes eas-cli@latest whoami
+
+      - name: Build Android APK from ZIP232
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
