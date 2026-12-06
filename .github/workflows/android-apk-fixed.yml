@@ -67,19 +67,17 @@ jobs:
           set -euo pipefail
           node <<'NODE'
           const fs = require('fs');
-          const files = ['app.config.js', 'app.json'];
-          let changed = false;
-          for (const file of files) {
-            if (!fs.existsSync(file)) continue;
-            let s = fs.readFileSync(file, 'utf8');
-            const before = s;
-            s = s.replace(/(["']?versionCode["']?\s*:\s*)\d+/g, '$1' + '236');
-            if (s !== before) { fs.writeFileSync(file, s); changed = true; console.log('Updated ' + file); }
-          }
-          if (!changed) throw new Error('Could not find a numeric versionCode in app.config.js or app.json');
+          const p = 'app.json';
+          const config = JSON.parse(fs.readFileSync(p, 'utf8'));
+          config.expo = config.expo || {};
+          config.expo.android = config.expo.android || {};
+          config.expo.android.versionCode = 236;
+          if (config.expo.android.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package ID');
+          fs.writeFileSync(p, JSON.stringify(config, null, 2) + '\\n');
+          const check = JSON.parse(fs.readFileSync(p, 'utf8'));
+          console.log({ package: check.expo.android.package, versionCode: check.expo.android.versionCode });
+          if (check.expo.android.versionCode !== 236) process.exit(1);
           NODE
-          npx expo config --type public --json > /tmp/expo-config.json
-          node -e "const c=require('/tmp/expo-config.json'); const id=c.android?.package; const v=c.android?.versionCode; console.log({package:id, versionCode:v}); if(id!=='com.devbhoomisafar.app'||v!==236) process.exit(1)"
 
       - name: Setup Node
         uses: actions/setup-node@v4
