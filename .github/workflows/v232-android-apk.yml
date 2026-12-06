@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v232 Android APK
+name: Devbhoomi Safar v232 Android APK (Local Build)
 
 on:
   workflow_dispatch:
@@ -42,8 +42,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: '${{ env.PROJECT_DIR }}/package-lock.json'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install dependencies
         working-directory: ${{ env.PROJECT_DIR }}
@@ -68,8 +75,17 @@ jobs:
           test -n "$EXPO_TOKEN" || { echo "::error::GitHub secret EXPO_TOKEN is missing"; exit 1; }
           npx --yes eas-cli@latest whoami
 
-      - name: Build Android APK from ZIP232
+      - name: Build Android APK locally (does not use EAS cloud build quota)
         working-directory: ${{ env.PROJECT_DIR }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
+        run: npx --yes eas-cli@latest build --local --platform android --profile preview --non-interactive --output ./devbhoomi-safar-v232.apk
+
+      - name: Upload APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v232-Android-APK
+          path: ${{ env.PROJECT_DIR }}/devbhoomi-safar-v232.apk
+          if-no-files-found: error
+          retention-days: 14
