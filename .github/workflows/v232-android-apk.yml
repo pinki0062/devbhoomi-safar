@@ -54,16 +54,13 @@ jobs:
         with:
           packages: platform-tools
 
-      - name: Install dependencies
+      - name: Synchronize npm lockfile for ZIP232
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -s package-lock.json ]; then
-            npm ci --legacy-peer-deps
-          else
-            npm install --legacy-peer-deps
-          fi
+          npm install --package-lock-only --include=dev --legacy-peer-deps --ignore-scripts
+          npm ci --include=dev --legacy-peer-deps --ignore-scripts
 
       - name: Verify Expo configuration
         working-directory: ${{ env.PROJECT_DIR }}
