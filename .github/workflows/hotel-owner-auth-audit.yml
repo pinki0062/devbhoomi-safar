@@ -1,4 +1,4 @@
-name: Hotel Owner Auth Audit
+name: Hotel Owner Auth And Home Layout Audit
 on:
   push:
     paths:
@@ -12,23 +12,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract and inspect hotel owner flow
+      - name: Extract and inspect source
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p build-src
           unzip -q Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip -d build-src
-          PROJECT_DIR="$(find build-src -name App.js -print | while read f; do d="$(dirname "$f")"; if [ -f "$d/package.json" ] && [ -f "$d/app.json" ]; then echo "$d"; fi; done)"
-          test -n "$PROJECT_DIR"
+          mapfile -d '' APP_FILES < <(find build-src -type f -name App.js -print0)
+          PROJECT_DIR=""
+          for f in "${APP_FILES[@]}"; do
+            d="$(dirname "$f")"
+            if [ -f "$d/package.json" ] && [ -f "$d/app.json" ]; then
+              PROJECT_DIR="$d"
+              break
+            fi
+          done
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "No Expo project containing App.js, package.json and app.json found"
+            find build-src -maxdepth 5 -type f \( -name App.js -o -name package.json -o -name app.json \) -print
+            exit 1
+          fi
+          echo "Selected project: $PROJECT_DIR"
           node - "$PROJECT_DIR/App.js" <<'NODE'
           const fs = require('fs');
           const s = fs.readFileSync(process.argv[2], 'utf8');
-          const terms = ['openPartnerPanel','Auth session missing','hotelOwner','Hotel Owner','getSession','signInWithOtp','verifyOtp','create_hotel_booking'];
+          const terms = [
+            'openPartnerPanel','Auth session missing','hotelOwner','Hotel Owner',
+            'getSession','signInWithOtp','verifyOtp','create_hotel_booking',
+            'hotelService','parcel','Local Taxi','Outstation Taxi',
+            'टैक्सी सेवा चुनें','सेवा चुनें','ग्राहक','ड्राइवर'
+          ];
           for (const term of terms) {
-            console.log('\\n===== '+term+' =====');
+            console.log('\n===== '+term+' =====');
             let at = -1, count = 0;
-            while ((at = s.indexOf(term, at + 1)) >= 0 && count < 8) {
-              const a = Math.max(0, at - 700), b = Math.min(s.length, at + term.length + 1100);
-              console.log(s.slice(a,b).replace(/\\n/g,'\\n'));
+            while ((at = s.indexOf(term, at + 1)) >= 0 && count < 6) {
+              const a = Math.max(0, at - 500), b = Math.min(s.length, at + term.length + 900);
+              console.log(s.slice(a,b));
               count++;
             }
             if (!count) console.log('NOT FOUND');
