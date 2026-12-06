@@ -55,6 +55,12 @@ jobs:
         working-directory: build-src
         run: npx expo config --type public
 
+      - name: Configure npm peer dependency resolution for EAS
+        working-directory: build-src
+        run: |
+          printf 'legacy-peer-deps=true\n' > .npmrc
+          npm config get legacy-peer-deps
+
       - name: Authenticate with Expo
         working-directory: build-src
         env:
