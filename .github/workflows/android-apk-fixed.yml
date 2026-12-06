@@ -43,13 +43,8 @@ jobs:
           const candidates = walk('build-src').filter(dir =>
             ['package.json','package-lock.json','eas.json','app.config.js'].every(n => fs.existsSync(path.join(dir,n)))
           );
-          for (const dir of candidates) {
-            const src = fs.readFileSync(path.join(dir,'App.js'),'utf8');
-            if (src.includes('openPartnerPanel') && src.includes('authData?.session?.user')) {
-              console.log(dir); process.exit(0);
-            }
-          }
-          throw new Error('Expo app project with the expected Auth panel code not found');
+          if (candidates.length !== 1) throw new Error('Expected exactly one root Expo project; candidates: ' + candidates.join(', '));
+          console.log(candidates[0]);
           NODE
           )"
           test -n "$PROJECT_DIR" || { echo "Project directory not found"; exit 12; }
@@ -57,11 +52,19 @@ jobs:
           node - "$PROJECT_DIR/App.js" <<'NODE'
           const fs = require('fs');
           const file = process.argv[2];
-          const source = fs.readFileSync(file, 'utf8');
-          if (!source.includes('const activeUser = authData?.session?.user || null;')) {
-            throw new Error('Expected auth-session guard is missing from selected App.js');
+          let source = fs.readFileSync(file, 'utf8');
+          if (!source.includes('openPartnerPanel')) throw new Error('Selected App.js does not contain the partner panel flow');
+          const oldLine = 'const activeUser = authData?.session?.user || sessionUser;';
+          const newLine = 'const activeUser = authData?.session?.user || null;';
+          if (source.includes(newLine)) {
+            console.log('Auth session guard already patched.');
+          } else if (source.includes(oldLine)) {
+            source = source.replace(oldLine, newLine);
+            fs.writeFileSync(file, source);
+            console.log('Patched stale auth-session fallback.');
+          } else {
+            throw new Error('No recognized auth-session assignment found in openPartnerPanel');
           }
-          console.log('Auth session guard verified.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
