@@ -1,0 +1,53 @@
+name: Compare v232 and v236 source ZIPs
+on:
+  push:
+    paths:
+      - '.github/workflows/source-zip-compare.yml'
+  workflow_dispatch:
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare source archives
+        run: |
+          python - <<'PY'
+          import zipfile, hashlib, json, os, difflib
+          from pathlib import Path
+          files = {
+            "v232": "Devbhoomi-Safar-v232-Android-APK-Source.zip",
+            "v236": "Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip",
+          }
+          roots={}
+          out=[]
+          for ver, fn in files.items():
+            p=Path(fn)
+            if not p.exists(): raise SystemExit(f"Missing archive: {fn}")
+            z=zipfile.ZipFile(p)
+            bad=z.testzip()
+            if bad: raise SystemExit(f"Bad ZIP member {bad}")
+            roots[ver]={n:z.read(n) for n in z.namelist() if not n.endswith('/')}
+            out.append(f"{ver}: {len(roots[ver])} files; zip_bytes={p.stat().st_size}; sha256={hashlib.sha256(p.read_bytes()).hexdigest()}")
+          a,b=roots["v232"],roots["v236"]
+          na,nb=set(a),set(b)
+          changed=sorted(n for n in na&nb if a[n]!=b[n])
+          out += [f"Identical paths: {len(na&nb)-len(changed)}", f"Changed: {len(changed)}", f"Added: {len(nb-na)}", f"Removed: {len(na-nb)}"]
+          out += ["\nCHANGED FILES:"] + changed + ["\nADDED FILES:"] + sorted(nb-na) + ["\nREMOVED FILES:"] + sorted(na-nb)
+          targets=("package.json","package-lock.json","app.json","app.config.js","eas.json","gradle.properties","AndroidManifest.xml","build.gradle","settings.gradle","src/services/supabase.js","src/services/maps.js","App.js")
+          out.append("\nCONFIG / CORE FILE DIFFS:")
+          for ver, data in (("v232",a),("v236",b)):
+            out.append(f"\n[{ver}]")
+            for n,content in sorted(data.items()):
+              base=n.rsplit('/',1)[-1]
+              if base in targets or n.endswith("AndroidManifest.xml"):
+                out.append(f"--- {n} ({len(content)} bytes)")
+                try: out.extend(content.decode("utf-8").splitlines()[:220])
+                except: out.append("[binary]")
+          Path("source-compare-report.txt").write_text("\n".join(out),encoding="utf-8")
+          print("\n".join(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-Source-Compare-Report
+          path: source-compare-report.txt
+          retention-days: 14
