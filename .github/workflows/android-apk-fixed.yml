@@ -1,11 +1,11 @@
-# Android APK build workflow for the uploaded v234 source archive
+# Android APK build workflow for the uploaded v236 source archive
 name: Android APK Fixed Build
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Devbhoomi-Safar-v234-Hotel-Parcel-APK-Source.zip"
+      - "Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip"
       - ".github/workflows/android-apk-fixed.yml"
 
 permissions:
@@ -16,14 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - name: Checkout v234 source archive
+      - name: Checkout v236 source archive
         uses: actions/checkout@v4
 
       - name: Verify and extract source ZIP
         shell: bash
         run: |
           set -euo pipefail
-          SOURCE_ZIP="Devbhoomi-Safar-v234-Hotel-Parcel-APK-Source.zip"
+          SOURCE_ZIP="Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip"
           test -s "$SOURCE_ZIP" || { echo "Missing $SOURCE_ZIP in repository root"; exit 10; }
           unzip -t "$SOURCE_ZIP"
           mkdir -p build-src
@@ -34,7 +34,7 @@ jobs:
           test -s "$PROJECT_DIR/package.json"
           test -s "$PROJECT_DIR/package-lock.json"
           test -s "$PROJECT_DIR/eas.json"
-          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devbhoomisafar.app') { console.error('Unexpected Android package:',p.expo?.android?.package); process.exit(2) }; if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3); console.log('Verified Android package:',p.expo.android.package,'versionCode:',p.expo.android.versionCode)"
+          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devboomisafar.app') { console.error('Unexpected Android package:',p.expo?.android?.package); process.exit(2) }; if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3); console.log('Verified Android package:',p.expo.android.package,'versionCode:',p.expo.android.versionCode)"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Setup Node
@@ -75,13 +75,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN repository secret is missing"; exit 11; }
-          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v234.apk"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v236.apk"
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v234-Android-APK
-          path: Devbhoomi-Safar-v234.apk
+          name: Devbhoomi-Safar-v236-Android-APK
+          path: Devbhoomi-Safar-v236.apk
           if-no-files-found: error
           retention-days: 14
