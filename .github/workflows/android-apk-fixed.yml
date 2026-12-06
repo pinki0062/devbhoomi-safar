@@ -42,17 +42,15 @@ jobs:
           const oldLine = 'const activeUser = authData?.session?.user || sessionUser;';
           const newLine = 'const activeUser = authData?.session?.user || null;';
           if (source.includes(newLine)) {
-            console.log('Auth session guard already patched.');
+            console.log('Auth session guard already patched in source archive.');
           } else {
             const count = source.split(oldLine).length - 1;
-            if (count !== 1) throw new Error('Expected exactly one stale auth fallback; found ' + count);
+            if (count !== 1) throw new Error('Expected one recognized auth assignment; found ' + count);
             source = source.replace(oldLine, newLine);
             fs.writeFileSync(file, source);
             console.log('Patched stale React-state fallback in openPartnerPanel.');
           }
-          if (!source.includes('const activeUser = authData?.session?.user || null;')) {
-            throw new Error('Auth guard verification failed');
-          }
+          if (!source.includes(newLine)) throw new Error('Auth guard verification failed');
           NODE
           node - "$APP_JSON" <<'NODE'
           const fs = require('fs');
