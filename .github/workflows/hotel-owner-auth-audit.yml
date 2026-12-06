@@ -1,0 +1,36 @@
+name: Hotel Owner Auth Audit
+on:
+  push:
+    paths:
+      - "Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip"
+      - ".github/workflows/hotel-owner-auth-audit.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and inspect hotel owner flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip -d build-src
+          PROJECT_DIR="$(find build-src -name App.js -print | while read f; do d="$(dirname "$f")"; if [ -f "$d/package.json" ] && [ -f "$d/app.json" ]; then echo "$d"; fi; done)"
+          test -n "$PROJECT_DIR"
+          node - "$PROJECT_DIR/App.js" <<'NODE'
+          const fs = require('fs');
+          const s = fs.readFileSync(process.argv[2], 'utf8');
+          const terms = ['openPartnerPanel','Auth session missing','hotelOwner','Hotel Owner','getSession','signInWithOtp','verifyOtp','create_hotel_booking'];
+          for (const term of terms) {
+            console.log('\\n===== '+term+' =====');
+            let at = -1, count = 0;
+            while ((at = s.indexOf(term, at + 1)) >= 0 && count < 8) {
+              const a = Math.max(0, at - 700), b = Math.min(s.length, at + term.length + 1100);
+              console.log(s.slice(a,b).replace(/\\n/g,'\\n'));
+              count++;
+            }
+            if (!count) console.log('NOT FOUND');
+          }
+          NODE
