@@ -19,7 +19,7 @@ jobs:
       - name: Checkout source archive
         uses: actions/checkout@v4
 
-      - name: Verify, extract, patch auth guard, and set Android version
+      - name: Verify and extract source project
         shell: bash
         run: |
           set -euo pipefail
@@ -51,20 +51,12 @@ jobs:
           echo "Selected Expo project: $PROJECT_DIR"
           node - "$PROJECT_DIR/App.js" <<'NODE'
           const fs = require('fs');
-          const file = process.argv[2];
-          let source = fs.readFileSync(file, 'utf8');
+          const source = fs.readFileSync(process.argv[2], 'utf8');
           if (!source.includes('openPartnerPanel')) throw new Error('Selected App.js does not contain the partner panel flow');
-          const oldLine = 'const activeUser = authData?.session?.user || sessionUser;';
-          const newLine = 'const activeUser = authData?.session?.user || null;';
-          if (source.includes(newLine)) {
-            console.log('Auth session guard already patched.');
-          } else if (source.includes(oldLine)) {
-            source = source.replace(oldLine, newLine);
-            fs.writeFileSync(file, source);
-            console.log('Patched stale auth-session fallback.');
-          } else {
-            throw new Error('No recognized auth-session assignment found in openPartnerPanel');
-          }
+          const lines = source.split(/\\r?\\n/);
+          const matches = lines.map((line, i) => ({line, i})).filter(x => /getSession|activeUser|sessionUser|AuthSessionMissingError/.test(x.line));
+          console.log('Auth-related source lines for audit:');
+          for (const x of matches) console.log((x.i + 1) + ': ' + x.line.trim());
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
