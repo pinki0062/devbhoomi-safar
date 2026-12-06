@@ -1,4 +1,4 @@
-# v234 Android APK build workflow
+# Android APK build workflow for the uploaded v234 source archive
 name: Android APK Fixed Build
 
 on:
@@ -19,7 +19,7 @@ jobs:
       - name: Checkout v234 source archive
         uses: actions/checkout@v4
 
-      - name: Verify and extract ZIP234
+      - name: Verify and extract source ZIP
         shell: bash
         run: |
           set -euo pipefail
@@ -28,13 +28,13 @@ jobs:
           unzip -t "$SOURCE_ZIP"
           mkdir -p build-src
           unzip -q "$SOURCE_ZIP" -d build-src
-          APP_JSON="$(find build-src -name app.json -type f -print -quit)"
-          test -n "$APP_JSON"
+          APP_JSON="$(find build-src -path '*/v18work/*' -prune -o -name app.json -type f -print -quit)"
+          test -n "$APP_JSON" || { echo "app.json not found"; exit 12; }
           PROJECT_DIR="$(dirname "$APP_JSON")"
           test -s "$PROJECT_DIR/package.json"
           test -s "$PROJECT_DIR/package-lock.json"
           test -s "$PROJECT_DIR/eas.json"
-          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devboomisafar.app') process.exit(2); if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3); console.log('Android versionCode:',p.expo?.android?.versionCode)"
+          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devboomisafar.app') { console.error('Unexpected Android package:',p.expo?.android?.package); process.exit(2) }; if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3); console.log('Verified Android package:',p.expo.android.package,'versionCode:',p.expo.android.versionCode)"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Setup Node
@@ -51,7 +51,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Repair and install dependencies in Expo project
+      - name: Install dependencies
         working-directory: ${{ env.PROJECT_DIR }}
         env:
           NPM_CONFIG_LEGACY_PEER_DEPS: "true"
