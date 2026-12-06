@@ -1,5 +1,5 @@
-# Android APK build workflow for corrected navigation; enforce Android versionCode 238
-name: Android APK Fixed Build
+# Android APK v239: four equal home service tiles + guarded Hotel Owner OTP session flow
+name: Android APK v239 - Four Services and Hotel Auth Fix
 
 on:
   workflow_dispatch:
@@ -19,80 +19,79 @@ jobs:
       - name: Checkout source archive
         uses: actions/checkout@v4
 
-      - name: Verify and extract source project
+      - name: Extract and patch existing Expo project
         shell: bash
         run: |
           set -euo pipefail
           SOURCE_ZIP="Devbhoomi-Safar-v236-Home-Quick-Actions-Source.zip"
-          test -s "$SOURCE_ZIP" || { echo "Missing $SOURCE_ZIP in repository root"; exit 10; }
+          test -s "$SOURCE_ZIP"
           unzip -t "$SOURCE_ZIP"
           mkdir -p build-src
           unzip -q "$SOURCE_ZIP" -d build-src
           PROJECT_DIR="$(node <<'NODE'
-          const fs = require('fs');
-          const path = require('path');
-          function walk(dir) {
-            let out = [];
-            for (const e of fs.readdirSync(dir, {withFileTypes:true})) {
-              const p = path.join(dir,e.name);
-              if (e.isDirectory()) out.push(...walk(p));
-              else if (e.name === 'App.js') out.push(path.dirname(p));
-            }
-            return out;
-          }
-          const candidates = walk('build-src').filter(dir =>
-            ['package.json','package-lock.json','eas.json','app.config.js'].every(n => fs.existsSync(path.join(dir,n)))
-          );
-          if (candidates.length !== 1) throw new Error('Expected exactly one root Expo project; candidates: ' + candidates.join(', '));
-          console.log(candidates[0]);
+          const fs=require('fs'),path=require('path');
+          function walk(d){let a=[];for(const e of fs.readdirSync(d,{withFileTypes:true})){const p=path.join(d,e.name);if(e.isDirectory())a.push(...walk(p));else if(e.name==='App.js')a.push(path.dirname(p));}return a;}
+          const c=walk('build-src').filter(d=>['package.json','package-lock.json','eas.json','app.config.js'].every(n=>fs.existsSync(path.join(d,n))));
+          if(c.length!==1)throw new Error('Expected one Expo project: '+c.join(', '));
+          console.log(c[0]);
           NODE
           )"
-          test -n "$PROJECT_DIR" || { echo "Project directory not found"; exit 12; }
-          echo "Selected Expo project: $PROJECT_DIR"
+          echo "Using project: $PROJECT_DIR"
           node - "$PROJECT_DIR/App.js" <<'NODE'
-          const fs = require('fs');
-          const source = fs.readFileSync(process.argv[2], 'utf8');
-          if (!source.includes('openPartnerPanel')) throw new Error('Selected App.js does not contain the partner panel flow');
-          const lines = source.split(/\r?\n/);
-          const matches = lines.map((line, i) => ({line, i})).filter(x => /getSession|activeUser|sessionUser|AuthSessionMissingError/.test(x.line));
-          console.log('Auth-related source lines for audit:');
-          for (const x of matches) console.log((x.i + 1) + ': ' + x.line.trim());
-          NODE
-          node - "$PROJECT_DIR/App.js" <<'NODE'
-          const fs = require('fs');
-          const p = process.argv[2];
-          let s = fs.readFileSync(p, 'utf8');
-          const start = s.indexOf("            <View style={{backgroundColor:'#FFF7EF',borderColor:'#FFB36F'");
-          const endMarker = "            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'टैक्सी सेवा चुनें' : 'Choose Taxi Service'}</Text>";
-          const end = s.indexOf(endMarker, start);
-          if (start < 0 || end < 0) throw new Error('Could not locate the duplicate More Services panel');
-          s = s.slice(0, start) + s.slice(end);
-          const hotelCard = "{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे बुकिंग',en:'Hotel / Homestay Booking',subHi:'होटल खोजें, कमरे और किराया देखें',subEn:'Find stays, rooms and prices'}";
-          if (!s.includes(hotelCard)) throw new Error('Hotel booking service card not found');
-          if (s.includes("{ key:'parcel', icon:'📦'")) throw new Error('Unexpected Parcel bottom navigation item');
-          s = s.replace(hotelCard, hotelCard + ",{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और पार्सल बुक करें',subEn:'Send items and book parcel service'}");
-          fs.writeFileSync(p, s);
-          console.log('Removed duplicate service panel; added Parcel service card beside Hotel on Home.');
+          const fs=require('fs'),p=process.argv[2];let s=fs.readFileSync(p,'utf8');
+          if(!s.includes('openPartnerPanel'))throw new Error('Hotel owner panel handler missing');
+          // Apply the known v237 auth-session guard before any authenticated partner/declaration RPC.
+          if(!s.includes('const activeUser = authData?.session?.user || null;')){
+            const anchor='  const openPartnerPanel = async (partnerRole) => {\n';
+            if(!s.includes(anchor))throw new Error('Cannot locate Hotel Owner panel handler');
+            const guard=`    // Always validate the persisted Supabase session before partner RPCs.
+              const { data: authData, error: authError } = await supabase.auth.getSession();
+              if (authError) throw authError;
+              const activeUser = authData?.session?.user || null;
+              if (!activeUser) {
+                Alert.alert(
+                  lang === 'hi' ? 'मोबाइल OTP लॉगिन जरूरी है' : 'Mobile OTP login required',
+                  lang === 'hi'
+                    ? 'होटल मालिक रजिस्ट्रेशन शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर OTP सत्यापित करें।'
+                    : 'Please enter your mobile number and verify the OTP below before starting partner registration.'
+                );
+                return;
+              }
+              if (!sessionUser) setSessionUser(activeUser);
+          `;
+            s=s.replace(anchor,anchor+guard);
+          }
+          // Replace the uneven service cards with exactly four equal 2x2 service tiles.
+          const heading="            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'टैक्सी सेवा चुनें' : 'Choose Taxi Service'}</Text>";
+          const start=s.indexOf(heading);
+          const loginHeading="            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'लॉगिन और अपने पैनल में जाएँ' : 'Login and choose your panel'}</Text>";
+          const end=s.indexOf(loginHeading,start);
+          if(start<0||end<0)throw new Error('Cannot locate Home service section boundaries');
+          const block=`            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'हमारी 4 मुख्य सुविधाएँ' : 'Our 4 Main Services'}</Text>
+              <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',marginBottom:12}}>
+                {[{key:'local',icon:'🚕',hi:'लोकल टैक्सी',en:'Local Taxi',subHi:'शहर और आसपास की यात्रा',subEn:'City and nearby rides'},{key:'outstation',icon:'🚙',hi:'आउटस्टेशन टैक्सी',en:'Outstation Taxi',subHi:'पर्सनल या शेयरिंग',subEn:'Personal or Sharing'},{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे',en:'Hotel / Homestay',subHi:'कमरे और किराया देखें',subEn:'Find rooms and prices'},{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें',subEn:'Send a parcel'}].map(item=>(
+                  <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}if(item.key==='parcel'){try{const rows=await getPlatformServiceSettings();if(Array.isArray(rows)&&rows.length)setPlatformServices(rows);}catch(e){}}go(item.key);}} style={{width:'48%',backgroundColor:'#FFFFFF',borderRadius:18,padding:14,marginBottom:12,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:126,justifyContent:'center'}}>
+                    <Text style={{fontSize:34}}>{item.icon}</Text><Text style={{color:DARK,fontSize:16,fontWeight:'900',marginTop:7}}>{lang==='hi'?item.hi:item.en}</Text><Text style={{color:'#527184',fontSize:12,marginTop:3}}>{lang==='hi'?item.subHi:item.subEn}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+          `;
+          s=s.slice(0,start)+block+s.slice(end);
+          fs.writeFileSync(p,s);
+          console.log('Patched: four 2x2 home service tiles; Hotel Owner handler checks Supabase session before partner RPC.');
+          if((s.match(/key:'(?:local|outstation|hotelService|parcel)'/g)||[]).length<4)throw new Error('Four home services verification failed');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Apply home navigation fix and verify Android versionCode 238
+      - name: Set Android versionCode 239
         working-directory: ${{ env.PROJECT_DIR }}
-        shell: bash
         run: |
-          set -euo pipefail
           node <<'NODE'
-          const fs = require('fs');
-          const p = 'app.json';
-          const config = JSON.parse(fs.readFileSync(p, 'utf8'));
-          config.expo = config.expo || {};
-          config.expo.android = config.expo.android || {};
-          config.expo.android.versionCode = 238;
-          if (config.expo.android.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package ID');
-          fs.writeFileSync(p, JSON.stringify(config, null, 2) + '\n');
-          const check = JSON.parse(fs.readFileSync(p, 'utf8'));
-          console.log({ package: check.expo.android.package, versionCode: check.expo.android.versionCode });
-          if (check.expo.android.versionCode !== 238) process.exit(1);
+          const fs=require('fs'),p='app.json',c=JSON.parse(fs.readFileSync(p,'utf8'));
+          c.expo=c.expo||{};c.expo.android=c.expo.android||{};
+          if(c.expo.android.package!=='com.devbhoomisafar.app')throw new Error('Unexpected package ID');
+          c.expo.android.versionCode=239;fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');
+          console.log({package:c.expo.android.package,versionCode:c.expo.android.versionCode});
           NODE
 
       - name: Setup Node
@@ -117,7 +116,6 @@ jobs:
         env:
           NPM_CONFIG_LEGACY_PEER_DEPS: "true"
         run: |
-          set -euo pipefail
           npm install --package-lock-only --include=dev --ignore-scripts
           npm ci --include=dev --ignore-scripts
 
@@ -133,13 +131,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN repository secret is missing"; exit 11; }
-          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v238.apk"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v239.apk"
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v238-Android-APK
-          path: Devbhoomi-Safar-v238.apk
+          name: Devbhoomi-Safar-v239-Android-APK
+          path: Devbhoomi-Safar-v239.apk
           if-no-files-found: error
           retention-days: 14
