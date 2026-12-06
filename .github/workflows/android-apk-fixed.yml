@@ -73,7 +73,7 @@ jobs:
             if (!fs.existsSync(file)) continue;
             let s = fs.readFileSync(file, 'utf8');
             const before = s;
-            s = s.replace(/(versionCode\\s*[:=]\\s*)\\d+/g, '$1' + '236');
+            s = s.replace(/((?:[\"']?versionCode[\"']?)\\s*:\\s*)\\d+/g, '$1' + '236');
             if (s !== before) { fs.writeFileSync(file, s); changed = true; console.log('Updated ' + file); }
           }
           if (!changed) throw new Error('Could not find a numeric versionCode in app.config.js or app.json');
