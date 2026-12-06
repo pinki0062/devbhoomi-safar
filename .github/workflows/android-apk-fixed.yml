@@ -36,61 +36,32 @@ jobs:
             for (const e of fs.readdirSync(dir, {withFileTypes:true})) {
               const p = path.join(dir,e.name);
               if (e.isDirectory()) out.push(...walk(p));
-              else if (e.name === 'app.json') out.push(p);
+              else if (e.name === 'App.js') out.push(path.dirname(p));
             }
             return out;
           }
-          for (const p of walk('build-src')) {
-            const dir = path.dirname(p);
-            try {
-              const cfg = JSON.parse(fs.readFileSync(p,'utf8'));
-              if (cfg.expo?.android?.package !== 'com.devbhoomisafar.app' ||
-                  cfg.expo?.extra?.eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') continue;
-              for (const n of ['App.js','package.json','package-lock.json','eas.json'])
-                if (!fs.existsSync(path.join(dir,n))) continue;
-              const src = fs.readFileSync(path.join(dir,'App.js'),'utf8');
-              if (!src.includes('openPartnerPanel') || !src.includes('authData?.session?.user')) continue;
+          const candidates = walk('build-src').filter(dir =>
+            ['package.json','package-lock.json','eas.json','app.config.js'].every(n => fs.existsSync(path.join(dir,n)))
+          );
+          for (const dir of candidates) {
+            const src = fs.readFileSync(path.join(dir,'App.js'),'utf8');
+            if (src.includes('openPartnerPanel') && src.includes('authData?.session?.user')) {
               console.log(dir); process.exit(0);
-            } catch (_) {}
+            }
           }
-          throw new Error('Matching app project with Auth panel code not found');
+          throw new Error('Expo app project with the expected Auth panel code not found');
           NODE
           )"
           test -n "$PROJECT_DIR" || { echo "Project directory not found"; exit 12; }
-          APP_JSON="$PROJECT_DIR/app.json"
-          echo "Selected project: $PROJECT_DIR"
+          echo "Selected Expo project: $PROJECT_DIR"
           node - "$PROJECT_DIR/App.js" <<'NODE'
           const fs = require('fs');
           const file = process.argv[2];
-          let source = fs.readFileSync(file, 'utf8');
-          const oldLine = 'const activeUser = authData?.session?.user || sessionUser;';
-          const newLine = 'const activeUser = authData?.session?.user || null;';
-          if (source.includes(newLine)) {
-            console.log('Auth session guard already patched in source archive.');
-          } else {
-            const count = source.split(oldLine).length - 1;
-            if (count !== 1) throw new Error('Expected one recognized auth assignment; found ' + count);
-            source = source.replace(oldLine, newLine);
-            fs.writeFileSync(file, source);
-            console.log('Patched stale React-state fallback in openPartnerPanel.');
+          const source = fs.readFileSync(file, 'utf8');
+          if (!source.includes('const activeUser = authData?.session?.user || null;')) {
+            throw new Error('Expected auth-session guard is missing from selected App.js');
           }
-          if (!source.includes(newLine)) throw new Error('Auth guard verification failed');
-          NODE
-          node - "$APP_JSON" <<'NODE'
-          const fs = require('fs');
-          const file = process.argv[2];
-          const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-          if (data.expo?.android?.package !== 'com.devbhoomisafar.app') {
-            throw new Error('Unexpected Android package: ' + data.expo?.android?.package);
-          }
-          if (data.expo?.extra?.eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') {
-            throw new Error('Unexpected EAS project ID');
-          }
-          const oldCode = data.expo.android.versionCode;
-          data.expo.android.versionCode = 237;
-          fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
-          console.log('Android package:', data.expo.android.package);
-          console.log('Android versionCode:', oldCode, '->', data.expo.android.versionCode);
+          console.log('Auth session guard verified.');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
