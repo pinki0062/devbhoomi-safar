@@ -90,6 +90,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          NPM_CONFIG_LEGACY_PEER_DEPS: "true"
         run: npx --yes eas-cli@latest build --local --platform android --profile preview --non-interactive --output ./devbhoomi-safar-v232.apk
 
       - name: Upload APK artifact
