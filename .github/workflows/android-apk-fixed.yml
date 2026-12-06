@@ -124,6 +124,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Devbhoomi-Safar-v236-Android-APK
-          path: Devbhoomi-Safar-v237.apk
+          path: Devbhoomi-Safar-v236.apk
           if-no-files-found: error
           retention-days: 14
