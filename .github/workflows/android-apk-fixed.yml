@@ -1,5 +1,5 @@
-# Android APK v239: four equal home service tiles + guarded Hotel Owner OTP session flow
-name: Android APK v239 - Four Services and Hotel Auth Fix
+# Android APK v240: four equal home service tiles + guarded Hotel Owner OTP session flow
+name: Android APK v240 - Four Services and Hotel Auth Fix
 
 on:
   workflow_dispatch:
@@ -61,6 +61,10 @@ jobs:
           `;
             s=s.replace(anchor,anchor+guard);
           }
+          // Remove the old duplicate More Services panel; all four services live in the 2x2 grid below.
+          const extraStart=s.indexOf("            <View style={{backgroundColor:'#FFF7EF',borderColor:'#FFB36F'");
+          const taxiHeading="            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'टैक्सी सेवा चुनें' : 'Choose Taxi Service'}</Text>";
+          if(extraStart>=0){const extraEnd=s.indexOf(taxiHeading,extraStart);if(extraEnd<0)throw new Error('Could not locate end of duplicate More Services panel');s=s.slice(0,extraStart)+s.slice(extraEnd);}
           // Replace the uneven service cards with exactly four equal 2x2 service tiles.
           const heading="            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'टैक्सी सेवा चुनें' : 'Choose Taxi Service'}</Text>";
           const start=s.indexOf(heading);
@@ -83,14 +87,14 @@ jobs:
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Set Android versionCode 239
+      - name: Set Android versionCode 240
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           node <<'NODE'
           const fs=require('fs'),p='app.json',c=JSON.parse(fs.readFileSync(p,'utf8'));
           c.expo=c.expo||{};c.expo.android=c.expo.android||{};
           if(c.expo.android.package!=='com.devbhoomisafar.app')throw new Error('Unexpected package ID');
-          c.expo.android.versionCode=239;fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');
+          c.expo.android.versionCode=240;fs.writeFileSync(p,JSON.stringify(c,null,2)+'\n');
           console.log({package:c.expo.android.package,versionCode:c.expo.android.versionCode});
           NODE
 
@@ -131,13 +135,13 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "EXPO_TOKEN repository secret is missing"; exit 11; }
-          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v239.apk"
+          npx eas-cli@28.2.0 build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v240.apk"
 
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v239-Android-APK
-          path: Devbhoomi-Safar-v239.apk
+          name: Devbhoomi-Safar-v240-Android-APK
+          path: Devbhoomi-Safar-v240.apk
           if-no-files-found: error
           retention-days: 14
