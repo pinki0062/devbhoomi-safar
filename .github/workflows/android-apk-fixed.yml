@@ -19,7 +19,7 @@ jobs:
       - name: Checkout v236 source archive
         uses: actions/checkout@v4
 
-      - name: Verify and extract source ZIP
+      - name: Verify, extract, and correct Android version code
         shell: bash
         run: |
           set -euo pipefail
@@ -34,7 +34,22 @@ jobs:
           test -s "$PROJECT_DIR/package.json"
           test -s "$PROJECT_DIR/package-lock.json"
           test -s "$PROJECT_DIR/eas.json"
-          node -e "const p=require('./$APP_JSON'); if(p.expo?.android?.package!=='com.devbhoomisafar.app') { console.error('Unexpected Android package:',p.expo?.android?.package); process.exit(2) }; if(p.expo?.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') process.exit(3); console.log('Verified Android package:',p.expo.android.package,'versionCode:',p.expo.android.versionCode)"
+          node - "$APP_JSON" <<'NODE'
+          const fs = require('fs');
+          const file = process.argv[2];
+          const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+          if (data.expo?.android?.package !== 'com.devbhoomisafar.app') {
+            throw new Error('Unexpected Android package: ' + data.expo?.android?.package);
+          }
+          if (data.expo?.extra?.eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') {
+            throw new Error('Unexpected EAS project ID');
+          }
+          const oldCode = data.expo.android.versionCode;
+          data.expo.android.versionCode = 236;
+          fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
+          console.log('Android package:', data.expo.android.package);
+          console.log('Corrected Android versionCode:', oldCode, '->', data.expo.android.versionCode);
+          NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Setup Node
