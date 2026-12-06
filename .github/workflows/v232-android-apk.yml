@@ -7,7 +7,6 @@ on:
       - v232-hotel-owner-apk
     paths:
       - 'Devbhoomi-Safar-v232-Android-APK-Source.zip'
-      - '.github/workflows/v232-android-apk.yml'
 
 permissions:
   contents: read
