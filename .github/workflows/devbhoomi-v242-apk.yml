@@ -36,10 +36,10 @@ jobs:
           test -s "$APP_DIR/App.js"
           node - "$APP_DIR" <<'NODE'
           const fs=require('fs'),p=process.argv[2];
-          const app=require(p+'/app.json').expo;
+          const app=JSON.parse(fs.readFileSync(p+'/app.json','utf8')).expo;
           if(app.android.package!=='com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
           if(app.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('EAS project ID mismatch');
-          const pkg=require(p+'/package.json');
+          const pkg=JSON.parse(fs.readFileSync(p+'/package.json','utf8'));
           if(!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
           console.log('Expo project verified:',p,'SDK dependency:',pkg.dependencies.expo);
           NODE
