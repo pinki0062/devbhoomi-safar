@@ -41,7 +41,7 @@ jobs:
           const src=fs.readFileSync(p+'/App.js','utf8');
           if(!src.includes('AI Advertisement Studio')) throw new Error('AI Advertisement Studio label not found in App.js');
           app.android.versionCode=252;
-          fs.writeFileSync(p+'/app.json',JSON.stringify({expo:app},null,2)+'\\n');
+          fs.writeFileSync(p+'/app.json',JSON.stringify({expo:app},null,2));
           console.log('Verified v252 app source; Android versionCode set to 252');
           NODE
 
