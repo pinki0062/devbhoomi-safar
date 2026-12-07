@@ -1,10 +1,10 @@
-name: Devbhoomi Safar v245 Android APK (Local Build)
+name: Devbhoomi Safar v246 Android APK (Local Build)
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Devbhoomi-Safar-v245-Android-Ready-Source.zip"
+      - "Devbhoomi-Safar-v246-Android-Ready-Source.zip"
       - ".github/workflows/devbhoomi-v242-apk.yml"
 
 permissions:
@@ -18,11 +18,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and verify v245 Expo source
+      - name: Extract and verify v246 Expo source
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Devbhoomi-Safar-v245-Android-Ready-Source.zip"
+          ARCHIVE="Devbhoomi-Safar-v246-Android-Ready-Source.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p build-src
@@ -45,10 +45,10 @@ jobs:
           NODE
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
 
-      - name: Set Android versionCode 245
+      - name: Set Android versionCode 246
         working-directory: ${{ env.APP_DIR }}
         run: |
-          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('app.json','utf8'));p.expo.android.versionCode=245;fs.writeFileSync('app.json',JSON.stringify(p,null,2)+'\\n')"
+          node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('app.json','utf8'));p.expo.android.versionCode=246;fs.writeFileSync('app.json',JSON.stringify(p,null,2)+'\\n')"
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -86,12 +86,12 @@ jobs:
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "::error::GitHub Actions secret EXPO_TOKEN is missing"; exit 1; }
           npx --yes eas-cli@latest whoami
-          npx --yes eas-cli@latest build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v245.apk"
+          npx --yes eas-cli@latest build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v246.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v245-Android-APK
-          path: Devbhoomi-Safar-v245.apk
+          name: Devbhoomi-Safar-v246-Android-APK
+          path: Devbhoomi-Safar-v246.apk
           if-no-files-found: error
           retention-days: 14
