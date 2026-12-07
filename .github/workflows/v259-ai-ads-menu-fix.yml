@@ -47,7 +47,7 @@ jobs:
           if ((expo.extra || {}).eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected Expo project ID');
           // Normalize the build package to the user's explicitly approved application ID.
           android.package = 'com.devboomisafar.app';
-          fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + '\\n');
+          fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + String.fromCharCode(10));
           // Route AI Advertisement Studio through the Admin-only loader instead of the generic Coming Soon screen.
           const appJsPath = p + '/App.js';
           let appJs = fs.readFileSync(appJsPath, 'utf8');
