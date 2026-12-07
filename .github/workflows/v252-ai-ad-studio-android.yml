@@ -2,6 +2,10 @@ name: Devbhoomi Safar v252 AI Advertisement Studio Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v252-ai-ad-studio-android.yml'
 
 permissions:
   contents: read
