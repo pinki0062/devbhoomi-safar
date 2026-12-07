@@ -1,0 +1,83 @@
+name: Devbhoomi Safar v252 Local Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v252-local-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and extract v252 source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v252-AI-Advertisement-Studio-Menu-Fix.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR="source/devbhoomi241"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs = require('fs');
+          const p = process.argv[2];
+          const app = JSON.parse(fs.readFileSync(p + '/app.json', 'utf8'));
+          if (app.expo.android.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package');
+          if (app.expo.extra.eas.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected Expo project ID');
+          const src = fs.readFileSync(p + '/App.js', 'utf8');
+          if (!src.includes('AI Advertisement Studio')) throw new Error('AI Advertisement Studio source not found');
+          app.expo.android.versionCode = 252;
+          fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2));
+          NODE
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/devbhoomi241/package.json
+
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install JavaScript dependencies
+        working-directory: source/devbhoomi241
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Generate native Android project
+        working-directory: source/devbhoomi241
+        run: npx --yes expo prebuild --platform android --no-install
+
+      - name: Build installable release APK
+        working-directory: source/devbhoomi241/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v252-Android-APK
+          path: source/devbhoomi241/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
