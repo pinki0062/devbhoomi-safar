@@ -1,0 +1,84 @@
+name: Devbhoomi Safar v242 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Devbhoomi-Safar-v242-Admin-Secret-Entry-Source.zip"
+      - ".github/workflows/devbhoomi-v242-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract and verify v242 Expo source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v242-Admin-Secret-Entry-Source.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p build-src
+          unzip -q "$ARCHIVE" -d build-src
+          APP_JSON="$(find build-src -mindepth 2 -maxdepth 4 -name app.json -print -quit)"
+          test -n "$APP_JSON"
+          APP_DIR="$(dirname "$APP_JSON")"
+          test -s "$APP_DIR/package.json"
+          test -s "$APP_DIR/package-lock.json"
+          test -s "$APP_DIR/eas.json"
+          test -s "$APP_DIR/App.js"
+          node - "$APP_DIR" <<'NODE'
+          const fs=require('fs'),p=process.argv[2];
+          const app=require(p+'/app.json').expo;
+          if(app.android.package!=='com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
+          if(app.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('EAS project ID mismatch');
+          const pkg=require(p+'/package.json');
+          if(!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
+          console.log('Expo project verified:',p,'SDK dependency:',pkg.dependencies.expo);
+          NODE
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+      - name: Set Android versionCode 242
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          node -e "const fs=require('fs');const p=require('./app.json');p.expo.android.versionCode=242;fs.writeFileSync('app.json',JSON.stringify(p,null,2)+'\\n')"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.APP_DIR }}/package-lock.json
+
+      - name: Install dependencies and validate Expo config
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          npm ci --legacy-peer-deps
+          npx expo config --type public > /tmp/devbhoomi-expo-config.json
+          test -s /tmp/devbhoomi-expo-config.json
+
+      - name: Authenticate and build APK with EAS
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPO_TOKEN" || { echo "::error::GitHub Actions secret EXPO_TOKEN is missing"; exit 1; }
+          npx --yes eas-cli@latest whoami
+          npx --yes eas-cli@latest build --platform android --profile preview --non-interactive --wait
+          npx --yes eas-cli@latest build:download --latest --path "$GITHUB_WORKSPACE/Devbhoomi-Safar-v242.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v242-Android-APK
+          path: Devbhoomi-Safar-v242.apk
+          if-no-files-found: error
+          retention-days: 14
