@@ -1,11 +1,11 @@
-name: Devbhoomi Safar v258 Android APK
+name: Devbhoomi Safar v259 Android APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/v258-android-apk.yml'
+      - '.github/workflows/v259-android-apk.yml'
 
 permissions:
   contents: read
@@ -18,11 +18,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify and extract v258 source ZIP
+      - name: Verify and extract v259 source ZIP
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Devbhoomi-Safar-v258-RC-Latest-Document-Gate.zip"
+          ARCHIVE="Devbhoomi-Safar-v259-RC-Latest-Document-Gate.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p source
@@ -32,7 +32,7 @@ jobs:
           test -s "$PROJECT_DIR/package-lock.json"
           test -s "$PROJECT_DIR/app.json"
           test -s "$PROJECT_DIR/App.js"
-          test -s "$PROJECT_DIR/supabase/migrations/20261207200000_require_latest_rc_for_capacity_approval_v258.sql"
+          test -s "$PROJECT_DIR/supabase/migrations/20261207200000_require_latest_rc_for_capacity_approval_v259.sql"
           node - "$PROJECT_DIR" <<'NODE'
           const fs = require('fs');
           const p = process.argv[2];
@@ -42,12 +42,21 @@ jobs:
           console.log('Detected app.json Android config:', JSON.stringify(android));
           console.log('Detected Expo config keys:', Object.keys(expo));
           if (android.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected source package: ' + String(android.package));
-          if (android.versionCode !== 258) throw new Error('Expected Android versionCode 258, got: ' + String(android.versionCode));
+          if (android.versionCode !== 259) throw new Error('Expected Android versionCode 259, got: ' + String(android.versionCode));
           if ((expo.extra || {}).eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected Expo project ID');
           // Normalize the build package to the user's explicitly approved application ID.
           android.package = 'com.devboomisafar.app';
           fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + '\n');
-          console.log('Build package ID normalized to com.devboomisafar.app; versionCode 258 verified');
+          
+// Route AI Advertisement Studio through the Admin-only loader instead of the generic Coming Soon screen.
+const appJsPath = p + '/App.js';
+let appJs = fs.readFileSync(appJsPath, 'utf8');
+const oldMenuDispatch = "'fares','routeFares','bookings','complaints','users','ads','adminUsers'";
+const newMenuDispatch = "'fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers'";
+if (!appJs.includes(oldMenuDispatch)) throw new Error('Could not find Admin menu dispatch list for AI Ads fix');
+appJs = appJs.replace(oldMenuDispatch, newMenuDispatch);
+fs.writeFileSync(appJsPath, appJs);
+console.log('Admin AI Ads dispatch fixed; package ID normalized and versionCode 259 set');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
@@ -101,14 +110,14 @@ jobs:
           SDKMANAGER="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='258'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='259'"
           mkdir -p verified-apk
-          cp "$APK" verified-apk/Devbhoomi-Safar-v258.apk
+          cp "$APK" verified-apk/Devbhoomi-Safar-v259.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v258-Android-APK
-          path: verified-apk/Devbhoomi-Safar-v258.apk
+          name: Devbhoomi-Safar-v259-Android-APK
+          path: verified-apk/Devbhoomi-Safar-v259.apk
           if-no-files-found: error
           retention-days: 14
