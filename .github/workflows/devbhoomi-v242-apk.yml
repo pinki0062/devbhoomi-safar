@@ -1,11 +1,10 @@
-name: Devbhoomi Safar v247 Android APK (Local Build)
+name: Devbhoomi Safar v248 Android APK (Local Build)
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "Devbhoomi-Safar-v247-Admin-Auth-Session-Fix-Source.zip"
-      - ".github/workflows/devbhoomi-v242-apk.yml"
+      - "Devbhoomi-Safar-v248-Admin-Auth-Session-Fix-Source.zip"
 
 permissions:
   contents: read
@@ -18,11 +17,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract and verify v247 Expo source
+      - name: Extract and verify v248 Expo source
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Devbhoomi-Safar-v247-Admin-Auth-Session-Fix-Source.zip"
+          ARCHIVE="Devbhoomi-Safar-v248-Admin-Auth-Session-Fix-Source.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p build-src
@@ -86,12 +85,12 @@ jobs:
           set -euo pipefail
           test -n "$EXPO_TOKEN" || { echo "::error::GitHub Actions secret EXPO_TOKEN is missing"; exit 1; }
           npx --yes eas-cli@latest whoami
-          npx --yes eas-cli@latest build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v247.apk"
+          npx --yes eas-cli@latest build --platform android --profile preview --local --non-interactive --output "$GITHUB_WORKSPACE/Devbhoomi-Safar-v248.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v247-Android-APK
-          path: Devbhoomi-Safar-v247.apk
+          name: Devbhoomi-Safar-v248-Android-APK
+          path: Devbhoomi-Safar-v248.apk
           if-no-files-found: error
           retention-days: 14
