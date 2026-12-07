@@ -37,9 +37,13 @@ jobs:
           const fs = require('fs');
           const p = process.argv[2];
           const app = JSON.parse(fs.readFileSync(p + '/app.json', 'utf8'));
-          if (app.expo.android.package !== 'com.devboomisafar.app') throw new Error('Unexpected Android package');
-          if (app.expo.android.versionCode !== 258) throw new Error('Expected Android versionCode 258');
-          if (app.expo.extra.eas.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected Expo project ID');
+          const expo = app.expo || {};
+          const android = expo.android || {};
+          console.log('Detected app.json Android config:', JSON.stringify(android));
+          console.log('Detected Expo config keys:', Object.keys(expo));
+          if (android.package !== 'com.devboomisafar.app') throw new Error('Unexpected Android package: ' + String(android.package));
+          if (android.versionCode !== 258) throw new Error('Expected Android versionCode 258, got: ' + String(android.versionCode));
+          if ((expo.extra || {}).eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected Expo project ID');
           console.log('Package ID and versionCode verified');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
