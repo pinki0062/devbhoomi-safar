@@ -1,0 +1,69 @@
+name: Devbhoomi Safar v252 AI Advertisement Studio Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+
+      - name: Verify and extract v252 source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v252-AI-Advertisement-Studio-Menu-Fix.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p build-src
+          unzip -q "$ARCHIVE" -d build-src
+          PROJECT_DIR="$(find build-src -type f -name app.json -print -quit | xargs dirname)"
+          test -n "$PROJECT_DIR"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/App.js"
+          test -s "$PROJECT_DIR/eas.json"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs=require('fs'),p=process.argv[2];
+          const app=require('./'+p+'/app.json').expo;
+          if(app.android?.package!=='com.devbhoomisafar.app') throw new Error('Unexpected Android package');
+          if(app.extra?.eas?.projectId!=='0311583a-5978-4d5f-adcd-8f2b8b551bee') throw new Error('Unexpected Expo project ID');
+          const src=fs.readFileSync(p+'/App.js','utf8');
+          if(!src.includes('AI Advertisement Studio')) throw new Error('AI Advertisement Studio label not found in App.js');
+          app.android.versionCode=252;
+          fs.writeFileSync(p+'/app.json',JSON.stringify({expo:app},null,2)+'\\n');
+          console.log('Verified v252 app source; Android versionCode set to 252');
+          NODE
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm install --legacy-peer-deps
+
+      - name: Verify Expo config
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx --yes expo config --type public
+
+      - name: Verify EAS authentication
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          test -n "$EXPO_TOKEN" || { echo "::error::GitHub secret EXPO_TOKEN is missing"; exit 1; }
+          npx --yes eas-cli@latest whoami
+
+      - name: Build Android APK from v252
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes eas-cli@latest build --platform android --profile preview --non-interactive
