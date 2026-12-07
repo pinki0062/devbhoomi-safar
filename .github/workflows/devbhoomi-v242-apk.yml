@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "Devbhoomi-Safar-v247-Admin-Logo-Tap-Fix-Source.zip"
+      - "Devbhoomi-Safar-v247-Admin-Auth-Session-Fix-Source.zip"
       - ".github/workflows/devbhoomi-v242-apk.yml"
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Devbhoomi-Safar-v247-Admin-Logo-Tap-Fix-Source.zip"
+          ARCHIVE="Devbhoomi-Safar-v247-Admin-Auth-Session-Fix-Source.zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p build-src
