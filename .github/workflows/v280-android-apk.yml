@@ -1,0 +1,104 @@
+name: Devbhoomi Safar v280 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v280-Advertisement-Poster-Ticker-Fix.zip'
+      - '.github/workflows/v280-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and extract v280 source ZIP
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ARCHIVE="Devbhoomi-Safar-v280-Advertisement-Poster-Ticker-Fix.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          # ZIP already contains source/devboomi241; extract at repository root.
+          unzip -q "$ARCHIVE" -d .
+          PROJECT_DIR="source/devboomi241"
+          for file in package.json package-lock.json app.json App.js; do
+            test -s "$PROJECT_DIR/$file" || { echo "::error::Missing $PROJECT_DIR/$file"; exit 1; }
+          done
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs = require('fs');
+          const p = process.argv[2];
+          const app = JSON.parse(fs.readFileSync(p + '/app.json', 'utf8'));
+          const expo = app.expo || app;
+          const android = expo.android || {};
+          if (android.package !== 'com.devboomisafar.app') throw new Error('Wrong Android package: ' + android.package);
+          if (android.versionCode !== 280) throw new Error('Expected versionCode 280, got ' + android.versionCode);
+          console.log('PASS: package ID and versionCode', android.package, android.versionCode);
+          NODE
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/devboomi241/package-lock.json
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Install JavaScript dependencies
+        working-directory: source/devboomi241
+        env:
+          NPM_CONFIG_LEGACY_PEER_DEPS: 'true'
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Verify Expo config
+        working-directory: source/devboomi241
+        run: npx expo config --type public
+
+      - name: Generate native Android project
+        working-directory: source/devboomi241
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: source/devboomi241/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find source/devboomi241/android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          test -s "$APK"
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='280'"
+          mkdir -p verified-apk
+          cp "$APK" verified-apk/Devbhoomi-Safar-v280.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v280-Android-APK
+          path: verified-apk/Devbhoomi-Safar-v280.apk
+          if-no-files-found: error
+          retention-days: 14
