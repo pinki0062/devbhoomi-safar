@@ -1,117 +1,176 @@
 name: Devbhoomi Safar v285 Android APK
+
 on:
+  workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/v285-android-apk.yml'
-  workflow_dispatch:
+
 permissions:
   contents: read
-  actions: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Verify and extract v284 source ZIP
+        shell: bash
         run: |
-          test -s Devbhoomi-Safar-v284-Home-Ads-Display-Fix.zip
-          unzip -t Devbhoomi-Safar-v284-Home-Ads-Display-Fix.zip
-          mkdir source
-          unzip -q Devbhoomi-Safar-v284-Home-Ads-Display-Fix.zip -d source
-          test -f source/devboomi241/src/services/backend.js
-          echo "PROJECT_DIR=$GITHUB_WORKSPACE/source/devboomi241" >> "$GITHUB_ENV"
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v284-Home-Ads-Display-Fix.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR="source/devboomi241"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
       - name: Apply Android advertisement file-check fix and bump version
+        shell: bash
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import json, os
-          root=Path(os.environ['PROJECT_DIR'])
-          p=root/'src/services/backend.js'
+          import json
+          root=Path("source/devboomi241")
+          p=root/"src/services/backend.js"
           s=p.read_text()
-          start=s.index('  // Verify common file signatures so a renamed/incorrect file is not uploaded as another type.')
-          end=s.index('  const maxBytes =', start)
-          replacement="""  // Verify signatures when the React Native runtime exposes Blob.arrayBuffer().
-          // Some Android document-provider URIs return Blob without arrayBuffer(); use the
-          // already-checked extension, picker MIME, non-empty body and size limits there.
-          try {
-            if (typeof body.slice === 'function' && typeof body.slice(0, 16).arrayBuffer === 'function') {
-              const bytes = new Uint8Array(await body.slice(0, 16).arrayBuffer());
-              const ascii = (start, length) => String.fromCharCode(...bytes.slice(start, start + length));
-              const starts = (...values) => values.every((value, index) => bytes[index] === value);
-              let valid = true;
-              if (['jpg','jpeg'].includes(ext)) valid = starts(0xff,0xd8,0xff);
-              else if (ext === 'png') valid = starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a);
-              else if (ext === 'gif') valid = ['GIF87a','GIF89a'].includes(ascii(0,6));
-              else if (ext === 'bmp') valid = ascii(0,2) === 'BM';
-              else if (ext === 'webp') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP';
-              else if (['heic','heif','mp4','mov','m4a','3gp'].includes(ext)) valid = ascii(4,4) === 'ftyp';
-              else if (ext === 'webm') valid = starts(0x1a,0x45,0xdf,0xa3);
-              else if (ext === 'pdf') valid = ascii(0,5) === '%PDF-';
-              else if (ext === 'doc') valid = starts(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1);
-              else if (ext === 'docx') valid = starts(0x50,0x4b,0x03,0x04);
-              else if (ext === 'wav') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WAVE';
-              else if (ext === 'mp3') valid = ascii(0,3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
-              else if (ext === 'txt') valid = !bytes.some(byte => byte === 0);
-              if (!valid) throw new Error('फाइल की वास्तविक सामग्री उसके extension से मेल नहीं खाती। सही फाइल चुनें।');
-            } else {
-              console.warn('Advertisement signature check skipped: Android Blob.arrayBuffer unavailable.');
+          start=s.index("  // Verify common file signatures so a renamed/incorrect file is not uploaded as another type.")
+          end=s.index("  const maxBytes =", start)
+          replacement = r"""
+            // Android document-provider Blob implementations may not expose arrayBuffer().
+            // In that case rely on picker MIME, extension, non-empty content and size checks.
+            try {
+              if (typeof body.slice === 'function' && typeof body.slice(0, 16).arrayBuffer === 'function') {
+                const bytes = new Uint8Array(await body.slice(0, 16).arrayBuffer());
+                const ascii = (offset, length) => String.fromCharCode(...bytes.slice(offset, offset + length));
+                const starts = (...values) => values.every((value, index) => bytes[index] === value);
+                let valid = true;
+                if (['jpg','jpeg'].includes(ext)) valid = starts(0xff,0xd8,0xff);
+                else if (ext === 'png') valid = starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a);
+                else if (ext === 'gif') valid = ['GIF87a','GIF89a'].includes(ascii(0,6));
+                else if (ext === 'bmp') valid = ascii(0,2) === 'BM';
+                else if (ext === 'webp') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP';
+                else if (['heic','heif','mp4','mov','m4a','3gp'].includes(ext)) valid = ascii(4,4) === 'ftyp';
+                else if (ext === 'webm') valid = starts(0x1a,0x45,0xdf,0xa3);
+                else if (ext === 'pdf') valid = ascii(0,5) === '%PDF-';
+                else if (ext === 'doc') valid = starts(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1);
+                else if (ext === 'docx') valid = starts(0x50,0x4b,0x03,0x04);
+                else if (ext === 'wav') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WAVE';
+                else if (ext === 'mp3') valid = ascii(0,3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+                else if (ext === 'txt') valid = !bytes.some(byte => byte === 0);
+                if (!valid) throw new Error('फाइल की वास्तविक सामग्री उसके extension से मेल नहीं खाती। सही फाइल चुनें।');
+              } else {
+                console.warn('Skipping signature validation: Android Blob.arrayBuffer unavailable.');
+              }
+            } catch (error) {
+              if (error?.message?.includes('वास्तविक सामग्री')) throw error;
+              console.warn('Signature validation unavailable; using MIME/extension/size checks:', error?.message || error);
             }
-          } catch (error) {
-            if (error?.message?.includes('वास्तविक सामग्री')) throw error;
-            console.warn('Signature check unavailable; continuing with MIME/extension/size validation:', error?.message || error);
-          }
-"""
+          """
           s=s[:start]+replacement+s[end:]
           p.write_text(s)
-          app=root/'app.json'
+          app=root/"app.json"
           data=json.loads(app.read_text())
-          data['expo']['android']['versionCode']=285
-          app.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\\n')
-          assert data['expo']['android']['package']=='com.devboomisafar.app'
-          assert data['expo']['android']['versionCode']==285
+          data["expo"]["android"]["versionCode"]=285
+          app.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+          if data["expo"]["android"]["package"] != "com.devboomisafar.app":
+              raise SystemExit("Unexpected Android package ID")
           PY
-          node --check "$PROJECT_DIR/App.js"
-          node --check "$PROJECT_DIR/src/services/backend.js"
+          node --check source/devboomi241/App.js
+          node --check source/devboomi241/src/services/backend.js
+          node - <<'NODE'
+          const a=require('./source/devboomi241/app.json').expo.android;
+          if(a.package!=='com.devboomisafar.app'||a.versionCode!==285) process.exit(1);
+          console.log('Package ID and versionCode verified');
+          NODE
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Install project dependencies
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npm ci --legacy-peer-deps
-      - name: Install Expo SDK-compatible video module
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npm install expo-video --save --legacy-peer-deps
-      - name: Verify Expo project configuration
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npx expo config --type public --json > /tmp/expo-config.json
-      - name: Generate native Android project
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npx expo prebuild --platform android --no-install
-      - name: Build installable release APK
-        working-directory: ${{ env.PROJECT_DIR }}/android
-        run: ./gradlew --no-daemon assembleRelease
-      - name: Verify APK package and version
-        working-directory: ${{ env.PROJECT_DIR }}
+          cache: npm
+          cache-dependency-path: source/devboomi241/package-lock.json
+
+      - name: Install Android SDK packages
+        shell: bash
         run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install project dependencies
+        working-directory: source/devboomi241
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Install Expo SDK-compatible video module
+        working-directory: source/devboomi241
+        shell: bash
+        run: |
+          set -euo pipefail
+          if npx expo install expo-video; then
+            echo "expo-video installed"
+          else
+            node - <<'NODE'
+          const p=require('./package.json'), l=require('./package-lock.json');
+          if (!(p.dependencies?.['expo-video']||p.devDependencies?.['expo-video'])) throw new Error('expo-video missing');
+          if (!l.packages?.['node_modules/expo-video']?.version) throw new Error('expo-video missing from lockfile');
+          console.log('expo-video already installed; continuing with dynamic Expo config');
+          NODE
+          fi
+
+      - name: Verify Expo project configuration
+        working-directory: source/devboomi241
+        run: npx expo config --type public
+
+      - name: Generate native Android project
+        working-directory: source/devboomi241
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build installable release APK
+        working-directory: source/devboomi241/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find source/devboomi241/android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
           test -s "$APK"
-          AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt | sort -V | tail -1)
-          "$AAPT" dump badging "$APK" | tee /tmp/apk-badging.txt
-          grep -q "package: name='com.devboomisafar.app'.*versionCode='285'" /tmp/apk-badging.txt
-          unzip -t "$APK"
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='285'"
+          mkdir -p verified-apk
+          cp "$APK" verified-apk/Devbhoomi-Safar-v285.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v285-Advertisement-File-Check-Fix
-          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/release/app-release.apk
+          name: Devbhoomi-Safar-v285-Android-APK
+          path: verified-apk/Devbhoomi-Safar-v285.apk
           if-no-files-found: error
           retention-days: 14
