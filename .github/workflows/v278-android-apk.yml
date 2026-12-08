@@ -22,32 +22,45 @@ jobs:
       - name: Verify and extract v278 source ZIP
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           ARCHIVE="Devbhoomi-Safar-v278-GitHub-Source-Layout(7).zip"
-          test -s "$ARCHIVE"
+          echo "Repository root: $PWD"
+          echo "Checking archive: $ARCHIVE"
+          ls -lah
+          if [[ ! -s "$ARCHIVE" ]]; then
+            echo "::error::Archive missing or empty: $ARCHIVE"
+            exit 1
+          fi
           unzip -t "$ARCHIVE"
           mkdir -p source
           unzip -q "$ARCHIVE" -d source
           PROJECT_DIR="source/devboomi241"
-          test -s "$PROJECT_DIR/package.json"
-          test -s "$PROJECT_DIR/package-lock.json"
-          test -s "$PROJECT_DIR/app.json"
-          test -s "$PROJECT_DIR/App.js"
+          echo "Extracted project directory:"
+          ls -lah "$PROJECT_DIR"
+          for file in package.json package-lock.json app.json App.js; do
+            if [[ ! -s "$PROJECT_DIR/$file" ]]; then
+              echo "::error::Required source file missing or empty: $PROJECT_DIR/$file"
+              find source -maxdepth 4 -type f | sort | head -200
+              exit 1
+            fi
+            echo "PASS: $PROJECT_DIR/$file"
+          done
           node - "$PROJECT_DIR" <<'NODE'
           const fs = require('fs');
           const p = process.argv[2];
+          console.log('Reading Expo app config:', p + '/app.json');
           const app = JSON.parse(fs.readFileSync(p + '/app.json', 'utf8'));
           const expo = app.expo || {};
           const android = expo.android || {};
+          console.log('Detected Android package:', android.package);
           if (android.package !== 'com.devboomisafar.app') {
             throw new Error('Unexpected Android package ID: ' + String(android.package));
           }
-          // Normalize the generated build config to the requested v278 version.
           android.versionCode = 278;
           expo.android = android;
           app.expo = expo;
           fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + '\n');
-          console.log('Verified Android config:', android.package, android.versionCode);
+          console.log('PASS: Android config normalized:', android.package, android.versionCode);
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
