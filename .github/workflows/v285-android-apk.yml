@@ -86,7 +86,7 @@ jobs:
           if data["expo"]["android"]["package"] != "com.devboomisafar.app":
               raise SystemExit("Unexpected Android package ID")
           PY
-          node --check source/devboomi241/App.js
+          # App.js contains React JSX; Expo/Metro validates it during prebuild.
           node --check source/devboomi241/src/services/backend.js
           node - <<'NODE'
           const a=require('./source/devboomi241/app.json').expo.android;
