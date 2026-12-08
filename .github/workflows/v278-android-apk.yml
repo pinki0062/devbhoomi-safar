@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Devbhoomi-Safar-v278-GitHub-Source-Layout.zip'
+      - 'Devbhoomi-Safar-v278-GitHub-Source-Layout(7).zip'
       - '.github/workflows/v278-android-apk.yml'
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="Devbhoomi-Safar-v278-GitHub-Source-Layout.zip"
+          ARCHIVE="Devbhoomi-Safar-v278-GitHub-Source-Layout(7).zip"
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p source
