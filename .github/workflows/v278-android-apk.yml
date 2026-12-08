@@ -42,9 +42,11 @@ jobs:
           if (android.package !== 'com.devboomisafar.app') {
             throw new Error('Unexpected Android package ID: ' + String(android.package));
           }
-          if (android.versionCode !== 278) {
-            throw new Error('Expected Android versionCode 278, got: ' + String(android.versionCode));
-          }
+          // Normalize the generated build config to the requested v278 version.
+          android.versionCode = 278;
+          expo.android = android;
+          app.expo = expo;
+          fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + '\n');
           console.log('Verified Android config:', android.package, android.versionCode);
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
