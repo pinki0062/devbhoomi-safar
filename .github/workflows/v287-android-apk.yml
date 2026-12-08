@@ -1,0 +1,88 @@
+name: Devbhoomi Safar v287 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v287-Driver-Trip-Free-Location-Source.zip'
+      - '.github/workflows/v287-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Verify and extract source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE='Devbhoomi-Safar-v287-Driver-Trip-Free-Location-Source.zip'
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR='source/devboomi241'
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          node -e "const a=require('./$PROJECT_DIR/app.json').expo.android; if(a.package!=='com.devboomisafar.app'||a.versionCode!==287) process.exit(1)"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/devboomi241/package-lock.json
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"; fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Install dependencies
+        working-directory: source/devboomi241
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo config
+        working-directory: source/devboomi241
+        run: npx expo config --type public
+      - name: Generate Android project
+        working-directory: source/devboomi241
+        run: npx expo prebuild --platform android --no-install
+      - name: Build release APK
+        working-directory: source/devboomi241/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Verify APK identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find source/devboomi241/android/app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='287'"
+          mkdir -p verified-apk
+          cp "$APK" verified-apk/Devbhoomi-Safar-v287.apk
+      - name: Upload verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v287-Android-APK
+          path: verified-apk/Devbhoomi-Safar-v287.apk
+          if-no-files-found: error
+          retention-days: 14
