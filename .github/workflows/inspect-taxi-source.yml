@@ -1,0 +1,27 @@
+name: Inspect taxi source for approved updates
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/inspect-taxi-source.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and inspect current source
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q Devbhoomi-Safar-v258-RC-Latest-Document-Gate.zip -d source
+          cd source/devbhoomi241
+          echo '--- PACKAGE / SOURCE FILES ---'
+          find . -maxdepth 3 -type f | grep -Ei 'App.js|driver|taxi|booking|date|time' | head -100
+          echo '--- APP MATCHES ---'
+          grep -nEi 'outstation|personal|vehicle|per.?km|GPS and route distance|DateTimePicker|DatePicker|TimePicker' App.js | head -240 || true
+          echo '--- DRIVER FILE MATCHES ---'
+          grep -RniE 'per.?km|vehicle.*rate|hill.*rate|plain.*rate|driver.*vehicle' --include='*.js' --include='*.ts' --include='*.tsx' . | head -240 || true
+          echo '--- MIGRATION FILES ---'
+          find supabase/migrations -maxdepth 1 -type f | sort | tail -30
