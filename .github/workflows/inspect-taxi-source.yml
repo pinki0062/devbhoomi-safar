@@ -23,5 +23,9 @@ jobs:
           grep -nEi 'outstation|personal|vehicle|per.?km|GPS and route distance|DateTimePicker|DatePicker|TimePicker' App.js | head -240 || true
           echo '--- DRIVER FILE MATCHES ---'
           grep -RniE 'per.?km|vehicle.*rate|hill.*rate|plain.*rate|driver.*vehicle' --include='*.js' --include='*.ts' --include='*.tsx' . | head -240 || true
-          echo '--- MIGRATION FILES ---'
-          find supabase/migrations -maxdepth 1 -type f | sort | tail -30
+          echo '--- CUSTOMER BOOKING UI SOURCE ---'
+          sed -n '2620,2735p' App.js
+          echo '--- DATE / FIELD HELPERS ---'
+          grep -nEi 'date-picker|DateTimePicker|Travel Date|travel_date|calendar|dateString' App.js | head -100 || true
+          echo '--- ICON / STYLE DEFINITIONS ---'
+          grep -nEi 'vehicleIcon|iconTaxi|vehicle.*icon|sectionTitle|styles = StyleSheet' App.js | head -100 || true
