@@ -123,3 +123,5 @@ jobs:
           path: verified-apk/Devbhoomi-Safar-v278.apk
           if-no-files-found: error
           retention-days: 14
+
+# Rebuild trigger: include the uploaded 3D vehicle-card source archive.
