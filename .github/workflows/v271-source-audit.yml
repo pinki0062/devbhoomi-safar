@@ -1,6 +1,9 @@
 name: Devbhoomi Safar v271 Source Audit
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/v271-source-audit.yml'
 jobs:
   audit:
     runs-on: ubuntu-latest
