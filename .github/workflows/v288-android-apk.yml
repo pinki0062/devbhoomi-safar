@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'Devbhoomi-Safar-v288-Driver-Google-Verified-Pickup-Drop.zip'
+      - 'Devbhoomi-Safar-v288-Advertisement-File-Check-Fix.zip'
       - '.github/workflows/v288-android-apk.yml'
 
 permissions:
@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE='Devbhoomi-Safar-v288-Driver-Google-Verified-Pickup-Drop.zip'
+          ARCHIVE='Devbhoomi-Safar-v288-Advertisement-File-Check-Fix.zip'
           test -s "$ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p source
