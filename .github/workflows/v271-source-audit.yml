@@ -1,0 +1,29 @@
+name: Devbhoomi Safar v271 Source Audit
+on:
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract v270 source
+        run: |
+          set -euo pipefail
+          unzip -t Devbhoomi-Safar-v270-NPM-Dependency-Fix.zip
+          mkdir source
+          unzip -q Devbhoomi-Safar-v270-NPM-Dependency-Fix.zip -d source
+          test -f source/devbhoomi241/package.json
+      - name: Audit taxi screens, duplicate vehicle selectors, date/time and sharing flow
+        run: |
+          cd source/devbhoomi241
+          echo '=== SOURCE FILES ==='
+          find . -maxdepth 4 -type f \( -name '*.js' -o -name '*.jsx' -o -name '*.ts' -o -name '*.tsx' \) | sort
+          echo '=== VEHICLE SELECTOR REFERENCES ==='
+          grep -RniE 'Choose your vehicle|Scooter|Intermediate stops|Add stop|vehicle category' --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' . || true
+          echo '=== DATE/TIME INPUT REFERENCES ==='
+          grep -RniE 'Travel Date|Travel Time|DateTimePicker|showDatepicker|showTimepicker|date-picker|time-picker' --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' . || true
+          echo '=== SHARING SEARCH / SEATS / EDGE FUNCTION REFERENCES ==='
+          grep -RniE 'Search Sharing Taxis|Number of Seats|available_seats|total_seats|functions.invoke|sharing' --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' src App.js 2>/dev/null || true
+          echo '=== PACKAGE AND APP CONFIG ==='
+          cat package.json
+          cat app.json
