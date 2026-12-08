@@ -33,7 +33,8 @@ jobs:
           fi
           unzip -t "$ARCHIVE"
           mkdir -p source
-          unzip -q "$ARCHIVE" -d source
+          # ZIP already contains the top-level source/ folder; extract at repo root to avoid source/source nesting.
+          unzip -q "$ARCHIVE" -d .
           PROJECT_DIR="source/devboomi241"
           echo "Extracted project directory:"
           ls -lah "$PROJECT_DIR"
