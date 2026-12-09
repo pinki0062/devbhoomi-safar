@@ -12,21 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract latest prepared source and inspect exact UI blocks
+      - name: Print exact Home and Taxi code blocks
         shell: bash
         run: |
           set -euo pipefail
           unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d source
           cd source/v351buildprep
-          echo '--- LOCAL TAXI SCREEN 3040-3160 ---'
-          sed -n '3040,3160p' App.js
-          echo '--- HOME SCREEN 3860-4115 ---'
-          sed -n '3860,4115p' App.js
-          echo '--- LOCAL TAXI LOGIC 350-430 ---'
-          sed -n '350,430p' App.js
-          echo '--- FARE QUOTE AND ROUTE FUNCTIONS ---'
-          grep -nEi "quote.*fare|route.*distance|distance.*route|google.*directions|duration|calculate.*fare|vehicle_category|vehicleCategory" App.js | head -180
-          echo '--- ADMIN AD FORM AND AD SCHEMA ---'
-          sed -n '1930,2075p' App.js
-          echo '--- PROJECT CONFIG ---'
-          node -e "const a=require('./app.json').expo; console.log(JSON.stringify({version:a.version,versionCode:a.android?.versionCode,package:a.android?.package},null,2))"
+          echo '--- HOME ---'
+          nl -ba App.js | sed -n '3880,4120p'
+          echo '--- LOCAL TAXI ---'
+          nl -ba App.js | sed -n '3060,3160p'
+          echo '--- AD FORM ---'
+          nl -ba App.js | sed -n '1930,2070p'
+          echo '--- HOME STATE AND HEADER ---'
+          nl -ba App.js | sed -n '1,240p'
