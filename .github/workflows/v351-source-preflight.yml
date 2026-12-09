@@ -7,6 +7,7 @@ on:
     paths:
       - 'Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip'
       - '.github/workflows/v351-source-preflight.yml'
+      - 'v351-preflight-trigger.txt'
 
 permissions:
   contents: read
@@ -49,7 +50,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip
+          cache-dependency-path: package-lock.json
 
       - name: Validate Android identity and lockfile consistency
         env:
