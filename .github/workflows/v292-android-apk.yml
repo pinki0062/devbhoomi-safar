@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/v292-android-apk.yml'
-      - '.github/scripts/patch_v292_message_center.py'
+      - '.github/scripts/patch_v292_advertisement_layout.py'
       - 'v292-build-trigger.txt'
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
           PROJECT_DIR="$(find source -type f -name package.json -printf '%h\n' | head -n 1)"
           test -n "$PROJECT_DIR"
           test -s "$PROJECT_DIR/package-lock.json"
-          python3 .github/scripts/patch_v292_message_center.py "$PROJECT_DIR"
+          python3 .github/scripts/patch_v292_advertisement_layout.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           python3 - "$PROJECT_DIR" <<'PY'
           import json,sys
