@@ -1,1 +1,1 @@
-v355 minimal workflow isolation test
+v355 full pipeline after context fix
