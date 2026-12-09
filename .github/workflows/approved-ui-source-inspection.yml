@@ -25,4 +25,4 @@ jobs:
           echo '--- AD FORM ---'
           nl -ba App.js | sed -n '1930,2070p'
           echo '--- HOME STATE AND HEADER ---'
-          nl -ba App.js | sed -n '1,180p'
+          grep -n -E 'adminLogoTapRef|const go|function go|setPage|const \[page' App.js; nl -ba App.js | sed -n '300,520p'; nl -ba App.js | sed -n '3868,3890p'
