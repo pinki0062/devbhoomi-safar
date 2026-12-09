@@ -1,0 +1,56 @@
+name: Devbhoomi Safar Admin 5-Tap Entry Fix
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/admin-5tap-fix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  patch-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Patch Admin logo entry and verify source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d work
+          cd work/v351buildprep
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path("App.js")
+          s=p.read_text()
+          old="state.count = now - state.lastAt > 5000 ? 1 : state.count + 1;"
+          new="state.count = now - state.lastAt > 15000 ? 1 : state.count + 1;"
+          if s.count(old)!=1:
+              raise SystemExit(f"Expected exactly one Admin tap timeout expression, found {s.count(old)}")
+          s=s.replace(old,new,1)
+          # Keep the hidden entry restricted to the home screen and retain server-side Admin authorization.
+          if "verifyAdminSecretEntry(adminSecretCode.trim())" not in s:
+              raise SystemExit("Admin server-side secret verification missing")
+          if "loadMyAdminAccess()" not in s:
+              raise SystemExit("Admin access authorization missing")
+          p.write_text(s)
+          app=json.loads(Path("app.json").read_text())
+          if app.get("expo",{}).get("android",{}).get("package")!="com.devboomisafar.app":
+              raise SystemExit("Android package ID mismatch")
+          print("Admin 5-tap timeout: 15 seconds; server authorization preserved.")
+          print("Android package:",app["expo"]["android"]["package"])
+          PY
+          node --check App.js
+          grep -q "state.count = now - state.lastAt > 15000 ? 1 : state.count + 1;" App.js
+          grep -q "verifyAdminSecretEntry(adminSecretCode.trim())" App.js
+          cd ..
+          zip -qr ../Devbhoomi-Safar-Admin-5Tap-Fix-Source.zip v351buildprep
+          unzip -t ../Devbhoomi-Safar-Admin-5Tap-Fix-Source.zip | tail -2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-Admin-5Tap-Fix-Source
+          path: work/Devbhoomi-Safar-Admin-5Tap-Fix-Source.zip
+          if-no-files-found: error
