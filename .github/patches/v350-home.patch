@@ -1,6 +1,6 @@
 --- App.js
 +++ App.js
-@@ -3868,36 +3868,29 @@
+@@ -3868,33 +3868,26 @@
      <SafeAreaView style={styles.safe}>
        <StatusBar backgroundColor={DARK} barStyle="light-content" translucent={false} />
        <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
@@ -48,7 +48,7 @@
                const posterUrl = ad?.image_url || displayImage?.media_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
 -              return posterUrl ? <View accessibilityLabel={lang === 'hi' ? 'सक्रिय विज्ञापन' : 'Active advertisement'} style={{ marginBottom:18, borderRadius:18, overflow:'hidden', backgroundColor:DARK, minHeight:150, borderWidth:1, borderColor:'#D7E7F2', elevation:4 }}>
 +              return posterUrl ? <View accessibilityLabel={lang === 'hi' ? 'सक्रिय विज्ञापन' : 'Active advertisement'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:DARK, minHeight:150, borderWidth:1, borderColor:'#D7E7F2', elevation:4 }}>
-@@ -3907,11 +3900,29 @@
+@@ -3907,5 +3900,23 @@
                  </View>
                </View> : null;
              })() : null}
@@ -73,7 +73,7 @@
              <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>
 -            <View style={{flexDirection:'row',flexWrap:'nowrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,gap:4}}>
 +            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,rowGap:10,columnGap:8}}>
-@@ -3922,8 +3933,8 @@
+@@ -3922,3 +3933,3 @@
 -                <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{if(item.key==='parcel'){try{const rows=await getPlatformServiceSettings();if(Array.isArray(rows)&&rows.length){setPlatformServices(rows);if(!rows.some(row=>row.service_key==='parcel'&&row.enabled===true)){Alert.alert(lang==='hi'?'सेवा अभी बंद है':'Service unavailable',lang==='hi'?'पार्सल सेवा अभी Admin द्वारा शुरू नहीं की गई है।':'Parcel service is currently disabled by Admin.');return;}}else{Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',lang==='hi'?'पार्सल सेवा की स्थिति जाँची नहीं जा सकी।':'Could not verify parcel service status.');return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',e?.message||'Could not verify parcel service status.');return;}}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={{flex:1,minWidth:0,backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:2,paddingVertical:9,marginBottom:8,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:108,alignItems:'center',justifyContent:'center'}}>
 -                  <Text style={{fontSize:23}}>{item.icon}</Text><Text numberOfLines={2} adjustsFontSizeToFit style={{color:DARK,fontSize:10.5,fontWeight:'900',marginTop:5,textAlign:'center'}}>{lang==='hi'?item.hi:item.en}</Text><Text numberOfLines={1} style={{color:'#527184',fontSize:8,marginTop:3,textAlign:'center'}}>{lang==='hi'?'बुक करें':'Book'}</Text>
 +                <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{if(item.key==='parcel'){try{const rows=await getPlatformServiceSettings();if(Array.isArray(rows)&&rows.length){setPlatformServices(rows);if(!rows.some(row=>row.service_key==='parcel'&&row.enabled===true)){Alert.alert(lang==='hi'?'सेवा अभी बंद है':'Service unavailable',lang==='hi'?'पार्सल सेवा अभी Admin द्वारा शुरू नहीं की गई है।':'Parcel service is currently disabled by Admin.');return;}}else{Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',lang==='hi'?'पार्सल सेवा की स्थिति जाँची नहीं जा सकी।':'Could not verify parcel service status.');return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service unavailable',e?.message||'Could not verify parcel service status.');return;}}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={{width:'48%',flexGrow:1,minWidth:0,backgroundColor:item.key==='local'?'#FFF0D8':item.key==='outstation'?'#E3F3FF':item.key==='hotelService'?'#F1E8FF':'#E3F8EA',borderRadius:18,paddingHorizontal:8,paddingVertical:13,marginBottom:2,borderWidth:1.5,borderColor:item.key==='local'?'#FF9B22':item.key==='outstation'?'#1596E8':item.key==='hotelService'?'#9860E8':'#25A85A',elevation:4,minHeight:136,alignItems:'center',justifyContent:'center'}}>
