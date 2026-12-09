@@ -1,1 +1,1 @@
-Start v350 Android APK build from Home-Agreed ZIP.
+Rebuild v350 after fixing APK identity verification with Android SDK aapt.
