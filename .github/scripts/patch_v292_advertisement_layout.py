@@ -68,7 +68,7 @@ s = s.replace(old_view, new_view, 1)
 # Keep a real poster above the taxi hero and restore a compact message ticker below it.
 start = s.find("return <View accessibilityLabel={lang === 'hi' ? 'सक्रिय विज्ञापन'")
 if start < 0: raise SystemExit("Active advertisement card anchor missing")
-end_marker = "</View>;\\n            })() : null}"
+end_marker = "</View>;\n            })() : null}"
 end = s.find(end_marker, start)
 if end < 0: raise SystemExit("Active advertisement card end anchor missing")
 block = s[start:end + len("</View>;")]
