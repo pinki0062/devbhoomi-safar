@@ -17,6 +17,11 @@ for old, new in replacements:
     if old not in s: raise SystemExit("Missing App.js menu anchor: " + old[:90])
     s = s.replace(old, new, 1)
 
+
+home_header = "            <Header title={t.title} />\n"
+if home_header not in s: raise SystemExit("Home top blue header anchor missing")
+s = s.replace(home_header, "", 1)
+
 marker = """    if (page === 'notifications') {
       return <>"""
 separate = """    if (page === 'messageCenter') {
