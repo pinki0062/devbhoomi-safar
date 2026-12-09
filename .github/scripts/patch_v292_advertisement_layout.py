@@ -79,12 +79,27 @@ poster_old = "const posterUrl = displayImage?.media_url || ad?.image_url;"
 poster_new = "const posterUrl = ad?.image_url || displayImage?.media_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;"
 if poster_old not in s: raise SystemExit("Poster URL selection anchor missing")
 s = s.replace(poster_old, poster_new, 1)
-services_anchor = "            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>"
-ticker = """            {activeAds.length > 0 && (activeAds[activeAdIndex % activeAds.length]?.message || activeAds[activeAdIndex % activeAds.length]?.title) ? <View style={{height:42,marginBottom:16,paddingHorizontal:12,borderRadius:12,backgroundColor:'#E8F5FB',borderWidth:1,borderColor:'#B8E2F3',justifyContent:'center',overflow:'hidden'}}><Animated.Text numberOfLines={1} onLayout={event => { const width=event.nativeEvent.layout.width; if(width>0 && Math.abs(width-adTickerContentWidth)>1) setAdTickerContentWidth(width); }} style={{color:'#123047',fontSize:14,fontWeight:'800',alignSelf:'flex-start',transform:[{translateX:adTickerAnim.interpolate({inputRange:[0,1],outputRange:[adTickerViewportWidth,-Math.max(adTickerContentWidth,160)]})}]}}>{activeAds[activeAdIndex % activeAds.length]?.message || activeAds[activeAdIndex % activeAds.length]?.title}</Animated.Text></View> : null}
-"""
-if services_anchor not in s: raise SystemExit("Home services heading anchor missing")
-s = s.replace(services_anchor, ticker + services_anchor, 1)
 
+# Keep the existing bottom blue ticker visible when the ad feed is empty.
+old_guard = "if (page !== 'home' || activeAds.length === 0 || bottomTickerContentWidth <= 0 || bottomTickerViewportWidth <= 0) return undefined;"
+new_guard = "if (page !== 'home' || bottomTickerContentWidth <= 0 || bottomTickerViewportWidth <= 0) return undefined;"
+if old_guard not in s: raise SystemExit("Bottom ticker animation guard missing")
+s = s.replace(old_guard, new_guard, 1)
+old_deps = "}, [page, activeAds.length, bottomTickerContentWidth, bottomTickerViewportWidth]);"
+new_deps = "}, [page, bottomTickerContentWidth, bottomTickerViewportWidth]);"
+if old_deps not in s: raise SystemExit("Bottom ticker animation dependencies missing")
+s = s.replace(old_deps, new_deps, 1)
+old_render = "{isHome && activeAds.length > 0 ? ("
+if old_render not in s: raise SystemExit("Bottom ticker render condition missing")
+s = s.replace(old_render, "{isHome ? (", 1)
+old_text = "{(() => { const ad = activeAds[activeAdIndex % activeAds.length] || activeAds[0]; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : ''; })()}"
+new_text = "{(() => { const ad = activeAds.length ? (activeAds[activeAdIndex % activeAds.length] || activeAds[0]) : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर की नवीनतम जानकारी और घोषणाएँ     ' : 'Devbhoomi Safar updates and announcements     '); })()}"
+if old_text not in s: raise SystemExit("Bottom ticker text expression missing")
+s = s.replace(old_text, new_text, 1)
+old_top = "{!!ad?.message && <View style={{ height:28, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>}"
+new_top = "{!!ad?.message && <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:30, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>}"
+if old_top not in s: raise SystemExit("Top ad message ticker anchor missing")
+s = s.replace(old_top, new_top, 1)
 app.write_text(s, encoding="utf-8")
 
 backend = p / "src" / "services" / "backend.js"
