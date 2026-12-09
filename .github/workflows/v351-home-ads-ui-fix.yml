@@ -49,12 +49,13 @@ jobs:
           if s.count(oldstyle)!=1: raise SystemExit(f"service card style anchor count={s.count(oldstyle)}")
           s=s.replace(oldstyle,newstyle,1)
           # The poster is image-only; all ad wording remains in the separate moving ticker below.
-          oldtitle="""                <View style={{ paddingHorizontal:15, paddingVertical:12, backgroundColor:DARK }}>
-                  <Text numberOfLines={2} style={{ color:'#FFFFFF', fontSize:18, fontWeight:'900' }}>{ad?.title || ''}</Text>
-                  {!!ad?.message && <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:30, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>}
-          """
-          if oldtitle not in s: raise SystemExit("poster title/message block not found; refusing unsafe patch")
-          s=s.replace(oldtitle,"",1)
+          # Remove poster title and inline scrolling message; the moving ticker below is independent.
+          title_line="""                  <Text numberOfLines={2} style={{ color:'#FFFFFF', fontSize:18, fontWeight:'900' }}>{ad?.title || ''}</Text>"""
+          if s.count(title_line)!=1: raise SystemExit(f"poster title line count={s.count(title_line)}")
+          s=s.replace(title_line,"",1)
+          inline_ticker=re.compile(r"\\s*\\{!!ad\\?\\.message && <View onLayout=\\{event => \\{ const width = event\\.nativeEvent\\.layout\\.width;.*?</Animated\\.Text></View>\\}",re.S)
+          s,n=inline_ticker.subn("",s,count=1)
+          if n!=1: raise SystemExit(f"inline poster ticker block count={n}")
           # Ticker remains a separate moving text strip, configured from Admin ad title/message.
           # Bump Android versionCode once for this source revision.
           app=Path("app.json")
