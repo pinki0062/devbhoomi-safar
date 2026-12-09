@@ -1,0 +1,135 @@
+name: Devbhoomi Safar v289 Advertisement Home Screen Fix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v289-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract v288 source and apply v289 home advertisement fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE='Devbhoomi-Safar-v288-Advertisement-File-Check-Fix.zip'
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR='source/devboomi241'
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('source/devboomi241/App.js')
+          s = p.read_text(encoding='utf-8')
+          old = 'const posterUrl = displayImage?.media_url || ad?.image_url;'
+          new = 'const posterUrl = ad?.image_url || displayImage?.media_url;'
+          if old not in s:
+              raise SystemExit('Expected advertisement image selection code not found')
+          s = s.replace(old, new, 1)
+          old = """{posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:210, backgroundColor:'#16466A' }} resizeMode="contain" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ height:130, alignItems:'center', justifyContent:'center', backgroundColor:'#16466A' }}><Text style={{ color:'#FFFFFF', fontSize:38 }}>🏔️</Text><Text style={{ color:'#FFFFFF', fontWeight:'800' }}>{lang === 'hi' ? 'उत्तराखंड में आपका स्वागत है' : 'Welcome to Uttarakhand'}</Text></View>}"""
+          new = """{posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:210, backgroundColor:'#16466A' }} resizeMode="contain" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ height:130, alignItems:'center', justifyContent:'center', backgroundColor:'#16466A', padding:16 }}><Text style={{ color:'#FFFFFF', fontWeight:'800', textAlign:'center' }}>{lang === 'hi' ? 'इस विज्ञापन की फोटो उपलब्ध नहीं है' : 'Image unavailable for this advertisement'}</Text></View>}"""
+          if old not in s:
+              raise SystemExit('Expected home advertisement placeholder block not found')
+          s = s.replace(old, new, 1)
+          p.write_text(s, encoding='utf-8')
+          cfg = Path('source/devboomi241/app.json')
+          data = json.loads(cfg.read_text(encoding='utf-8'))
+          data['expo']['android']['versionCode'] = 289
+          if data['expo']['android']['package'] != 'com.devboomisafar.app':
+              raise SystemExit('Unexpected Android package id')
+          cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+          PY
+          python3 - <<'PY'
+          import json, zipfile
+          p='source/devboomi241'
+          d=json.load(open(p+'/app.json',encoding='utf-8'))
+          assert d['expo']['android']['versionCode']==289
+          assert d['expo']['android']['package']=='com.devboomisafar.app'
+          with zipfile.ZipFile('Devbhoomi-Safar-v289-Advertisement-HomeScreen-Fix.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for root, dirs, files in __import__('os').walk(p):
+                  for f in files:
+                      full=__import__('os').path.join(root,f)
+                      z.write(full, __import__('os').path.relpath(full,'source'))
+          with zipfile.ZipFile('Devbhoomi-Safar-v289-Advertisement-HomeScreen-Fix.zip') as z:
+              assert z.testzip() is None
+          PY
+          test -s 'Devbhoomi-Safar-v289-Advertisement-HomeScreen-Fix.zip'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/devboomi241/package-lock.json
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"; fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        working-directory: source/devboomi241
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config
+        working-directory: source/devboomi241
+        run: npx expo config --type public
+
+      - name: Generate Android project
+        working-directory: source/devboomi241
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: source/devboomi241/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find source/devboomi241/android/app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='289'"
+          mkdir -p verified
+          cp "$APK" verified/Devbhoomi-Safar-v289.apk
+
+      - name: Upload v289 ZIP and verified APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v289-Source-and-Android-APK
+          path: |
+            Devbhoomi-Safar-v289-Advertisement-HomeScreen-Fix.zip
+            verified/Devbhoomi-Safar-v289.apk
+          if-no-files-found: error
+          retention-days: 14
