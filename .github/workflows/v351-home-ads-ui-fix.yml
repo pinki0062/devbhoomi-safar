@@ -53,9 +53,10 @@ jobs:
           title_line="""                  <Text numberOfLines={2} style={{ color:'#FFFFFF', fontSize:18, fontWeight:'900' }}>{ad?.title || ''}</Text>"""
           if s.count(title_line)!=1: raise SystemExit(f"poster title line count={s.count(title_line)}")
           s=s.replace(title_line,"",1)
-          inline_ticker=re.compile(r"\\s*\\{!!ad\\?\\.message && <View onLayout=\\{event => \\{ const width = event\\.nativeEvent\\.layout\\.width;.*?</Animated\\.Text></View>\\}",re.S)
-          s,n=inline_ticker.subn("",s,count=1)
-          if n!=1: raise SystemExit(f"inline poster ticker block count={n}")
+          lines=s.splitlines()
+          filtered=[line for line in lines if "{!!ad?.message && <View onLayout=" not in line]
+          if len(filtered)!=len(lines)-1: raise SystemExit("expected exactly one inline poster ticker line")
+          s="\\n".join(filtered)+"\\n"
           # Ticker remains a separate moving text strip, configured from Admin ad title/message.
           # Bump Android versionCode once for this source revision.
           app=Path("app.json")
