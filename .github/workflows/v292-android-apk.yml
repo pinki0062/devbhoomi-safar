@@ -2,6 +2,11 @@ name: Devbhoomi Safar v292 Source Validation Only
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v292-android-apk.yml'
+      - '.github/scripts/patch_v292_advertisement_layout.py'
 
 permissions:
   contents: read
