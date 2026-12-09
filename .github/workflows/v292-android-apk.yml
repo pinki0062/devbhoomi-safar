@@ -44,5 +44,16 @@ jobs:
           print('v292 package, version, menu and route checks passed')
           PY
 
+      - name: Install dependencies for source checks
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config and JavaScript syntax
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          npx expo config --type public
+          node -e "const fs=require('fs'); const p=require('@babel/parser'); p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']}); console.log('App.js JSX syntax passed')"
+          node --check src/services/backend.js
+
       - name: Stop before APK build
         run: echo "Source validation workflow only. APK build is intentionally disabled until all Green Signal checks pass."
