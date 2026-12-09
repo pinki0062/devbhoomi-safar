@@ -26,6 +26,8 @@ jobs:
           PROJECT_DIR="$(find source -type f -name package.json -printf '%h\n' | head -n 1)"
           test -n "$PROJECT_DIR"
           test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/App.js"
+          test -s "$PROJECT_DIR/src/services/backend.js"
           python3 .github/scripts/patch_v292_advertisement_layout.py "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           python3 - "$PROJECT_DIR" <<'PY'
