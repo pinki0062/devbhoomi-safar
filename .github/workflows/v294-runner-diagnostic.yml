@@ -1,0 +1,52 @@
+name: Devbhoomi Safar v294 Runner Network Diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v294-runner-diagnostic.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  npm-registry-diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify v290 source archive and extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE='Devbhoomi-Safar-v290-Advertisement-Messaging.zip'
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR="$(find source -type f -name package.json -printf '%h\n' | head -n 1)"
+          test -n "$PROJECT_DIR"
+          test -s "$PROJECT_DIR/package-lock.json"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Check npm registry reachability
+        run: |
+          set -euo pipefail
+          npm config get registry
+          npm ping --fetch-retries=1 --fetch-timeout=20000
+
+      - name: Install locked dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config and JSX
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          npx expo config --type public
+          node -e "const fs=require('fs'); const p=require('@babel/parser'); p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']}); console.log('App.js JSX syntax passed')"
+          node --check src/services/backend.js
+
+      - name: Explicitly stop before APK
+        run: echo "Runner diagnostic only. This run validates v290 base environment, not v294. APK build intentionally disabled."
