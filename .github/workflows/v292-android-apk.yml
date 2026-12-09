@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v292 Admin Message Center
+name: Devbhoomi Safar v292 Advertisement Poster and Dual Ticker
 
 on:
   workflow_dispatch:
@@ -97,7 +97,7 @@ jobs:
           test -n "$APK" && test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='291'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='292'"
           mkdir -p verified
           cp "$APK" verified/Devbhoomi-Safar-v292.apk
 
