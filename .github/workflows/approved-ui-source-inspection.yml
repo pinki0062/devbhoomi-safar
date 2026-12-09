@@ -19,10 +19,10 @@ jobs:
           unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d source
           cd source/v351buildprep
           echo '--- HOME ---'
-          nl -ba App.js | sed -n '3880,4120p'
+          nl -ba App.js | sed -n '3840,3890p'
           echo '--- LOCAL TAXI ---'
           nl -ba App.js | sed -n '3060,3160p'
           echo '--- AD FORM ---'
           nl -ba App.js | sed -n '1930,2070p'
           echo '--- HOME STATE AND HEADER ---'
-          nl -ba App.js | sed -n '1,240p'
+          nl -ba App.js | sed -n '1,180p'
