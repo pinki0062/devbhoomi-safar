@@ -65,4 +65,4 @@ jobs:
 
 # source validation trigger after poster patch anchor fix
 
-# trigger source validation after removing duplicate ticker anchor
+# trigger source validation after poster sizing and Home header removal
