@@ -64,6 +64,23 @@ new_view = """<View onLayout={event => { const width = event.nativeEvent.layout.
 if old_view not in s: raise SystemExit("Advertisement ticker layout anchor missing")
 s = s.replace(old_view, new_view, 1)
 
+# Home advertisement layout correction: never render the empty blue title placeholder.
+# Keep a real poster above the taxi hero and restore a compact message ticker below it.
+start = s.find("return <View accessibilityLabel={lang === 'hi' ? 'सक्रिय विज्ञापन'")
+if start < 0: raise SystemExit("Active advertisement card anchor missing")
+end_marker = "</View>;\\n            })() : null}"
+end = s.find(end_marker, start)
+if end < 0: raise SystemExit("Active advertisement card end anchor missing")
+block = s[start:end + len("</View>;")]
+block = block.replace("return <View accessibilityLabel=", "return posterUrl ? <View accessibilityLabel=", 1)
+block = block[:-len("</View>;")] + "</View> : null;"
+s = s[:start] + block + s[end + len("</View>;"):]
+services_anchor = "            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>"
+ticker = """            {activeAds.length > 0 && (activeAds[activeAdIndex % activeAds.length]?.message || activeAds[activeAdIndex % activeAds.length]?.title) ? <View style={{height:42,marginBottom:16,paddingHorizontal:12,borderRadius:12,backgroundColor:'#E8F5FB',borderWidth:1,borderColor:'#B8E2F3',justifyContent:'center',overflow:'hidden'}}><Animated.Text numberOfLines={1} onLayout={event => { const width=event.nativeEvent.layout.width; if(width>0 && Math.abs(width-adTickerContentWidth)>1) setAdTickerContentWidth(width); }} style={{color:'#123047',fontSize:14,fontWeight:'800',alignSelf:'flex-start',transform:[{translateX:adTickerAnim.interpolate({inputRange:[0,1],outputRange:[adTickerViewportWidth,-Math.max(adTickerContentWidth,160)]})}]}}>{activeAds[activeAdIndex % activeAds.length]?.message || activeAds[activeAdIndex % activeAds.length]?.title}</Animated.Text></View> : null}
+"""
+if services_anchor not in s: raise SystemExit("Home services heading anchor missing")
+s = s.replace(services_anchor, ticker + services_anchor, 1)
+
 app.write_text(s, encoding="utf-8")
 
 backend = p / "src" / "services" / "backend.js"
@@ -85,13 +102,13 @@ replacement = """export async function getActiveAdvertisements() {
 b = b[:start] + replacement + b[end:]
 backend.write_text(b, encoding="utf-8")
 
-cfg["expo"]["android"]["versionCode"] = 291
+cfg["expo"]["android"]["versionCode"] = 292
 (p / "app.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 a = app.read_text(encoding="utf-8")
 b = backend.read_text(encoding="utf-8")
 assert cfg["expo"]["android"]["package"] == "com.devboomisafar.app"
-assert cfg["expo"]["android"]["versionCode"] == 291
+assert cfg["expo"]["android"]["versionCode"] == 292
 assert "messageCenter: 'मैसेज सेंटर / Message Center'" in a
 assert "go('messageCenter')" in a
 assert "messageCenter: ['partner_messaging']" in a
@@ -100,4 +117,4 @@ assert "adminSendPartnerMessage(adminMessageAudience" in a
 assert "active-advertisement-feed" in b
 assert "setAdTickerContentWidth(width)" in a and "setAdTickerViewportWidth(width)" in a
 assert "Admin Message Center" not in a[a.index("if (page === 'notifications')"):a.index("if (page === 'serviceControls')")]
-print("v291 source checks passed")
+print("v292 source checks passed")
