@@ -52,5 +52,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Devbhoomi-Safar-Admin-5Tap-Fix-Source
-          path: work/Devbhoomi-Safar-Admin-5Tap-Fix-Source.zip
+          path: Devbhoomi-Safar-Admin-5Tap-Fix-Source.zip
           if-no-files-found: error
