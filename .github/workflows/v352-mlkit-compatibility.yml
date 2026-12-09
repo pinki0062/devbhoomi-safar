@@ -1,0 +1,55 @@
+name: Devbhoomi Safar v352 Native ML Kit Compatibility Check (No APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'v352-mlkit-check-trigger.txt'
+      - '.github/workflows/v352-mlkit-compatibility.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mlkit-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout v351 source ZIP
+        uses: actions/checkout@v4
+
+      - name: Extract v351 project
+        run: |
+          set -euo pipefail
+          test -s 'Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip'
+          unzip -t 'Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip'
+          mkdir -p "$RUNNER_TEMP/ds"
+          unzip -q 'Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip' -d "$RUNNER_TEMP/ds"
+          test -s "$RUNNER_TEMP/ds/v351buildprep/package.json"
+          echo "PROJECT_DIR=$RUNNER_TEMP/ds/v351buildprep" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Resolve and install native ML Kit package
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          npm view @react-native-ml-kit/text-recognition version
+          npm install @react-native-ml-kit/text-recognition --save --legacy-peer-deps --no-audit --no-fund
+          node -e "const p=require('./package.json'); if(!p.dependencies['@react-native-ml-kit/text-recognition']) process.exit(1); console.log('Resolved ML Kit version:',p.dependencies['@react-native-ml-kit/text-recognition'])"
+
+      - name: Generate Android native project and verify autolinking
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform android --no-install
+          grep -Rni 'text-recognition\|mlkit' android 2>/dev/null | head -80 || true
+          test -f android/settings.gradle
+          test -f android/app/build.gradle
+          echo 'Expo Android prebuild completed with ML Kit dependency installed. No APK built.'
+
+      - name: Explicitly stop before APK
+        run: echo 'Compatibility check only. RC OCR source integration, Admin OCR display, live device OCR accuracy, and all runtime checks remain pending. No APK built.'
