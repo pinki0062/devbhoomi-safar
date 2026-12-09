@@ -85,6 +85,11 @@ poster_new = "const posterUrl = ad?.image_url || displayImage?.media_url || medi
 if poster_old not in s: raise SystemExit("Poster URL selection anchor missing")
 s = s.replace(poster_old, poster_new, 1)
 
+old_image_style = """<Image source={{ uri:posterUrl }} style={{ width:'100%', height:210, backgroundColor:'#16466A' }} resizeMode="contain" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} />"""
+new_image_style = """<Image source={{ uri:posterUrl }} style={{ width:'100%', aspectRatio:0.92, backgroundColor:'#16466A' }} resizeMode="contain" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} />"""
+if old_image_style not in s: raise SystemExit("Poster image sizing anchor missing")
+s = s.replace(old_image_style, new_image_style, 1)
+
 # Keep the existing bottom blue ticker visible when the ad feed is empty.
 old_guard = "if (page !== 'home' || activeAds.length === 0 || bottomTickerContentWidth <= 0 || bottomTickerViewportWidth <= 0) return undefined;"
 new_guard = "if (page !== 'home' || bottomTickerContentWidth <= 0 || bottomTickerViewportWidth <= 0) return undefined;"
