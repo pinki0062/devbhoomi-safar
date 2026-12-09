@@ -1,0 +1,87 @@
+name: Devbhoomi Safar v351 Home Ads UI Fix
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v351-home-ads-ui-fix.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  patch-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Patch approved Home layout and separate poster/ticker
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d work
+          cd work/v351buildprep
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, re
+          p=Path("App.js")
+          s=p.read_text()
+          # Greeting and dedicated Taxi Booking entry, immediately below the admin-controlled poster.
+          anchor="""            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>"""
+          insert="""            <View style={{marginBottom:12, padding:14, borderRadius:16, backgroundColor:'#EAF5FF', borderWidth:1, borderColor:'#B8DDF3', alignItems:'center'}}>
+              <Text style={{fontSize:22, fontWeight:'900', color:DARK, textAlign:'center'}}>{lang === 'hi' ? 'अतिथि देवो भवः' : 'Atithi Devo Bhava'}</Text>
+              <Text style={{fontSize:13, fontWeight:'800', color:'#D97706', marginTop:4}}>{lang === 'hi' ? 'निःशुल्क रजिस्ट्रेशन' : 'Free Registration'}</Text>
+            </View>
+            <TouchableOpacity activeOpacity={0.9} onPress={() => { setRole('customer'); setForm({}); go('taxi'); }} style={{marginBottom:14, padding:16, borderRadius:16, backgroundColor:'#173B8F', borderWidth:2, borderColor:ORANGE, elevation:4, flexDirection:'row', alignItems:'center', justifyContent:'center', gap:10}}>
+              <Text style={{fontSize:27}}>🚕</Text>
+              <Text style={{fontSize:18, fontWeight:'900', color:'#FFFFFF'}}>{lang === 'hi' ? 'टैक्सी बुकिंग' : 'Taxi Booking'}</Text>
+            </TouchableOpacity>
+            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>"""
+          if s.count(anchor)!=1: raise SystemExit(f"Home services anchor count={s.count(anchor)}; refusing unsafe patch")
+          s=s.replace(anchor,insert,1)
+          # Put the four existing service cards into the approved two-by-two layout.
+          old="""<View style={{flexDirection:'row',flexWrap:'nowrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,gap:4}}>"""
+          new="""<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,rowGap:8,columnGap:6}}>"""
+          if s.count(old)!=1: raise SystemExit(f"service row anchor count={s.count(old)}")
+          s=s.replace(old,new,1)
+          oldstyle="""style={{flex:1,minWidth:0,backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:2,paddingVertical:9,marginBottom:8,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:108,alignItems:'center',justifyContent:'center'}}"""
+          newstyle="""style={{width:'48%',maxWidth:'49%',backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:4,paddingVertical:12,marginBottom:2,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:112,alignItems:'center',justifyContent:'center'}}"""
+          if s.count(oldstyle)!=1: raise SystemExit(f"service card style anchor count={s.count(oldstyle)}")
+          s=s.replace(oldstyle,newstyle,1)
+          # The poster is image-only; all ad wording remains in the separate moving ticker below.
+          oldtitle="""                <View style={{ paddingHorizontal:15, paddingVertical:12, backgroundColor:DARK }}>
+                  <Text numberOfLines={2} style={{ color:'#FFFFFF', fontSize:18, fontWeight:'900' }}>{ad?.title || ''}</Text>
+                  {!!ad?.message && <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:30, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>}
+          """
+          if oldtitle not in s: raise SystemExit("poster title/message block not found; refusing unsafe patch")
+          s=s.replace(oldtitle,"",1)
+          # Ticker remains a separate moving text strip, configured from Admin ad title/message.
+          # Bump Android versionCode once for this source revision.
+          app=Path("app.json")
+          data=json.loads(app.read_text())
+          data.setdefault("expo",{}).setdefault("android",{})["versionCode"]=351
+          app.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n")
+          p.write_text(s)
+          print("Patched App.js and app.json versionCode=351")
+          PY
+          echo '--- CONFIG ASSERTIONS ---'
+          node - <<'JS'
+          const a=require('./app.json').expo;
+          if(a.android?.package!=='com.devboomisafar.app') throw new Error('Android package mismatch');
+          if(a.android?.versionCode!==351) throw new Error('Android versionCode mismatch');
+          console.log({package:a.android.package,versionCode:a.android.versionCode});
+          JS
+          echo '--- PATCH ASSERTIONS ---'
+          grep -q "अतिथि देवो भवः" App.js
+          grep -q "टैक्सी बुकिंग" App.js
+          grep -q "flexWrap:'wrap'" App.js
+          grep -q "D-SAFAR TAXI" App.js
+          echo '--- PACKAGE AND SOURCE ARCHIVE ---'
+          cd ..
+          zip -qr ../../Devbhoomi-Safar-v351-Home-Ads-UI-Fix.zip v351buildprep
+          unzip -t ../../Devbhoomi-Safar-v351-Home-Ads-UI-Fix.zip | tail -2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v351-Home-Ads-UI-Fix-Source
+          path: Devbhoomi-Safar-v351-Home-Ads-UI-Fix.zip
+          if-no-files-found: error
