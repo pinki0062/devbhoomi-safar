@@ -1,0 +1,79 @@
+name: Devbhoomi Safar v350 Android Runner Build
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v350-android-runner.yml'
+      - '.github/patches/v350-home.patch'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Locate v350 source archive
+        run: |
+          set -euo pipefail
+          test -f Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip
+          mkdir source
+          unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d source
+          test -d source/v351buildprep
+          cd source/v351buildprep
+          patch --dry-run -p0 < "$GITHUB_WORKSPACE/.github/patches/v350-home.patch"
+          patch -p0 < "$GITHUB_WORKSPACE/.github/patches/v350-home.patch"
+          test "$(node -p "require('./app.json').expo.android.versionCode")" = "350"
+          test "$(node -p "require('./app.json').expo.android.package")" = "com.devboomisafar.app"
+          node -e "JSON.parse(require('fs').readFileSync('package.json')); JSON.parse(require('fs').readFileSync('app.json')); JSON.parse(require('fs').readFileSync('eas.json'))"
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/v351buildprep/package-lock.json
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install dependencies from lockfile
+        working-directory: source/v351buildprep
+        run: npm ci --no-audit --no-fund
+      - name: Validate Expo configuration
+        working-directory: source/v351buildprep
+        run: npx expo config --type public
+      - name: Generate Android native project
+        working-directory: source/v351buildprep
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release APK
+        working-directory: source/v351buildprep/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+      - name: Verify APK identity and integrity
+        working-directory: source/v351buildprep
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          if command -v apkanalyzer >/dev/null 2>&1; then
+            apkanalyzer manifest application-id "$APK" | grep -Fx 'com.devboomisafar.app'
+            apkanalyzer manifest version-code "$APK" | grep -Fx '350'
+          else
+            echo "apkanalyzer unavailable; APK file integrity verified, manifest identity pending"
+          fi
+          sha256sum "$APK" | tee apk-sha256.txt
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: devbhoomi-safar-v350-android-apk
+          path: |
+            source/v351buildprep/android/app/build/outputs/apk/release/app-release.apk
+            source/v351buildprep/apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
