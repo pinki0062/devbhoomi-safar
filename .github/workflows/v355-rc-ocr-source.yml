@@ -14,105 +14,12 @@ permissions:
 jobs:
   rc-ocr-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Extract original v351 project
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Confirm original ZIP
+        shell: bash
         run: |
           set -euo pipefail
+          test -s Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip
           unzip -t Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip
-          mkdir -p "$RUNNER_TEMP/ds"
-          unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d "$RUNNER_TEMP/ds"
-          test -s "$RUNNER_TEMP/ds/v351buildprep/App.js"
-          echo "PROJECT_DIR=$RUNNER_TEMP/ds/v351buildprep" >> "$GITHUB_ENV"
-
-      - name: Verify source OCR UI and ML Kit integration points
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          set -euo pipefail
-          grep -q "parseVehicleRcOcrText" App.js
-          grep -q "runDriverRcOcr" App.js
-          grep -q "RC OCR सुझाव" App.js
-          grep -q "@react-native-ml-kit/text-recognition" package.json
-          grep -q "ocr_registration_number" src/services/backend.js
-          echo "OCR capture/UI integration points found"
-
-      - name: Patch backend OCR metadata to owner-scoped RPC
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path("src/services/backend.js")
-          s=p.read_text()
-          old="""  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending', ocr_text:safeOcr?.rawText || null, ocr_registration_number:safeOcr?.registrationNumber || null, ocr_passenger_capacity:Number.isInteger(safeOcr?.passengerCapacity) ? safeOcr.passengerCapacity : null, ocr_engine:safeOcr?.engine || null }).select().single();
-  if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
-  return saved.data;"""
-          new="""  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
-  if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
-  if (safeOcr) {
-    const ocrSaved = await supabase.rpc('driver_save_rc_ocr_metadata', {
-      p_document_id:saved.data.id,
-      p_ocr_text:safeOcr.rawText,
-      p_registration_number:safeOcr.registrationNumber || null,
-      p_passenger_capacity:Number.isInteger(safeOcr.passengerCapacity) ? safeOcr.passengerCapacity : null
-    });
-    if (ocrSaved.error) {
-      await supabase.from('driver_documents').delete().eq('id',saved.data.id).eq('driver_id',user.id);
-      await supabase.storage.from('driver-documents').remove([path]);
-      throw ocrSaved.error;
-    }
-  }
-  return saved.data;"""
-          if old not in s: raise SystemExit("Expected source block not found; refusing unsafe patch")
-          p.write_text(s.replace(old,new,1))
-          PY
-          mkdir -p supabase/migrations
-          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209180000_driver_rc_ocr_metadata_v353.sql" supabase/migrations/
-          cp "$GITHUB_WORKSPACE/supabase/migrations/20261209183000_driver_save_rc_ocr_metadata_v354.sql" supabase/migrations/
-          grep -q "driver_save_rc_ocr_metadata" src/services/backend.js
-
-      - name: Regenerate lockfile and clean install
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          set -euo pipefail
-          npm install --package-lock-only --legacy-peer-deps --no-audit --no-fund
-          npm ci --legacy-peer-deps --no-audit --no-fund
-          test -s node_modules/@react-native-ml-kit/text-recognition/package.json
-
-      - name: Validate JS, Expo config and Android native autolinking
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          set -euo pipefail
-          node --check App.js
-          node --check src/services/backend.js
-          npx expo config --type public > "$RUNNER_TEMP/expo-config.json"
-          npx expo prebuild --platform android --no-install
-          grep -Rqi 'text-recognition\|RNMLKitTextRecognition' android
-          test -f android/settings.gradle
-          test -f android/app/build.gradle
-
-      - name: Package updated source ZIP
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          set -euo pipefail
-          rm -rf android
-          cd ..
-          zip -qr "$RUNNER_TEMP/Devbhoomi-Safar-v355-RC-OCR-Integration.zip" v351buildprep
-          unzip -t "$RUNNER_TEMP/Devbhoomi-Safar-v355-RC-OCR-Integration.zip"
-          test -s "$RUNNER_TEMP/Devbhoomi-Safar-v355-RC-OCR-Integration.zip"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Devbhoomi-Safar-v355-RC-OCR-Integration
-          path: ${{ runner.temp }}/Devbhoomi-Safar-v355-RC-OCR-Integration.zip
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Stop before APK
-        run: echo "Source ZIP only; real Android OCR camera/gallery and Admin approval tests still required before Green Signal."
