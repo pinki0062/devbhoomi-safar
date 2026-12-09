@@ -62,3 +62,5 @@ jobs:
 
       - name: Stop before APK build
         run: echo "Source validation workflow only. APK build is intentionally disabled until all Green Signal checks pass."
+
+# source validation trigger after poster patch anchor fix
