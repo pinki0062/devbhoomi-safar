@@ -1,3 +1,4 @@
+# v350 runner workflow; source patch restores the exact approved v350 home screen.
 name: Devbhoomi Safar v350 Android Runner Build
 on:
   push:
