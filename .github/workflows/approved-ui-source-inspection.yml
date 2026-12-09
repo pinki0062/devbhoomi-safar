@@ -1,0 +1,31 @@
+name: Devbhoomi Safar approved UI source inspection
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/approved-ui-source-inspection.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract latest prepared source and inspect UI anchors
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d source
+          cd source/v351buildprep
+          echo '--- APP CONFIG ---'
+          node -e "const a=require('./app.json').expo; console.log(JSON.stringify({name:a.name,version:a.version,versionCode:a.android?.versionCode,package:a.android?.package},null,2))"
+          echo '--- APP FILES ---'
+          find . -maxdepth 3 -type f | sort | head -100
+          echo '--- SCREEN / TAXI / AD ANCHORS ---'
+          grep -nEi "localTaxi|local taxi|vehicleType|vehicleCategory|activeAds|advertisement|Pickup Location|Drop Location|Hatchback|Sedan|SUV|MUV|MPV|Scooty|Scooter" App.js | head -220 || true
+          echo '--- APP COMPONENT HOME AREA ---'
+          grep -n "if (page === 'home')\|isHome ?\|page === 'local'\|page === 'localTaxi'\|page === 'taxi'" App.js | head -100 || true
+          echo '--- TAXI COMPONENT FILES ---'
+          find . -type f \( -iname '*taxi*' -o -iname '*vehicle*' -o -iname '*fare*' \) | sort | head -100
