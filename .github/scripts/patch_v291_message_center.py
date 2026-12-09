@@ -1,10 +1,11 @@
-import json
-import sys
+import json, re, sys
 from pathlib import Path
+
 p = Path(sys.argv[1])
 app = p / "App.js"
 s = app.read_text(encoding="utf-8")
 cfg = json.loads((p / "app.json").read_text(encoding="utf-8"))
+
 replacements = [
 ("history: 'बुकिंग हिस्ट्री', notifications: 'सूचनाएँ / Notifications',","history: 'बुकिंग हिस्ट्री', notifications: 'सूचनाएँ / Notifications', messageCenter: 'मैसेज सेंटर / Message Center',"),
 ("history: 'Booking History', notifications: 'Notifications',","history: 'Booking History', notifications: 'Notifications', messageCenter: 'Message Center',"),
@@ -12,12 +13,12 @@ replacements = [
 ("const icons = { notifications: '🔔', auditLogs: '🧾',","const icons = { notifications: '🔔', messageCenter: '📩', auditLogs: '🧾',"),
 ("      subscriptionPayments: ['finance'],","      subscriptionPayments: ['finance'],\n      messageCenter: ['partner_messaging'],"),
 ]
-for old,new in replacements:
-    if old not in s: raise SystemExit("Missing source anchor: "+old[:80])
-    s=s.replace(old,new,1)
+for old, new in replacements:
+    if old not in s: raise SystemExit("Missing App.js menu anchor: " + old[:90])
+    s = s.replace(old, new, 1)
+
 marker = """    if (page === 'notifications') {
-      return <>
-        {role === 'admin' ? <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>"""
+      return <>"""
 separate = """    if (page === 'messageCenter') {
       return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
         <Text style={styles.sectionTitle}>{lang === 'hi' ? 'मैसेज सेंटर' : 'Message Center'}</Text>
@@ -29,32 +30,74 @@ separate = """    if (page === 'messageCenter') {
         <TextInput style={styles.input} value={adminMessageTitle} onChangeText={setAdminMessageTitle} maxLength={120} placeholder="Message Title / संदेश का शीर्षक" placeholderTextColor="#888" />
         <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} value={adminMessageBody} onChangeText={setAdminMessageBody} multiline maxLength={2000} placeholder="Message लिखें…" placeholderTextColor="#888" />
         <Button title={lang === 'hi' ? 'संदेश भेजें' : 'Send Message'} onPress={() => runBusy(async () => {
+          if (!adminMessageTitle.trim() || !adminMessageBody.trim()) throw new Error('शीर्षक और संदेश दोनों भरें।');
+          if (['driver','hotel'].includes(adminMessageAudience) && adminMessagePhone.replace(/\\D/g,'').length < 10) throw new Error('सही registered mobile number भरें।');
           const count = await adminSendPartnerMessage(adminMessageAudience,adminMessagePhone,adminMessageTitle,adminMessageBody);
           Alert.alert(lang === 'hi' ? 'संदेश भेज दिया गया' : 'Message sent', String(count) + ' partner(s) received an in-app notification.');
           setAdminMessagePhone(''); setAdminMessageTitle(''); setAdminMessageBody('');
         })} />
-        <Text style={styles.cardSub}>{lang === 'hi' ? 'यह संदेश ऐप के Notifications में पहुँचेगा; SMS/WhatsApp नहीं जाएगा।' : 'Delivered to in-app Notifications; no SMS/WhatsApp is sent.'}</Text>
+        <Text style={styles.cardSub}>{lang === 'hi' ? 'संदेश ऐप के Notifications में जाएगा; SMS/WhatsApp नहीं जाएगा।' : 'Delivered to in-app Notifications; no SMS/WhatsApp is sent.'}</Text>
       </View>;
     }
-"""
-if marker not in s: raise SystemExit("Notifications insertion point missing")
-s=s.replace(marker,separate+marker,1)
-old = """                  } else if (k === 'notifications') {
+    if (page === 'notifications') {
+      return <>"""
+if marker not in s: raise SystemExit("Notifications page anchor missing")
+s = s.replace(marker, separate, 1)
+
+pattern = r"\n        \{role === 'admin' \? <View style=\{\{backgroundColor:'#fff'.*?\n        </View> : null\}\n        <Text style=\{styles.sectionTitle\}"
+s, n = re.subn(pattern, "\n        <Text style={styles.sectionTitle}", s, count=1, flags=re.S)
+if n != 1: raise SystemExit("Could not remove duplicate composer from Notifications")
+
+old_nav = """                  } else if (k === 'notifications') {
                     runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
                   } else if (role === 'admin' && k === 'reports') {"""
-new = """                  } else if (k === 'messageCenter' && role === 'admin') {
+new_nav = """                  } else if (k === 'messageCenter' && role === 'admin') {
                     go('messageCenter');
                   } else if (k === 'notifications') {
                     runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
                   } else if (role === 'admin' && k === 'reports') {"""
-if old not in s: raise SystemExit("Admin menu navigation anchor missing")
-s=s.replace(old,new,1)
-app.write_text(s,encoding="utf-8")
-cfg["expo"]["android"]["versionCode"]=291
-(p/"app.json").write_text(json.dumps(cfg,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-check=app.read_text(encoding="utf-8")
-assert "messageCenter: 'मैसेज सेंटर / Message Center'" in check
-assert "go('messageCenter')" in check
-assert "messageCenter: ['partner_messaging']" in check
-assert cfg["expo"]["android"]["package"]=="com.devboomisafar.app"
-print("v291 Admin Message Center menu and route verified")
+if old_nav not in s: raise SystemExit("Admin menu navigation anchor missing")
+s = s.replace(old_nav, new_nav, 1)
+
+old_view = """<View style={{ height:28, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>"""
+new_view = """<View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:30, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>"""
+if old_view not in s: raise SystemExit("Advertisement ticker layout anchor missing")
+s = s.replace(old_view, new_view, 1)
+
+app.write_text(s, encoding="utf-8")
+
+backend = p / "src" / "services" / "backend.js"
+b = backend.read_text(encoding="utf-8")
+start = b.index("export async function getActiveAdvertisements() {")
+end = b.index("\nconst ADMIN_AD_FILE_TYPES", start)
+replacement = """export async function getActiveAdvertisements() {
+  const { data, error } = await supabase.functions.invoke('active-advertisement-feed', { method: 'GET' });
+  if (error) throw new Error('विज्ञापन लोड नहीं हुए: ' + (error.message || 'Feed unavailable'));
+  const rows = data?.advertisements;
+  if (!Array.isArray(rows)) throw new Error('विज्ञापन सर्वर से सही सूची नहीं मिली।');
+  return rows.map(row => ({
+    ...row,
+    media: Array.isArray(row.media) ? row.media : [],
+    image_url: row.image_url || null
+  }));
+}
+"""
+b = b[:start] + replacement + b[end:]
+backend.write_text(b, encoding="utf-8")
+
+cfg["expo"]["android"]["versionCode"] = 291
+(p / "app.json").write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+a = app.read_text(encoding="utf-8")
+b = backend.read_text(encoding="utf-8")
+assert cfg["expo"]["android"]["package"] == "com.devboomisafar.app"
+assert cfg["expo"]["android"]["versionCode"] == 291
+assert "messageCenter: 'मैसेज सेंटर / Message Center'" in a
+assert "go('messageCenter')" in a
+assert "messageCenter: ['partner_messaging']" in a
+assert "if (page === 'messageCenter')" in a
+assert "adminSendPartnerMessage(adminMessageAudience" in a
+assert "active-advertisement-feed" in b
+assert "setAdTickerContentWidth(width)" in a and "setAdTickerViewportWidth(width)" in a
+assert "Admin Message Center" not in a[a.index("if (page === 'notifications')"):a.index("if (page === 'serviceControls')")]
+print("v291 source checks passed")
