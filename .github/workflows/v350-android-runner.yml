@@ -6,6 +6,7 @@ on:
     paths:
       - 'Devbhoomi-Safar-v350-Home-Agreed-Update.zip'
       - '.github/workflows/v350-android-runner.yml'
+      - 'v350-build-trigger.txt'
   workflow_dispatch:
 permissions:
   contents: read
