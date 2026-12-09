@@ -1,0 +1,108 @@
+name: Devbhoomi Safar v290 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v290-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout v290 source
+        uses: actions/checkout@v4
+
+      - name: Extract and validate v290 ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE='Devbhoomi-Safar-v290-Advertisement-Messaging.zip'
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR="$(find source -type f -name package.json -printf '%h\\n' | head -n 1)"
+          test -n "$PROJECT_DIR"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          python3 - "$PROJECT_DIR" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          d=json.loads((p/'app.json').read_text())
+          assert d['expo']['android']['package']=='com.devboomisafar.app', d['expo']['android']
+          assert d['expo']['android']['versionCode']==290, d['expo']['android']
+          s=(p/'App.js').read_text()
+          assert 'Admin Message Center' in s
+          assert 'all_drivers' in s and 'all_hotels' in s
+          print('v290 source identity and messaging UI checks passed')
+          PY
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ env.PROJECT_DIR }}/package-lock.json
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"; fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx expo config --type public
+
+      - name: Generate Android project
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find "$PROJECT_DIR/android/app/build/outputs/apk/release" -type f -name '*.apk' | head -n 1)"
+          test -n "$APK" && test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='290'"
+          mkdir -p verified
+          cp "$APK" verified/Devbhoomi-Safar-v290.apk
+
+      - name: Upload verified v290 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v290-Android-APK
+          path: verified/Devbhoomi-Safar-v290.apk
+          if-no-files-found: error
+          retention-days: 14
