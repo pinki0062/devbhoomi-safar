@@ -96,10 +96,6 @@ old_text = "{(() => { const ad = activeAds[activeAdIndex % activeAds.length] || 
 new_text = "{(() => { const ad = activeAds.length ? (activeAds[activeAdIndex % activeAds.length] || activeAds[0]) : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर की नवीनतम जानकारी और घोषणाएँ     ' : 'Devbhoomi Safar updates and announcements     '); })()}"
 if old_text not in s: raise SystemExit("Bottom ticker text expression missing")
 s = s.replace(old_text, new_text, 1)
-old_top = "{!!ad?.message && <View style={{ height:28, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>}"
-new_top = "{!!ad?.message && <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:30, overflow:'hidden', justifyContent:'center', marginTop:4 }}><Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#E6F0F7', fontSize:13, fontWeight:'700', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{ad.message}</Animated.Text></View>}"
-if old_top not in s: raise SystemExit("Top ad message ticker anchor missing")
-s = s.replace(old_top, new_top, 1)
 app.write_text(s, encoding="utf-8")
 
 backend = p / "src" / "services" / "backend.js"
