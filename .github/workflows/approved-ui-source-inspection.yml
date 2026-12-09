@@ -7,25 +7,26 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract latest prepared source and inspect UI anchors
+      - name: Extract latest prepared source and inspect exact UI blocks
         shell: bash
         run: |
           set -euo pipefail
           unzip -q Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip -d source
           cd source/v351buildprep
-          echo '--- APP CONFIG ---'
-          node -e "const a=require('./app.json').expo; console.log(JSON.stringify({name:a.name,version:a.version,versionCode:a.android?.versionCode,package:a.android?.package},null,2))"
-          echo '--- APP FILES ---'
-          find . -maxdepth 3 -type f | sort | head -100
-          echo '--- SCREEN / TAXI / AD ANCHORS ---'
-          grep -nEi "localTaxi|local taxi|vehicleType|vehicleCategory|activeAds|advertisement|Pickup Location|Drop Location|Hatchback|Sedan|SUV|MUV|MPV|Scooty|Scooter" App.js | head -220 || true
-          echo '--- APP COMPONENT HOME AREA ---'
-          grep -n "if (page === 'home')\|isHome ?\|page === 'local'\|page === 'localTaxi'\|page === 'taxi'" App.js | head -100 || true
-          echo '--- TAXI COMPONENT FILES ---'
-          find . -type f \( -iname '*taxi*' -o -iname '*vehicle*' -o -iname '*fare*' \) | sort | head -100
+          echo '--- LOCAL TAXI SCREEN 3040-3160 ---'
+          sed -n '3040,3160p' App.js
+          echo '--- HOME SCREEN 3860-4115 ---'
+          sed -n '3860,4115p' App.js
+          echo '--- LOCAL TAXI LOGIC 350-430 ---'
+          sed -n '350,430p' App.js
+          echo '--- FARE QUOTE AND ROUTE FUNCTIONS ---'
+          grep -nEi "quote.*fare|route.*distance|distance.*route|google.*directions|duration|calculate.*fare|vehicle_category|vehicleCategory" App.js | head -180
+          echo '--- ADMIN AD FORM AND AD SCHEMA ---'
+          sed -n '1930,2075p' App.js
+          echo '--- PROJECT CONFIG ---'
+          node -e "const a=require('./app.json').expo; console.log(JSON.stringify({version:a.version,versionCode:a.android?.versionCode,package:a.android?.package},null,2))"
