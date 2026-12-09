@@ -38,11 +38,12 @@ jobs:
           from pathlib import Path
           p = Path('source/devboomi241/App.js')
           s = p.read_text(encoding='utf-8')
-          old = 'const posterUrl = displayImage?.media_url || ad?.image_url;'
-          new = 'const posterUrl = ad?.image_url || displayImage?.media_url;'
-          if old not in s:
-              raise SystemExit('Expected advertisement image selection code not found')
-          s = s.replace(old, new, 1)
+          desired = 'const posterUrl = displayImage?.media_url || ad?.image_url;'
+          reversed = 'const posterUrl = ad?.image_url || displayImage?.media_url;'
+          if reversed in s:
+              s = s.replace(reversed, desired, 1)
+          elif desired not in s:
+              raise SystemExit('Advertisement image selection code not recognized; refusing unsafe patch')
           old = """{posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:210, backgroundColor:'#16466A' }} resizeMode="contain" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ height:130, alignItems:'center', justifyContent:'center', backgroundColor:'#16466A' }}><Text style={{ color:'#FFFFFF', fontSize:38 }}>🏔️</Text><Text style={{ color:'#FFFFFF', fontWeight:'800' }}>{lang === 'hi' ? 'उत्तराखंड में आपका स्वागत है' : 'Welcome to Uttarakhand'}</Text></View>}"""
           new = """{posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:210, backgroundColor:'#16466A' }} resizeMode="contain" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ height:130, alignItems:'center', justifyContent:'center', backgroundColor:'#16466A', padding:16 }}><Text style={{ color:'#FFFFFF', fontWeight:'800', textAlign:'center' }}>{lang === 'hi' ? 'इस विज्ञापन की फोटो उपलब्ध नहीं है' : 'Image unavailable for this advertisement'}</Text></View>}"""
           if old not in s:
