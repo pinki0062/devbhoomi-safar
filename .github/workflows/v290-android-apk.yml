@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v290 Android APK
+name: Devbhoomi Safar v291 Admin Message Center Fix
 
 on:
   workflow_dispatch:
@@ -8,6 +8,7 @@ on:
       - '.github/workflows/v290-android-apk.yml'
       - 'v290-build-trigger.txt'
       - 'v290-build-trigger-2.txt'
+      - 'v291-build-trigger.txt'
 
 permissions:
   contents: read
@@ -17,10 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout v290 source
+      - name: Checkout v290 base source
         uses: actions/checkout@v4
 
-      - name: Extract and validate v290 ZIP
+      - name: Apply v291 Admin Message Center menu fix and validate
         shell: bash
         run: |
           set -euo pipefail
@@ -45,7 +46,49 @@ jobs:
           s=(p/'App.js').read_text()
           assert 'Admin Message Center' in s
           assert 'all_drivers' in s and 'all_hotels' in s
-          print('v290 source identity and messaging UI checks passed')
+          # Add a separate Admin menu destination for the message composer.
+          s=s.replace("history: 'बुकिंग हिस्ट्री', notifications: 'सूचनाएँ / Notifications',", "history: 'बुकिंग हिस्ट्री', notifications: 'सूचनाएँ / Notifications', messageCenter: 'मैसेज सेंटर / Message Center',")
+          s=s.replace("history: 'Booking History', notifications: 'Notifications',", "history: 'Booking History', notifications: 'Notifications', messageCenter: 'Message Center',")
+          s=s.replace("'serviceAreas', 'notifications', 'financialManagement'", "'serviceAreas', 'messageCenter', 'notifications', 'financialManagement'")
+          s=s.replace("const icons = { notifications: '🔔', auditLogs: '🧾',", "const icons = { notifications: '🔔', messageCenter: '📩', auditLogs: '🧾',")
+          s=s.replace("      subscriptionPayments: ['finance'],", "      subscriptionPayments: ['finance'],\n      messageCenter: ['partner_messaging'],")
+          marker="    if (page === 'notifications') {\n      return <>\n        {role === 'admin' ? <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>"
+          separate="""    if (page === 'messageCenter') {
+      return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
+        <Text style={styles.sectionTitle}>{lang === 'hi' ? 'मैसेज सेंटर' : 'Message Center'}</Text>
+        <Text style={styles.cardSub}>{lang === 'hi' ? 'Driver या Hotel Owner को निजी संदेश भेजें, या पूरी टीम को एक साथ संदेश भेजें।' : 'Send a private message to a Driver or Hotel Owner, or message an entire group.'}</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
+          {[['all_drivers','सभी Drivers'],['all_hotels','सभी Hotel Owners'],['driver','एक Driver'],['hotel','एक Hotel Owner']].map(([value,labelText]) => <Button key={value} title={(adminMessageAudience===value?'✓ ':'')+labelText} color={adminMessageAudience===value?'#1769AA':'#667788'} onPress={() => setAdminMessageAudience(value)} />)}
+        </View>
+        {['driver','hotel'].includes(adminMessageAudience) ? <TextInput style={styles.input} value={adminMessagePhone} onChangeText={setAdminMessagePhone} keyboardType="phone-pad" placeholder="Partner का registered mobile number" placeholderTextColor="#888" /> : null}
+        <TextInput style={styles.input} value={adminMessageTitle} onChangeText={setAdminMessageTitle} maxLength={120} placeholder="Message Title / संदेश का शीर्षक" placeholderTextColor="#888" />
+        <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} value={adminMessageBody} onChangeText={setAdminMessageBody} multiline maxLength={2000} placeholder="Message लिखें…" placeholderTextColor="#888" />
+        <Button title={lang === 'hi' ? 'संदेश भेजें' : 'Send Message'} onPress={() => runBusy(async () => {
+          const count = await adminSendPartnerMessage(adminMessageAudience,adminMessagePhone,adminMessageTitle,adminMessageBody);
+          Alert.alert(lang === 'hi' ? 'संदेश भेज दिया गया' : 'Message sent', `${count} ${lang === 'hi' ? 'पार्टनर को ऐप में सूचना पहुँची।' : 'partner(s) received an in-app notification.'}`);
+          setAdminMessagePhone(''); setAdminMessageTitle(''); setAdminMessageBody('');
+        })} />
+        <Text style={styles.cardSub}>{lang === 'hi' ? 'यह संदेश ऐप के Notifications में पहुँचेगा; SMS/WhatsApp नहीं जाएगा।' : 'Delivered to in-app Notifications; no SMS/WhatsApp is sent.'}</Text>
+      </View>;
+    }
+"""
+          if marker not in s: raise SystemExit('Notifications screen anchor missing')
+          s=s.replace(marker,separate+marker,1)
+          old="""                  } else if (k === 'notifications') {
+                    runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
+                  } else if (role === 'admin' && k === 'reports') {"""
+          new="""                  } else if (k === 'messageCenter' && role === 'admin') {
+                    go('messageCenter');
+                  } else if (k === 'notifications') {
+                    runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
+                  } else if (role === 'admin' && k === 'reports') {"""
+          if old not in s: raise SystemExit('Admin menu click anchor missing')
+          s=s.replace(old,new,1)
+          if 'messageCenter' not in s or "go('messageCenter')" not in s: raise SystemExit('Message Center menu route patch failed')
+          (p/'App.js').write_text(s)
+          d['expo']['android']['versionCode']=291
+          (p/'app.json').write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\\n')
+          print('v291 Admin Message Center menu patch applied')
           PY
 
       - name: Set up Java
@@ -97,14 +140,14 @@ jobs:
           test -n "$APK" && test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='290'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='291'"
           mkdir -p verified
-          cp "$APK" verified/Devbhoomi-Safar-v290.apk
+          cp "$APK" verified/Devbhoomi-Safar-v291.apk
 
-      - name: Upload verified v290 APK
+      - name: Upload verified v291 APK
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v290-Android-APK
+          name: Devbhoomi-Safar-v291-Android-APK
           path: verified/Devbhoomi-Safar-v290.apk
           if-no-files-found: error
           retention-days: 14
