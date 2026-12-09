@@ -1,0 +1,98 @@
+name: Devbhoomi Safar v351 ZIP Source Preflight (No APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip'
+      - '.github/workflows/v351-source-preflight.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devbhoomi-safar-v351-preflight
+  cancel-in-progress: false
+
+jobs:
+  source-preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout uploaded source ZIP
+        uses: actions/checkout@v4
+
+      - name: Verify ZIP and extract the actual project root
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE='Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip'
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/devbhoomi-source"
+          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/devbhoomi-source"
+          PROJECT_DIR="$RUNNER_TEMP/devbhoomi-source/v351buildprep"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/eas.json"
+          test -s "$PROJECT_DIR/App.js"
+          test -s "$PROJECT_DIR/src/services/backend.js"
+          test -s "$PROJECT_DIR/src/services/maps.js"
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "ZIP integrity and required source files PASS"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Devbhoomi-Safar-v351-v350-APK-Pipeline-Prepared.zip
+
+      - name: Validate Android identity and lockfile consistency
+        env:
+          PROJECT_DIR: ${{ steps.source.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const root = process.argv[2];
+          const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+          const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+          const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+          const eas = JSON.parse(fs.readFileSync(path.join(root, 'eas.json'), 'utf8'));
+          if (app.expo?.android?.package !== 'com.devboomisafar.app') throw new Error('Android package ID mismatch');
+          if (app.expo?.android?.versionCode !== 350) throw new Error('Expected app versionCode 350');
+          if (!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
+          if (lock.name !== pkg.name && pkg.name) throw new Error('package-lock project name mismatch');
+          for (const section of ['dependencies', 'devDependencies']) {
+            for (const [name, version] of Object.entries(pkg[section] || {})) {
+              if (lock.packages?.['']?.[section]?.[name] !== version) {
+                throw new Error('Lockfile mismatch: ' + section + '.' + name);
+              }
+            }
+          }
+          if (!eas.build?.preview || !eas.build?.production) throw new Error('Expected EAS preview and production profiles');
+          console.log('Android package ID, versionCode, dependencies, lockfile and EAS profiles PASS');
+          NODE
+
+      - name: Install locked dependencies
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config and source syntax
+        working-directory: ${{ steps.source.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          npx expo config --type public
+          node -e "const fs=require('fs'); const p=require('@babel/parser'); p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']}); console.log('App.js JSX syntax PASS')"
+          node --check src/services/backend.js
+          node --check src/services/maps.js
+          echo 'Backend and Maps JavaScript syntax PASS'
+
+      - name: Explicitly stop before APK
+        run: |
+          echo 'Source preflight only. No APK was built. Device tests for OTP, Google Maps, GPS, Admin entry and end-to-end booking/Parcel are still required before Green Signal.'
