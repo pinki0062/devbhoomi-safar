@@ -1,0 +1,81 @@
+--- App.js
++++ App.js
+@@ -3868,36 +3868,29 @@
+     <SafeAreaView style={styles.safe}>
+       <StatusBar backgroundColor={DARK} barStyle="light-content" translucent={false} />
+       <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+-      <View style={styles.topBar}>
+-        <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Admin entry: tap brand five times" accessibilityHint="Tap this large logo and title five times quickly to open Admin Secret Code" onPress={async () => {
+-          if (!isHome) return;
+-          const now = Date.now();
+-          const state = adminLogoTapRef.current;
+-          state.count = now - state.lastAt > 5000 ? 1 : state.count + 1;
+-          state.lastAt = now;
+-          if (state.count >= 5) {
+-            state.count = 0;
+-            setAdminSecretCode('');
+-            setAdminTestEmail('');
+-            setAdminTestPassword('');
+-            go('adminSecret');
+-          }
+-        }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>D-SAFAR TAXI</Text></TouchableOpacity>
+-      </View>
+-
+       <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
+-        <View style={styles.languageRow}>
+-          {isHome ? <View style={{flexDirection:'row',gap:8}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
+-        </View>
+         {isHome ? (
+           <>
++            <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Admin entry: tap logo five times" accessibilityHint="Tap the logo five times quickly to open the Admin Secret Code screen" onPress={() => {
++              const now = Date.now();
++              const state = adminLogoTapRef.current;
++              state.count = now - state.lastAt > 5000 ? 1 : state.count + 1;
++              state.lastAt = now;
++              if (state.count >= 5) {
++                state.count = 0;
++                setAdminSecretCode(''); setAdminTestEmail(''); setAdminTestPassword('');
++                go('adminSecret');
++              }
++            }} hitSlop={{top:12,bottom:12,left:12,right:12}} style={{position:'absolute',top:5,left:7,zIndex:30,width:42,height:42,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(5,35,58,0.72)',borderRadius:12}}>
++              <Image source={require('./assets/logo.png')} style={{width:34,height:34}} resizeMode="contain" />
++            </TouchableOpacity>
+             {activeAds.length > 0 ? (() => {
+               const ad = activeAds[activeAdIndex % activeAds.length] || activeAds[0];
+               const mediaItems = Array.isArray(ad?.media) ? ad.media : [];
+               const displayImage = mediaItems.find(item => item.media_url && (item.media_type === 'image' || String(item.mime_type || '').toLowerCase().startsWith('image/'))) || mediaItems.find(item => item.media_url && /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(String(item.file_name || item.storage_path || ''))) || null;
+               const openableFiles = mediaItems.filter(item => item.media_type !== 'image' && item.media_url);
+               const posterUrl = ad?.image_url || displayImage?.media_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
+-              return posterUrl ? <View accessibilityLabel={lang === 'hi' ? 'सक्रिय विज्ञापन' : 'Active advertisement'} style={{ marginBottom:18, borderRadius:18, overflow:'hidden', backgroundColor:DARK, minHeight:150, borderWidth:1, borderColor:'#D7E7F2', elevation:4 }}>
++              return posterUrl ? <View accessibilityLabel={lang === 'hi' ? 'सक्रिय विज्ञापन' : 'Active advertisement'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:DARK, minHeight:150, borderWidth:1, borderColor:'#D7E7F2', elevation:4 }}>
+@@ -3907,11 +3900,29 @@
+                 </View>
+               </View> : null;
+             })() : null}
++            <View style={styles.languageRow}>
++              <View style={{flexDirection:'row',gap:8}}>
++                <TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity>
++                <TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity>
++              </View>
++            </View>
++            <View style={{backgroundColor:DARK,borderRadius:16,paddingHorizontal:16,paddingVertical:11,marginBottom:10,borderWidth:1,borderColor:'#244D70'}}>
++              <Text style={{color:'#FFFFFF',fontSize:21,fontWeight:'900'}}>{lang==='hi'?'अतिथि देवो भवः':'Atithi Devo Bhava'}</Text>
++              <Text style={{color:'#FFFFFF',fontSize:14,fontWeight:'800',textAlign:'right',marginTop:3}}>{lang==='hi'?'देवभूमि फ्री रजिस्ट्रेशन':'Free Registration'}</Text>
++              <Text style={{color:'#FFB84D',fontSize:11,fontWeight:'800',marginTop:5}}>{lang==='hi'?'प्रायोजित विज्ञापन':'SPONSORED ADVERTISEMENT'}</Text>
++            </View>
++            <View style={{backgroundColor:'#073451',borderRadius:18,paddingHorizontal:17,paddingVertical:14,marginBottom:12,borderWidth:1,borderColor:'#1C5276',elevation:3}}>
++              <Text style={{color:'#DDECF7',fontSize:11,fontWeight:'800',letterSpacing:1}}>{'UTTARAKHAND • D-SAFAR TAXI'}</Text>
++              <Text style={{color:'#FFFFFF',fontSize:25,fontWeight:'900',marginTop:5}}>{lang==='hi'?'टैक्सी बुक करें':'Book a Taxi'}</Text>
++              <Text style={{color:'#FFFFFF',fontSize:18,fontWeight:'800',marginTop:1}}>{lang==='hi'?'आसानी से और सुरक्षित':'Easy and Safe'}</Text>
++              <Text style={{color:'#D8E7F1',fontSize:13,marginTop:6}}>{lang==='hi'?'उत्तराखंड की यात्रा, अब आसान':'Your Uttarakhand journey, made easy'}</Text>
++              <View style={{alignSelf:'flex-start',backgroundColor:ORANGE,borderRadius:22,paddingHorizontal:14,paddingVertical:8,marginTop:10}}><Text style={{color:'#FFFFFF',fontSize:13,fontWeight:'900'}}>{lang==='hi'?'लोकल • आउटस्टेशन • शेयरिंग':'Local • Outstation • Sharing'}</Text></View>
++            </View>
+             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>
+-            <View style={{flexDirection:'row',flexWrap:'nowrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,gap:4}}>
++            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,rowGap:10,columnGap:8}}>
+@@ -3922,8 +3933,8 @@
+-                <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{if(item.key==='parcel'){try{const rows=await getPlatformServiceSettings();if(Array.isArray(rows)&&rows.length){setPlatformServices(rows);if(!rows.some(row=>row.service_key==='parcel'&&row.enabled===true)){Alert.alert(lang==='hi'?'सेवा अभी बंद है':'Service unavailable',lang==='hi'?'पार्सल सेवा अभी Admin द्वारा शुरू नहीं की गई है।':'Parcel service is currently disabled by Admin.');return;}}else{Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',lang==='hi'?'पार्सल सेवा की स्थिति जाँची नहीं जा सकी।':'Could not verify parcel service status.');return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',e?.message||'Could not verify parcel service status.');return;}}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={{flex:1,minWidth:0,backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:2,paddingVertical:9,marginBottom:8,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:108,alignItems:'center',justifyContent:'center'}}>
+-                  <Text style={{fontSize:23}}>{item.icon}</Text><Text numberOfLines={2} adjustsFontSizeToFit style={{color:DARK,fontSize:10.5,fontWeight:'900',marginTop:5,textAlign:'center'}}>{lang==='hi'?item.hi:item.en}</Text><Text numberOfLines={1} style={{color:'#527184',fontSize:8,marginTop:3,textAlign:'center'}}>{lang==='hi'?'बुक करें':'Book'}</Text>
++                <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{if(item.key==='parcel'){try{const rows=await getPlatformServiceSettings();if(Array.isArray(rows)&&rows.length){setPlatformServices(rows);if(!rows.some(row=>row.service_key==='parcel'&&row.enabled===true)){Alert.alert(lang==='hi'?'सेवा अभी बंद है':'Service unavailable',lang==='hi'?'पार्सल सेवा अभी Admin द्वारा शुरू नहीं की गई है।':'Parcel service is currently disabled by Admin.');return;}}else{Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',lang==='hi'?'पार्सल सेवा की स्थिति जाँची नहीं जा सकी।':'Could not verify parcel service status.');return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service unavailable',e?.message||'Could not verify parcel service status.');return;}}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={{width:'48%',flexGrow:1,minWidth:0,backgroundColor:item.key==='local'?'#FFF0D8':item.key==='outstation'?'#E3F3FF':item.key==='hotelService'?'#F1E8FF':'#E3F8EA',borderRadius:18,paddingHorizontal:8,paddingVertical:13,marginBottom:2,borderWidth:1.5,borderColor:item.key==='local'?'#FF9B22':item.key==='outstation'?'#1596E8':item.key==='hotelService'?'#9860E8':'#25A85A',elevation:4,minHeight:136,alignItems:'center',justifyContent:'center'}}>
++                  <Text style={{fontSize:34}}>{item.icon}</Text><Text numberOfLines={2} adjustsFontSizeToFit style={{color:DARK,fontSize:14,fontWeight:'900',marginTop:7,textAlign:'center'}}>{lang==='hi'?item.hi:item.en}</Text><Text numberOfLines={1} style={{color:'#35566D',fontSize:10,fontWeight:'700',marginTop:4,textAlign:'center'}}>{lang==='hi'?'बुक करें':'Book'}</Text>
+                 </TouchableOpacity>
