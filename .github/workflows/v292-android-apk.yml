@@ -1,19 +1,13 @@
-name: Devbhoomi Safar v292 Advertisement Poster and Dual Ticker
+name: Devbhoomi Safar v292 Source Validation Only
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/v292-android-apk.yml'
-      - '.github/scripts/patch_v292_advertisement_layout.py'
-      - 'v292-build-trigger.txt'
 
 permissions:
   contents: read
 
 jobs:
-  build-apk:
+  source-validation-only:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -48,63 +42,5 @@ jobs:
           print('v292 package, version, menu and route checks passed')
           PY
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: ${{ env.PROJECT_DIR }}/package-lock.json
-
-      - name: Install Android SDK packages
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"; fi
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-
-      - name: Install dependencies
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npm ci --legacy-peer-deps --no-audit --no-fund
-
-      - name: Validate Expo config
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npx expo config --type public
-
-      - name: Generate Android project
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: npx expo prebuild --platform android --no-install
-
-      - name: Build release APK
-        working-directory: ${{ env.PROJECT_DIR }}/android
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon assembleRelease
-
-      - name: Verify APK identity
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="$(find "$PROJECT_DIR/android/app/build/outputs/apk/release" -type f -name '*.apk' | head -n 1)"
-          test -n "$APK" && test -s "$APK"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort | tail -n 1)"
-          test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devboomisafar.app' versionCode='292'"
-          mkdir -p verified
-          cp "$APK" verified/Devbhoomi-Safar-v292.apk
-
-      - name: Upload verified v292 APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Devbhoomi-Safar-v292-Android-APK
-          path: verified/Devbhoomi-Safar-v292.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Stop before APK build
+        run: echo "Source validation workflow only. APK build is intentionally disabled until all Green Signal checks pass."
