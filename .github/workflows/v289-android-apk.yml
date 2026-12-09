@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/v289-android-apk.yml'
+      - 'v289-build-trigger.txt'
 
 permissions:
   contents: read
