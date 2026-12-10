@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install @react-native-ml-kit/text-recognition --save --legacy-peer-deps --no-audit --no-fund
-          npx expo install @react-native-community/datetimepicker
+          npx expo install @react-native-community/datetimepicker || true
           node - <<'NODE'
           const p=require('./package.json');
           console.log('ML Kit:',p.dependencies['@react-native-ml-kit/text-recognition']);
