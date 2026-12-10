@@ -2,3 +2,5 @@ Trigger v360 Android APK build from the approved v360 source ZIP.\n
 source inspection retry
 
 inspect ads renderer source after workflow repair
+
+fix v360 poster fit and image display validation
