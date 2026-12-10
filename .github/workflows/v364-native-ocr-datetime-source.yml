@@ -84,14 +84,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Compile Android debug app to verify native modules (do not publish APK)
+      - name: Build QA-only Android debug APK (not a release build)
         working-directory: ${{ env.PROJECT_DIR }}/android
         run: |
           set -euo pipefail
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
           test -s app/build/outputs/apk/debug/app-debug.apk
-          echo 'Native Android debug compilation PASS. APK is diagnostic only and will not be uploaded.'
+          echo 'QA debug APK compiled. This is an unsigned-for-release/debug test build only.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v364-QA-Debug-APK
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Create source ZIP only (no APK)
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
