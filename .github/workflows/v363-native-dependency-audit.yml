@@ -1,0 +1,64 @@
+name: Devbhoomi Safar v363 Native Dependency Audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v363-native-dependency-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract approved v360 source
+        run: |
+          set -euo pipefail
+          unzip -t 'Devbhoomi-Safar-v360-Advertisement-Studio-Route-Fix.zip'
+          mkdir -p "$RUNNER_TEMP/ds"
+          unzip -q 'Devbhoomi-Safar-v360-Advertisement-Studio-Route-Fix.zip' -d "$RUNNER_TEMP/ds"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/ds" -type f -name app.json -printf '%h\n' | while read d; do if test -s "$d/App.js" && test -s "$d/package.json" && test -s "$d/package-lock.json"; then echo "$d"; fi; done | head -n 1)"
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve native OCR and native date-time picker
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          npm install @react-native-ml-kit/text-recognition --save --legacy-peer-deps --no-audit --no-fund
+          npx expo install @react-native-community/datetimepicker
+          node - <<'NODE'
+          const p=require('./package.json');
+          console.log('ML Kit:',p.dependencies['@react-native-ml-kit/text-recognition']);
+          console.log('DateTimePicker:',p.dependencies['@react-native-community/datetimepicker']);
+          NODE
+          npx expo install --check
+      - name: Generate native Android project and verify autolinking
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform android --no-install --clean
+          test -f android/settings.gradle
+          test -f android/app/build.gradle
+          grep -RniE 'text-recognition|mlkit|datetimepicker' android 2>/dev/null | head -100 || true
+      - name: Inspect exact RC upload and date/time UI integration points
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for name in ['App.js','src/services/backend.js']:
+              p=Path(name)
+              if not p.exists(): continue
+              lines=p.read_text(errors='replace').splitlines()
+              terms=('uploadMyDriverDocument','selectedDriverDocument','documentType === \'rc\'','DatePicker','Calendar','date-picker','timePicker','showDatepicker','dateTime')
+              hits=[i for i,x in enumerate(lines) if any(t.lower() in x.lower() for t in terms)]
+              print('===',name,'===')
+              for i in hits[:35]:
+                  a=max(0,i-3); b=min(len(lines),i+8)
+                  print(f'--- lines {a+1}-{b} ---')
+                  for j in range(a,b): print(f'{j+1}: {lines[j]}')
+          PY
