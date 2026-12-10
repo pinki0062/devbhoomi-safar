@@ -28,7 +28,7 @@ jobs:
           unzip -t "$ZIP"
           mkdir -p "$RUNNER_TEMP/devbhoomi-v360"
           unzip -q "$ZIP" -d "$RUNNER_TEMP/devbhoomi-v360"
-          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v360" -type f -name app.json -printf '%h\\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/eas.json" && test -s "$d/index.js"; then echo "$d"; fi; done | head -n 1)"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v360" -type f -name app.json -printf '%h\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/eas.json" && test -s "$d/index.js"; then echo "$d"; fi; done | head -n 1)"
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           node - "$PROJECT_DIR" <<'NODE'
