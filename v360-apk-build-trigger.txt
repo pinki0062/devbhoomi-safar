@@ -4,3 +4,5 @@ source inspection retry
 inspect ads renderer source after workflow repair
 
 fix v360 poster fit and image display validation
+
+fix poster and placeholder full-bleed fit, inspect ad source
