@@ -64,6 +64,40 @@ jobs:
               print(f'\\n===== App.js lines {a+1}-{b} =====')
               for j in range(a,b): print(f'{j+1}: {lines[j]}')
           PY
+      - name: Apply and verify advertisement slot and poster fix
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('App.js')
+          s = p.read_text()
+          replacements = [
+              ("  const [activeAds, setActiveAds] = useState([]);\n",
+               "  const [activeAds, setActiveAds] = useState([]);\n  const [adPosterAspectRatio, setAdPosterAspectRatio] = useState(16 / 9);\n"),
+              ("{posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode=\"cover\" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', padding:18 }}><Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900', textAlign:'center' }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#DCEBF5', fontSize:13, fontWeight:'700', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका विज्ञापन यहाँ दिखेगा' : 'Your advertisement appears here'}</Text></View>}",
+               "{posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', aspectRatio:adPosterAspectRatio, backgroundColor:'#16466A' }} resizeMode=\"contain\" onLoad={event => { const source = event?.nativeEvent?.source; const width = Number(source?.width); const height = Number(source?.height); if (width > 0 && height > 0) setAdPosterAspectRatio(width / height); }} onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ width:'100%', aspectRatio:adPosterAspectRatio, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', padding:18 }}><Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900', textAlign:'center' }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#DCEBF5', fontSize:13, fontWeight:'700', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका विज्ञापन यहाँ दिखेगा' : 'Your advertisement appears here'}</Text></View>}"),
+              ("const ad = activeAds.length ? (activeAds[activeAdIndex % activeAds.length] || activeAds[0]) : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर की घोषणाएँ और विशेष ऑफर     ' : 'Devbhoomi Safar announcements and special offers     ');",
+               "const ad = activeAds.length >= 2 ? activeAds[(activeAdIndex + 1) % activeAds.length] : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर की घोषणाएँ और विशेष ऑफर     ' : 'Devbhoomi Safar announcements and special offers     ');"),
+              ("const ad = activeAds.length ? (activeAds[activeAdIndex % activeAds.length] || activeAds[0]) : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर की नवीनतम जानकारी और घोषणाएँ     ' : 'Devbhoomi Safar updates and announcements     ');",
+               "const ad = activeAds.length >= 3 ? activeAds[(activeAdIndex + 2) % activeAds.length] : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर की नवीनतम जानकारी और घोषणाएँ     ' : 'Devbhoomi Safar updates and announcements     ');")
+          ]
+          for old, new in replacements:
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f'Expected exactly one match, found {count}: {old[:100]}')
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          # Hard assertions for the exact behavior requested.
+          assert 'height:190' not in s
+          assert 'resizeMode="cover"' not in s
+          assert 'setAdPosterAspectRatio(width / height)' in s
+          assert 'activeAds.length >= 2 ? activeAds[(activeAdIndex + 1) % activeAds.length] : null' in s
+          assert 'activeAds.length >= 3 ? activeAds[(activeAdIndex + 2) % activeAds.length] : null' in s
+          print('Advertisement UI patch PASS: natural poster ratio, no crop, unique ticker offsets and neutral fallbacks.')
+          PY
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js Babel syntax PASS')"
       - name: Inspect advertisement rendering source
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
