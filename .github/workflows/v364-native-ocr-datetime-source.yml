@@ -80,6 +80,18 @@ jobs:
           console.log('Dependencies, lockfile, package ID and versionCode PASS');
           NODE
           grep -RniE 'text-recognition|mlkit|datetimepicker' android 2>/dev/null | head -100 || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile Android debug app to verify native modules (do not publish APK)
+        working-directory: ${{ env.PROJECT_DIR }}/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          echo 'Native Android debug compilation PASS. APK is diagnostic only and will not be uploaded.'
       - name: Create source ZIP only (no APK)
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
