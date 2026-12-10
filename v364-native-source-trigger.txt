@@ -4,3 +4,4 @@ Run standalone v364 source patch script.
 Retry idempotent v364 patch script.
 Retry v364 after alert string syntax fix.
 Run final v364 source with Admin OCR review display.
+Run Android native Gradle debug compilation; do not publish APK.
