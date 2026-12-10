@@ -188,7 +188,7 @@ ocr_upload = """let ocrData = null;
           }
           await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,ocrData});
           if (documentType === 'rc' && ocrData) {
-            Alert.alert('RC OCR सुझाव', 'Registration: ' + (ocrData.registrationNumber || 'नहीं पढ़ा गया') + '\nPassenger Capacity: ' + (ocrData.passengerCapacity || 'नहीं पढ़ी गई') + '\nAdmin दस्तावेज़ देखकर अंतिम पुष्टि करेगा।');
+            Alert.alert('RC OCR सुझाव', 'Registration: ' + (ocrData.registrationNumber || 'नहीं पढ़ा गया') + ' | Passenger Capacity: ' + (ocrData.passengerCapacity || 'नहीं पढ़ी गई') + ' | Admin अंतिम पुष्टि करेगा।');
           }"""
 s = s.replace(upload, ocr_upload, 1)
 
