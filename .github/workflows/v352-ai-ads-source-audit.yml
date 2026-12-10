@@ -18,7 +18,7 @@ jobs:
         run: |
           set -euo pipefail
           unzip -t Devbhoomi-Safar-v352-Home-Screen-Source.zip
-          mkdir -p "$RUNNER_TEMP/ds" audit-source/v18work audit-source/src/services audit-source/supabase/functions/active-advertisement-feed
+          mkdir -p "$RUNNER_TEMP/ds" audit-source/v18work/src/services audit-source/src/services audit-source/supabase/functions/active-advertisement-feed audit-source/supabase/functions/admin-generate-ad-image audit-source/supabase/functions/admin-generate-ad-copy
           unzip -q Devbhoomi-Safar-v352-Home-Screen-Source.zip -d "$RUNNER_TEMP/ds"
           ROOT="$(find "$RUNNER_TEMP/ds" -mindepth 1 -maxdepth 1 -type d | head -1)"
           cp "$ROOT/v18work/App.js" audit-source/v18work/App.js
@@ -26,6 +26,8 @@ jobs:
           cp "$ROOT/src/services/backend.js" audit-source/src/services/backend.js
           cp "$ROOT/v18work/src/services/backend.js" audit-source/v18work/src/services/backend.js
           cp "$ROOT/supabase/functions/active-advertisement-feed/index.ts" audit-source/supabase/functions/active-advertisement-feed/index.ts
+          cp "$ROOT/supabase/functions/admin-generate-ad-image/index.ts" audit-source/supabase/functions/admin-generate-ad-image/index.ts
+          cp "$ROOT/supabase/functions/admin-generate-ad-copy/index.ts" audit-source/supabase/functions/admin-generate-ad-copy/index.ts
           cp "$ROOT/package.json" audit-source/package.json
           cp "$ROOT/app.json" audit-source/app.json
           cp "$ROOT/eas.json" audit-source/eas.json
