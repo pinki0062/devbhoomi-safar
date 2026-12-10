@@ -1,1 +1,2 @@
 v355 source OCR diagnostic run
+Run compatibility/diagnostic after user-approved continuation.
