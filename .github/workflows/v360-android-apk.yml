@@ -97,6 +97,16 @@ jobs:
           assert 'activeAds.length >= 3 ? activeAds[(activeAdIndex + 2) % activeAds.length] : null' in s
           print('Advertisement UI patch PASS: natural poster ratio, full image, unique ticker offsets and neutral fallbacks.')
           PY
+      - name: Inspect advertisement backend URL mapping and upload MIME
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          echo '=== BACKEND AD FETCH ==='
+          sed -n '1160,1230p' src/services/backend.js
+          echo '=== UPLOAD MIME RESOLUTION ==='
+          sed -n '1260,1335p' src/services/backend.js
+          echo '=== ACTIVE FEED EDGE FUNCTION ==='
+          sed -n '1,90p' supabase/functions/active-advertisement-feed/index.ts
       - name: Inspect advertisement rendering source
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
