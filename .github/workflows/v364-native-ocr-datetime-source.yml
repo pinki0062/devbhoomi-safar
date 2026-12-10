@@ -68,22 +68,20 @@ jobs:
           test -f android/app/build.gradle
           python3 - <<'PY'
           from pathlib import Path
-          import re
           p = Path('android/app/build.gradle')
-          s = p.read_text()
-          m = re.search(r'(?m)^react\\s*\\{', s)
-          if not m:
-              raise SystemExit('React Native Gradle react { block missing; refusing unsafe edit')
-          block_start = m.end()
-          block_end = s.find('\\n}', block_start)
-          if block_end < 0:
+          lines = p.read_text().splitlines()
+          starts = [i for i, line in enumerate(lines) if line.strip() == 'react {']
+          if len(starts) != 1:
+              raise SystemExit('Expected exactly one React Native Gradle react { block')
+          start = starts[0]
+          ends = [i for i in range(start + 1, len(lines)) if lines[i].strip() == '}']
+          if not ends:
               raise SystemExit('React Native Gradle react block is not closed')
-          block = s[block_start:block_end]
-          line = '  debuggableVariants = []'
-          if 'debuggableVariants' not in block:
-              s = s[:block_end] + '\\n' + line + s[block_end:]
-          p.write_text(s)
-          if 'debuggableVariants = []' not in p.read_text():
+          end = ends[0]
+          if not any('debuggableVariants' in line for line in lines[start:end]):
+              lines.insert(end, '  debuggableVariants = []')
+          p.write_text('\\n'.join(lines) + '\\n')
+          if not any(line.strip() == 'debuggableVariants = []' for line in p.read_text().splitlines()):
               raise SystemExit('Failed to enable JS bundling for QA debug variant')
           print('QA debug variant will embed the JS bundle; Metro is not required.')
           PY
