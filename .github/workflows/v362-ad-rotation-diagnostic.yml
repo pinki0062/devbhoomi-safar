@@ -1,0 +1,66 @@
+name: Devbhoomi Safar v362 Advertisement Rotation Diagnostic
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v362-ad-rotation-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract v360 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP='Devbhoomi-Safar-v360-Advertisement-Studio-Route-Fix.zip'
+          test -s "$ZIP"
+          unzip -t "$ZIP" | tail -2
+          mkdir -p "$RUNNER_TEMP/ds-source"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/ds-source"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/ds-source" -type f -name app.json -printf '%h\n' | while read d; do if test -s "$d/App.js" && test -s "$d/package.json"; then echo "$d"; fi; done | head -n 1)"
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Source directory: $PROJECT_DIR"
+      - name: Inspect exact advertisement rotation implementation
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          s=Path('App.js').read_text()
+          lines=s.splitlines()
+          terms=('activeAdIndex','setActiveAdIndex','activeAds','setInterval','clearInterval','20000','20 * 1000','adRotation')
+          hits=[i for i,line in enumerate(lines) if any(t in line for t in terms)]
+          print('=== AD ROTATION SOURCE REFERENCES ===')
+          if not hits:
+              raise SystemExit('No advertisement rotation references found in App.js')
+          ranges=[]
+          for i in hits:
+              a=max(0,i-10); b=min(len(lines),i+16)
+              if ranges and a<=ranges[-1][1]:
+                  ranges[-1]=(ranges[-1][0],max(ranges[-1][1],b))
+              else:
+                  ranges.append((a,b))
+          for a,b in ranges:
+              print(f'\\n--- App.js lines {a+1}-{b} ---')
+              for j in range(a,b):
+                  print(f'{j+1}: {lines[j]}')
+          print('=== ROTATION COUNTS ===')
+          for term in terms:
+              print(f'{term}: {s.count(term)}')
+          PY
+      - name: Verify package identity and source integrity
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          node - <<'JS'
+          const a=require('./app.json').expo;
+          if(a.android?.package!=='com.devboomisafar.app') throw new Error('Package ID mismatch');
+          console.log('Package ID:',a.android.package);
+          console.log('Source Android versionCode:',a.android.versionCode);
+          JS
