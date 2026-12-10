@@ -53,13 +53,13 @@ jobs:
           cfg = root / "app.json"
           data = json.loads(cfg.read_text(encoding="utf-8"))
           data["expo"]["android"]["versionCode"] = 353
-          cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
           print("Patched Admin panel button and Android versionCode 353")
           PY
           npx --yes esbuild "$ROOT/App.js" --loader:.js=jsx --bundle --external:* --outfile=/tmp/v353-app-check.js
           python3 -m json.tool "$ROOT/app.json" >/dev/null
           grep -n "AI Ads – ChatGPT" "$ROOT/App.js"
-          test "$(python3 -c 'import json;print(json.load(open("'"$ROOT"'/app.json"))["expo"]["android"]["versionCode"])')" = "353"
+          python3 -c "import json; assert json.load(open('$ROOT/app.json'))['expo']['android']['versionCode'] == 353"
           cd work
           zip -qr ../Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip devbhoomi-safar-v352
           cd ..
