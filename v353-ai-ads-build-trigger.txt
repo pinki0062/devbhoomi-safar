@@ -1,1 +1,1 @@
-Retry patch after matching panel heading.
+Retry after JSON validation fix.
