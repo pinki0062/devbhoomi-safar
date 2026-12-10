@@ -29,10 +29,8 @@ jobs:
           root = Path("work/devbhoomi-safar-v352")
           app = root / "App.js"
           source = app.read_text(encoding="utf-8")
-          anchor = """            <Header title={label(panelTitle[role])} />
-            <Text style={styles.sectionTitle}>{t.choose}</Text>"""
-          insert = """            <Header title={label(panelTitle[role])} />
-            {role === 'admin' ? (
+          needle = """            <Text style={styles.sectionTitle}>{t.choose}</Text>"""
+          insert = """            {role === 'admin' ? (
               <TouchableOpacity
                 accessibilityRole="button"
                 accessibilityLabel={lang === 'hi' ? 'AI Ads ChatGPT खोलें' : 'Open AI Ads ChatGPT'}
@@ -48,17 +46,17 @@ jobs:
               </TouchableOpacity>
             ) : null}
             <Text style={styles.sectionTitle}>{t.choose}</Text>"""
-          if source.count(anchor) != 1:
-              raise SystemExit(f"Expected exactly one Admin panel insertion point; found {source.count(anchor)}")
-          source = source.replace(anchor, insert, 1)
+          if source.count(needle) != 1:
+              raise SystemExit(f"Expected exactly one panel heading; found {source.count(needle)}")
+          source = source.replace(needle, insert, 1)
           app.write_text(source, encoding="utf-8")
           cfg = root / "app.json"
           data = json.loads(cfg.read_text(encoding="utf-8"))
           data["expo"]["android"]["versionCode"] = 353
-          cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
           print("Patched Admin panel button and Android versionCode 353")
           PY
-          node --check "$ROOT/App.js"
+          npx --yes esbuild "$ROOT/App.js" --loader:.js=jsx --bundle --external:* --outfile=/tmp/v353-app-check.js
           python3 -m json.tool "$ROOT/app.json" >/dev/null
           grep -n "AI Ads – ChatGPT" "$ROOT/App.js"
           test "$(python3 -c 'import json;print(json.load(open("'"$ROOT"'/app.json"))["expo"]["android"]["versionCode"])')" = "353"
