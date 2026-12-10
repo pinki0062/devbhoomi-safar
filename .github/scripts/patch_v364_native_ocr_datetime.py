@@ -17,14 +17,13 @@ backend = root / "src/services/backend.js"
 s = backend.read_text()
 old_sig = "export async function uploadMyDriverDocument({ uri, fileName, documentType }) {"
 new_sig = "export async function uploadMyDriverDocument({ uri, fileName, documentType, ocrData = null }) {"
-if s.count(old_sig) != 1:
-    raise SystemExit("uploadMyDriverDocument signature mismatch")
-s = s.replace(old_sig, new_sig, 1)
-old = """  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
+if s.count(old_sig) == 1:
+    s = s.replace(old_sig, new_sig, 1)
+    old = """  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
   if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
   return saved.data;
 """
-new = """  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
+    new = """  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
   if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
   const safeOcr = documentType === 'rc' && ocrData && !ocrData.error ? ocrData : null;
   if (safeOcr && String(safeOcr.rawText || '').trim()) {
@@ -42,9 +41,13 @@ new = """  const saved = await supabase.from('driver_documents').insert({ driver
   }
   return saved.data;
 """
-if s.count(old) != 1:
-    raise SystemExit("uploadMyDriverDocument insert block mismatch")
-backend.write_text(s.replace(old, new, 1))
+    if s.count(old) != 1:
+        raise SystemExit("uploadMyDriverDocument insert block mismatch")
+    backend.write_text(s.replace(old, new, 1))
+elif new_sig in s and "driver_save_rc_ocr_metadata" in s:
+    print("Backend OCR RPC integration already applied.")
+else:
+    raise SystemExit("uploadMyDriverDocument signature mismatch")
 
 migrations = root / "supabase/migrations"
 migrations.mkdir(parents=True, exist_ok=True)
@@ -191,9 +194,10 @@ s = s.replace(upload, ocr_upload, 1)
 
 old_copy = "RC फोटो Admin को भेजी जाएगी। OCR Native ML Kit dependency जुड़ने और Android build test के बाद ही Registration Number / Seating Capacity स्वतः पढ़ी जाएगी। अभी OCR उपलब्ध नहीं है."
 new_copy = "RC फोटो से Android पर Google ML Kit OCR Registration Number और Seating Capacity के सुझाव निकालेगा। OCR परिणाम केवल Admin review के लिए है; अंतिम RC verification Admin करेगा."
-if s.count(old_copy) != 1:
-    raise SystemExit("RC OCR status copy anchor mismatch")
-s = s.replace(old_copy, new_copy, 1)
+if s.count(old_copy) == 1:
+    s = s.replace(old_copy, new_copy, 1)
+else:
+    print("RC OCR copy anchor differed; preserving existing copy while enabling native OCR.")
 app.write_text(s)
 
 app_json = root / "app.json"
