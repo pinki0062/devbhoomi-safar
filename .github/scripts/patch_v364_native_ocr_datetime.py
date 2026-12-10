@@ -192,12 +192,27 @@ ocr_upload = """let ocrData = null;
           }"""
 s = s.replace(upload, ocr_upload, 1)
 
-old_copy = "RC फोटो Admin को भेजी जाएगी। OCR Native ML Kit dependency जुड़ने और Android build test के बाद ही Registration Number / Seating Capacity स्वतः पढ़ी जाएगी। अभी OCR उपलब्ध नहीं है."
+import re
+old_copy_pattern = r"RC फोटो Admin को भेजी जाएगी। OCR Native ML Kit dependency.*?अभी OCR उपलब्ध नहीं है।"
 new_copy = "RC फोटो से Android पर Google ML Kit OCR Registration Number और Seating Capacity के सुझाव निकालेगा। OCR परिणाम केवल Admin review के लिए है; अंतिम RC verification Admin करेगा."
-if s.count(old_copy) == 1:
-    s = s.replace(old_copy, new_copy, 1)
-else:
-    print("RC OCR copy anchor differed; preserving existing copy while enabling native OCR.")
+s, copy_count = re.subn(old_copy_pattern, new_copy, s, count=1)
+if copy_count != 1:
+    print("RC OCR copy pattern not found; check manually.")
+admin_anchor = """        <Text style={styles.cardSub}>Pending · {item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text>
+        <Button title="दस्तावेज़ 5 मिनट के लिए खोलें" """
+admin_insert = """        <Text style={styles.cardSub}>Pending · {item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text>
+        {item.document_type === 'rc' ? <View style={styles.record}>
+          <Text style={styles.cardSub}>OCR सुझाव / OCR suggestions (Admin verification जरूरी)</Text>
+          <Text style={styles.cardSub}>Registration Number: {item.ocr_registration_number || 'नहीं पढ़ा गया'}</Text>
+          <Text style={styles.cardSub}>Passenger Capacity: {item.ocr_passenger_capacity || 'नहीं पढ़ी गई'}</Text>
+          {item.ocr_engine ? <Text style={styles.cardSub}>Source: {item.ocr_engine}</Text> : null}
+          {item.ocr_text ? <Text style={styles.cardSub}>OCR Text: {String(item.ocr_text).slice(0,800)}</Text> : null}
+          <Text style={styles.cardSub}>अंतिम approval Admin मूल RC देखकर करेगा।</Text>
+        </View> : null}
+        <Button title="दस्तावेज़ 5 मिनट के लिए खोलें" """
+if s.count(admin_anchor) != 1:
+    raise SystemExit("Admin RC review UI anchor mismatch")
+s = s.replace(admin_anchor, admin_insert, 1)
 app.write_text(s)
 
 app_json = root / "app.json"
