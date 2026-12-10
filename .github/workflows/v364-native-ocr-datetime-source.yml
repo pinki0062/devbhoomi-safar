@@ -80,7 +80,7 @@ jobs:
           end = ends[0]
           if not any('debuggableVariants' in line for line in lines[start:end]):
               lines.insert(end, '  debuggableVariants = []')
-          p.write_text('\\n'.join(lines) + '\\n')
+          p.write_text(chr(10).join(lines) + chr(10))
           if not any(line.strip() == 'debuggableVariants = []' for line in p.read_text().splitlines()):
               raise SystemExit('Failed to enable JS bundling for QA debug variant')
           print('QA debug variant will embed the JS bundle; Metro is not required.')
