@@ -1,5 +1,10 @@
 name: Devbhoomi Safar v352 AI Ads Source Audit
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'v352-ai-ads-audit-trigger.txt'
+      - '.github/workflows/v352-ai-ads-source-audit.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -24,4 +29,4 @@ jobs:
           echo '--- package files ---'
           find "$RUNNER_TEMP/ds" -name package.json -o -name app.json -o -name eas.json
           echo '--- ads related files ---'
-          grep -RIlE 'advertisement_media|advertisement-images|from\(["'"']@?supabase|\.storage\.from|ads' "$RUNNER_TEMP/ds" --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' | head -100 || true
+          grep -RIlE 'advertisement_media|advertisement-images|storage\.from|ads' "$RUNNER_TEMP/ds" --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' | head -100 || true
