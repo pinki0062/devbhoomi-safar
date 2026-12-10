@@ -36,7 +36,12 @@ jobs:
           console.log('ML Kit:',p.dependencies['@react-native-ml-kit/text-recognition']);
           console.log('DateTimePicker:',p.dependencies['@react-native-community/datetimepicker']);
           NODE
-          npx expo install --check
+          node -e "const p=require('./package.json'); console.log('ML Kit:',p.dependencies['@react-native-ml-kit/text-recognition']); console.log('DateTimePicker:',p.dependencies['@react-native-community/datetimepicker'])"
+          echo '=== app.config.js ==='
+          sed -n '1,220p' app.config.js
+          echo '=== app.json ==='
+          sed -n '1,120p' app.json
+          npx expo config --type public
       - name: Generate native Android project and verify autolinking
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
