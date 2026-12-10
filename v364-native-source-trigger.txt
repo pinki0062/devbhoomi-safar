@@ -2,3 +2,4 @@ Run the user-approved v364 native OCR and DateTime source integration. Source ZI
 Retry v364 after matching actual backend insert block.
 Run standalone v364 source patch script.
 Retry idempotent v364 patch script.
+Retry v364 after alert string syntax fix.
