@@ -43,6 +43,27 @@ jobs:
           if(!eas.build) throw Error('eas.json build configuration missing');
           console.log('Source identity PASS: com.devboomisafar.app / versionCode 360');
           NODE
+      - name: Inspect exact advertisement UI blocks for safe patch
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('App.js')
+          if not p.exists():
+              raise SystemExit('App.js missing from extracted source')
+          lines=p.read_text().splitlines()
+          terms=['activeAds','activeAdIndex','posterUrl','आपका विज्ञापन यहाँ दिखेगा']
+          hits=[i for i,line in enumerate(lines) if any(t in line for t in terms)]
+          ranges=[]
+          for i in hits:
+              a=max(0,i-12); b=min(len(lines),i+22)
+              if ranges and a<=ranges[-1][1]: ranges[-1]=(ranges[-1][0],max(ranges[-1][1],b))
+              else: ranges.append((a,b))
+          for a,b in ranges:
+              print(f'\\n===== App.js lines {a+1}-{b} =====')
+              for j in range(a,b): print(f'{j+1}: {lines[j]}')
+          PY
       - name: Inspect advertisement rendering source
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
