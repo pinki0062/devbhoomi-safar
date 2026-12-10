@@ -1,1 +1,2 @@
 Trigger v360 Android APK build from the approved v360 source ZIP.\n
+source inspection retry
