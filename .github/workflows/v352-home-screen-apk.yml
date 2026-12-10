@@ -1,0 +1,117 @@
+name: Devbhoomi Safar v352 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v352-Home-Screen-Source.zip'
+      - '.github/workflows/v352-home-screen-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify and extract v352 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP='Devbhoomi-Safar-v352-Home-Screen-Source.zip'
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p source
+          unzip -q "$ZIP" -d source
+          PROJECT_DIR='source/devbhoomi-safar-v352'
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+          const dir = process.argv[2];
+          const app = JSON.parse(fs.readFileSync(path.join(dir, 'app.json'), 'utf8'));
+          const android = app.expo && app.expo.android || {};
+          if (android.package !== 'com.devboomisafar.app') throw new Error('Wrong Android package: ' + android.package);
+          if (android.versionCode !== 352) throw new Error('Wrong versionCode: ' + android.versionCode);
+          const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+          const lock = JSON.parse(fs.readFileSync(path.join(dir, 'package-lock.json'), 'utf8'));
+          if (!pkg.dependencies || !pkg.dependencies.expo) throw new Error('Expo dependency missing');
+          if (!lock.lockfileVersion) throw new Error('package-lock invalid');
+          console.log('Source verification PASS: package ID and versionCode 352');
+          NODE
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install locked dependencies
+        working-directory: source/devbhoomi-safar-v352
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config and JavaScript
+        working-directory: source/devbhoomi-safar-v352
+        run: |
+          npx expo config --type public
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js syntax PASS')"
+
+      - name: Generate Android project
+        working-directory: source/devbhoomi-safar-v352
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK
+        working-directory: source/devbhoomi-safar-v352/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify APK package, version and integrity
+        working-directory: source/devbhoomi-safar-v352
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='352'([[:space:]]|$)"
+          sha256sum "$APK" | tee apk-sha256.txt
+          echo 'APK package, version and integrity PASS'
+
+      - name: Upload verified APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v352-Android-APK
+          path: |
+            source/devbhoomi-safar-v352/android/app/build/outputs/apk/release/app-release.apk
+            source/devbhoomi-safar-v352/apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
