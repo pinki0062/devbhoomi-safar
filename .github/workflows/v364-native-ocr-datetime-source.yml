@@ -1,0 +1,186 @@
+name: Devbhoomi Safar v364 Native OCR and DateTime Source Fix
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v364-native-ocr-datetime-source.yml'
+      - 'v364-native-source-trigger.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract approved v360 source
+        run: |
+          set -euo pipefail
+          ZIP='Devbhoomi-Safar-v360-Advertisement-Studio-Route-Fix.zip'
+          test -s "$ZIP"
+          unzip -t "$ZIP" | tail -2
+          mkdir -p "$RUNNER_TEMP/ds"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/ds"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/ds" -type f -name app.json -printf '%h\n' | while read d; do if test -s "$d/App.js" && test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/app.config.js"; then echo "$d"; fi; done | head -n 1)"
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Add compatible native OCR and DateTime picker packages
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          npm install @react-native-ml-kit/text-recognition --save --legacy-peer-deps --no-audit --no-fund
+          npx expo install @react-native-community/datetimepicker || true
+          node - <<'NODE'
+          const p=require('./package.json');
+          if(!p.dependencies['@react-native-ml-kit/text-recognition']) throw Error('ML Kit dependency missing');
+          if(p.dependencies['@react-native-community/datetimepicker']!=='9.1.0') throw Error('Expected Expo SDK 56 DateTimePicker 9.1.0');
+          console.log('ML Kit:',p.dependencies['@react-native-ml-kit/text-recognition']);
+          console.log('DateTimePicker:',p.dependencies['@react-native-community/datetimepicker']);
+          NODE
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('app.config.js')
+          s=p.read_text()
+          marker="const androidMapsKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY;"
+          if marker not in s: raise SystemExit('Dynamic Expo config anchor missing')
+          add="config.expo.plugins = [...(config.expo.plugins || []), '@react-native-community/datetimepicker'];\n"
+          if add.strip() not in s: s=s.replace(marker,add+marker,1)
+          p.write_text(s)
+          print('Dynamic Expo config now registers the native DateTimePicker plugin.')
+          PY
+      - name: Apply RC OCR and native Android date/time picker integration
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/.github/scripts/patch_v350_rc_ocr.py" "$PROJECT_DIR"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json,re
+          app=Path('App.js')
+          s=app.read_text()
+          def once(old,new,label):
+              global s
+              n=s.count(old)
+              if n!=1: raise SystemExit(f'{label}: expected one source match, found {n}')
+              s=s.replace(old,new,1)
+          once("import * as ImagePicker from 'expo-image-picker';",
+               "import * as ImagePicker from 'expo-image-picker';\nimport TextRecognition from '@react-native-ml-kit/text-recognition';\nimport { DateTimePickerAndroid } from '@react-native-community/datetimepicker';",
+               'native imports')
+          # Keep all dates as local calendar strings and times as 24-hour strings.
+          anchor="const isValidHotelCalendarDate = (value) => {"
+          helper="""const openNativeDateTimePicker = (field, currentValue, isDate, update) => {
+            const raw = String(currentValue || '');
+            let initial = new Date();
+            if (isDate) {
+              const m = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(raw);
+              if (m) initial = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+            } else {
+              const m = /^(\\d{1,2}):(\\d{2})$/.exec(raw);
+              if (m) initial = new Date(2000, 0, 1, Number(m[1]), Number(m[2]), 0);
+            }
+            const pad = n => String(n).padStart(2, '0');
+            DateTimePickerAndroid.open({
+              value: initial,
+              mode: isDate ? 'date' : 'time',
+              display: isDate ? 'calendar' : 'clock',
+              is24Hour: true,
+              onChange: (event, selected) => {
+                if (event?.type !== 'set' || !selected) return;
+                const next = isDate
+                  ? `${selected.getFullYear()}-${pad(selected.getMonth() + 1)}-${pad(selected.getDate())}`
+                  : `${pad(selected.getHours())}:${pad(selected.getMinutes())}`;
+                update(field, next);
+              }
+            });
+          };
+
+          const extractRcOcrFields = (rawText) => {
+            const text = String(rawText || '').toUpperCase().replace(/[|]/g, 'I').replace(/\\s+/g, ' ');
+            const registration = text.match(/\\b[A-Z]{2}\\s*\\d{1,2}\\s*[A-Z]{1,3}\\s*\\d{1,4}\\b/);
+            const capacity = text.match(/(?:SEATING\\s*CAPACITY|SITTING\\s*CAPACITY|PASSENGER\\s*CAPACITY|NO\\.?\\s*OF\\s*SEATS|SEATS?)\\s*[:\\-]?\\s*(\\d{1,2})/i);
+            const registrationNumber = registration ? registration[0].replace(/\\s+/g, '') : null;
+            const passengerCapacity = capacity ? Number(capacity[1]) : null;
+            return {
+              registrationNumber: registrationNumber && /^[A-Z]{2}\\d{1,2}[A-Z]{1,3}\\d{1,4}$/.test(registrationNumber) ? registrationNumber : null,
+              passengerCapacity: Number.isInteger(passengerCapacity) && passengerCapacity >= 1 && passengerCapacity <= 20 ? passengerCapacity : null
+            };
+          };
+
+          """
+          if anchor not in s: raise SystemExit('Date helper insertion anchor missing')
+          if 'const openNativeDateTimePicker =' not in s: s=s.replace(anchor,helper+anchor,1)
+          # The old custom picker remains as a hidden fallback; taps now open Android's native picker.
+          once("setCalendarMonth(new Date(d.getFullYear(),d.getMonth(),1)); setDateTimePicker(dateTimePicker === field ? null : field);",
+               "setDateTimePicker(null); openNativeDateTimePicker(field, form[field], true, update);",
+               'native date tap')
+          once("setDateTimePicker(dateTimePicker === field ? null : field);",
+               "setDateTimePicker(null); openNativeDateTimePicker(field, form[field], false, update);",
+               'native time tap')
+          once("await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType});",
+               """let ocrData = null;
+                 if (documentType === 'rc') {
+                   try {
+                     const recognized = await TextRecognition.recognize(selectedDriverDocument.uri);
+                     const rawText = String(recognized?.text || '').slice(0, 20000);
+                     ocrData = { rawText, ...extractRcOcrFields(rawText), engine: 'google_mlkit_on_device' };
+                   } catch (ocrError) {
+                     console.warn('On-device RC OCR failed; document will still be sent for manual Admin review.', ocrError);
+                   }
+                 }
+                 await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,ocrData});
+                 if (documentType === 'rc' && ocrData) {
+                   Alert.alert('RC OCR सुझाव', `Registration: ${ocrData.registrationNumber || 'नहीं पढ़ा गया'}\\nPassenger Capacity: ${ocrData.passengerCapacity || 'नहीं पढ़ी गई'}\\nAdmin दस्तावेज़ देखकर अंतिम पुष्टि करेगा।`);
+                 }""",
+               'RC on-device OCR upload')
+          once("RC फोटो Admin को भेजी जाएगी। OCR Native ML Kit dependency जुड़ने और Android build test के बाद ही Registration Number / Seating Capacity स्वतः पढ़ी जाएगी। अभी OCR उपलब्ध नहीं है.",
+               "RC फोटो से Android पर Google ML Kit OCR Registration Number और Seating Capacity के सुझाव निकालेगा। OCR परिणाम केवल Admin review के लिए है; अंतिम RC verification Admin करेगा.",
+               'RC OCR status copy')
+          app.write_text(s)
+          # Preserve existing package identity and bump only Android versionCode.
+          config=Path('app.json')
+          data=json.loads(config.read_text())
+          if data.get('expo',{}).get('android',{}).get('package')!='com.devboomisafar.app':
+              raise SystemExit('Unexpected Android package ID; refusing to change app identity')
+          data['expo']['android']['versionCode']=364
+          config.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          print('Applied native date/time picker, RC OCR extraction/upload and versionCode 364.')
+          PY
+      - name: Validate Expo config, lockfile, source syntax and Android autolinking
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          npm install --package-lock-only --legacy-peer-deps --no-audit --no-fund
+          npx expo config --type public
+          npx expo prebuild --platform android --no-install --clean
+          test -f android/settings.gradle
+          test -f android/app/build.gradle
+          node - <<'NODE'
+          const fs=require('fs'), parser=require('@babel/parser');
+          for (const f of ['App.js','src/services/backend.js','app.config.js']) {
+            parser.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx']});
+            console.log(f+' syntax PASS');
+          }
+          const p=require('./package.json'), lock=require('./package-lock.json'), app=require('./app.json').expo;
+          if(!p.dependencies['@react-native-ml-kit/text-recognition']) throw Error('ML Kit missing');
+          if(p.dependencies['@react-native-community/datetimepicker']!=='9.1.0') throw Error('DateTimePicker version mismatch');
+          if(!lock.packages || !lock.packages['node_modules/@react-native-ml-kit/text-recognition']) throw Error('ML Kit lock entry missing');
+          if(app.android.versionCode!==364 || app.android.package!=='com.devboomisafar.app') throw Error('Android identity mismatch');
+          console.log('Dependencies, lockfile, package ID and versionCode PASS');
+          NODE
+          grep -RniE 'text-recognition|mlkit|datetimepicker' android 2>/dev/null | head -100 || true
+      - name: Create source ZIP only (no APK)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          zip -qr "$RUNNER_TEMP/Devbhoomi-Safar-v364-Native-OCR-DateTime-Source.zip" . -x 'node_modules/*' 'android/*' '.git/*'
+          unzip -t "$RUNNER_TEMP/Devbhoomi-Safar-v364-Native-OCR-DateTime-Source.zip" | tail -2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v364-Native-OCR-DateTime-Source
+          path: ${{ runner.temp }}/Devbhoomi-Safar-v364-Native-OCR-DateTime-Source.zip
+          if-no-files-found: error
+          retention-days: 14
