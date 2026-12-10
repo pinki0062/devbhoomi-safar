@@ -1,0 +1,93 @@
+name: Devbhoomi Safar v353 AI Ads ChatGPT Home Button APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip'
+      - 'v353-apk-build-trigger.txt'
+      - '.github/workflows/v353-ai-ads-home-button-apk.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: devbhoomi-safar-v353-ai-ads-home-button-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify v353 source ZIP and project identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP='Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip'
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p "$RUNNER_TEMP/devbhoomi-v353"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/devbhoomi-v353"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v353" -type f -name app.json -printf '%h\\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/App.js"; then echo "$d"; fi; done | head -n 1)"
+          test -n "$PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs=require('fs'),path=require('path'),d=process.argv[2];
+          const app=JSON.parse(fs.readFileSync(path.join(d,'app.json'),'utf8'));
+          const pkg=JSON.parse(fs.readFileSync(path.join(d,'package.json'),'utf8'));
+          const lock=JSON.parse(fs.readFileSync(path.join(d,'package-lock.json'),'utf8'));
+          if(app.expo?.android?.package!=='com.devboomisafar.app') throw Error('Android package ID mismatch');
+          if(app.expo?.android?.versionCode!==353) throw Error('Expected Android versionCode 353');
+          if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
+          for(const f of ['eas.json','App.js']) if(!fs.existsSync(path.join(d,f))) throw Error('Missing '+f);
+          const source=fs.readFileSync(path.join(d,'App.js'),'utf8');
+          if(!source.includes('AI Ads – ChatGPT') || !source.includes("onPress={() => loadAdminSection('aiAds')}")) throw Error('Admin AI Ads button missing');
+          console.log('Source identity and AI Ads button PASS: com.devboomisafar.app / 353');
+          NODE
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Install locked dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo config and JS syntax
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          npx expo config --type public
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js syntax PASS')"
+      - name: Generate Android project
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+      - name: Verify APK package, version and integrity
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='353'([[:space:]]|$)"
+          sha256sum "$APK" | tee apk-sha256.txt
+          echo "APK package and version verified."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v353-AI-Ads-ChatGPT-Home-Button-APK
+          path: |
+            ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/release/app-release.apk
+            ${{ env.PROJECT_DIR }}/apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
