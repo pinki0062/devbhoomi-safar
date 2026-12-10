@@ -43,6 +43,16 @@ jobs:
           echo '=== app.json ==='
           sed -n '1,120p' app.json
           npx expo config --type public
+          echo '=== APP IMPORTS ==='
+          sed -n '1,45p' App.js
+          echo '=== DATE TIME PICKER UI ==='
+          sed -n '1650,1725p' App.js
+          echo '=== DRIVER RC UI ==='
+          sed -n '3755,3790p' App.js
+          echo '=== BACKEND RC UPLOAD ==='
+          sed -n '1570,1610p' src/services/backend.js
+          echo '=== ADMIN RC UI SEARCH ==='
+          grep -niE 'ocr_registration|ocr_passenger|pendingDriverDocuments|admin_list_pending_driver_documents' App.js src/services/backend.js || true
       - name: Generate native Android project and verify autolinking
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
