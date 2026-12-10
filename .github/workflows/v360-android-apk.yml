@@ -89,13 +89,13 @@ jobs:
                   raise SystemExit(f'Expected exactly one match, found {count}: {old[:100]}')
               s = s.replace(old, new, 1)
           p.write_text(s)
-          # Hard assertions for the exact behavior requested.
-          assert 'height:190' not in s
-          assert 'resizeMode="cover"' not in s
+          assert 'const [adPosterAspectRatio, setAdPosterAspectRatio] = useState(16 / 9);' in s
+          assert 'style={{ width:\'100%\', aspectRatio:adPosterAspectRatio' in s
+          assert 'resizeMode="contain" onLoad=' in s
           assert 'setAdPosterAspectRatio(width / height)' in s
           assert 'activeAds.length >= 2 ? activeAds[(activeAdIndex + 1) % activeAds.length] : null' in s
           assert 'activeAds.length >= 3 ? activeAds[(activeAdIndex + 2) % activeAds.length] : null' in s
-          print('Advertisement UI patch PASS: natural poster ratio, no crop, unique ticker offsets and neutral fallbacks.')
+          print('Advertisement UI patch PASS: natural poster ratio, full image, unique ticker offsets and neutral fallbacks.')
           PY
           node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js Babel syntax PASS')"
       - name: Inspect advertisement rendering source
