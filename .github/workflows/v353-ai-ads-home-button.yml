@@ -1,5 +1,9 @@
 name: Devbhoomi Safar v353 AI Ads Home Button
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'v353-ai-ads-build-trigger.txt'
   workflow_dispatch:
 permissions:
   contents: write
