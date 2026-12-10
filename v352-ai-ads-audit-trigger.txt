@@ -1,1 +1,1 @@
-Retry source export after escaped newline correction.
+Retry after shell line separator fix.
