@@ -66,6 +66,27 @@ jobs:
           npx expo prebuild --platform android --no-install --clean
           test -f android/settings.gradle
           test -f android/app/build.gradle
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/build.gradle')
+          s = p.read_text()
+          m = re.search(r'(?m)^react\\s*\\{', s)
+          if not m:
+              raise SystemExit('React Native Gradle react { block missing; refusing unsafe edit')
+          block_start = m.end()
+          block_end = s.find('\\n}', block_start)
+          if block_end < 0:
+              raise SystemExit('React Native Gradle react block is not closed')
+          block = s[block_start:block_end]
+          line = '  debuggableVariants = []'
+          if 'debuggableVariants' not in block:
+              s = s[:block_end] + '\\n' + line + s[block_end:]
+          p.write_text(s)
+          if 'debuggableVariants = []' not in p.read_text():
+              raise SystemExit('Failed to enable JS bundling for QA debug variant')
+          print('QA debug variant will embed the JS bundle; Metro is not required.')
+          PY
           node - <<'NODE'
           const fs=require('fs'), parser=require('@babel/parser');
           for (const f of ['App.js','src/services/backend.js','app.config.js']) {
