@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v360 Android APK Build
+name: Devbhoomi Safar v361 Public Poster URL Fix APK Build
 on:
   workflow_dispatch:
   push:
@@ -97,6 +97,40 @@ jobs:
           assert 'activeAds.length >= 3 ? activeAds[(activeAdIndex + 2) % activeAds.length] : null' in s
           print('Advertisement UI patch PASS: natural poster ratio, full image, unique ticker offsets and neutral fallbacks.')
           PY
+      - name: Fix active ad poster URLs and bump Android version to 361
+        working-directory: ${{ env.PROJECT_DIR }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('src/services/backend.js')
+          s=p.read_text()
+          old="const legacySigned = row.image_path ? await supabase.storage.from('advertisement-images').createSignedUrl(row.image_path, 15 * 60) : null;"
+          new="const legacyPublic = row.image_path ? supabase.storage.from('advertisement-images').getPublicUrl(row.image_path) : null;"
+          if s.count(old) != 1: raise SystemExit('Expected one active-feed legacy signed URL expression')
+          s=s.replace(old,new,1)
+          old="const signed = await supabase.storage.from('advertisement-images').createSignedUrl(item.storage_path, 15 * 60);\n        return { ...item, media_url: signed.error ? null : signed.data?.signedUrl || null };"
+          new="const publicFile = supabase.storage.from('advertisement-images').getPublicUrl(item.storage_path);\n        return { ...item, media_url: publicFile.data?.publicUrl || null };"
+          if s.count(old) != 1: raise SystemExit('Expected one active-feed media signed URL expression')
+          s=s.replace(old,new,1)
+          old="return { ...row, image_url: legacySigned?.error ? null : legacySigned?.data?.signedUrl || null, media };"
+          new="return { ...row, image_url: legacyPublic?.data?.publicUrl || null, media };"
+          if s.count(old) != 1: raise SystemExit('Expected one active-feed legacy URL return expression')
+          s=s.replace(old,new,1)
+          p.write_text(s)
+          app=Path('app.json')
+          data=json.loads(app.read_text())
+          if data.get('expo',{}).get('android',{}).get('versionCode') != 360:
+              raise SystemExit('Unexpected source Android versionCode before bump')
+          data['expo']['android']['versionCode']=361
+          app.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+          assert 'getPublicUrl(row.image_path)' in s
+          assert 'getPublicUrl(item.storage_path)' in s
+          print('Active advertisement feed now uses public object URLs for its public bucket; Android versionCode set to 361.')
+          PY
+          zip -qr "$RUNNER_TEMP/Devbhoomi-Safar-v361-Source.zip" . -x 'node_modules/*' 'android/*' '.git/*'
       - name: Inspect advertisement backend URL mapping and upload MIME
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
@@ -152,14 +186,15 @@ jobs:
           AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\\n' "$BADGING" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='360'([[:space:]]|$)"
+          printf '%s\\n' "$BADGING" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='361'([[:space:]]|$)"
           sha256sum "$APK" | tee apk-sha256.txt
           echo "APK package and version verified."
       - uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v360-Android-APK
+          name: Devbhoomi-Safar-v361-Android-APK
           path: |
             ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/release/app-release.apk
             ${{ env.PROJECT_DIR }}/apk-sha256.txt
+            $RUNNER_TEMP/Devbhoomi-Safar-v361-Source.zip
           if-no-files-found: error
           retention-days: 14
