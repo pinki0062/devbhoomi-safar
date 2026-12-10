@@ -1,3 +1,4 @@
 Run the user-approved v364 native OCR and DateTime source integration. Source ZIP only; no APK.
 Retry v364 after matching actual backend insert block.
 Run standalone v364 source patch script.
+Retry idempotent v364 patch script.
