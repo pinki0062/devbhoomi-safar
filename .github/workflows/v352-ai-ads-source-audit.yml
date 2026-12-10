@@ -13,20 +13,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect v352 source
+      - name: Export v352 source files
         shell: bash
         run: |
           set -euo pipefail
           unzip -t Devbhoomi-Safar-v352-Home-Screen-Source.zip
-          mkdir -p "$RUNNER_TEMP/ds"
+          mkdir -p "$RUNNER_TEMP/ds" audit-source/v18work audit-source/src/services audit-source/supabase/functions/active-advertisement-feed
           unzip -q Devbhoomi-Safar-v352-Home-Screen-Source.zip -d "$RUNNER_TEMP/ds"
-          echo '--- extracted tree ---'
-          find "$RUNNER_TEMP/ds" -maxdepth 3 -type f | head -120
-          APP="$(find "$RUNNER_TEMP/ds" -name App.js -o -name App.tsx | head -1)"
-          test -n "$APP"
-          echo "--- APP: $APP ---"
-          grep -niE 'advert|ads|moving|ticker|poster|admin|home' "$APP" | head -220 || true
-          echo '--- package files ---'
-          find "$RUNNER_TEMP/ds" -name package.json -o -name app.json -o -name eas.json
-          echo '--- ads related files ---'
-          grep -RIlE 'advertisement_media|advertisement-images|storage\.from|ads' "$RUNNER_TEMP/ds" --include='*.js' --include='*.jsx' --include='*.ts' --include='*.tsx' | head -100 || true
+          ROOT="$(find "$RUNNER_TEMP/ds" -mindepth 1 -maxdepth 1 -type d | head -1)"
+          cp "$ROOT/v18work/App.js" audit-source/v18work/App.js
+          cp "$ROOT/App.js" audit-source/App.js
+          cp "$ROOT/src/services/backend.js" audit-source/src/services/backend.js
+          cp "$ROOT/v18work/src/services/backend.js" audit-source/v18work/src/services/backend.js
+          cp "$ROOT/supabase/functions/active-advertisement-feed/index.ts" audit-source/supabase/functions/active-advertisement-feed/index.ts
+          cp "$ROOT/package.json" audit-source/package.json
+          cp "$ROOT/app.json" audit-source/app.json
+          cp "$ROOT/eas.json" audit-source/eas.json
+          echo "Source root: $ROOT"
+          grep -niE 'advert|ads|moving|ticker|poster|admin|home' "$ROOT/v18work/App.js" | head -260 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v352-ai-ads-source-inspection
+          path: audit-source/
+          if-no-files-found: error
