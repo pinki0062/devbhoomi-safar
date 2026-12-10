@@ -44,11 +44,10 @@ jobs:
           console.log('Source identity PASS: com.devboomisafar.app / versionCode 360');
           NODE
       - name: Inspect advertisement rendering source
+        working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
         run: |
           set -euo pipefail
-          PROJECT_DIR="$(grep '^PROJECT_DIR=' "$GITHUB_ENV" | cut -d= -f2-)"
-          cd "$PROJECT_DIR"
           echo "=== SOURCE FILES ==="
           find . -maxdepth 4 -type f | grep -Ei '(app|home|advert|banner|screen).*(js|jsx|ts|tsx)$' | head -100 || true
           echo "=== ADVERTISEMENT REFERENCES ==="
