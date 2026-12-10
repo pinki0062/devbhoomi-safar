@@ -97,7 +97,6 @@ jobs:
           assert 'activeAds.length >= 3 ? activeAds[(activeAdIndex + 2) % activeAds.length] : null' in s
           print('Advertisement UI patch PASS: natural poster ratio, full image, unique ticker offsets and neutral fallbacks.')
           PY
-          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js Babel syntax PASS')"
       - name: Inspect advertisement rendering source
         working-directory: ${{ env.PROJECT_DIR }}
         shell: bash
@@ -124,7 +123,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           npx expo config --type public
-          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('index.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('index.js syntax PASS')"
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','index.js']){p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log(f+' Babel syntax PASS')}"
       - name: Generate Android native project
         working-directory: ${{ env.PROJECT_DIR }}
         run: npx expo prebuild --platform android --no-install --clean
