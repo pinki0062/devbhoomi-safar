@@ -28,7 +28,7 @@ jobs:
           unzip -t "$ZIP"
           mkdir -p "$RUNNER_TEMP/devbhoomi-v360"
           unzip -q "$ZIP" -d "$RUNNER_TEMP/devbhoomi-v360"
-          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v360" -type f -name app.json -printf '%h\\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/eas.json" && test -s "$d/App.js"; then echo "$d"; fi; done | head -n 1)"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v360" -type f -name app.json -printf '%h\\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/eas.json" && test -s "$d/index.js"; then echo "$d"; fi; done | head -n 1)"
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           node - "$PROJECT_DIR" <<'NODE'
@@ -62,7 +62,7 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           npx expo config --type public
-          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js syntax PASS')"
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('index.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('index.js syntax PASS')"
       - name: Generate Android native project
         working-directory: ${{ env.PROJECT_DIR }}
         run: npx expo prebuild --platform android --no-install --clean
