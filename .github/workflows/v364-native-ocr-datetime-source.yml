@@ -78,10 +78,16 @@ jobs:
           if not ends:
               raise SystemExit('React Native Gradle react block is not closed')
           end = ends[0]
-          if not any('debuggableVariants' in line for line in lines[start:end]):
+          matching = [i for i in range(start + 1, end) if 'debuggableVariants' in lines[i]]
+          if matching:
+              lines[matching[0]] = '  debuggableVariants = []'
+              for i in reversed(matching[1:]):
+                  del lines[i]
+          else:
               lines.insert(end, '  debuggableVariants = []')
           p.write_text(chr(10).join(lines) + chr(10))
-          if not any(line.strip() == 'debuggableVariants = []' for line in p.read_text().splitlines()):
+          block = p.read_text().splitlines()[start:end+1]
+          if not any(line.strip() == 'debuggableVariants = []' for line in block):
               raise SystemExit('Failed to enable JS bundling for QA debug variant')
           print('QA debug variant will embed the JS bundle; Metro is not required.')
           PY
