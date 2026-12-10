@@ -1,0 +1,97 @@
+name: Devbhoomi Safar v360 Android APK Build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v360-Advertisement-Studio-Route-Fix.zip'
+      - '.github/workflows/v360-android-apk.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: devbhoomi-safar-v360-android-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and extract exact v360 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP='Devbhoomi-Safar-v360-Advertisement-Studio-Route-Fix.zip'
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p "$RUNNER_TEMP/devbhoomi-v360"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/devbhoomi-v360"
+          PROJECT_DIR="$RUNNER_TEMP/devbhoomi-v360/Devbhoomi-Safar-v360"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/eas.json"
+          test -s "$PROJECT_DIR/App.js"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs=require('fs'),path=require('path'),d=process.argv[2];
+          const app=JSON.parse(fs.readFileSync(path.join(d,'app.json'),'utf8'));
+          const pkg=JSON.parse(fs.readFileSync(path.join(d,'package.json'),'utf8'));
+          const lock=JSON.parse(fs.readFileSync(path.join(d,'package-lock.json'),'utf8'));
+          const eas=JSON.parse(fs.readFileSync(path.join(d,'eas.json'),'utf8'));
+          if(app.expo?.android?.package!=='com.devboomisafar.app') throw Error('Android package ID mismatch');
+          if(app.expo?.android?.versionCode!==360) throw Error('Expected Android versionCode 360');
+          if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
+          if(!eas.build) throw Error('eas.json build configuration missing');
+          console.log('Source identity PASS: com.devboomisafar.app / versionCode 360');
+          NODE
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ env.PROJECT_DIR }}/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Install locked dependencies
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo config and JavaScript syntax
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          npx expo config --type public
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('App.js syntax PASS')"
+      - name: Generate Android native project
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}/android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+      - name: Verify APK package, version and integrity
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\\n' "$BADGING" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='360'([[:space:]]|$)"
+          sha256sum "$APK" | tee apk-sha256.txt
+          echo "APK package and version verified."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v360-Android-APK
+          path: |
+            ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/release/app-release.apk
+            ${{ env.PROJECT_DIR }}/apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
