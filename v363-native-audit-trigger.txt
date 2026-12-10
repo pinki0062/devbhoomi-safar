@@ -1,1 +1,2 @@
 Run v363 native dependency audit with dynamic Expo config inspection.
+Retry with dynamic config inspection enabled.
