@@ -1,1 +1,1 @@
-Retry source export after path fix.
+Export full v352 source ZIP for patching.
