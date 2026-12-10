@@ -1,1 +1,2 @@
 Run native ML Kit package resolution and Expo Android autolinking compatibility check only. No APK.
+Run compatibility/diagnostic after user-approved continuation.
