@@ -1,0 +1,79 @@
+name: Devbhoomi Safar v353 AI Ads Home Button
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch existing v352 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="Devbhoomi-Safar-v352-Home-Screen-Source.zip"
+          test -s "$SRC"
+          unzip -t "$SRC"
+          mkdir -p work
+          unzip -q "$SRC" -d work
+          ROOT="work/devbhoomi-safar-v352"
+          test -s "$ROOT/App.js"
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          root = Path("work/devbhoomi-safar-v352")
+          app = root / "App.js"
+          source = app.read_text(encoding="utf-8")
+          anchor = """            <Header title={label(panelTitle[role])} />
+            <Text style={styles.sectionTitle}>{t.choose}</Text>"""
+          insert = """            <Header title={label(panelTitle[role])} />
+            {role === 'admin' ? (
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={lang === 'hi' ? 'AI Ads ChatGPT खोलें' : 'Open AI Ads ChatGPT'}
+                activeOpacity={0.88}
+                onPress={() => loadAdminSection('aiAds')}
+                style={{ backgroundColor:'#173B8F', borderRadius:16, padding:15, marginBottom:14, borderWidth:1, borderColor:'#4267A5', flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:3 }}
+              >
+                <View style={{ flex:1, paddingRight:10 }}>
+                  <Text style={{ color:'#FFFFFF', fontSize:16, fontWeight:'900' }}>✨ AI Ads – ChatGPT</Text>
+                  <Text style={{ color:'#E6F0FF', fontSize:12, fontWeight:'700', marginTop:4 }}>{lang === 'hi' ? 'पोस्टर बनाएँ · विज्ञापन लिखें · विज्ञापन प्रबंधित करें' : 'Create posters · Write ad copy · Manage ads'}</Text>
+                </View>
+                <Text style={{ color:'#FFFFFF', fontSize:24, fontWeight:'900' }}>›</Text>
+              </TouchableOpacity>
+            ) : null}
+            <Text style={styles.sectionTitle}>{t.choose}</Text>"""
+          if source.count(anchor) != 1:
+              raise SystemExit(f"Expected exactly one Admin panel insertion point; found {source.count(anchor)}")
+          source = source.replace(anchor, insert, 1)
+          app.write_text(source, encoding="utf-8")
+          cfg = root / "app.json"
+          data = json.loads(cfg.read_text(encoding="utf-8"))
+          data["expo"]["android"]["versionCode"] = 353
+          cfg.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          print("Patched Admin panel button and Android versionCode 353")
+          PY
+          node --check "$ROOT/App.js"
+          python3 -m json.tool "$ROOT/app.json" >/dev/null
+          grep -n "AI Ads – ChatGPT" "$ROOT/App.js"
+          test "$(python3 -c 'import json;print(json.load(open("'"$ROOT"'/app.json"))["expo"]["android"]["versionCode"])')" = "353"
+          cd work
+          zip -qr ../Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip devbhoomi-safar-v352
+          cd ..
+          unzip -t Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip
+          test -s Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip
+      - name: Commit v353 source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip
+          git commit -m "Add admin-only AI Ads ChatGPT home panel button v353"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v353-AI-Ads-Home-Button
+          path: Devbhoomi-Safar-v353-AI-Ads-Home-Button.zip
+          if-no-files-found: error
