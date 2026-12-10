@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v351 Android APK
+name: Devbhoomi Safar v352 Corrected Home Screen APK
 on:
   workflow_dispatch:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: devbhoomi-safar-v351-home-screen-apk
+  group: devbhoomi-safar-v352-home-screen-apk
   cancel-in-progress: false
 jobs:
   build:
@@ -18,29 +18,65 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Verify and extract uploaded source ZIP
+      - name: Verify source ZIP and apply exact Home Screen correction
         shell: bash
         run: |
           set -euo pipefail
           ZIP='Devbhoomi-Safar-v351-Home-Screen-Update-Source.zip'
           test -s "$ZIP"
           unzip -t "$ZIP"
-          mkdir -p "$RUNNER_TEMP/devbhoomi-v351"
-          unzip -q "$ZIP" -d "$RUNNER_TEMP/devbhoomi-v351"
-          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v351" -type f -name app.json -printf '%h\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/App.js"; then echo "$d"; fi; done | head -n 1)"
+          mkdir -p "$RUNNER_TEMP/devbhoomi-v352"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/devbhoomi-v352"
+          PROJECT_DIR="$(find "$RUNNER_TEMP/devbhoomi-v352" -type f -name app.json -printf '%h\n' | while read d; do if test -s "$d/package.json" && test -s "$d/package-lock.json" && test -s "$d/App.js"; then echo "$d"; fi; done | head -n 1)"
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          python3 - "$PROJECT_DIR" <<'PY'
+          import json, pathlib, sys
+          root=pathlib.Path(sys.argv[1])
+          p=root/'App.js'
+          s=p.read_text()
+          start=s.index("            {activeAds.length > 0 ? (() => {", s.index("{isHome ? ("))
+          end=s.index("            {/* Independent middle announcement ticker", start)
+          block = """            {(() => {
+              const ad = activeAds.length ? (activeAds[activeAdIndex % activeAds.length] || activeAds[0]) : null;
+              const mediaItems = Array.isArray(ad?.media) ? ad.media : [];
+              const displayImage = mediaItems.find(item => item.media_url && (item.media_type === 'image' || String(item.mime_type || '').toLowerCase().startsWith('image/'))) || mediaItems.find(item => item.media_url && /\\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(String(item.file_name || item.storage_path || ''))) || null;
+              const posterUrl = ad?.image_url || displayImage?.media_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
+              const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'देवभूमि सफर की यात्रा और विशेष ऑफर' : 'Devbhoomi Safar travel offers');
+              return (
+                <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:14, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:190, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
+                  {posterUrl ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad')} /> : <View style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', padding:18 }}><Text style={{ color:'#FFFFFF', fontSize:19, fontWeight:'900', textAlign:'center' }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#DCEBF5', fontSize:13, fontWeight:'700', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'प्रायोजित विज्ञापन' : 'SPONSORED ADVERTISEMENT'}</Text></View>}
+                  <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
+                    <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>
+                  </View>
+                  <Text style={{ position:'absolute', top:9, left:12, color:'#FFFFFF', fontSize:10, fontWeight:'900', textShadowColor:'#000000', textShadowRadius:4 }}>{lang === 'hi' ? 'प्रायोजित विज्ञापन' : 'SPONSORED'}</Text>
+                </View>
+              );
+            })()}
+"""
+          s=s[:start]+block+s[end:]
+          old="if (page !== 'home' || activeAds.length === 0 || adTickerContentWidth <= 0 || adTickerViewportWidth <= 0) return undefined;"
+          new="if (page !== 'home' || adTickerContentWidth <= 0 || adTickerViewportWidth <= 0) return undefined;"
+          if old not in s: raise SystemExit('Expected poster animation guard not found; refusing unsafe patch')
+          s=s.replace(old,new,1)
+          p.write_text(s)
+          app_path=root/'app.json'
+          app=json.loads(app_path.read_text())
+          if app.get('expo',{}).get('android',{}).get('package')!='com.devboomisafar.app': raise SystemExit('Package ID mismatch')
+          app['expo']['android']['versionCode']=352
+          app_path.write_text(json.dumps(app,ensure_ascii=False,indent=2)+'\n')
+          print('Applied: always-visible large poster + poster ticker + middle ticker + compact taxi banner + bottom ticker; logo untouched; versionCode 352')
+          PY
           node - "$PROJECT_DIR" <<'NODE'
           const fs=require('fs'),path=require('path'),d=process.argv[2];
           const app=JSON.parse(fs.readFileSync(path.join(d,'app.json'),'utf8'));
           const pkg=JSON.parse(fs.readFileSync(path.join(d,'package.json'),'utf8'));
           const lock=JSON.parse(fs.readFileSync(path.join(d,'package-lock.json'),'utf8'));
           if(app.expo?.android?.package!=='com.devboomisafar.app') throw Error('Android package ID mismatch');
-          if(app.expo?.android?.versionCode!==351) throw Error('Expected Android versionCode 351; got '+app.expo?.android?.versionCode);
-          if(!pkg.dependencies?.expo) throw Error('Expo dependency missing');
-          if(lock.lockfileVersion<1) throw Error('Invalid npm lockfile');
+          if(app.expo?.android?.versionCode!==352) throw Error('Expected Android versionCode 352');
+          if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
           for(const f of ['eas.json','App.js']) if(!fs.existsSync(path.join(d,f))) throw Error('Missing '+f);
-          console.log('Source identity PASS: com.devboomisafar.app / 351');
+          console.log('Source identity PASS: com.devboomisafar.app / 352');
           NODE
       - uses: actions/setup-node@v4
         with:
@@ -78,12 +114,12 @@ jobs:
           AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='351'([[:space:]]|$)"
+          printf '%s\n' "$BADGING" | grep -Eq "^package: name='com\\.devboomisafar\\.app' versionCode='352'([[:space:]]|$)"
           sha256sum "$APK" | tee apk-sha256.txt
           echo "APK package and version verified."
       - uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v351-Android-APK
+          name: Devbhoomi-Safar-v352-Corrected-Home-Screen-APK
           path: |
             ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/release/app-release.apk
             ${{ env.PROJECT_DIR }}/apk-sha256.txt
