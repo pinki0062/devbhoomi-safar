@@ -1,0 +1,12 @@
+DEV BHOOMI SAFAR v339 — Advertisement Feed Read-only Fix
+
+Changes:
+- Android versionCode updated to 339; package ID remains com.devboomisafar.app.
+- Added the deployed active-advertisement-feed Edge Function source.
+- Public GET feed now only reads approved/active/scheduled advertisements and creates signed media URLs.
+- Removed service-role Storage download/re-upload and metadata repair from the public GET request.
+- Existing v338 Maps proxy authentication fix and all prior project files are preserved.
+
+Live deployment: active-advertisement-feed v4, verify_jwt=false (public approved-ad feed).
+Not yet passed: Android runtime tests, taxi OTP live send/verify, atomic OTP consumption, Maps/GPS, driver location sharing, booking end-to-end tests, parcel OTP/proof, and APK build.
+Do not mark these as passed or build APK until required tests pass.

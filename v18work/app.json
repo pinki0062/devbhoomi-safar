@@ -1,0 +1,25 @@
+{
+  "expo": {
+    "name": "devbhoomi-safar-",
+    "slug": "snack-5c10e76d-e3d3-4b92-b4ce-d819dbd803c7",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "description": "DEVBOOMI SAFAR is an all-in-one Uttarakhand travel and tourism app. It brings Customers, Drivers, Hotel Owners, and Admins together on one platform.\n\nMain Features:\n\n- Local and Outstation Taxi Booking\n- Personal and Sharing Taxi Services\n- Hotel and Homestay Booking\n- Char Dham and Uttarakhand Tour Packages\n- Parcel Booking Service\n- Driver Registration and Ride Management\n- Hotel Owner Registration and Room Management\n- Admin Dashboard for Approvals, Fare Management, Advertisements, and Reports\n- Hindi and English Language Support\n- Customer Support and Emergency Assistance\n\nOur mission is to make travel, taxi services, hotel bookings, and tourism easier and more convenient across Uttarakhand.\n\nProject Name: DEVBOOMI SAFAR"
+  }
+}

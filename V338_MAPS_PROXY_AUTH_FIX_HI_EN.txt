@@ -1,0 +1,7 @@
+Devbhoomi Safar v338
+Security fix: google-maps-proxy now validates a real Supabase user session
+before running autocomplete, place details, route calculations, or taxi booking.
+The function's JWT gateway setting remains enabled. Existing Google Routes,
+OpenRouteService fallback, two-stop validation, and server-side booking RPC are
+preserved. Device-level Maps/GPS tests are still required; this is not a green
+signal or an APK build.

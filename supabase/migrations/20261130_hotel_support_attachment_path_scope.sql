@@ -1,0 +1,1 @@
+ALTER TABLE public.hotel_support_messages ADD CONSTRAINT hotel_support_attachment_path_scoped CHECK (attachment_path IS NULL OR attachment_path LIKE thread_id::text || '/' || sender_id::text || '/%');

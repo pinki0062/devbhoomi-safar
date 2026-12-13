@@ -1,0 +1,4 @@
+-- v121 SQL migrations were applied directly to Supabase project azxlgjqxhncamdykdzjn.
+-- Applied migration IDs are documented in ADMIN_FINANCIAL_MANAGEMENT_ALL_PARTNERS_V121_HI.md.
+-- This marker intentionally avoids replaying partial migration fragments out of order.
+-- Do not execute this marker file as a migration; it is an index to the applied v121 change set.

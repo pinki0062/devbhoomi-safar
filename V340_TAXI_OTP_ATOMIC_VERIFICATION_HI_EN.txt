@@ -1,0 +1,11 @@
+Devbhoomi Safar v340 – Taxi Ride OTP Atomic Verification
+
+- Added driver_verify_taxi_ride_start_otp_atomic database RPC.
+- OTP row is locked while checking expiry, one-time use, assigned driver, and maximum five attempts.
+- Incorrect OTP attempts increment atomically under the row lock.
+- Correct OTP consumption (verified_at) and ride status transition to ongoing occur in the same database transaction.
+- Taxi ride OTP Edge Function now delegates verification to this RPC.
+- Existing SMS provider configuration and 60-second resend cooldown are retained.
+- Live Supabase migration applied; taxi-ride-otp Edge Function deployed as v5 with verify_jwt=true.
+
+Not yet verified: real SMS delivery, Android UI, end-to-end booking, and concurrent real-device tests. Do not mark OTP as fully tested until those pass.

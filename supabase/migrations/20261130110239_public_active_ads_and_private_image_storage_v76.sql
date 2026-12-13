@@ -1,0 +1,6 @@
+-- Migration already applied to the linked Supabase project as version 20261130110239.
+-- This file is a source-control alignment marker; do not replay blindly on the live database.
+-- Live verification: bucket advertisement-images (private, 5 MiB, JPEG/PNG/WebP);
+-- storage policies restrict writes to authenticated Admins with advertisements permission
+-- and allow reads only to permitted Admins or for currently approved/active/in-window ads.
+-- public.get_active_advertisements() returns only approved, active, date-valid ads (max 20).

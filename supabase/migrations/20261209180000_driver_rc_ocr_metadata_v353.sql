@@ -1,4 +1,4 @@
--- Devbhoomi Safar v353: persist on-device RC OCR suggestions for Admin review.
+-- Persist on-device RC OCR suggestions for Admin review.
 alter table public.driver_documents
   add column if not exists ocr_text text,
   add column if not exists ocr_registration_number text,

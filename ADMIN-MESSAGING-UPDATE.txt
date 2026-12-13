@@ -1,0 +1,7 @@
+v290 combined build source
+- Preserves v289 advertisement/home-screen fixes.
+- Adds Admin Message Center inside Admin Notifications.
+- Supports one Driver/Hotel Owner by registered mobile number and group messages to all Drivers or all Hotel Owners.
+- Messages are in-app notifications only (not SMS/WhatsApp).
+- Supabase migration is included; it has been applied to the connected project and function permissions verified.
+- Android package: com.devboomisafar.app; versionCode: 290.

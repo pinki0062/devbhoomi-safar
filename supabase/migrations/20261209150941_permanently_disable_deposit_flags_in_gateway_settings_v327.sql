@@ -1,0 +1,11 @@
+-- v327: Gateway settings cannot reactivate retired security deposit collection.
+CREATE OR REPLACE FUNCTION public.admin_save_payment_gateway_settings(p_provider text,p_environment text,p_connection_status text,p_merchant_id text,p_key_id text,p_collect_security_deposits boolean,p_driver_deposit_enabled boolean,p_hotel_owner_deposit_enabled boolean,p_vehicle_owner_deposit_enabled boolean,p_notes text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','private','pg_temp' AS $$
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.admin_accounts a WHERE a.user_id=auth.uid() AND a.active=true AND a.admin_level='owner') THEN RAISE EXCEPTION 'Only active Admin Owner can change Payment Gateway settings'; END IF;
+ IF p_provider NOT IN ('none','razorpay','cashfree','paytm','other') OR p_environment NOT IN ('test','live') OR p_connection_status NOT IN ('not_connected','disabled') THEN RAISE EXCEPTION 'Invalid gateway settings. Live activation requires a verified server-side setup.'; END IF;
+ IF coalesce(p_collect_security_deposits,false) OR coalesce(p_driver_deposit_enabled,false) OR coalesce(p_hotel_owner_deposit_enabled,false) OR coalesce(p_vehicle_owner_deposit_enabled,false) THEN RAISE EXCEPTION 'Security deposit collection is permanently retired; all deposit flags must remain disabled'; END IF;
+ UPDATE public.payment_gateway_settings SET provider=p_provider,environment=p_environment,connection_status=case when p_provider='none' then 'not_connected' else p_connection_status end,merchant_id=nullif(trim(p_merchant_id),''),key_id=nullif(trim(p_key_id),''),collect_security_deposits=false,driver_deposit_enabled=false,hotel_owner_deposit_enabled=false,vehicle_owner_deposit_enabled=false,notes=nullif(trim(p_notes),''),secret_configured=false,webhook_configured=false,updated_by=auth.uid(),updated_at=now() WHERE id=true;
+ INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata) VALUES(auth.uid(),'payment_gateway_settings_updated','payment_gateway_settings',null,jsonb_build_object('provider',p_provider,'environment',p_environment,'connection_status',p_connection_status,'collect_security_deposits',false,'driver_deposit_enabled',false,'hotel_owner_deposit_enabled',false,'vehicle_owner_deposit_enabled',false));
+ RETURN true;
+END; $$;

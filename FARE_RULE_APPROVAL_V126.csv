@@ -1,0 +1,11 @@
+﻿Terrain,Vehicle_Category,Base_Fare_INR,Minimum_Fare_INR,Per_KM_INR,Waiting_Rate_INR_per_min,Night_Rate_INR,Approved_By,Approval_Date,Notes
+hilly,scooter,,,,,,,,
+hilly,bike,,,,,,,,
+hilly,car,,,,,,,,
+hilly,auto,,,,,,,,
+hilly,taxi,,,,,,,,
+plain,scooter,,,,,,,,
+plain,bike,,,,,,,,
+plain,car,,,,,,,,
+plain,auto,,,,,,,,
+plain,taxi,,,,,,,,

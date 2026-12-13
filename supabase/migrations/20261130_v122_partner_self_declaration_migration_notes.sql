@@ -1,0 +1,10 @@
+-- v122 live Supabase migration record (documentation only; do not execute).
+-- The following DDL/RPC changes were applied directly to the linked Supabase project:
+-- partner_self_declaration_gate_driver_hotel_vehicle_owner_v122
+-- vehicle_owner_registration_profile_and_declaration_gate_v122a
+-- admin_vehicle_owner_verification_and_deposit_gate_v122b
+-- vehicle_owner_profile_self_approval_lockdown_v122c
+-- vehicle_activation_requires_approved_owner_profile_v122d
+-- partner_security_status_all_registered_roles_v122e
+-- separate_driver_and_vehicle_owner_declarations_v122f
+-- See PARTNER_SELF_DECLARATION_REGISTRATION_V122_HI.md.
