@@ -589,13 +589,17 @@ export default function App() {
     if (page !== 'home') return () => { active = false; };
     getActiveAdvertisements().then(rows => {
       if (!active) return;
-      const all = (rows || []).slice(0, 20);
+      const all = (rows || []).slice(0, 50);
       const normalizeAdvertiserType = ad => String(ad?.advertiser_type || '').trim().toLowerCase();
+      const normalizePlacement = ad => String(ad?.placement || '').trim().toLowerCase();
+      // The large home poster is a separate placement. Do not rotate ticker-only
+      // campaigns into the poster, even when they are otherwise active/approved.
+      const posters = all.filter(ad => normalizePlacement(ad) === 'poster').slice(0, 20);
       const platform = all.filter(ad => normalizeAdvertiserType(ad) === 'platform');
       // Only approved hotel/taxi partner ads belong in the lower ticker.
       // Unknown, blank, and unrelated advertiser types must never leak into it.
       const partners = all.filter(ad => ['hotel', 'taxi'].includes(normalizeAdvertiserType(ad)));
-      setActiveAds(all);
+      setActiveAds(posters);
       setPlatformAds(platform);
       setPartnerAds(partners);
       setPosterImageFailed(false);
