@@ -12,15 +12,13 @@ permissions:
   contents: write
 
 jobs:
-  import-source:
+  inspect-and-import:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout existing project
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Extract and validate v366 source
+      - name: Inspect archive layout and validate before import
         shell: bash
         run: |
           set -euo pipefail
@@ -29,12 +27,19 @@ jobs:
           unzip -tq "$ZIP"
           mkdir -p /tmp/v366-import
           unzip -q "$ZIP" -d /tmp/v366-import
+          echo '--- Archive project files ---'
+          find /tmp/v366-import -maxdepth 5 -type f \\( -name 'App.js' -o -name 'package.json' -o -name 'package-lock.json' -o -name 'app.json' -o -name 'eas.json' -o -path '*/src/services/backend.js' \\) -print | sort
           APP_FILE="$(find /tmp/v366-import -type f -name App.js -not -path '*/node_modules/*' -print -quit)"
           test -n "$APP_FILE"
           SRC_ROOT="$(dirname "$APP_FILE")"
-          for f in package.json package-lock.json app.json eas.json src/services/backend.js; do
-            test -f "$SRC_ROOT/$f" || { echo "Missing required source file: $f"; exit 1; }
+          echo "Detected app root: $SRC_ROOT"
+          for f in package.json app.json eas.json src/services/backend.js; do
+            test -f "$SRC_ROOT/$f" || { echo "Missing required source file: $SRC_ROOT/$f"; exit 1; }
           done
+          if [ ! -f "$SRC_ROOT/package-lock.json" ]; then
+            echo 'package-lock.json not present beside detected App.js; refusing to import until archive layout is resolved.'
+            exit 1
+          fi
           node - <<'NODE' "$SRC_ROOT"
           const fs = require('fs');
           const path = require('path');
@@ -42,28 +47,19 @@ jobs:
           const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
           const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
           const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-          if (JSON.stringify(pkg.dependencies || {}) !== JSON.stringify(lock.packages?.['']?.dependencies || {})) {
-            throw new Error('package.json and lockfile root dependencies differ');
-          }
+          if (JSON.stringify(pkg.dependencies || {}) !== JSON.stringify(lock.packages?.['']?.dependencies || {})) throw new Error('package.json and lockfile dependencies differ');
           const android = app.expo?.android || {};
           if (android.package !== 'com.devboomisafar.app') throw new Error('Unexpected Android package ID');
           if (android.versionCode !== 364) throw new Error('Unexpected versionCode; expected preserved value 364');
-          console.log('Source structure, dependency lock, package ID and versionCode validated.');
+          console.log('Source validation passed.');
           NODE
           echo "SRC_ROOT=$SRC_ROOT" >> "$GITHUB_ENV"
-
       - name: Merge source into existing repository
         shell: bash
         run: |
           set -euo pipefail
-          rsync -a \
-            --exclude='.git/' \
-            --exclude='node_modules/' \
-            --exclude='.expo/' \
-            --exclude='Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip' \
-            "$SRC_ROOT/" ./
+          rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='.expo/' --exclude='Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip' "$SRC_ROOT/" ./
           git status --short
-
       - name: Commit imported source
         shell: bash
         run: |
@@ -77,6 +73,3 @@ jobs:
             git commit -m 'Import v366 advertisement QA source into existing project'
             git push
           fi
-
-      - name: Report import completion
-        run: echo 'v366 source import completed. Advertisement preflight workflow can now run separately.'
