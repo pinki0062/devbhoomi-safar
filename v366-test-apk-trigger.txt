@@ -1,2 +1,2 @@
-Trigger v366 poster image URL fix build
-Fix commit: 02e8d85d5fd2adb1db3c57d0ba6e8ce98869b54b
+Poster placement isolation validation
+Source commit: 8c25cb9d7c971830a88658fee7b0244faae22585
