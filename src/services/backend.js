@@ -1197,23 +1197,30 @@ export async function getAdminAds() {
   }));
 }
 
-// Approved campaign feed is intentionally public; the database RPC filters approval and campaign dates.
+// Approved campaign feed is intentionally public. The advertisement-images bucket is
+// configured as public, so use stable public object URLs here rather than signed URLs.
+// Signed URL creation can fail for anonymous home-screen visitors even when the object
+// is publicly readable, which previously left the poster area showing its empty fallback.
 export async function getActiveAdvertisements() {
   const rows = result(await supabase.rpc('get_active_advertisements')) || [];
+  const publicObjectUrl = storagePath => {
+    if (!storagePath) return null;
+    const { data } = supabase.storage.from('advertisement-images').getPublicUrl(storagePath);
+    return data?.publicUrl || null;
+  };
   return Promise.all(rows.map(async row => {
-    const legacySigned = row.image_path ? await supabase.storage.from('advertisement-images').createSignedUrl(row.image_path, 15 * 60) : null;
     let media = [];
     try {
       const records = result(await supabase.rpc('get_advertisement_media', { p_ad_id: row.id })) || [];
-      media = await Promise.all(records.map(async item => {
-        const signed = await supabase.storage.from('advertisement-images').createSignedUrl(item.storage_path, 15 * 60);
-        return { ...item, media_url: signed.error ? null : signed.data?.signedUrl || null };
+      media = records.map(item => ({
+        ...item,
+        media_url: publicObjectUrl(item.storage_path)
       }));
     } catch (error) {
       // Keep legacy ads visible if the optional multi-media migration is not deployed yet.
       console.warn('Advertisement media list unavailable:', error?.message || error);
     }
-    return { ...row, image_url: legacySigned?.error ? null : legacySigned?.data?.signedUrl || null, media };
+    return { ...row, image_url: publicObjectUrl(row.image_path), media };
   }));
 }
 
