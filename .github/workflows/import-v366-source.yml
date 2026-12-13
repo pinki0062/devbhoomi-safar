@@ -1,0 +1,82 @@
+name: Import v366 source into existing repository
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip'
+      - '.github/workflows/import-v366-source.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout existing project
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract and validate v366 source
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP='Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip'
+          test -s "$ZIP"
+          unzip -tq "$ZIP"
+          mkdir -p /tmp/v366-import
+          unzip -q "$ZIP" -d /tmp/v366-import
+          APP_FILE="$(find /tmp/v366-import -type f -name App.js -not -path '*/node_modules/*' -print -quit)"
+          test -n "$APP_FILE"
+          SRC_ROOT="$(dirname "$APP_FILE")"
+          for f in package.json package-lock.json app.json eas.json src/services/backend.js; do
+            test -f "$SRC_ROOT/$f" || { echo "Missing required source file: $f"; exit 1; }
+          done
+          node - <<'NODE' "$SRC_ROOT"
+          const fs = require('fs');
+          const path = require('path');
+          const root = process.argv[2];
+          const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+          const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+          const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+          if (JSON.stringify(pkg.dependencies || {}) !== JSON.stringify(lock.packages?.['']?.dependencies || {})) {
+            throw new Error('package.json and lockfile root dependencies differ');
+          }
+          const android = app.expo?.android || {};
+          if (android.package !== 'com.devboomisafar.app') throw new Error('Unexpected Android package ID');
+          if (android.versionCode !== 364) throw new Error('Unexpected versionCode; expected preserved value 364');
+          console.log('Source structure, dependency lock, package ID and versionCode validated.');
+          NODE
+          echo "SRC_ROOT=$SRC_ROOT" >> "$GITHUB_ENV"
+
+      - name: Merge source into existing repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='node_modules/' \
+            --exclude='.expo/' \
+            --exclude='Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip' \
+            "$SRC_ROOT/" ./
+          git status --short
+
+      - name: Commit imported source
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No source changes to import.'
+          else
+            git commit -m 'Import v366 advertisement QA source into existing project'
+            git push
+          fi
+
+      - name: Report import completion
+        run: echo 'v366 source import completed. Advertisement preflight workflow can now run separately.'
