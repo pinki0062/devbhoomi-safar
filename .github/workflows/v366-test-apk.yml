@@ -1,0 +1,82 @@
+name: Devbhoomi Safar v366 Test APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'v366-test-apk-trigger.txt'
+      - '.github/workflows/v366-test-apk.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: devbhoomi-v366-test-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Verify current project identity and locked dependencies
+        run: |
+          set -euo pipefail
+          test -s App.js
+          test -s package.json
+          test -s package-lock.json
+          test -s app.json
+          test -s eas.json
+          node <<'NODE'
+          const fs=require('fs');
+          const app=JSON.parse(fs.readFileSync('app.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          if(app.expo?.android?.package!=='com.devboomisafar.app') throw Error('Android package ID mismatch');
+          const code=app.expo?.android?.versionCode;
+          if(!Number.isInteger(code)) throw Error('Android versionCode missing');
+          if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
+          console.log('Package:',app.expo.android.package,'versionCode:',code);
+          NODE
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo config and JavaScript
+        run: |
+          npx expo config --type public
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','index.js','src/services/backend.js']){if(fs.existsSync(f)){p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});console.log(f+' syntax PASS')}}"
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build release test APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+      - name: Verify APK identity and integrity
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          EXPECTED="$(node -p "require('./app.json').expo.android.versionCode")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.devboomisafar.app' versionCode='$EXPECTED'"
+          sha256sum "$APK" | tee apk-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v366-Test-APK
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
