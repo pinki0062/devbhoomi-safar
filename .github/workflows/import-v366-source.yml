@@ -69,7 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='.expo/' --exclude='Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip' "$SRC_ROOT/" ./
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='node_modules/' --exclude='.expo/' --exclude='Devbhoomi-Safar-v366-Advertisement-Preflight-Ready.zip' "$SRC_ROOT/" ./
           git status --short
       - name: Commit imported source
         shell: bash
