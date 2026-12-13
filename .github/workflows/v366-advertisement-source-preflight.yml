@@ -1,0 +1,74 @@
+name: Devbhoomi Safar v366 Advertisement Source Preflight (No APK)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'App.js'
+      - 'src/services/backend.js'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
+      - 'eas.json'
+      - '.github/workflows/v366-advertisement-source-preflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check required files and Android identity
+        run: |
+          set -euo pipefail
+          for f in App.js src/services/backend.js package.json package-lock.json app.json eas.json; do
+            test -s "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+          node <<'NODE'
+          const fs = require('fs');
+          const app = JSON.parse(fs.readFileSync('app.json','utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json','utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const android = app.expo?.android || {};
+          if (android.package !== 'com.devboomisafar.app') throw new Error('Android package ID mismatch');
+          if (android.versionCode !== 364) throw new Error('Expected preserved Android versionCode 364');
+          const a = pkg.dependencies || {};
+          const b = lock.packages?.['']?.dependencies || {};
+          const sort = x => JSON.stringify(Object.fromEntries(Object.entries(x).sort(([k],[l])=>k.localeCompare(l))));
+          if (sort(a) !== sort(b)) throw new Error('package.json and package-lock.json dependencies differ');
+          console.log('Package ID, versionCode and dependency lock checks passed.');
+          NODE
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo configuration
+        run: npx expo config --type public
+      - name: Parse application JavaScript
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const parser = require('@babel/parser');
+          for (const file of ['App.js','src/services/backend.js']) {
+            parser.parse(fs.readFileSync(file,'utf8'), {sourceType:'unambiguous', plugins:['jsx','typescript','decorators-legacy']});
+            console.log('Parsed:', file);
+          }
+          NODE
+      - name: Verify advertisement feed separation and poster fallback
+        run: |
+          set -euo pipefail
+          grep -q 'activeAds' App.js
+          grep -q 'platformAds' App.js
+          grep -q 'partnerAds' App.js
+          grep -q 'get_active_advertisements' src/services/backend.js
+          grep -q 'get_advertisement_media' src/services/backend.js
+          echo 'Advertisement feed and media integration markers found.'
+      - name: Release gate reminder
+        run: |
+          echo 'No APK is built by this workflow.'
+          echo 'Maps, OTP, driver live GPS, native ML Kit OCR, native date/time picker and real-device tests remain separate release gates.'
