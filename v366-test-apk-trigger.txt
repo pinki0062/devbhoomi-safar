@@ -1,1 +1,2 @@
-Trigger test APK build from current v366-imported main source.
+Trigger v366 poster image URL fix build
+Fix commit: 02e8d85d5fd2adb1db3c57d0ba6e8ce98869b54b
