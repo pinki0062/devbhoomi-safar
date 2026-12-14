@@ -1333,7 +1333,8 @@ export async function createAdminAd(input) {
     p_image_path: input.image_path || null,
     p_message: input.message || null,
     p_start_at: input.start_at || null,
-    p_end_at: input.end_at || null
+    p_end_at: input.end_at || null,
+    p_placement: input.placement || 'poster'
   }));
 }
 export async function deleteAdminAd(adId) {
