@@ -616,10 +616,11 @@ export default function App() {
   }, [posterAdIndex]);
 
   useEffect(() => {
-    if (page !== 'home' || activeAds.length < 2) return undefined;
-    const timer = setInterval(() => setPosterAdIndex(index => (index + 1) % activeAds.length), 20000);
+    const slideCount = activeAds.reduce((count, ad) => count + Math.max(1, (Array.isArray(ad.media) ? ad.media : []).filter(item => item.media_url && (item.media_type === 'image' || String(item.mime_type || '').toLowerCase().startsWith('image/'))).length), 0);
+    if (page !== 'home' || slideCount < 2) return undefined;
+    const timer = setInterval(() => setPosterAdIndex(index => (index + 1) % slideCount), 20000);
     return () => clearInterval(timer);
-  }, [page, activeAds.length]);
+  }, [page, activeAds]);
 
   useEffect(() => {
     if (page !== 'home' || platformAds.length < 2) return undefined;
@@ -4101,9 +4102,10 @@ export default function App() {
         {isHome ? (
           <>
             {(() => {
-              const ad = activeAds.length ? (activeAds[posterAdIndex % activeAds.length] || activeAds[0]) : null;
-              const mediaItems = Array.isArray(ad?.media) ? ad.media : [];
-              const displayImage = mediaItems.find(item => item.media_url && (item.media_type === 'image' || String(item.mime_type || '').toLowerCase().startsWith('image/'))) || mediaItems.find(item => item.media_url && /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(String(item.file_name || item.storage_path || ''))) || null;
+              const posterSlides = activeAds.flatMap(item => { const images=(Array.isArray(item.media)?item.media:[]).filter(media=>media.media_url && (media.media_type==='image' || String(media.mime_type||'').toLowerCase().startsWith('image/'))); return images.length ? images.map(media=>({ad:item,media})) : [{ad:item,media:null}]; });
+              const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
+              const ad = slide?.ad || null;
+              const displayImage = slide?.media || null;
               const posterUrl = ad?.image_url || displayImage?.media_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'देवभूमि सफर की घोषणाएँ और विशेष ऑफर' : 'Devbhoomi Safar announcements and special offers');
               return (
