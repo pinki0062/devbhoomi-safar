@@ -95,24 +95,7 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
-            set -eu
-            adb install -r "$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
-            adb shell am force-stop com.devbhoomisafar.app || true
-            adb logcat -c
-            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
-            sleep 25
-            adb logcat -d -t 6000 > android-startup-logcat.txt
-            adb shell dumpsys activity activities > android-startup-activities.txt
-            if grep -E 'FATAL EXCEPTION|Fatal signal|AndroidRuntime' android-startup-logcat.txt; then
-              echo 'Android startup crash detected; see logcat artifact.'
-              exit 1
-            fi
-            PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\\r')"
-            if [ -z "$PID" ]; then
-              echo 'App process is not running after launch; see logcat artifact.'
-              exit 1
-            fi
-            echo "App process remained alive after launch: $PID"
+            sh -c 'set -eu; adb install -r "$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"; adb shell am force-stop com.devbhoomisafar.app || true; adb logcat -c; adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1; sleep 25; adb logcat -d -t 6000 > android-startup-logcat.txt; adb shell dumpsys activity activities > android-startup-activities.txt; if grep -E "FATAL EXCEPTION|Fatal signal|AndroidRuntime" android-startup-logcat.txt; then echo "Android startup crash detected"; exit 1; fi; PID="$(adb shell pidof com.devbhoomisafar.app | tr -d "\\r")"; test -n "$PID"; echo "App process remained alive after launch: $PID"'
       - name: Collect runner and emulator diagnostics
         if: always()
         run: |
