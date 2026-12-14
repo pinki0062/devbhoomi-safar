@@ -1,1 +1,1 @@
-Build trigger for v370: Advertisement UI bilingual labels; AI-generated platform ads go to first blue ticker; active public ad feed returns placement; database edit preserves approval only when ad content is unchanged. Android versionCode 370.
+Build trigger for v370: Admin ads simplified into one Poster control with up to four rotating images and one caption, plus separate single-line Devbhoomi and partner ticker controls. Ticker copy renders once without duplicated title/message. Poster media upload limited to four image files. Android versionCode 370.
