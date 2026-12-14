@@ -1,1 +1,1 @@
-Build trigger for v369: bilingual Advertisement Management heading and Hindi/English labels in Admin ad list. Android versionCode 369.
+Build trigger for v370: Advertisement UI bilingual labels; AI-generated platform ads go to first blue ticker; active public ad feed returns placement; database edit preserves approval only when ad content is unchanged. Android versionCode 370.
