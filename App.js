@@ -2125,7 +2125,7 @@ export default function App() {
       return <><Text style={styles.sectionTitle}>{lang === 'hi' ? 'विज्ञापन प्रबंधन' : 'Advertisement Management'}</Text><Text style={styles.cardSub}>{lang === 'hi' ? 'अधिकतम 4 सक्रिय विज्ञापन · प्रत्येक विज्ञापन 20 सेकंड · क्रम से लगातार रोटेशन' : 'Up to 4 active advertisements · 20 seconds each · continuous rotation'}</Text><Button title={lang === 'hi' ? '+ नया विज्ञापन बनाएँ' : '+ Create New Advertisement'} onPress={() => go('ads')} />
         {roleItems.length === 0 ? <Text style={styles.empty}>अभी कोई विज्ञापन रिकॉर्ड नहीं है।</Text> : roleItems.map(ad => <View key={ad.id} style={styles.record}>
           <Text style={styles.cardTitle}>{ad.title || 'Untitled ad'}</Text>
-          <Text style={styles.cardSub}>विज्ञापनदाता: {ad.advertiser_type || '—'} · Placement: {({ poster:'Poster', devbhoomi_ticker:'पहली नीली पट्टी · अपने ऑफर', partner_ticker:'दूसरी नीली पट्टी · Partner Ads' })[String(ad.placement || 'poster').toLowerCase()] || ad.placement || 'Poster'} · स्थिति: {ad.approval_status || '—'} · {ad.active ? 'Active' : 'Inactive'}</Text>
+          <Text style={styles.cardSub}>{lang === 'hi' ? 'विज्ञापनदाता' : 'Advertiser'}: {ad.advertiser_type || '—'} · {lang === 'hi' ? 'स्थान' : 'Placement'}: {({ poster: lang === 'hi' ? 'पोस्टर' : 'Poster', devbhoomi_ticker: lang === 'hi' ? 'पहली नीली पट्टी · अपने ऑफर' : 'First blue ticker · Own offers', partner_ticker: lang === 'hi' ? 'दूसरी नीली पट्टी · पार्टनर विज्ञापन' : 'Second blue ticker · Partner ads' })[String(ad.placement || 'poster').toLowerCase()] || ad.placement || 'Poster'} · {lang === 'hi' ? 'स्थिति' : 'Status'}: {ad.approval_status === 'approved' ? (lang === 'hi' ? 'स्वीकृत' : 'Approved') : ad.approval_status === 'pending' ? (lang === 'hi' ? 'लंबित' : 'Pending') : ad.approval_status === 'rejected' ? (lang === 'hi' ? 'अस्वीकृत' : 'Rejected') : (ad.approval_status || '—')} · {ad.active ? (lang === 'hi' ? 'चालू' : 'Active') : (lang === 'hi' ? 'बंद' : 'Inactive')}</Text>
           <Text style={styles.cardSub}>{ad.message || ''}</Text>
           {ad.image_url ? <Image source={{ uri: ad.image_url }} style={{ width:'100%', height:110, borderRadius:8, marginVertical:6 }} resizeMode="cover" /> : null}
           <Text style={styles.cardSub}>{ad.start_at ? new Date(ad.start_at).toLocaleString() : 'तारीख नहीं'} → {ad.end_at ? new Date(ad.end_at).toLocaleString() : 'तारीख नहीं'}</Text>
@@ -2742,7 +2742,7 @@ export default function App() {
           if (dateMatches[0] && dateMatches[1] && dateMatches[1] < dateMatches[0]) throw new Error('End date, Start date से पहले नहीं हो सकती।');
           const startAt = dateMatches[0] ? new Date(`${dateMatches[0]}T00:00:00`).toISOString() : null;
           const endAt = dateMatches[1] ? new Date(`${dateMatches[1]}T23:59:59`).toISOString() : null;
-          const created = await createAdminAd({ advertiser_type: 'platform', title: data.title, message: data.message, image_path: imagePath, start_at: startAt, end_at: endAt });
+          const created = await createAdminAd({ advertiser_type: 'platform', title: data.title, message: data.message, image_path: imagePath, start_at: startAt, end_at: endAt, placement: 'devbhoomi_ticker' });
           const adId = created?.id || created?.ad_id || created;
           await refreshAds();
           setForm(old => ({ ...old, title: data.title, message: data.message, ai_prompt: command }));
