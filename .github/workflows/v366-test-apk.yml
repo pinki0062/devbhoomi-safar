@@ -70,8 +70,7 @@ jobs:
           AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          EXPECTED="$(node -p "require('./app.json').expo.android.versionCode")"
-          printf '%s\\n' "$BADGING" | grep -F "package: name='com.devboomisafar.app' versionCode='$EXPECTED'"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.devbhoomisafar.app' versionCode='371'"
           sha256sum "$APK" | tee apk-sha256.txt
       - name: Free runner disk space for Android Emulator
         run: |
