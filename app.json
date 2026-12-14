@@ -35,7 +35,7 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devboomisafar.app",
-      "versionCode": 369,
+      "versionCode": 370,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
