@@ -73,6 +73,8 @@ jobs:
           printf '%s\\n' "$BADGING" | grep -F "package: name='com.devboomisafar.app' versionCode='$EXPECTED'"
           sha256sum "$APK" | tee apk-sha256.txt
       - name: Install and launch APK in Android Emulator
+        id: emulator_test
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -100,6 +102,23 @@ jobs:
               exit 1
             fi
             echo "App process remained alive after launch: $PID"
+      - name: Collect runner and emulator diagnostics
+        if: always()
+        run: |
+          {
+            echo "Emulator action outcome: ${{ steps.emulator_test.outcome }}"
+            echo "=== adb devices ==="
+            adb devices -l || true
+            echo "=== emulator processes ==="
+            pgrep -af 'emulator|qemu' || true
+            echo "=== AVD files ==="
+            find "$HOME/.android/avd" -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>/dev/null | head -80 || true
+            echo "=== startup log tail ==="
+            tail -300 android-startup-logcat.txt 2>/dev/null || true
+            echo "=== activity dump ==="
+            cat android-startup-activities.txt 2>/dev/null || true
+          } > android-runner-diagnostics.txt
+          cat android-runner-diagnostics.txt
       - name: Upload Android startup diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -108,13 +127,21 @@ jobs:
           path: |
             android-startup-logcat.txt
             android-startup-activities.txt
-          if-no-files-found: ignore
+            android-runner-diagnostics.txt
+          if-no-files-found: warn
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - name: Upload Android test APK
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: Devbhoomi-Safar-v370-Test-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
+      - name: Fail workflow when emulator test did not pass
+        if: steps.emulator_test.outcome != 'success'
+        run: |
+          echo 'APK build succeeded, but Android emulator launch verification did not pass.'
+          exit 1
