@@ -1,1 +1,1 @@
-Build trigger for v368: admin advertiser type automatically selects correct ticker; partner ads do not require partner registration. Android versionCode 368.
+Build trigger for v369: bilingual Advertisement Management heading and Hindi/English labels in Admin ad list. Android versionCode 369.
