@@ -1,1 +1,1 @@
-Build trigger for v367 home branding/login display corrections. Android versionCode 366. Build release test APK from current main after merge.
+Build trigger for v367 admin advertisement placement visibility/edit fix. Android versionCode 367. Build release test APK from current main.
