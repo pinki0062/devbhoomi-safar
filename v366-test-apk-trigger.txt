@@ -1,1 +1,1 @@
-Build trigger for v367 admin advertisement placement visibility/edit fix. Android versionCode 367. Build release test APK from current main.
+Build trigger for v368: admin advertiser type automatically selects correct ticker; partner ads do not require partner registration. Android versionCode 368.
