@@ -98,9 +98,9 @@ jobs:
             set -eu
             APK='android/app/build/outputs/apk/release/app-release.apk'
             adb install -r "$APK"
-            adb shell am force-stop com.devboomisafar.app || true
+            adb shell am force-stop com.devbhoomisafar.app || true
             adb logcat -c
-            adb shell monkey -p com.devboomisafar.app -c android.intent.category.LAUNCHER 1
+            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
             sleep 25
             adb logcat -d -t 6000 > android-startup-logcat.txt
             adb shell dumpsys activity activities > android-startup-activities.txt
@@ -108,7 +108,7 @@ jobs:
               echo 'Android startup crash detected; see logcat artifact.'
               exit 1
             fi
-            PID="$(adb shell pidof com.devboomisafar.app | tr -d '\\r')"
+            PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\\r')"
             if [ -z "$PID" ]; then
               echo 'App process is not running after launch; see logcat artifact.'
               exit 1
