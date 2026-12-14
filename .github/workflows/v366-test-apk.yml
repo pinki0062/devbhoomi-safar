@@ -72,6 +72,43 @@ jobs:
           EXPECTED="$(node -p "require('./app.json').expo.android.versionCode")"
           printf '%s\n' "$BADGING" | grep -F "package: name='com.devboomisafar.app' versionCode='$EXPECTED'"
           sha256sum "$APK" | tee apk-sha256.txt
+      - name: Install and launch APK in Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK='android/app/build/outputs/apk/release/app-release.apk'
+            adb install -r "$APK"
+            adb shell am force-stop com.devboomisafar.app || true
+            adb logcat -c
+            adb shell monkey -p com.devboomisafar.app -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb logcat -d -t 6000 > android-startup-logcat.txt
+            adb shell dumpsys activity activities > android-startup-activities.txt
+            if grep -E 'FATAL EXCEPTION|Fatal signal|AndroidRuntime' android-startup-logcat.txt; then
+              echo 'Android startup crash detected; see logcat artifact.'
+              exit 1
+            fi
+            PID="$(adb shell pidof com.devboomisafar.app | tr -d '\\r')"
+            if [ -z "$PID" ]; then
+              echo 'App process is not running after launch; see logcat artifact.'
+              exit 1
+            fi
+            echo "App process remained alive after launch: $PID"
+      - name: Upload Android startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v370-Android-Startup-Logs
+          path: |
+            android-startup-logcat.txt
+            android-startup-activities.txt
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Devbhoomi-Safar-v370-Test-APK
