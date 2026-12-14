@@ -1,0 +1,119 @@
+name: Devbhoomi Safar v259 Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/v259-android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify and extract v258 source ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="Devbhoomi-Safar-v258-RC-Latest-Document-Gate.zip"
+          test -s "$ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p source
+          unzip -q "$ARCHIVE" -d source
+          PROJECT_DIR="source/devbhoomi241"
+          test -s "$PROJECT_DIR/package.json"
+          test -s "$PROJECT_DIR/package-lock.json"
+          test -s "$PROJECT_DIR/app.json"
+          test -s "$PROJECT_DIR/App.js"
+          test -s "$PROJECT_DIR/supabase/migrations/20261207200000_require_latest_rc_for_capacity_approval_v258.sql"
+          node - "$PROJECT_DIR" <<'NODE'
+          const fs = require('fs');
+          const p = process.argv[2];
+          const app = JSON.parse(fs.readFileSync(p + '/app.json', 'utf8'));
+          const expo = app.expo || {};
+          const android = expo.android || {};
+          console.log('Detected Android config:', JSON.stringify(android));
+          if (android.package !== 'com.devbhoomisafar.app') {
+            throw new Error('Unexpected source package: ' + String(android.package));
+          }
+          if (android.versionCode !== 258) {
+            throw new Error('Expected source versionCode 258, got: ' + String(android.versionCode));
+          }
+          if ((expo.extra || {}).eas?.projectId !== '0311583a-5978-4d5f-adcd-8f2b8b551bee') {
+            throw new Error('Unexpected Expo project ID');
+          }
+          // Keep the approved package ID exactly; only increment Android versionCode.
+          android.package = 'com.devbhoomisafar.app';
+          android.versionCode = 259;
+          fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + '\n');
+          console.log('Package ID verified; versionCode set to 259');
+          NODE
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: source/devbhoomi241/package-lock.json
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install JavaScript dependencies
+        working-directory: source/devbhoomi241
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Generate native Android project
+        working-directory: source/devbhoomi241
+        run: npx --yes expo prebuild --platform android --no-install
+
+      - name: Build installable release APK
+        working-directory: source/devbhoomi241/android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK package and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find source/devbhoomi241/android/app/build/outputs/apk/release -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          test -s "$APK"
+          AAPT="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt -type f | sort | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='259'"
+          mkdir -p verified-apk
+          cp "$APK" verified-apk/Devbhoomi-Safar-v259.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-v259-Android-APK
+          path: verified-apk/Devbhoomi-Safar-v259.apk
+          if-no-files-found: error
+          retention-days: 14
