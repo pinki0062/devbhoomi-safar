@@ -38,7 +38,7 @@ jobs:
           const lock = JSON.parse(fs.readFileSync('package-lock.json','utf8'));
           const android = app.expo?.android || {};
           if (android.package !== 'com.devboomisafar.app') throw new Error('Android package ID mismatch');
-          if (android.versionCode !== 365) throw new Error('Expected Android versionCode 365');
+          if (android.versionCode !== 366) throw new Error('Expected Android versionCode 366');
           const a = pkg.dependencies || {};
           const b = lock.packages?.['']?.dependencies || {};
           const sort = x => JSON.stringify(Object.fromEntries(Object.entries(x).sort(([k],[l])=>k.localeCompare(l))));
