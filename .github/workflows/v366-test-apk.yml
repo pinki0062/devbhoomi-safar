@@ -95,7 +95,7 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
-            set -euo pipefail
+            set -eu
             APK='android/app/build/outputs/apk/release/app-release.apk'
             adb install -r "$APK"
             adb shell am force-stop com.devboomisafar.app || true
