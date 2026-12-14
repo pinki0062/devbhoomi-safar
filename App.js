@@ -2800,46 +2800,31 @@ export default function App() {
         }
       };
       return <>
-        <Text style={styles.sectionTitle}>AI Advertisement Studio / AI विज्ञापन स्टूडियो</Text>
-        <View style={[styles.record,{borderWidth:1,borderColor:'#16834A',backgroundColor:'#F1FBF4'}]}>
-          <Text style={{fontSize:17,fontWeight:'800',color:'#126B3A'}}>Free ChatGPT Trial / मुफ्त ChatGPT ट्रायल</Text>
-          <Text style={styles.cardSub}>इस तरीके में OpenAI API इस्तेमाल नहीं होगी और कोई API charge नहीं लगेगा। ChatGPT ऐप में विज्ञापन का Title और Message बनवाएँ, उन्हें नीचे Title/Message वाले बॉक्स में paste करें। ChatGPT से बनी बैनर इमेज फोन में Save करके यहाँ Gallery से चुनें।</Text>
-          <Text style={styles.cardSub}>ChatGPT में यह लिखें: “Devbhoomi Safar के लिए Uttarakhand के होटल/टैक्सी/टूर का आकर्षक हिंदी विज्ञापन और 3:2 बैनर बनाओ। Title और Message अलग-अलग दो।”</Text>
-          <Button title="ChatGPT से बनाई बैनर इमेज Gallery से चुनें" color="#16834A" onPress={chooseAdPhoto} />
-          {selectedAdImage?.uri ? <Image source={{uri:selectedAdImage.uri}} style={{width:'100%',height:130,borderRadius:8,marginTop:8}} resizeMode="cover" /> : null}
-          <Text style={styles.cardSub}>नीचे Title और Message में ChatGPT का लिखा हुआ paste करें, तारीख भरें और “विज्ञापन सेव करें” दबाएँ। विज्ञापन Draft/Pending रहेगा; Admin approval के बाद ही Live होगा।</Text>
+        <Text style={styles.sectionTitle}>विज्ञापन प्रबंधन</Text>
+        <Text style={styles.cardSub}>तीन अलग विकल्प — Poster और दोनों नीली पट्टियाँ एक-दूसरे से अलग रहेंगी।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>1. Poster — अधिकतम 4 फोटो</Text>
+          <Text style={styles.cardSub}>चारों पोस्टर एक ही जगह बदल-बदलकर दिखेंगे। नीचे की लाइन सभी पोस्टर के लिए एक रहेगी।</Text>
+          <Button title={selectedAdMedia.length ? 'Poster फोटो बदलें (अधिकतम 4)' : '4 Poster फोटो चुनें'} color="#4267A5" onPress={chooseAdPhoto} />
+          <Text style={styles.cardSub}>चुनी गई फोटो: {selectedAdMedia.length}/4</Text>
+          {selectedAdMedia.map((item,index)=><Text key={item.uri || index} style={styles.cardSub}>{index+1}. {item.name || 'Poster image'}</Text>)}
+          <Text style={styles.fieldLabel}>चारों Poster के नीचे दिखने वाली एक लाइन</Text>
+          <TextInput style={styles.input} value={form.poster_caption || ''} onChangeText={v=>update('poster_caption',v)} placeholder="Poster के नीचे लिखें" placeholderTextColor="#888" />
+          <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो चुनें','कम से कम 1 और अधिकतम 4 फोटो चुनें।');return;} setForm(old=>({...old,ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(old.poster_caption||'')})); submit(); }} />
         </View>
         <View style={styles.record}>
-          <Text style={styles.cardSub}>Paid API tools (अभी Free Trial में इन बटनों का उपयोग न करें; ये API Key और paid usage माँग सकते हैं)।</Text>
-          <Text style={styles.cardSub}>अपना विज्ञापन किस बारे में चाहिए, यहाँ लिखें। AI शीर्षक और प्रचार संदेश तैयार करेगा।</Text>
-          <TextInput style={[styles.input,{minHeight:90,textAlignVertical:'top'}]} multiline value={form.ai_prompt || ''} placeholder="उदाहरण: ऋषिकेश के होटल में दिसंबर महीने में 20% छूट का विज्ञापन बनाओ" placeholderTextColor="#888" onChangeText={v=>update('ai_prompt',v)} />
-          <Button title="AI से विज्ञापन लिखवाएँ" color="#4267A5" onPress={generateAdCopy} />
-          <Button title="कमांड से विज्ञापन Draft बनाओ" color="#16834A" onPress={executeAdCommand} />
-          <Text style={styles.cardSub}>अब सामान्य हिंदी/English कमांड को AI समझता है: नया Draft, विज्ञापन Pause/Delete और रिपोर्ट। Delete से पहले पुष्टि जरूरी है; सार्वजनिक प्रकाशन के लिए Admin approval जरूरी है।</Text>
-          <Text style={styles.cardSub}>अपनी फोटो चुनें या AI से विज्ञापन बैनर बनवाएँ। AI बैनर 3:2 स्रोत आकार में बनेगा और ऐप में बैनर फ्रेम में cover होकर दिखेगा।</Text>
-          <Button title="AI से बैनर इमेज बनाएँ" color="#E87924" onPress={generateAdImage} />
-          {selectedAdImage?.uri ? <Image source={{uri:selectedAdImage.uri}} style={{width:'100%',height:110,borderRadius:8}} resizeMode="cover" /> : null}
-          <Button title="फोटो / वीडियो / PDF / DOC / TXT / Audio चुनें" onPress={chooseAdPhoto} />
-          <Text style={styles.cardSub}>चुनी गई फाइलें: {selectedAdMedia.length} · अधिकतम 12 · प्रति फाइल आकार सीमा प्रकार के अनुसार</Text>
-          {selectedAdMedia.map((item,index)=><Text key={`${item.uri}-${index}`} style={styles.cardSub}>{index+1}. {item.name || item.uri.split('/').pop()}</Text>)}
+          <Text style={styles.cardTitle}>2. पहली नीली पट्टी — Devbhoomi Safar</Text>
+          <Text style={styles.fieldLabel}>सिर्फ एक लाइन लिखें</Text>
+          <TextInput style={styles.input} value={form.platform_ticker_text || ''} onChangeText={v=>update('platform_ticker_text',v)} placeholder="अपने ऑफर या अपडेट लिखें" placeholderTextColor="#888" />
+          <Button title="पहली नीली पट्टी सेव करें" color="#173B8F" onPress={()=>{const value=String(form.platform_ticker_text||'').trim();if(!value){Alert.alert('टेक्स्ट लिखें','पहली नीली पट्टी के लिए एक लाइन लिखें।');return;}setForm(old=>({...old,ad_mode:'platform_ticker',placement:'devbhoomi_ticker',advertiser_type:'platform',title:value,message:value}));submit();}} />
         </View>
-        <Text style={styles.cardSub}>एक विज्ञापन बनाने के लिए नीचे सामान्य Title/Message भरें। एक साथ 2–4 अलग विज्ञापन बनाने के लिए हर लाइन में अलग Title और उसी क्रम में Message लिखें। सभी के लिए तारीख, विज्ञापन प्रकार और चुनी media साझा होगी।</Text>
-        <Text style={styles.fieldLabel}>एक साथ अधिकतम 4 अलग विज्ञापनों के Title (हर लाइन में एक)</Text>
-        <TextInput style={[styles.input,{minHeight:82,textAlignVertical:'top'}]} multiline value={form.batch_ad_titles || ''} onChangeText={v=>update('batch_ad_titles',v)} placeholder={'पहला विज्ञापन\nदूसरा विज्ञापन\nतीसरा विज्ञापन\nचौथा विज्ञापन'} placeholderTextColor="#888" />
-        <Text style={styles.fieldLabel}>उनके Message (उसी क्रम में, हर लाइन में एक)</Text>
-        <TextInput style={[styles.input,{minHeight:82,textAlignVertical:'top'}]} multiline value={form.batch_ad_messages || ''} onChangeText={v=>update('batch_ad_messages',v)} placeholder={'पहले विज्ञापन का संदेश\nदूसरे विज्ञापन का संदेश'} placeholderTextColor="#888" />
-        {renderField('title')}
-        <Text style={styles.fieldLabel}>विज्ञापनदाता प्रकार</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>
-          {[{value:'platform',label:'Devbhoomi Safar'},{value:'hotel',label:'Hotel'},{value:'taxi',label:'Taxi'}].map(option=><TouchableOpacity key={option.value} onPress={()=>{ update('advertiser_type',option.value); update('placement',option.value==='platform'?'devbhoomi_ticker':'partner_ticker'); }} style={{paddingVertical:10,paddingHorizontal:14,borderRadius:10,backgroundColor:(form.advertiser_type||'platform')===option.value?GREEN:'#EAF2F8',borderWidth:1,borderColor:(form.advertiser_type||'platform')===option.value?GREEN:'#CBDCE8'}}><Text style={{color:(form.advertiser_type||'platform')===option.value?'#FFFFFF':DARK,fontWeight:'800'}}>{option.label}</Text></TouchableOpacity>)}
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>3. दूसरी नीली पट्टी — Hotel / Taxi Partner</Text>
+          <Text style={styles.fieldLabel}>सिर्फ एक लाइन लिखें</Text>
+          <TextInput style={styles.input} value={form.partner_ticker_text || ''} onChangeText={v=>update('partner_ticker_text',v)} placeholder="होटल या टैक्सी का ऑफर लिखें" placeholderTextColor="#888" />
+          <Button title="दूसरी नीली पट्टी सेव करें" color="#173B8F" onPress={()=>{const value=String(form.partner_ticker_text||'').trim();if(!value){Alert.alert('टेक्स्ट लिखें','दूसरी नीली पट्टी के लिए एक लाइन लिखें।');return;}setForm(old=>({...old,ad_mode:'partner_ticker',placement:'partner_ticker',advertiser_type:'hotel',title:value,message:value}));submit();}} />
         </View>
-        <Text style={styles.fieldLabel}>विज्ञापन कहाँ दिखाना है?</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>
-          {[{value:'poster',label:'ऊपर Poster'},{value:'devbhoomi_ticker',label:'पहली नीली पट्टी · अपने ऑफर'},{value:'partner_ticker',label:'दूसरी नीली पट्टी · Partner Ads'}].map(option=><TouchableOpacity key={option.value} onPress={()=>update('placement',option.value)} style={{paddingVertical:10,paddingHorizontal:12,borderRadius:10,backgroundColor:(form.placement||'poster')===option.value?ORANGE:'#EAF2F8',borderWidth:1,borderColor:(form.placement||'poster')===option.value?ORANGE:'#CBDCE8'}}><Text style={{color:(form.placement||'poster')===option.value?'#FFFFFF':DARK,fontWeight:'800'}}>{option.label}</Text></TouchableOpacity>)}
-        </View>
-        {renderField('message')}{renderField('start_at')}{renderField('end_at')}
-        <Text style={styles.cardSub}>विज्ञापन पहले Pending/Inactive रहेगा। Admin की मंजूरी के बाद ही ग्राहक ऐप में दिखाई देगा।</Text>
-        <Button title="विज्ञापन सेव करें" onPress={submit} />
+        <Button title="विज्ञापन सूची / Edit / Pause" onPress={async()=>{const rows=await getAdminAds();setRoleItems(rows||[]);go('adsList');}} />
       </>;
     }
 
