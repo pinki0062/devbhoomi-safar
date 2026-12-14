@@ -1,2 +1,3 @@
 Trigger Android test APK build for deferred native-module startup-load fix. Source commit: f98000c7178eb7760672a071ca5852ea9295726f. Package: com.devboomisafar.app.
 Android emulator startup verification added 2026-12-14
+Retry Android emulator cold-start after enabling TCG software CPU emulation; verify launch logs before releasing APK.
