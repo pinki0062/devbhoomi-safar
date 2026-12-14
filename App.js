@@ -1436,7 +1436,9 @@ export default function App() {
       Alert.alert('Penalty दर्ज हुई', `कुल Penalty ₹${applied?.[0]?.penalty_total ?? amount} · अगली Payout / Settlement से वसूली ₹${applied?.[0]?.payout_or_balance_due ?? amount}`);
       return;
     } else if (page === 'ads' && role === 'admin') {
-      if ((!String(form.batch_ad_titles || '').trim() && !form.title) || !form.advertiser_type || !form.start_at || !form.end_at) throw new Error('विज्ञापन शीर्षक, प्रकार और शुरू/समाप्ति तारीख जरूरी हैं।');
+      if (!String(form.title || '').trim() || !form.advertiser_type) throw new Error('विज्ञापन का टेक्स्ट जरूरी है।');
+      const adStartDate = form.start_at || new Date().toISOString().slice(0,10);
+      const adEndDate = form.end_at || (() => { const d=new Date(); d.setFullYear(d.getFullYear()+1); return d.toISOString().slice(0,10); })();
       const adPlacement = ['poster','devbhoomi_ticker','partner_ticker'].includes(form.placement) ? form.placement : 'poster';
       const parseAdDate = (value, endOfDay = false) => {
         const raw = String(value || '').trim();
@@ -1446,7 +1448,7 @@ export default function App() {
         y=Number(y);m=Number(m);d=Number(d); const dt=new Date(y,m-1,d,endOfDay?23:0,endOfDay?59:0, endOfDay?59:0);
         if(dt.getFullYear()!==y || dt.getMonth()!==m-1 || dt.getDate()!==d) return null; return dt;
       };
-      const startAt = parseAdDate(form.start_at, false); const endAt = parseAdDate(form.end_at, true);
+      const startAt = parseAdDate(adStartDate, false); const endAt = parseAdDate(adEndDate, true);
       if (!startAt || !endAt || endAt <= startAt) throw new Error('शुरू और समाप्ति की सही तारीख चुनें। समाप्ति तारीख शुरू होने के बाद या उसी दिन हो सकती है।');
       let imagePath = form.image_path || null;
       const uploadedMedia = [];
@@ -2789,11 +2791,11 @@ export default function App() {
         });
       };
       const chooseAdPhoto = async () => {
-        const picked = await DocumentPicker.getDocumentAsync({ type:['image/*','video/*','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','audio/*'], copyToCacheDirectory:true, multiple:true });
+        const picked = await DocumentPicker.getDocumentAsync({ type:['image/jpeg','image/png','image/webp'], copyToCacheDirectory:true, multiple:true });
         if (!picked.canceled && picked.assets?.length) {
           validateAdVideoDuration(picked.assets);
           const combined = [...selectedAdMedia, ...picked.assets];
-          if (combined.length > 12) { Alert.alert('सीमा पूरी', 'एक विज्ञापन में अधिकतम 12 media files चुन सकते हैं।'); return; }
+          if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster के लिए अधिकतम 4 फोटो चुन सकते हैं।'); return; }
           setSelectedAdMedia(combined);
           const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || ''));
           if (firstImage) setSelectedAdImage(firstImage);
