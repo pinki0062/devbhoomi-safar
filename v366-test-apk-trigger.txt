@@ -1,1 +1,1 @@
-Build trigger for v367 home brand and login display fixes. Android versionCode 366. Rebuild Android release test APK.
+Build trigger for v367 home branding/login display corrections. Android versionCode 366. Build release test APK from current main after merge.
