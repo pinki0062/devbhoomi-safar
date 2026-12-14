@@ -2804,6 +2804,18 @@ export default function App() {
       return <>
         <Text style={styles.sectionTitle}>विज्ञापन प्रबंधन</Text>
         <Text style={styles.cardSub}>तीन अलग विकल्प — Poster और दोनों नीली पट्टियाँ एक-दूसरे से अलग रहेंगी।</Text>
+        <View style={[styles.record,{borderWidth:1,borderColor:'#D7B56D'}]}>
+          <Text style={styles.cardTitle}>✨ AI Advertisement Studio — Admin Only</Text>
+          <Text style={styles.cardSub}>एक साधारण कमांड लिखें। AI नया विज्ञापन Draft बनाएगा, मौजूदा विज्ञापन रोकने/हटाने या रिपोर्ट देने में मदद करेगा। कोई नया विज्ञापन Admin approval के बिना सार्वजनिक नहीं होगा। Delete पर अलग पुष्टि माँगी जाएगी।</Text>
+          <TextInput style={[styles.input,{minHeight:84,textAlignVertical:'top'}]} multiline value={form.ai_prompt || ''} onChangeText={v=>update('ai_prompt',v)} placeholder="उदाहरण: उत्तरकाशी के होटल पार्टनर के लिए 20% ऑफर का विज्ञापन बनाओ। या ‘टैक्सी बुकिंग अब हुई आसान’ विज्ञापन रोक दो।" placeholderTextColor="#888" />
+          <Button title={busy ? 'AI काम कर रहा है…' : 'AI कमांड चलाएँ'} color="#173B8F" onPress={executeAdCommand} />
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            <Button title="AI से टेक्स्ट बनाओ" color="#4267A5" onPress={generateAdCopy} />
+            <Button title="AI से बैनर बनाओ" color="#4267A5" onPress={generateAdImage} />
+          </View>
+          {selectedAdImage?.uri ? <Image source={{uri:selectedAdImage.uri}} style={{width:'100%',height:150,borderRadius:8,marginTop:8}} resizeMode="cover" /> : null}
+          <Text style={styles.cardSub}>AI सुविधा चलने के लिए Supabase में OPENAI_API_KEY Secret और तीनों Edge Functions active होना जरूरी है।</Text>
+        </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>1. Poster — अधिकतम 4 फोटो</Text>
           <Text style={styles.cardSub}>चारों पोस्टर एक ही जगह बदल-बदलकर दिखेंगे। नीचे की लाइन सभी पोस्टर के लिए एक रहेगी।</Text>
