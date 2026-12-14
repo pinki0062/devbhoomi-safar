@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v368 Advertisement Source Preflight (No APK)
+name: Devbhoomi Safar v372 Advertisement Source Preflight (No APK)
 
 on:
   push:
@@ -37,8 +37,8 @@ jobs:
           const pkg = JSON.parse(fs.readFileSync('package.json','utf8'));
           const lock = JSON.parse(fs.readFileSync('package-lock.json','utf8'));
           const android = app.expo?.android || {};
-          if (android.package !== 'com.devboomisafar.app') throw new Error('Android package ID mismatch');
-          if (android.versionCode !== 368) throw new Error('Expected Android versionCode 368');
+          if (android.package !== 'com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
+          if (!Number.isInteger(android.versionCode) || android.versionCode < 372) throw new Error('Android versionCode must be at least 372');
           const a = pkg.dependencies || {};
           const b = lock.packages?.['']?.dependencies || {};
           const sort = x => JSON.stringify(Object.fromEntries(Object.entries(x).sort(([k],[l])=>k.localeCompare(l))));
