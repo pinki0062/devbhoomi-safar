@@ -4104,7 +4104,7 @@ export default function App() {
             setAdminTestPassword('');
             go('adminSecret');
           }
-        }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>D-SAFAR TAXI</Text></TouchableOpacity>
+        }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>Devbhoomi Safar</Text></TouchableOpacity>
       </View>
 
       <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
@@ -4141,7 +4141,7 @@ export default function App() {
             {/* Compact taxi promotion banner, matching the approved home-screen layout. */}
             <TouchableOpacity activeOpacity={0.9} onPress={() => { setRole('customer'); setForm({}); go('local'); }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
               <View style={{ flex:1, paddingRight:8 }}>
-                <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · D-SAFAR TAXI</Text>
+                <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · DEV BHOOMI SAFAR</Text>
                 <Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'900', marginTop:1 }}>{lang === 'hi' ? 'टैक्सी बुक करें' : 'Book a Taxi'}</Text>
                 <Text style={{ color:'#FFFFFF', fontSize:12, fontWeight:'800', marginTop:0 }}>{lang === 'hi' ? 'आसानी से और सुरक्षित' : 'Easy and Safe'}</Text>
                 <Text style={{ color:'#C9DCE8', fontSize:9, marginTop:2 }}>{lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Travel Uttarakhand with ease'}</Text>
@@ -4161,7 +4161,7 @@ export default function App() {
             </View>
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'लॉगिन और अपने पैनल में जाएँ' : 'Login and choose your panel'}</Text>
             <View style={styles.infoBox}>
-              <Text style={styles.cardTitle}>{sessionUser ? `लॉगिन: ${sessionUser.phone || sessionUser.id}` : 'मोबाइल OTP लॉगिन'}</Text>
+              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'मोबाइल OTP लॉगिन' : 'Mobile OTP Login')}</Text>
               {!sessionUser ? <>
                 <View style={{ flexDirection:'row', alignItems:'center', borderWidth:1, borderColor:'#D6DEE8', borderRadius:10, backgroundColor:'#FFFFFF', marginBottom:10, minHeight:50 }}>
                   <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
