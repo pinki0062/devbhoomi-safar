@@ -1123,7 +1123,7 @@ export default function App() {
     if (tooLong) throw new Error('विज्ञापन वीडियो अधिकतम 20 सेकंड का हो सकता है। कृपया छोटा वीडियो चुनें।');
   };
 
-  const submit = () => runBusy(async () => {
+  const submit = (overrides = {}) => runBusy(async () => {
     if (!sessionUser) throw new Error('पहले मोबाइल OTP से लॉगिन करें।');
     if (page === 'personal' && Array.isArray(form.stops) && form.stops.filter(x => String(x.address || '').trim()).length > 2) throw new Error(lang === 'hi' ? 'Outstation में अधिकतम 2 बीच के Stops जोड़ सकते हैं।' : 'A maximum of 2 intermediate stops is allowed for outstation.');
     let result = null;
@@ -1437,10 +1437,11 @@ export default function App() {
       Alert.alert('Penalty दर्ज हुई', `कुल Penalty ₹${applied?.[0]?.penalty_total ?? amount} · अगली Payout / Settlement से वसूली ₹${applied?.[0]?.payout_or_balance_due ?? amount}`);
       return;
     } else if (page === 'ads' && role === 'admin') {
-      if (!String(form.title || '').trim() || !form.advertiser_type) throw new Error('विज्ञापन का टेक्स्ट जरूरी है।');
-      const adStartDate = form.start_at || new Date().toISOString().slice(0,10);
-      const adEndDate = form.end_at || (() => { const d=new Date(); d.setFullYear(d.getFullYear()+1); return d.toISOString().slice(0,10); })();
-      const adPlacement = ['poster','devbhoomi_ticker','partner_ticker'].includes(form.placement) ? form.placement : 'poster';
+      const adForm = { ...form, ...overrides };
+      if (!String(adForm.title || '').trim() || !adForm.advertiser_type) throw new Error('विज्ञापन का टेक्स्ट जरूरी है।');
+      const adStartDate = adForm.start_at || new Date().toISOString().slice(0,10);
+      const adEndDate = adForm.end_at || (() => { const d=new Date(); d.setFullYear(d.getFullYear()+1); return d.toISOString().slice(0,10); })();
+      const adPlacement = ['poster','devbhoomi_ticker','partner_ticker'].includes(adForm.placement) ? adForm.placement : 'poster';
       const parseAdDate = (value, endOfDay = false) => {
         const raw = String(value || '').trim();
         let y, m, d; let match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/.exec(raw);
@@ -1451,7 +1452,7 @@ export default function App() {
       };
       const startAt = parseAdDate(adStartDate, false); const endAt = parseAdDate(adEndDate, true);
       if (!startAt || !endAt || endAt <= startAt) throw new Error('शुरू और समाप्ति की सही तारीख चुनें। समाप्ति तारीख शुरू होने के बाद या उसी दिन हो सकती है।');
-      let imagePath = form.image_path || null;
+      let imagePath = adForm.image_path || null;
       const uploadedMedia = [];
       validateAdVideoDuration(selectedAdMedia);
       for (const asset of selectedAdMedia) {
@@ -1465,13 +1466,13 @@ export default function App() {
         if (!imagePath && uploaded.media_type === 'image') imagePath = uploaded.path;
       }
       if (adPlacement === 'poster' && !imagePath) throw new Error('Poster विज्ञापन के लिए पहले एक असली JPG/PNG/WEBP इमेज चुनें।');
-      const batchTitles = String(form.batch_ad_titles || '').split('\n').map(value => value.trim()).filter(Boolean);
-      const batchMessages = String(form.batch_ad_messages || '').split('\n');
+      const batchTitles = String(adForm.batch_ad_titles || '').split('\n').map(value => value.trim()).filter(Boolean);
+      const batchMessages = String(adForm.batch_ad_messages || '').split('\n');
       if (batchTitles.length > 4) throw new Error('एक बार में अधिकतम 4 अलग विज्ञापन बना सकते हैं।');
-      const adTitles = batchTitles.length ? batchTitles : [String(form.title).trim()];
+      const adTitles = batchTitles.length ? batchTitles : [String(adForm.title).trim()];
       const createdAds = [];
       for (let adIndex = 0; adIndex < adTitles.length; adIndex++) {
-        const adResult = await createAdminAd({ ...form, title: adTitles[adIndex], message: batchTitles.length ? String(batchMessages[adIndex] || '').trim() : form.message, image_path: imagePath, placement: adPlacement, start_at: startAt.toISOString(), end_at: endAt.toISOString(), batch_ad_titles: undefined, batch_ad_messages: undefined });
+        const adResult = await createAdminAd({ ...adForm, title: adTitles[adIndex], message: batchTitles.length ? String(batchMessages[adIndex] || '').trim() : adForm.message, image_path: imagePath, placement: adPlacement, start_at: startAt.toISOString(), end_at: endAt.toISOString(), batch_ad_titles: undefined, batch_ad_messages: undefined });
         const adId = adResult?.id || adResult?.ad_id || adResult;
         if (uploadedMedia.length && !adId) throw new Error(`विज्ञापन ${adIndex + 1} बना, लेकिन media जोड़ने के लिए Advertisement ID नहीं मिली।`);
         for (let i = 0; i < uploadedMedia.length; i++) await attachAdminAdMedia(adId, uploadedMedia[i], i);
@@ -2813,19 +2814,19 @@ export default function App() {
           {selectedAdMedia.map((item,index)=><Text key={item.uri || index} style={styles.cardSub}>{index+1}. {item.name || 'Poster image'}</Text>)}
           <Text style={styles.fieldLabel}>चारों Poster के नीचे दिखने वाली एक लाइन</Text>
           <TextInput style={styles.input} value={form.poster_caption || ''} onChangeText={v=>update('poster_caption',v)} placeholder="Poster के नीचे लिखें" placeholderTextColor="#888" />
-          <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो चुनें','कम से कम 1 और अधिकतम 4 फोटो चुनें।');return;} setForm(old=>({...old,ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(old.poster_caption||'')})); submit(); }} />
+          <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो चुनें','कम से कम 1 और अधिकतम 4 फोटो चुनें।');return;} submit({ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(form.poster_caption||'')}); }} />
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>2. पहली नीली पट्टी — Devbhoomi Safar</Text>
           <Text style={styles.fieldLabel}>सिर्फ एक लाइन लिखें</Text>
           <TextInput style={styles.input} value={form.platform_ticker_text || ''} onChangeText={v=>update('platform_ticker_text',v)} placeholder="अपने ऑफर या अपडेट लिखें" placeholderTextColor="#888" />
-          <Button title="पहली नीली पट्टी सेव करें" color="#173B8F" onPress={()=>{const value=String(form.platform_ticker_text||'').trim();if(!value){Alert.alert('टेक्स्ट लिखें','पहली नीली पट्टी के लिए एक लाइन लिखें।');return;}setForm(old=>({...old,ad_mode:'platform_ticker',placement:'devbhoomi_ticker',advertiser_type:'platform',title:value,message:value}));submit();}} />
+          <Button title="पहली नीली पट्टी सेव करें" color="#173B8F" onPress={()=>{const value=String(form.platform_ticker_text||'').trim();if(!value){Alert.alert('टेक्स्ट लिखें','पहली नीली पट्टी के लिए एक लाइन लिखें।');return;}submit({ad_mode:'platform_ticker',placement:'devbhoomi_ticker',advertiser_type:'platform',title:value,message:value});}} />
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>3. दूसरी नीली पट्टी — Hotel / Taxi Partner</Text>
           <Text style={styles.fieldLabel}>सिर्फ एक लाइन लिखें</Text>
           <TextInput style={styles.input} value={form.partner_ticker_text || ''} onChangeText={v=>update('partner_ticker_text',v)} placeholder="होटल या टैक्सी का ऑफर लिखें" placeholderTextColor="#888" />
-          <Button title="दूसरी नीली पट्टी सेव करें" color="#173B8F" onPress={()=>{const value=String(form.partner_ticker_text||'').trim();if(!value){Alert.alert('टेक्स्ट लिखें','दूसरी नीली पट्टी के लिए एक लाइन लिखें।');return;}setForm(old=>({...old,ad_mode:'partner_ticker',placement:'partner_ticker',advertiser_type:'hotel',title:value,message:value}));submit();}} />
+          <Button title="दूसरी नीली पट्टी सेव करें" color="#173B8F" onPress={()=>{const value=String(form.partner_ticker_text||'').trim();if(!value){Alert.alert('टेक्स्ट लिखें','दूसरी नीली पट्टी के लिए एक लाइन लिखें।');return;}submit({ad_mode:'partner_ticker',placement:'partner_ticker',advertiser_type:'hotel',title:value,message:value});}} />
         </View>
         <Button title="विज्ञापन सूची / Edit / Pause" onPress={async()=>{const rows=await getAdminAds();setRoleItems(rows||[]);go('adsList');}} />
       </>;
@@ -4106,7 +4107,7 @@ export default function App() {
               const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
               const ad = slide?.ad || null;
               const displayImage = slide?.media || null;
-              const posterUrl = ad?.image_url || displayImage?.media_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
+              const posterUrl = displayImage?.media_url || ad?.image_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'देवभूमि सफर की घोषणाएँ और विशेष ऑफर' : 'Devbhoomi Safar announcements and special offers');
               return (
                 <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
