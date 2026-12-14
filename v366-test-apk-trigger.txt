@@ -1,1 +1,1 @@
-Build trigger for v370: Admin ads simplified into one Poster control with up to four rotating images and one caption, plus separate single-line Devbhoomi and partner ticker controls. Ticker copy renders once without duplicated title/message. Poster media upload limited to four image files. Android versionCode 370.
+Devbhoomi Safar v370 test APK rebuild after Admin Ads save-state and poster-carousel fixes. Source commit: c0a659bc0f050c756734e5eb9bdb0b91bff2be4e. Package: com.devboomisafar.app. Android versionCode: 370.
