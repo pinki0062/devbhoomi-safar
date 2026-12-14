@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/v259-android-apk.yml'
+      - '.github/workflows/v258-android-apk.yml'
 
 permissions:
   contents: read
@@ -48,14 +48,14 @@ jobs:
           android.package = 'com.devboomisafar.app';
           fs.writeFileSync(p + '/app.json', JSON.stringify(app, null, 2) + '\n');
           
-// Route AI Advertisement Studio through the Admin-only loader instead of the generic Coming Soon screen.
-const appJsPath = p + '/App.js';
-let appJs = fs.readFileSync(appJsPath, 'utf8');
-const oldMenuDispatch = "'fares','routeFares','bookings','complaints','users','ads','adminUsers'";
-const newMenuDispatch = "'fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers'";
-if (!appJs.includes(oldMenuDispatch)) throw new Error('Could not find Admin menu dispatch list for AI Ads fix');
-appJs = appJs.replace(oldMenuDispatch, newMenuDispatch);
-fs.writeFileSync(appJsPath, appJs);
+          // Route AI Advertisement Studio through the Admin-only loader instead of the generic Coming Soon screen.
+          const appJsPath = p + '/App.js';
+          let appJs = fs.readFileSync(appJsPath, 'utf8');
+          const oldMenuDispatch = "'fares','routeFares','bookings','complaints','users','ads','adminUsers'";
+          const newMenuDispatch = "'fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers'";
+          if (!appJs.includes(oldMenuDispatch)) throw new Error('Could not find Admin menu dispatch list for AI Ads fix');
+          appJs = appJs.replace(oldMenuDispatch, newMenuDispatch);
+          fs.writeFileSync(appJsPath, appJs);
 console.log('Admin AI Ads dispatch fixed; package ID normalized and versionCode 259 set');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
