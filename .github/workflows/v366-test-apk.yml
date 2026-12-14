@@ -72,6 +72,16 @@ jobs:
           EXPECTED="$(node -p "require('./app.json').expo.android.versionCode")"
           printf '%s\\n' "$BADGING" | grep -F "package: name='com.devboomisafar.app' versionCode='$EXPECTED'"
           sha256sum "$APK" | tee apk-sha256.txt
+      - name: Free runner disk space for Android Emulator
+        run: |
+          set -euo pipefail
+          echo 'Disk space before cleanup:'
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/cmake
+          sudo apt-get clean
+          docker image prune -af || true
+          echo 'Disk space after cleanup:'
+          df -h /
       - name: Install and launch APK in Android Emulator
         id: emulator_test
         continue-on-error: true
