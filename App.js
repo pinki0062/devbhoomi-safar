@@ -595,10 +595,9 @@ export default function App() {
       // The large home poster is a separate placement. Do not rotate ticker-only
       // campaigns into the poster, even when they are otherwise active/approved.
       const posters = all.filter(ad => normalizePlacement(ad) === 'poster').slice(0, 20);
-      const platform = all.filter(ad => normalizeAdvertiserType(ad) === 'platform');
-      // Only approved hotel/taxi partner ads belong in the lower ticker.
-      // Unknown, blank, and unrelated advertiser types must never leak into it.
-      const partners = all.filter(ad => ['hotel', 'taxi'].includes(normalizeAdvertiserType(ad)));
+      // Placement is authoritative; advertiser labels are display metadata only.
+      const platform = all.filter(ad => normalizePlacement(ad) === 'devbhoomi_ticker');
+      const partners = all.filter(ad => normalizePlacement(ad) === 'partner_ticker');
       setActiveAds(posters);
       setPlatformAds(platform);
       setPartnerAds(partners);
@@ -1438,6 +1437,7 @@ export default function App() {
       return;
     } else if (page === 'ads' && role === 'admin') {
       if ((!String(form.batch_ad_titles || '').trim() && !form.title) || !form.advertiser_type || !form.start_at || !form.end_at) throw new Error('विज्ञापन शीर्षक, प्रकार और शुरू/समाप्ति तारीख जरूरी हैं।');
+      const adPlacement = ['poster','devbhoomi_ticker','partner_ticker'].includes(form.placement) ? form.placement : 'poster';
       const parseAdDate = (value, endOfDay = false) => {
         const raw = String(value || '').trim();
         let y, m, d; let match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:T.*)?$/.exec(raw);
@@ -1461,13 +1461,14 @@ export default function App() {
         uploadedMedia.push(uploaded);
         if (!imagePath && uploaded.media_type === 'image') imagePath = uploaded.path;
       }
+      if (adPlacement === 'poster' && !imagePath) throw new Error('Poster विज्ञापन के लिए पहले एक असली JPG/PNG/WEBP इमेज चुनें।');
       const batchTitles = String(form.batch_ad_titles || '').split('\n').map(value => value.trim()).filter(Boolean);
       const batchMessages = String(form.batch_ad_messages || '').split('\n');
       if (batchTitles.length > 4) throw new Error('एक बार में अधिकतम 4 अलग विज्ञापन बना सकते हैं।');
       const adTitles = batchTitles.length ? batchTitles : [String(form.title).trim()];
       const createdAds = [];
       for (let adIndex = 0; adIndex < adTitles.length; adIndex++) {
-        const adResult = await createAdminAd({ ...form, title: adTitles[adIndex], message: batchTitles.length ? String(batchMessages[adIndex] || '').trim() : form.message, image_path: imagePath, start_at: startAt.toISOString(), end_at: endAt.toISOString(), batch_ad_titles: undefined, batch_ad_messages: undefined });
+        const adResult = await createAdminAd({ ...form, title: adTitles[adIndex], message: batchTitles.length ? String(batchMessages[adIndex] || '').trim() : form.message, image_path: imagePath, placement: adPlacement, start_at: startAt.toISOString(), end_at: endAt.toISOString(), batch_ad_titles: undefined, batch_ad_messages: undefined });
         const adId = adResult?.id || adResult?.ad_id || adResult;
         if (uploadedMedia.length && !adId) throw new Error(`विज्ञापन ${adIndex + 1} बना, लेकिन media जोड़ने के लिए Advertisement ID नहीं मिली।`);
         for (let i = 0; i < uploadedMedia.length; i++) await attachAdminAdMedia(adId, uploadedMedia[i], i);
@@ -1512,7 +1513,7 @@ export default function App() {
     if (section !== 'dashboard' && !adminMenuAllowed(section)) {
       throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
     }
-    if (section === 'aiAds') { setForm({ advertiser_type: 'platform', title: '', message: '', start_at: '', end_at: '', ai_prompt: '' }); setSelectedAdImage(null); go('ads'); return; }
+    if (section === 'aiAds') { setForm({ advertiser_type: 'platform', placement: 'devbhoomi_ticker', title: '', message: '', start_at: '', end_at: '', ai_prompt: '' }); setSelectedAdImage(null); go('ads'); return; }
     let rows = [];
     if (section === 'serviceControls') {
       const settings = await getPlatformServiceSettings();
@@ -2827,7 +2828,16 @@ export default function App() {
         <TextInput style={[styles.input,{minHeight:82,textAlignVertical:'top'}]} multiline value={form.batch_ad_titles || ''} onChangeText={v=>update('batch_ad_titles',v)} placeholder={'पहला विज्ञापन\nदूसरा विज्ञापन\nतीसरा विज्ञापन\nचौथा विज्ञापन'} placeholderTextColor="#888" />
         <Text style={styles.fieldLabel}>उनके Message (उसी क्रम में, हर लाइन में एक)</Text>
         <TextInput style={[styles.input,{minHeight:82,textAlignVertical:'top'}]} multiline value={form.batch_ad_messages || ''} onChangeText={v=>update('batch_ad_messages',v)} placeholder={'पहले विज्ञापन का संदेश\nदूसरे विज्ञापन का संदेश'} placeholderTextColor="#888" />
-        {renderField('title')}{renderField('advertiser_type')}{renderField('message')}{renderField('start_at')}{renderField('end_at')}
+        {renderField('title')}
+        <Text style={styles.fieldLabel}>विज्ञापनदाता प्रकार</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>
+          {[{value:'platform',label:'Devbhoomi Safar'},{value:'hotel',label:'Hotel'},{value:'taxi',label:'Taxi'}].map(option=><TouchableOpacity key={option.value} onPress={()=>update('advertiser_type',option.value)} style={{paddingVertical:10,paddingHorizontal:14,borderRadius:10,backgroundColor:(form.advertiser_type||'platform')===option.value?GREEN:'#EAF2F8',borderWidth:1,borderColor:(form.advertiser_type||'platform')===option.value?GREEN:'#CBDCE8'}}><Text style={{color:(form.advertiser_type||'platform')===option.value?'#FFFFFF':DARK,fontWeight:'800'}}>{option.label}</Text></TouchableOpacity>)}
+        </View>
+        <Text style={styles.fieldLabel}>विज्ञापन कहाँ दिखाना है?</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:12}}>
+          {[{value:'poster',label:'ऊपर Poster'},{value:'devbhoomi_ticker',label:'पहली नीली पट्टी · अपने ऑफर'},{value:'partner_ticker',label:'दूसरी नीली पट्टी · Partner Ads'}].map(option=><TouchableOpacity key={option.value} onPress={()=>update('placement',option.value)} style={{paddingVertical:10,paddingHorizontal:12,borderRadius:10,backgroundColor:(form.placement||'poster')===option.value?ORANGE:'#EAF2F8',borderWidth:1,borderColor:(form.placement||'poster')===option.value?ORANGE:'#CBDCE8'}}><Text style={{color:(form.placement||'poster')===option.value?'#FFFFFF':DARK,fontWeight:'800'}}>{option.label}</Text></TouchableOpacity>)}
+        </View>
+        {renderField('message')}{renderField('start_at')}{renderField('end_at')}
         <Text style={styles.cardSub}>विज्ञापन पहले Pending/Inactive रहेगा। Admin की मंजूरी के बाद ही ग्राहक ऐप में दिखाई देगा।</Text>
         <Button title="विज्ञापन सेव करें" onPress={submit} />
       </>;
