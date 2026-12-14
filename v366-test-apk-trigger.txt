@@ -1,1 +1,1 @@
-Devbhoomi Safar v370 test APK rebuild after Admin Ads save-state and poster-carousel fixes. Source commit: c0a659bc0f050c756734e5eb9bdb0b91bff2be4e. Package: com.devboomisafar.app. Android versionCode: 370.
+Trigger Android test APK build for deferred native-module startup-load fix. Source commit: f98000c7178eb7760672a071ca5852ea9295726f. Package: com.devboomisafar.app.
