@@ -56,7 +56,7 @@ jobs:
           if (!appJs.includes(oldMenuDispatch)) throw new Error('Could not find Admin menu dispatch list for AI Ads fix');
           appJs = appJs.replace(oldMenuDispatch, newMenuDispatch);
           fs.writeFileSync(appJsPath, appJs);
-console.log('Admin AI Ads dispatch fixed; package ID normalized and versionCode 259 set');
+          console.log('Admin AI Ads dispatch fixed; package ID normalized and versionCode 259 set');
           NODE
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
