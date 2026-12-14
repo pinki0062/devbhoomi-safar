@@ -4,8 +4,6 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
-import TextRecognition from '@react-native-ml-kit/text-recognition';
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import * as DocumentPicker from 'expo-document-picker';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
@@ -97,7 +95,10 @@ const parseLocalTravelDateTime = (dateValue, timeValue) => {
   return Number.isFinite(check.getTime()) ? check : null;
 };
 
-const openNativeDateTimePicker = (field, currentValue, isDate, update) => {
+const openNativeDateTimePicker = async (field, currentValue, isDate, update) => {
+  // Load the Android native picker only when the user opens it. This keeps
+  // native-module initialization out of the app's cold-start path.
+  const { DateTimePickerAndroid } = await import('@react-native-community/datetimepicker');
   const raw = String(currentValue || '');
   let initial = new Date();
   if (isDate) {
@@ -3868,6 +3869,7 @@ export default function App() {
         {selectedDriverDocument ? <View style={styles.record}><Text style={styles.cardTitle}>{selectedDriverDocument.name}</Text><Text style={styles.cardSub}>{Math.round((selectedDriverDocument.size||0)/1024)} KB · Max 10 MB</Text><Button title="Admin जाँच के लिए अपलोड करें" onPress={() => runBusy(async () => { let ocrData = null;
           if (documentType === 'rc') {
             try {
+              const { default: TextRecognition } = await import('@react-native-ml-kit/text-recognition');
               const recognized = await TextRecognition.recognize(selectedDriverDocument.uri);
               const rawText = String(recognized?.text || '').slice(0, 20000);
               ocrData = { rawText, ...extractRcOcrFields(rawText), engine: 'google_mlkit_on_device' };
