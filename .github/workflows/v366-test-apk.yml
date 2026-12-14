@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'v368-test-apk-trigger.txt'
-      - '.github/workflows/v368-test-apk.yml'
+      - 'v366-test-apk-trigger.txt'
+      - '.github/workflows/v366-test-apk.yml'
 permissions:
   contents: read
   actions: read
