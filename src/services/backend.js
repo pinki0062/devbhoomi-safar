@@ -1180,20 +1180,25 @@ export async function getAdminFareRules() {
 export async function getAdminAds() {
   await currentUser();
   const rows = result(await supabase.rpc('admin_list_ads')) || [];
+  // The advertisement-images bucket is public by design: approved campaign
+  // media must render for anonymous home-screen visitors. Use the same stable
+  // public object URLs in Admin previews; signed-URL requests were returning
+  // HTTP 400 on Android and left uploaded posters blank in the Admin list.
+  const publicObjectUrl = storagePath => {
+    if (!storagePath) return null;
+    const { data } = supabase.storage.from('advertisement-images').getPublicUrl(storagePath);
+    return data?.publicUrl || null;
+  };
   return Promise.all(rows.map(async row => {
-    const signed = row.image_path ? await supabase.storage.from('advertisement-images').createSignedUrl(row.image_path, 15 * 60) : null;
     let media = [];
     try {
       const records = result(await supabase.rpc('get_advertisement_media', { p_ad_id: row.id })) || [];
-      media = await Promise.all(records.map(async item => {
-        const file = await supabase.storage.from('advertisement-images').createSignedUrl(item.storage_path, 15 * 60);
-        return { ...item, media_url: file.error ? null : file.data?.signedUrl || null };
-      }));
+      media = records.map(item => ({ ...item, media_url: publicObjectUrl(item.storage_path) }));
     } catch (error) {
       // Existing ads remain manageable before the optional media migration is deployed.
       console.warn('Admin advertisement media unavailable:', error?.message || error);
     }
-    return { ...row, image_url: signed?.error ? null : signed?.data?.signedUrl || null, media };
+    return { ...row, image_url: publicObjectUrl(row.image_path), media };
   }));
 }
 
