@@ -10,7 +10,7 @@ on:
       - 'package-lock.json'
       - 'app.json'
       - 'eas.json'
-      - '.github/workflows/v368-advertisement-source-preflight.yml'
+      - '.github/workflows/v366-advertisement-source-preflight.yml'
   workflow_dispatch:
 
 permissions:
