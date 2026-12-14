@@ -2677,7 +2677,7 @@ export default function App() {
         await runBusy(async () => {
           const { data: intent, error: intentError } = await supabase.functions.invoke('admin-interpret-ad-command', { body: { command } });
           if (intentError) throw new Error(intentError.message || 'AI कमांड समझने की सेवा उपलब्ध नहीं है।');
-          const action = ['create','pause','delete','report'].includes(intent?.action) ? intent.action : 'unknown';
+          const action = ['create','pause','activate','delete','report'].includes(intent?.action) ? intent.action : 'unknown';
           const targetQuery = String(intent?.target_query || '').toLowerCase().trim();
           const adBrief = String(intent?.ad_brief || command).trim();
           const refreshAds = async () => { const rows = await getAdminAds(); setRoleItems(rows || []); return rows || []; };
@@ -2700,6 +2700,7 @@ export default function App() {
           const rows = await refreshAds();
           const isDelete = action === 'delete';
           const isPause = action === 'pause';
+          const isActivate = action === 'activate';
           const isReport = action === 'report';
           const isCreate = action === 'create';
           if (isReport && !isCreate && !isPause && !isDelete) {
@@ -2709,7 +2710,7 @@ export default function App() {
             Alert.alert('विज्ञापन रिपोर्ट', `कुल: ${rows.length}\nActive: ${active}\nPending approval: ${pending}\nPaused: ${paused}`);
             go('adsList'); return;
           }
-          if (isPause || isDelete) {
+          if (isPause || isActivate || isDelete) {
             const target = findTarget(rows);
             if (!target) throw new Error('किस विज्ञापन पर कार्रवाई करनी है, उसका नाम कमांड में लिखें।');
             if (isDelete) {
@@ -2717,6 +2718,12 @@ export default function App() {
                 { text:'रद्द करें', style:'cancel' },
                 { text:'Delete करें', style:'destructive', onPress:() => runBusy(async () => { await deleteAdminAd(target.id); const latest=await getAdminAds(); setRoleItems(latest || []); setActiveAds(current=>current.filter(item=>item.id!==target.id)); setActiveAdIndex(0); Alert.alert('सफल','विज्ञापन Delete हो गया।'); }) }
               ]); return;
+            }
+            if (isActivate) {
+              await setAdminAdStatus(target.id, 'approved', true);
+              await refreshAds();
+              Alert.alert('विज्ञापन प्रकाशित', `“${target.title}” अब Approved और Active है।`);
+              go('adsList'); return;
             }
             if (target.approval_status === 'approved' && target.active) {
               await setAdminAdStatus(target.id, 'approved', false);
@@ -2744,7 +2751,10 @@ export default function App() {
           if (dateMatches[0] && dateMatches[1] && dateMatches[1] < dateMatches[0]) throw new Error('End date, Start date से पहले नहीं हो सकती।');
           const startAt = dateMatches[0] ? new Date(`${dateMatches[0]}T00:00:00`).toISOString() : null;
           const endAt = dateMatches[1] ? new Date(`${dateMatches[1]}T23:59:59`).toISOString() : null;
-          const created = await createAdminAd({ advertiser_type: 'platform', title: data.title, message: data.message, image_path: imagePath, start_at: startAt, end_at: endAt, placement: 'devbhoomi_ticker' });
+          const placement = ['poster','devbhoomi_ticker','partner_ticker'].includes(intent?.placement) ? intent.placement : 'devbhoomi_ticker';
+          const advertiserType = ['platform','hotel','taxi'].includes(intent?.advertiser_type) ? intent.advertiser_type : 'platform';
+          if (placement === 'poster' && !imagePath) throw new Error('AI Poster का चित्र तैयार नहीं हुआ। विज्ञापन सेव नहीं किया गया; AI बैनर दोबारा बनाएँ या Gallery से फोटो चुनें।');
+          const created = await createAdminAd({ advertiser_type: advertiserType, title: data.title, message: data.message, image_path: imagePath, start_at: startAt, end_at: endAt, placement });
           const adId = created?.id || created?.ad_id || created;
           await refreshAds();
           setForm(old => ({ ...old, title: data.title, message: data.message, ai_prompt: command }));
