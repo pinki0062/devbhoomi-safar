@@ -1,2 +1,1 @@
-Poster placement isolation validation
-Source commit: 8c25cb9d7c971830a88658fee7b0244faae22585
+Build trigger for advertisement placement fix. Source is root App.js and src/services/backend.js; Android versionCode 365.
