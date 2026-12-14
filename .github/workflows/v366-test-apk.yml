@@ -96,8 +96,7 @@ jobs:
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
             set -eu
-            APK='android/app/build/outputs/apk/release/app-release.apk'
-            adb install -r "$APK"
+            adb install -r "$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
             adb shell am force-stop com.devbhoomisafar.app || true
             adb logcat -c
             adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
