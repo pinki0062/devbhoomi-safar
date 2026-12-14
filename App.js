@@ -4106,7 +4106,7 @@ export default function App() {
               const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
               const ad = slide?.ad || null;
               const displayImage = slide?.media || null;
-              const posterUrl = displayImage?.media_url || ad?.image_url || mediaItems.find(item => item.media_url && String(item.mime_type || '').toLowerCase().startsWith('image/'))?.media_url || null;
+              const posterUrl = displayImage?.media_url || ad?.image_url || null;
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'देवभूमि सफर की घोषणाएँ और विशेष ऑफर' : 'Devbhoomi Safar announcements and special offers');
               return (
                 <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
