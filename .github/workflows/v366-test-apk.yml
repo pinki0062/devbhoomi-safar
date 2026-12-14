@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v372 Startup Test APK
+name: Devbhoomi Safar v373 Startup Test APK
 on:
   workflow_dispatch:
   push:
@@ -13,12 +13,12 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: devbhoomi-v372-test-apk
+  group: devbhoomi-v373-test-apk
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -62,7 +62,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --stacktrace assembleRelease
+          timeout 45m ./gradlew --no-daemon --max-workers=2 --console=plain --stacktrace assembleRelease
       - name: Verify APK identity and integrity
         run: |
           set -euo pipefail
