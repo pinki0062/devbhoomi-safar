@@ -1,9 +1,10 @@
-name: Devbhoomi Safar v370 Test APK
+name: Devbhoomi Safar v371 Startup Test APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
+      - 'app.json'
       - 'v366-test-apk-trigger.txt'
       - '.github/workflows/v366-test-apk.yml'
 permissions:
@@ -41,7 +42,7 @@ jobs:
           const app=JSON.parse(fs.readFileSync('app.json','utf8'));
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
-          if(app.expo?.android?.package!=='com.devboomisafar.app') throw Error('Android package ID mismatch');
+          if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
           const code=app.expo?.android?.versionCode;
           if(!Number.isInteger(code)) throw Error('Android versionCode missing');
           if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
@@ -135,7 +136,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v370-Android-Startup-Logs
+          name: Devbhoomi-Safar-v371-Android-Startup-Logs
           path: |
             android-startup-logcat.txt
             android-startup-activities.txt
@@ -146,7 +147,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v370-Test-APK
+          name: Devbhoomi-Safar-v371-Test-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
