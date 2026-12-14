@@ -1,1 +1,1 @@
-Build trigger for advertisement placement fix. Source is root App.js and src/services/backend.js; Android versionCode 365.
+Build trigger for advertisement placement fix. Source is root App.js and src/services/backend.js; Android versionCode 365. Preflight version gate corrected to 365. Rebuild Android release test APK.
