@@ -1046,10 +1046,7 @@ export default function App() {
 
   const go = (next) => {
     setForm({});
-    // The Admin menu exposes AI Advertisement Studio as `aiAds`, while
-    // the complete existing advertisement editor is implemented on `ads`.
-    // Route the menu entry to that editor instead of the generic placeholder.
-    setPage(next === 'aiAds' ? 'ads' : next);
+    setPage(next);
   };
 
   const openPartnerDeclaration = async (partnerType, returnPage = 'panel') => {
@@ -4243,7 +4240,7 @@ export default function App() {
                       setRoleItems(rows || []);
                       go('reports');
                     });
-                  } else if (role === 'admin' && ['dashboard','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
+                  } else if (role === 'admin' && ['dashboard','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
                     loadAdminSection(k);
                   } else if (role === 'hotel' && k === 'bookings') {
                     runBusy(async () => { const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); go('hotelOwnerBookings'); });
