@@ -4123,7 +4123,7 @@ export default function App() {
               <Text style={{ color:'#FFFFFF', fontWeight:'900', marginRight:9 }}>📢</Text>
               <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - middleTickerViewportWidth) > 1) setMiddleTickerViewportWidth(width); }} style={{ flex:1, overflow:'hidden' }}>
                 <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - middleTickerContentWidth) > 1) setMiddleTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontWeight:'800', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:middleTickerAnim.interpolate({ inputRange:[0,1], outputRange:[middleTickerViewportWidth, -middleTickerContentWidth] }) }] }}>
-                  {(() => { const ad = platformAds.length ? (platformAds[platformAdIndex % platformAds.length] || platformAds[0]) : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'देवभूमि सफर के अपने ऑफर और घोषणाएँ     ' : 'Devbhoomi Safar offers and announcements     '); })()}
+                  {(() => { const ad = platformAds.length ? (platformAds[platformAdIndex % platformAds.length] || platformAds[0]) : null; return ad ? `${ad.message || ad.title || ''}     ` : (lang === 'hi' ? 'देवभूमि सफर के अपने ऑफर और घोषणाएँ     ' : 'Devbhoomi Safar offers and announcements     '); })()}
                 </Animated.Text>
               </View>
             </View>
@@ -4357,7 +4357,7 @@ export default function App() {
           <Text style={{ color:'#FFFFFF', fontWeight:'900', marginRight:9 }}>📢 {lang === 'hi' ? 'विज्ञापन' : 'AD'}</Text>
           <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - bottomTickerViewportWidth) > 1) setBottomTickerViewportWidth(width); }} style={{ flex:1, overflow:'hidden' }}>
             <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - bottomTickerContentWidth) > 1) setBottomTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontWeight:'700', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:bottomTickerAnim.interpolate({ inputRange:[0,1], outputRange:[bottomTickerViewportWidth, -bottomTickerContentWidth] }) }] }}>
-              {(() => { const ad = partnerAds.length ? (partnerAds[partnerAdIndex % partnerAds.length] || partnerAds[0]) : null; return ad ? `${ad.title || ''}${ad.message ? ` · ${ad.message}` : ''}     ` : (lang === 'hi' ? 'होटल और टैक्सी पार्टनर के ऑफर यहाँ दिखेंगे     ' : 'Hotel and taxi partner offers will appear here     '); })()}
+              {(() => { const ad = partnerAds.length ? (partnerAds[partnerAdIndex % partnerAds.length] || partnerAds[0]) : null; return ad ? `${ad.message || ad.title || ''}     ` : (lang === 'hi' ? 'होटल और टैक्सी पार्टनर के ऑफर यहाँ दिखेंगे     ' : 'Hotel and taxi partner offers will appear here     '); })()}
             </Animated.Text>
           </View>
         </View>
