@@ -1,16 +1,16 @@
-name: Devbhoomi Safar v367 Test APK
+name: Devbhoomi Safar v368 Test APK
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'v366-test-apk-trigger.txt'
-      - '.github/workflows/v366-test-apk.yml'
+      - 'v368-test-apk-trigger.txt'
+      - '.github/workflows/v368-test-apk.yml'
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: devbhoomi-v367-test-apk
+  group: devbhoomi-v368-test-apk
   cancel-in-progress: false
 jobs:
   build:
@@ -74,7 +74,7 @@ jobs:
           sha256sum "$APK" | tee apk-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v367-Test-APK
+          name: Devbhoomi-Safar-v368-Test-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
