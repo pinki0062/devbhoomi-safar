@@ -51,7 +51,9 @@ Deno.serve(async (req: Request) => {
     const datePattern = /^20\d{2}-\d{2}-\d{2}$/;
     const start_date = typeof parsed.start_date === "string" && datePattern.test(parsed.start_date) ? parsed.start_date : null;
     const end_date = typeof parsed.end_date === "string" && datePattern.test(parsed.end_date) ? parsed.end_date : null;
-    const placement = ["poster", "devbhoomi_ticker", "partner_ticker"].includes(String(parsed.placement)) ? String(parsed.placement) : "devbhoomi_ticker";\n    const advertiser_type = ["platform", "hotel", "taxi"].includes(String(parsed.advertiser_type)) ? String(parsed.advertiser_type) : "platform";\n    return json({ action, target_query: String(parsed.target_query || "").trim().slice(0, 160), ad_brief: String(parsed.ad_brief || "").trim().slice(0, 1200), start_date, end_date, placement, advertiser_type });
+    const placement = ["poster", "devbhoomi_ticker", "partner_ticker"].includes(String(parsed.placement)) ? String(parsed.placement) : "devbhoomi_ticker";
+    const advertiser_type = ["platform", "hotel", "taxi"].includes(String(parsed.advertiser_type)) ? String(parsed.advertiser_type) : "platform";
+    return json({ action, target_query: String(parsed.target_query || "").trim().slice(0, 160), ad_brief: String(parsed.ad_brief || "").trim().slice(0, 1200), start_date, end_date, placement, advertiser_type });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Unexpected error" }, 500);
   }
