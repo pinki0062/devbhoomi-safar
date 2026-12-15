@@ -18,7 +18,7 @@ import {
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
-  getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
+  getAvailableHotels, getAvailableSharedTrips, createHotelBooking, publishOutstationPersonalTrip, listOutstationPersonalTrips, bookOutstationPersonalTrip,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getCustomerSharingDriverContact, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
@@ -170,7 +170,7 @@ const words = {
     profile: 'मेरी प्रोफाइल',
     register: 'रजिस्ट्रेशन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन',
     addVehicle: 'अपना वाहन जोड़ें', driverVehicles: 'मेरे वाहन', serviceAreasDriver: 'मेरे सेवा क्षेत्र',
-    publishTrip: 'शेयरिंग ट्रिप डालें',
+    publishTrip: 'शेयरिंग ट्रिप डालें', publishPersonalTrip: 'पर्सनल आउटस्टेशन ट्रिप डालें',
     rides: 'राइड रिक्वेस्ट', parcelRides: 'पार्सल डिलीवरी',
     earnings: 'कमाई और भुगतान',
     documents: 'डॉक्यूमेंट',
@@ -243,7 +243,7 @@ const words = {
     profile: 'My Profile',
     register: 'Registration', tourOperatorDocuments:'Tour Operator Documents', tourOperatorReview:'Tour Operator Verification',
     addVehicle: 'Add Vehicle', driverVehicles: 'My Vehicles', serviceAreasDriver: 'My Service Areas',
-    publishTrip: 'Publish Sharing Trip',
+    publishTrip: 'Publish Sharing Trip', publishPersonalTrip: 'Publish Personal Outstation Trip',
     rides: 'Ride Requests',
     earnings: 'Earnings & Payments',
     documents: 'Documents',
@@ -297,7 +297,7 @@ const menu = {
   customer: ['taxi', 'parcel', 'history', 'notifications', 'support', 'profile'],
   vehicle_owner: [],
   tour_operator: [],
-  driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
+  driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalTrip', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
   admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
 };
@@ -372,7 +372,7 @@ export default function App() {
   // Fill Pickup from GPS when a taxi booking screen opens; keep it editable.
   useEffect(() => {
     let active = true;
-    if (!['local', 'personal', 'sharingSearch', 'publishTrip'].includes(page) || String(form.pickup || '').trim()) return () => { active = false; };
+    if (!['local', 'personal', 'sharingSearch', 'publishTrip', 'publishPersonalTrip'].includes(page) || String(form.pickup || '').trim()) return () => { active = false; };
     getCurrentPickupAddress().then(location => {
       if (!active) return;
       setForm(old => ({ ...old, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
@@ -383,7 +383,7 @@ export default function App() {
   // Quietly refresh road distance after Pickup, Drop or either of the two Stops changes.
   useEffect(() => {
     let active = true;
-    if (!['local', 'personal', 'sharingSearch', 'publishTrip'].includes(page) || !String(form.pickup || '').trim() || !String(form.drop || '').trim()) {
+    if (!['local', 'personal', 'sharingSearch', 'publishTrip', 'publishPersonalTrip'].includes(page) || !String(form.pickup || '').trim() || !String(form.drop || '').trim()) {
       setAutoRouteStatus('');
       return () => { active = false; };
     }
@@ -1287,6 +1287,18 @@ export default function App() {
       const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
       setForm({});
       Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। RC, Pollution और Insurance जाँच के बाद Admin Approval देगा।');
+    } else if (page === 'publishPersonalTrip' && role === 'driver') {
+      if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) throw new Error('केवल Approved और Online Driver Personal Trip प्रकाशित कर सकता है।');
+      const selectedVehicle = ownedVehicles.find(vehicle => vehicle.id === form.vehicle_id);
+      if (!selectedVehicle || !selectedVehicle.active || selectedVehicle.verification_status !== 'approved') throw new Error('केवल Admin-approved Active Vehicle चुनें।');
+      const departure = parseLocalTravelDateTime(form.date, form.time);
+      if (!departure || departure.getTime() <= Date.now()) throw new Error('भविष्य की सही Departure Date और Time भरें।');
+      if (!form.pickup_place_id || !form.drop_place_id || !form.pickup_latitude || !form.drop_latitude) throw new Error('Pickup और Drop दोनों Google Maps से verify करें।');
+      const verifiedRoute = await getDrivingRoute(form.pickup, form.drop, {pickup_latitude:Number(form.pickup_latitude),pickup_longitude:Number(form.pickup_longitude),drop_latitude:Number(form.drop_latitude),drop_longitude:Number(form.drop_longitude),pickup_place_id:form.pickup_place_id,drop_place_id:form.drop_place_id}, lang, []);
+      if (!verifiedRoute.distanceKm || !['google_maps','openrouteservice'].includes(verifiedRoute.provider)) throw new Error('Verified road route नहीं मिली।');
+      result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),distanceKm:verifiedRoute.distanceKm,pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id});
+      setForm({});
+      Alert.alert('Personal Trip प्रकाशित', 'आपकी Outstation Personal गाड़ी उपलब्ध सूची में जोड़ दी गई।');
     } else if (page === 'publishTrip' && role === 'driver') {
       if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) {
         throw new Error('Sharing Trip प्रकाशित करने के लिए Approved Driver और Online स्थिति जरूरी है।');
@@ -2602,6 +2614,8 @@ export default function App() {
       fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'fuel_type', 'facilities'];
     } else if (page === 'publishTrip') {
       fields = ['vehicle_id', 'pickup', 'drop', 'departure_at'];
+    } else if (page === 'publishPersonalTrip') {
+      fields = ['vehicle_id', 'pickup', 'drop', 'date', 'time'];
     } else if (page === 'hotelLocation' && role === 'hotel') {
       fields = ['address'];
     } else if (page === 'rooms') {
