@@ -139,13 +139,25 @@ export async function saveAdminTaxiRouteFare({ pickupServiceAreaId, dropServiceA
 
 export async function publishOutstationPersonalTrip(input) {
   await currentUser();
-  return result(await supabase.rpc('driver_publish_outstation_personal_trip', {
-    p_vehicle_id: input.vehicleId, p_pickup: input.pickup, p_drop_location: input.dropLocation,
-    p_departure_at: input.departureAt, p_distance_km: Number(input.distanceKm),
-    p_pickup_latitude: Number(input.pickupLatitude), p_pickup_longitude: Number(input.pickupLongitude),
-    p_drop_latitude: Number(input.dropLatitude), p_drop_longitude: Number(input.dropLongitude),
-    p_pickup_place_id: input.pickupPlaceId, p_drop_place_id: input.dropPlaceId
-  }));
+  const { data, error } = await supabase.functions.invoke('google-maps-proxy', {
+    body: {
+      action: 'publish_outstation_personal_trip',
+      vehicle_id: input.vehicleId,
+      pickup: input.pickup,
+      drop: input.dropLocation,
+      departure_at: input.departureAt,
+      pickup_latitude: Number(input.pickupLatitude),
+      pickup_longitude: Number(input.pickupLongitude),
+      drop_latitude: Number(input.dropLatitude),
+      drop_longitude: Number(input.dropLongitude),
+      pickup_place_id: input.pickupPlaceId,
+      drop_place_id: input.dropPlaceId
+    }
+  });
+  if (error) throw new Error(error.message || 'Server-side route verification failed.');
+  if (data?.error) throw new Error(data.error);
+  if (!data?.tripId) throw new Error('Server ने Personal Trip ID नहीं लौटाई।');
+  return data;
 }
 export async function listOutstationPersonalTrips(pickup, dropLocation, departureDate) {
   await currentUser();
