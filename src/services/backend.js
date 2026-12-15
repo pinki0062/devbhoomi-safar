@@ -187,6 +187,22 @@ export async function cancelMyOutstationPersonalBooking(bookingId) {
   if (!bookingId) throw new Error('Personal Outstation Booking ID जरूरी है।');
   return result(await supabase.rpc('customer_cancel_outstation_personal_booking', { p_booking_id: bookingId }));
 }
+
+export async function updateMyOutstationPersonalTripStatus(bookingId, status) {
+  await currentUser();
+  if (!bookingId || !['started', 'completed'].includes(status)) throw new Error('Personal Trip और सही Status चुनें।');
+  return result(await supabase.rpc('driver_update_outstation_personal_trip_status', {
+    p_booking_id: bookingId, p_new_status: status
+  }));
+}
+
+export async function cancelMyOutstationPersonalTripEmergency(bookingId, reason) {
+  await currentUser();
+  if (!bookingId || !reason || reason.trim().length < 8) throw new Error('Emergency कारण कम से कम 8 अक्षरों में लिखें।');
+  return result(await supabase.rpc('driver_cancel_outstation_personal_trip_emergency', {
+    p_booking_id: bookingId, p_emergency_reason: reason.trim()
+  }));
+}
 export async function getMyOutstationPersonalBookings() {
   await currentUser();
   return result(await supabase.rpc('customer_list_my_outstation_personal_bookings'));
