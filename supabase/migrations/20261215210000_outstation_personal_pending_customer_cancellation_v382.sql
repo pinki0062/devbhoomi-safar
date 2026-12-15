@@ -44,6 +44,12 @@ BEGIN
     jsonb_build_object('trip_id',v_trip.id,'driver_id',v_booking.driver_id,
       'previous_booking_status','pending','departure_reopened',true));
 
+  INSERT INTO public.notifications(user_id,title,body,entity_type,entity_id,metadata)
+  VALUES(v_booking.driver_id,'Personal Outstation Request Withdrawn | अनुरोध वापस लिया',
+    'Customer ने Pending Outstation Personal Booking रद्द कर दी है। Departure फिर से उपलब्ध है।',
+    'outstation_personal_booking',v_booking.id,
+    jsonb_build_object('trip_id',v_trip.id,'status','cancelled'));
+
   RETURN true;
 END;
 $$;
