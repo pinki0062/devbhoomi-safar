@@ -174,7 +174,9 @@ BEGIN
     updated_at=now()
   WHERE id=p_campaign_id;
   UPDATE public.ads SET approval_status=CASE WHEN p_decision='paused' THEN 'approved' ELSE p_decision END,
-    active=(p_decision='approved')
+    active=(p_decision='approved'),
+    start_at=CASE WHEN p_decision='approved' THEN now() ELSE start_at END,
+    end_at=CASE WHEN p_decision='approved' THEN now() + make_interval(days => v.duration_days) ELSE end_at END
   WHERE id=v.ad_id;
   RETURN true;
 END;
