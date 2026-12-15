@@ -486,7 +486,8 @@ export default function App() {
   const [selectedAdImage, setSelectedAdImage] = useState(null);
   const [selectedAdMedia, setSelectedAdMedia] = useState([]);
   const [activeAds, setActiveAds] = useState([]);
-  const [posterImageFailed, setPosterImageFailed] = useState(false);
+  // Track failed URLs individually so a broken gallery image can fall back to the primary poster image.
+  const [posterImageFailures, setPosterImageFailures] = useState([]);
   const [platformAds, setPlatformAds] = useState([]);
   const [partnerAds, setPartnerAds] = useState([]);
   const [posterAdIndex, setPosterAdIndex] = useState(0);
@@ -602,7 +603,7 @@ export default function App() {
       setActiveAds(posters);
       setPlatformAds(platform);
       setPartnerAds(partners);
-      setPosterImageFailed(false);
+      setPosterImageFailures([]);
       setPosterAdIndex(0);
       setPlatformAdIndex(0);
       setPartnerAdIndex(0);
@@ -610,10 +611,9 @@ export default function App() {
     return () => { active = false; };
   }, [page]);
 
-  // Reset the poster error state whenever the rotating poster changes.
-  // A failed image must not hide the next campaign's valid image.
+  // Reset image failures when the slide changes; one campaign must not affect another.
   useEffect(() => {
-    setPosterImageFailed(false);
+    setPosterImageFailures([]);
   }, [posterAdIndex]);
 
   useEffect(() => {
@@ -4128,11 +4128,12 @@ export default function App() {
               const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
               const ad = slide?.ad || null;
               const displayImage = slide?.media || null;
-              const posterUrl = displayImage?.media_url || ad?.image_url || null;
+              const posterUrlCandidates = [...new Set([displayImage?.media_url, ad?.image_url].filter(Boolean))];
+              const posterUrl = posterUrlCandidates.find(url => !posterImageFailures.includes(url)) || null;
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'देवभूमि सफर की घोषणाएँ और विशेष ऑफर' : 'Devbhoomi Safar announcements and special offers');
               return (
                 <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
-                  {posterUrl && !posterImageFailed ? <Image source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onLoad={() => setPosterImageFailed(false)} onError={() => { console.warn('Advertisement poster could not be loaded:', ad?.id || ad?.title || 'unknown ad'); setPosterImageFailed(true); }} /> : <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन चित्र उपलब्ध नहीं' : 'Advertisement image unavailable'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', padding:18 }}><Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900', textAlign:'center' }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#DCEBF5', fontSize:13, fontWeight:'700', marginTop:7, textAlign:'center' }}>{posterUrl ? (lang === 'hi' ? 'विज्ञापन चित्र लोड नहीं हो पाया। कृपया Admin में इमेज URL जाँचें।' : 'Poster image could not load. Please check the image URL in Admin.') : (lang === 'hi' ? 'पोस्टर विज्ञापन की इमेज Admin से अपलोड करें' : 'Upload a poster image from Admin')}</Text></View>}
+                  {posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन चित्र उपलब्ध नहीं' : 'Advertisement image unavailable'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', padding:18 }}><Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900', textAlign:'center' }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#DCEBF5', fontSize:13, fontWeight:'700', marginTop:7, textAlign:'center' }}>{posterUrl ? (lang === 'hi' ? 'विज्ञापन चित्र लोड नहीं हो पाया। कृपया Admin में इमेज URL जाँचें।' : 'Poster image could not load. Please check the image URL in Admin.') : (lang === 'hi' ? 'पोस्टर विज्ञापन की इमेज Admin से अपलोड करें' : 'Upload a poster image from Admin')}</Text></View>}
                   <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
                     <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>
                   </View>
