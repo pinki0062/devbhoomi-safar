@@ -45,7 +45,7 @@ CREATE OR REPLACE FUNCTION public.driver_publish_outstation_personal_trip(
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public','pg_temp'
 AS $$
-DECLARE v_rate numeric; v_fare numeric; v_id uuid;
+DECLARE v_rate numeric; v_fare numeric; v_id uuid; v_area public.service_areas%ROWTYPE; v_terrain text;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
   IF p_departure_at IS NULL OR p_departure_at <= now() THEN RAISE EXCEPTION 'Departure must be in the future'; END IF;
@@ -62,12 +62,20 @@ BEGIN
     WHERE d.user_id=auth.uid() AND d.verification_status='approved' AND d.online=true) THEN
     RAISE EXCEPTION 'Only approved online drivers can publish Outstation Personal trips';
   END IF;
-  SELECT v.hill_rate_per_km INTO v_rate FROM public.vehicles v
-  WHERE v.id=p_vehicle_id AND v.driver_id=auth.uid()
-    AND v.active=true AND v.verification_status='approved'
-  FOR UPDATE;
+  SELECT * INTO v_area FROM public.service_areas sa
+   WHERE sa.active=true AND lower(trim(p_pickup)) LIKE '%'||lower(sa.locality)||'%'
+   ORDER BY length(sa.locality) DESC LIMIT 1;
+  IF NOT FOUND OR lower(COALESCE(v_area.area_type,'')) NOT IN ('plain','hilly','maidaani','pahadi') THEN
+    RAISE EXCEPTION 'Pickup क्षेत्र का Hilly/Plain प्रकार Admin द्वारा सेट नहीं है।';
+  END IF;
+  v_terrain := CASE WHEN lower(v_area.area_type) IN ('hilly','pahadi') THEN 'hilly' ELSE 'plain' END;
+  SELECT CASE WHEN v_terrain='hilly' THEN v.hill_rate_per_km ELSE v.plain_rate_per_km END
+    INTO v_rate FROM public.vehicles v
+   WHERE v.id=p_vehicle_id AND v.driver_id=auth.uid()
+     AND v.active=true AND v.verification_status='approved'
+   FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Active approved vehicle not found'; END IF;
-  IF v_rate IS NULL OR v_rate <= 0 THEN RAISE EXCEPTION 'पहले वाहन की पहाड़ी प्रति KM दर सेव करें।'; END IF;
+  IF v_rate IS NULL OR v_rate <= 0 THEN RAISE EXCEPTION 'इस क्षेत्र के लिए वाहन की सही प्रति KM दर Admin से सेट करवाएँ।'; END IF;
   v_fare := round(p_distance_km * v_rate, 2);
   INSERT INTO public.outstation_personal_trips(
     driver_id,vehicle_id,pickup,drop_location,departure_at,distance_km,total_fare,
@@ -103,7 +111,7 @@ BEGIN
   END IF;
   RETURN QUERY
   SELECT t.id,t.driver_id,t.vehicle_id,t.pickup,t.drop_location,t.departure_at,t.distance_km,t.total_fare,
-         v.category,v.vehicle_model,v.registration_number
+         v.category,v.model,v.registration_number
   FROM public.outstation_personal_trips t
   JOIN public.vehicles v ON v.id=t.vehicle_id
   WHERE t.status='scheduled' AND t.departure_at >= p_departure_date::timestamptz
