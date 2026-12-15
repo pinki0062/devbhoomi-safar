@@ -151,7 +151,13 @@ export async function publishOutstationPersonalTrip(input) {
       drop_latitude: Number(input.dropLatitude),
       drop_longitude: Number(input.dropLongitude),
       pickup_place_id: input.pickupPlaceId,
-      drop_place_id: input.dropPlaceId
+      drop_place_id: input.dropPlaceId,
+      stops: Array.isArray(input.stops) ? input.stops.map(stop => ({
+        address: stop.address,
+        place_id: stop.place_id,
+        latitude: Number(stop.latitude),
+        longitude: Number(stop.longitude)
+      })) : []
     }
   });
   if (error) throw new Error(error.message || 'Server-side route verification failed.');
