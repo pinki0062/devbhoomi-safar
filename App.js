@@ -1145,9 +1145,8 @@ export default function App() {
       return;
     } else if (['local','personal'].includes(page)) {
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
-      const scheduled = parseLocalTravelDateTime(form.date, form.time);
-      if (!scheduled) throw new Error('यात्रा की तारीख YYYY-MM-DD या DD-MM-YYYY और समय HH:MM (24-hour) में सही भरें।');
-      if (scheduled.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('Taxi booking का समय वर्तमान या भविष्य का रखें।');
+      if (page === 'personal') throw new Error('Personal Outstation के लिए नीचे प्रकाशित Driver Departure खोजें और उसी पर Book करें।');
+      const scheduled = new Date();
       if (!form.vehicle) throw new Error('कृपया वाहन चुनें।');
       let calculatedDistance = Number(form.distance_km || 0);
       if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) {
