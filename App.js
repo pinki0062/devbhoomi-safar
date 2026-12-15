@@ -3824,6 +3824,17 @@ export default function App() {
         {driverOnline ? <><Text style={styles.cardSub}>नई Rides अपने-आप हर 15 सेकंड में Refresh होंगी{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}</> : <Text style={styles.cardSub}>Ride Requests देखने के लिए Online हों।</Text>}
         <Button title={driverOnline ? 'Go Offline' : 'Go Online'} color={driverOnline ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { const next = !driverOnline; await setMyDriverOnline(next); setDriverOnline(next); if (next) await refreshDriverRides(); else { setRoleItems([]); setActiveDriverRides([]); setDriverRideRefreshError(''); } })} />
         <Button title="Refresh ride requests" onPress={() => runBusy(refreshDriverRides)} disabled={!driverOnline} />
+        <Text style={styles.sectionTitle}>Personal Outstation Requests / निजी आउटस्टेशन रिक्वेस्ट</Text>
+        {pendingPersonalRequests.map(request => <View key={request.booking_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{request.pickup} → {request.drop_location}</Text>
+          <Text style={styles.cardSub}>प्रस्थान: {new Date(request.departure_at).toLocaleString()} · ग्राहक की Booking Pending · {request.vehicle_category || ''} {request.vehicle_model || ''}</Text>
+          <Text style={styles.cardSub}>दूरी: {Number(request.distance_km || 0).toFixed(1)} km · पूरी गाड़ी का किराया: ₹{Number(request.fare_snapshot || 0).toFixed(2)}</Text>
+          <View style={{flexDirection:'row',gap:8}}>
+            <View style={{flex:1}}><Button title="Accept Request" onPress={() => runBusy(async () => { await reviewOutstationPersonalRequest(request.booking_id,true); setPendingPersonalRequests(await getMyPendingOutstationPersonalRequests() || []); Alert.alert('Booking स्वीकार हुई','Outstation Personal Departure अब Confirmed है।'); })} /></View>
+            <View style={{flex:1}}><Button title="Reject Request" color="#B3261E" onPress={() => runBusy(async () => { await reviewOutstationPersonalRequest(request.booking_id,false); setPendingPersonalRequests(await getMyPendingOutstationPersonalRequests() || []); Alert.alert('Request अस्वीकार हुई','Departure फिर से Customer के लिए उपलब्ध है।'); })} /></View>
+          </View>
+        </View>)}
+        {!pendingPersonalRequests.length ? <Text style={styles.empty}>कोई Pending Personal Outstation Request नहीं है।</Text> : null}
         <Text style={styles.sectionTitle}>Sharing Seat Requests / शेयरिंग सीट रिक्वेस्ट</Text>
         {pendingSharingRequests.map(request => <View key={request.booking_id} style={styles.record}>
           <Text style={styles.cardTitle}>{request.pickup} → {request.drop_location}</Text>
