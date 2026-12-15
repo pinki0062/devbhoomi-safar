@@ -77,15 +77,18 @@ BEGIN
     nullif(trim(coalesce(p_media_storage_path,'')),'') IS NULL
     OR split_part(p_media_storage_path,'/',1)<>'advertiser-campaigns'
     OR split_part(p_media_storage_path,'/',2)<>auth.uid()::text
-    OR p_media_type NOT IN ('image','video') OR p_size_bytes IS NULL
+    OR coalesce(p_media_type,'') NOT IN ('image','video') OR p_size_bytes IS NULL
     OR p_size_bytes NOT BETWEEN 1 AND 52428800
     OR nullif(trim(coalesce(p_mime_type,'')),'') IS NULL
+    OR (p_media_type='image' AND p_mime_type NOT LIKE 'image/%')
+    OR (p_media_type='video' AND p_mime_type NOT LIKE 'video/%')
     OR nullif(trim(coalesce(p_file_name,'')),'') IS NULL
   ) THEN RAISE EXCEPTION 'Valid poster media is required'; END IF;
 
   SELECT * INTO v_rate FROM public.advertisement_package_rates
   WHERE format=p_format AND duration_days=p_duration_days AND active=true;
   IF NOT FOUND THEN RAISE EXCEPTION 'This duration is not currently offered by Admin'; END IF;
+  IF v_rate.gst_percent < 0 OR v_rate.gst_percent > 100 THEN RAISE EXCEPTION 'Invalid GST rate'; END IF;
 
   v_subtotal := v_rate.package_price;
   v_tax := round(v_subtotal * v_rate.gst_percent / 100,2);
@@ -107,9 +110,9 @@ BEGIN
     subtotal,platform_fee,tax_amount,total_amount,payment_status,approval_status
   ) VALUES (
     auth.uid(),v_ad_id,p_format,trim(p_title),trim(p_message),nullif(trim(p_media_storage_path),''),
-    CASE WHEN p_duration_days=0 THEN 0 ELSE round(v_subtotal/p_duration_days,2) END,
+    round(v_subtotal/p_duration_days,2),
     p_duration_days,v_subtotal,0,v_tax,v_total,
-    CASE WHEN v_total=0 THEN 'paid' ELSE 'unpaid' END,'pending'
+    CASE WHEN v_total=0 THEN 'waived' ELSE 'unpaid' END,'pending'
   ) RETURNING * INTO v_campaign;
   RETURN v_campaign;
 END;
@@ -118,3 +121,18 @@ REVOKE ALL ON FUNCTION public.advertiser_create_campaign_v2(text,text,text,text,
 GRANT EXECUTE ON FUNCTION public.advertiser_create_campaign_v2(text,text,text,text,text,text,text,bigint,integer) TO authenticated;
 REVOKE ALL ON FUNCTION public.admin_set_advertisement_package_rate(text,integer,numeric,numeric,boolean) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.admin_set_advertisement_package_rate(text,integer,numeric,numeric,boolean) TO authenticated;
+
+-- A free campaign is recorded as waived, never falsely as a captured payment.
+ALTER TABLE public.advertisement_campaigns
+  DROP CONSTRAINT IF EXISTS advertisement_campaigns_payment_status_check;
+ALTER TABLE public.advertisement_campaigns
+  ADD CONSTRAINT advertisement_campaigns_payment_status_check
+  CHECK (payment_status IN ('unpaid','pending','paid','waived','failed','refunded'));
+ALTER TABLE public.advertisement_campaigns
+  DROP CONSTRAINT IF EXISTS advertisement_campaigns_zero_total_payment_state_check;
+ALTER TABLE public.advertisement_campaigns
+  ADD CONSTRAINT advertisement_campaigns_zero_total_payment_state_check
+  CHECK (
+    (total_amount = 0 AND payment_status = 'waived')
+    OR (total_amount > 0 AND payment_status <> 'waived')
+  );
