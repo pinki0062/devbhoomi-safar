@@ -15,6 +15,7 @@ on:
       - 'package-lock.json'
       - 'app.json'
       - '.github/workflows/outstation-personal-android.yml'
+      - 'outstation-personal-android-build-trigger.txt'
   workflow_dispatch:
 
 permissions:
