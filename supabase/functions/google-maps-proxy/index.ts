@@ -196,14 +196,31 @@ Deno.serve(async (req: Request) => {
       const departureAt = String(body.departure_at || "");
       const departureMs = Date.parse(departureAt);
       if (!vehicleId || !Number.isFinite(departureMs) || departureMs <= Date.now()
-          || !body.pickup_place_id || !body.drop_place_id || cleanStops.length) {
-        return json({ error: "Valid future departure, vehicle and verified Pickup/Drop places are required." }, 400);
+          || !body.pickup_place_id || !body.drop_place_id || cleanStops.length > 2
+          || cleanStops.some((s: any) => !s.place_id)) {
+        return json({ error: "Valid future departure, vehicle, verified Pickup/Drop and up to 2 verified Stops are required." }, 400);
       }
       // Both route distance and terrain locality are resolved server-side from the route origin.
       if (!originPoint || !validPoint(originPoint.latitude, originPoint.longitude)) {
         return json({ error: "Server-verified Pickup coordinates are unavailable." }, 400);
       }
       const pickupArea = await resolvePickupArea(originPoint, apiKey, orsKey);
+      const verifiedStops = [];
+      for (let i = 0; i < cleanStops.length; i++) {
+        const stopPoint = resolvedStops[i];
+        if (!stopPoint || !validPoint(stopPoint.latitude, stopPoint.longitude)) {
+          return json({ error: `Stop ${i + 1} की verified map location नहीं मिली।` }, 400);
+        }
+        const area = await resolvePickupArea(stopPoint, apiKey, orsKey);
+        verifiedStops.push({
+          address: cleanStops[i].address,
+          place_id: cleanStops[i].place_id,
+          latitude: stopPoint.latitude,
+          longitude: stopPoint.longitude,
+          locality: area.locality,
+          district: area.district
+        });
+      }
       const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!serviceRoleKey) return json({ error: "Server booking credentials are not configured" }, 503);
       const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -213,7 +230,8 @@ Deno.serve(async (req: Request) => {
         p_pickup_locality: pickupArea.locality, p_pickup_district: pickupArea.district,
         p_pickup_latitude: originPoint?.latitude ?? null, p_pickup_longitude: originPoint?.longitude ?? null,
         p_drop_latitude: destinationPoint?.latitude ?? null, p_drop_longitude: destinationPoint?.longitude ?? null,
-        p_pickup_place_id: String(body.pickup_place_id), p_drop_place_id: String(body.drop_place_id)
+        p_pickup_place_id: String(body.pickup_place_id), p_drop_place_id: String(body.drop_place_id),
+        p_stops: verifiedStops
       });
       if (tripError) return json({ error: tripError.message || "Personal departure could not be published." }, 400);
       if (!tripId) return json({ error: "Server did not return a Personal Trip ID." }, 500);
