@@ -1780,3 +1780,22 @@ export async function setAdminTourOperatorDocumentStatus(documentId, status, not
   await currentUser();
   return result(await supabase.rpc('admin_set_tour_operator_document_status', { p_document_id:documentId, p_status:status, p_review_note:note }));
 }
+
+
+// Remote, data-only settings: safe content/visibility changes do not require an APK.
+// Never store secrets, fares, permissions, or executable code in this table.
+export async function getRemoteAppSettings() {
+  const rows = result(await supabase.rpc('get_remote_app_settings'));
+  return Object.fromEntries((rows || []).map(row => [row.setting_key, row.setting_value]));
+}
+export async function setAdminRemoteAppSetting(settingKey, settingValue, publicVisible = true) {
+  await currentUser();
+  if (!settingKey || !settingValue || typeof settingValue !== 'object' || Array.isArray(settingValue)) {
+    throw new Error('Remote setting must be a named JSON object.');
+  }
+  return result(await supabase.rpc('admin_upsert_remote_app_setting', {
+    p_setting_key: settingKey,
+    p_setting_value: settingValue,
+    p_public_visible: !!publicVisible
+  }));
+}

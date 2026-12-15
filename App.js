@@ -24,7 +24,7 @@ import {
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getCustomerTaxiDriverContact, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getCustomerTaxiDriverContact, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getRemoteAppSettings, setAdminRemoteAppSetting, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -185,7 +185,7 @@ const words = {
     users: 'यूजर प्रबंधन',
     ads: 'विज्ञापन प्रबंधन', aiAds: 'AI विज्ञापन स्टूडियो', tourismDestinations: 'पर्यटन स्थल प्रबंधन', serviceAreas: 'सेवा क्षेत्र प्रबंधन', district: 'जिला', locality: 'स्थानीय क्षेत्र', terrain: 'क्षेत्र प्रकार चुनें (Hilly/Plain)', area_type: 'क्षेत्र का प्रकार (hilly/plain)', vehicle_category: 'वाहन श्रेणी', base_fare: 'बेस किराया', minimum_fare: 'न्यूनतम किराया', per_km: 'प्रति किलोमीटर किराया', waiting_rate: 'प्रतीक्षा शुल्क', night_rate: 'रात्रि शुल्क', active_from: 'लागू होने की तारीख/समय', title: 'विज्ञापन शीर्षक', advertiser_type: 'विज्ञापनदाता प्रकार', image_path: 'इमेज स्टोरेज पाथ', start_at: 'शुरू होने की तारीख/समय', end_at: 'समाप्ति की तारीख/समय',
     reports: 'रिपोर्ट और कमाई', complaints: 'शिकायतें',
-    serviceControls: 'सेवा चालू / बंद करें', settings: 'सेटिंग', partnerSubscriptions: 'सदस्यता प्रबंधन', financialManagement: 'वित्तीय प्रबंधन', paymentGateway: 'पेमेंट गेटवे सेटिंग्स', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty राशि (₹)', finance_penalty_reason: 'Penalty का कारण',
+    serviceControls: 'सेवा चालू / बंद करें', remoteSettings: 'रिमोट ऐप अपडेट', settings: 'सेटिंग', partnerSubscriptions: 'सदस्यता प्रबंधन', financialManagement: 'वित्तीय प्रबंधन', paymentGateway: 'पेमेंट गेटवे सेटिंग्स', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty राशि (₹)', finance_penalty_reason: 'Penalty का कारण',
     name: 'पूरा नाम', business_name:'व्यवसाय / एजेंसी का नाम', legal_name:'कानूनी नाम (यदि अलग हो)', business_address:'व्यवसाय का पूरा पता', district:'जिला', pincode:'PIN Code', contact_phone:'संपर्क मोबाइल', contact_email:'ईमेल', website:'वेबसाइट', tourism_certificate_number:'उत्तराखंड पर्यटन पंजीकरण प्रमाणपत्र नंबर',
     mobile: 'मोबाइल नंबर',
     sender_name: 'भेजने वाले का नाम', sender_mobile: 'भेजने वाले का मोबाइल (10 अंक)', sender_address: 'भेजने वाले का पूरा पता', receiver_name: 'प्राप्तकर्ता का नाम', receiver_mobile: 'प्राप्तकर्ता का मोबाइल (10 अंक)', receiver_address: 'प्राप्तकर्ता का पूरा पता', parcel_description: 'पार्सल का विवरण / सामान क्या है', parcel_weight: 'वजन (KG)', parcel_length_cm: 'लंबाई (CM)', parcel_width_cm: 'चौड़ाई (CM)', parcel_height_cm: 'ऊँचाई (CM)', parcel_size: 'अतिरिक्त आकार / पैकिंग विवरण (वैकल्पिक)',
@@ -258,7 +258,7 @@ const words = {
     users: 'User Management',
     ads: 'Advertisement Management', aiAds: 'AI Advertisement Studio', serviceAreas: 'Service Area Management', district: 'District', locality: 'Locality', terrain: 'Terrain (Hilly/Plain)', area_type: 'Area Type (hilly/plain)', vehicle_category: 'Vehicle Category', base_fare: 'Base Fare', minimum_fare: 'Minimum Fare', per_km: 'Per KM Rate', waiting_rate: 'Waiting Rate', night_rate: 'Night Rate', active_from: 'Effective Date/Time', title: 'Advertisement Title', advertiser_type: 'Advertiser Type', image_path: 'Image Storage Path', start_at: 'Start Date/Time', end_at: 'End Date/Time',
     reports: 'Reports & Revenue', complaints: 'Complaints',
-    serviceControls: 'Service ON / OFF', settings: 'Settings', partnerSubscriptions: 'Subscription Management', financialManagement: 'Financial Management', paymentGateway: 'Payment Gateway Settings', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty Amount (₹)', finance_penalty_reason: 'Penalty Reason',
+    serviceControls: 'Service ON / OFF', remoteSettings: 'Remote App Updates', settings: 'Settings', partnerSubscriptions: 'Subscription Management', financialManagement: 'Financial Management', paymentGateway: 'Payment Gateway Settings', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty Amount (₹)', finance_penalty_reason: 'Penalty Reason',
     name: 'Full Name', business_name:'Business / Agency Name', legal_name:'Legal Name (if different)', business_address:'Full Business Address', district:'District', pincode:'PIN Code', contact_phone:'Contact Mobile', contact_email:'Email', website:'Website', tourism_certificate_number:'Uttarakhand Tourism Registration Certificate No.',
     mobile: 'Mobile Number',
     sender_name: 'Sender Name', sender_mobile: 'Sender Mobile (10 digits)', sender_address: 'Sender Full Address', receiver_name: 'Receiver Name', receiver_mobile: 'Receiver Mobile (10 digits)', receiver_address: 'Receiver Full Address', parcel_description: 'Parcel Description / Contents', parcel_weight: 'Weight (KG)', parcel_length_cm: 'Length (CM)', parcel_width_cm: 'Width (CM)', parcel_height_cm: 'Height (CM)', parcel_size: 'Additional size / packing details (optional)',
@@ -299,7 +299,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
+  admin: ['dashboard','partnerSubscriptions','remoteSettings','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -310,7 +310,7 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
   dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
-  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
+  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', remoteSettings: '🛠️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
 };
 
 export default function App() {
@@ -535,6 +535,9 @@ export default function App() {
   const [adminSummary, setAdminSummary] = useState(null);
   const [operatorAccounts, setOperatorAccounts] = useState([]);
   const [adminAccess, setAdminAccess] = useState(null);
+  const [remoteAppSettings, setRemoteAppSettings] = useState({});
+  const [remoteAnnouncementDraft, setRemoteAnnouncementDraft] = useState(null);
+  const [remoteBannerDraft, setRemoteBannerDraft] = useState(null);
   const [platformServices, setPlatformServices] = useState([
     { service_key:'hotel', enabled:true, customer_message:'' },
     { service_key:'tour_packages', enabled:true, customer_message:'' },
@@ -702,6 +705,21 @@ export default function App() {
     const timer = setInterval(refresh, 15000);
     return () => { active = false; clearInterval(timer); };
   }, [role, page, adminLiveLocationBookingId]);
+
+  useEffect(() => {
+    let active = true;
+    const refreshRemoteSettings = async () => {
+      try {
+        const settings = await getRemoteAppSettings();
+        if (active) setRemoteAppSettings(settings || {});
+      } catch (error) {
+        console.warn('Remote app settings unavailable:', error?.message || error);
+      }
+    };
+    refreshRemoteSettings();
+    const timer = setInterval(refreshRemoteSettings, 60000);
+    return () => { active = false; clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -1588,7 +1606,7 @@ export default function App() {
     }
     setRoleItems(rows || []);
     const pageBySection = {
-      approvals: 'approvalsList', routeFares: 'routeFaresList', driverDocumentReview: 'driverDocumentReviewList', driverVehicleReview: 'driverVehicleReviewList', seatLayouts: 'seatLayoutsList', vehicleOwnerReview: 'vehicleOwnerReviewList', hotelPhotoReview: 'hotelPhotoReviewList',
+      remoteSettings: 'remoteSettingsList', approvals: 'approvalsList', routeFares: 'routeFaresList', driverDocumentReview: 'driverDocumentReviewList', driverVehicleReview: 'driverVehicleReviewList', seatLayouts: 'seatLayoutsList', vehicleOwnerReview: 'vehicleOwnerReviewList', hotelPhotoReview: 'hotelPhotoReviewList',
       hotelDocumentReview: 'hotelDocumentReviewList', fares: 'faresList',
       bookings: 'bookingsList', complaints: 'complaintsList', users: 'usersList', ads: 'adsList', adminUsers: 'adminUsersList', tourPackages: 'tourPackagesList', tourismDestinations: 'tourismDestinationsList', tourOperatorReview: 'tourOperatorReviewList', parcelBookings: 'parcelBookingsList', auditLogs: 'auditLogsList', financialManagement: 'financialManagement'
     };
@@ -1881,6 +1899,67 @@ export default function App() {
           {row.entity_type?.startsWith('shared_taxi') ? <Button title={lang === 'hi' ? 'संबंधित बुकिंग / ट्रिप देखें' : 'View related booking / trip'} onPress={() => { if (role === 'driver') runBusy(async () => { if (!row.read_at) await markMyNotificationRead(row.id); const rows = await getMySharingTrips(); setSharingDriverTrips(rows || []); setPage('rides'); setNotificationRows(old => old.map(item => item.id === row.id ? { ...item, read_at: new Date().toISOString() } : item)); setNotificationUnreadCount(await getMyUnreadNotificationCount()); }); else { if (!row.read_at) runBusy(async () => { await markMyNotificationRead(row.id); setNotificationRows(old => old.map(item => item.id === row.id ? { ...item, read_at: new Date().toISOString() } : item)); setNotificationUnreadCount(await getMyUnreadNotificationCount()); }); loadHistory(); } }} /> : null}
         </View>)}
         {!notificationRows.length ? <Text style={styles.empty}>{lang === 'hi' ? 'अभी कोई सूचना नहीं है।' : 'No notifications yet.'}</Text> : null}
+      </>;
+    }
+    if (page === 'remoteSettingsList') {
+      const announcement = remoteAppSettings.home_announcement || {};
+      const banner = remoteAppSettings.home_banner_text || {};
+      return <>
+        <Text style={styles.sectionTitle}>Remote App Settings / बिना APK छोटे अपडेट</Text>
+        <Text style={styles.cardSub}>यहाँ से Home Page पर छोटा announcement बदला जा सकता है। सेव होने के बाद ऐप इसे अधिकतम 1 मिनट में अपने-आप refresh करेगी।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Home Banner Text / होम बैनर संदेश</Text>
+          <TextInput
+            style={[styles.input,{minHeight:76,textAlignVertical:'top'}]}
+            multiline
+            maxLength={160}
+            value={remoteBannerDraft ?? String(banner.text || '')}
+            placeholder="होम बैनर का संदेश लिखें"
+            onChangeText={setRemoteBannerDraft}
+          />
+          <Button title="बैनर चालू करके सेव करें" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            const text = String(remoteBannerDraft || '').trim();
+            if (!text) throw new Error('बैनर संदेश लिखें।');
+            await setAdminRemoteAppSetting('home_banner_text',{enabled:true,text},true);
+            setRemoteAppSettings(old => ({...old,home_banner_text:{enabled:true,text}}));
+            setRemoteBannerDraft(null);
+            Alert.alert('सेव हो गया','Home Banner Text अपडेट हो गया।');
+          })} />
+          <Button title="बैनर बंद करें" color="#B3261E" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            await setAdminRemoteAppSetting('home_banner_text',{enabled:false,text:String(banner.text || '')},true);
+            setRemoteAppSettings(old => ({...old,home_banner_text:{enabled:false,text:String(banner.text || '')}}));
+            Alert.alert('बैनर बंद','Home Banner छिपा दिया गया।');
+          })} />
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Home Announcement / होम घोषणा</Text>
+          <TextInput
+            style={[styles.input,{minHeight:100,textAlignVertical:'top'}]}
+            multiline
+            maxLength={240}
+            value={remoteAnnouncementDraft ?? String(announcement.text || '')}
+            placeholder="यहाँ छोटा संदेश लिखें"
+            onChangeText={setRemoteAnnouncementDraft}
+          />
+          <Button title="घोषणा चालू करके सेव करें" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            const text = String(remoteAnnouncementDraft || '').trim();
+            if (!text) throw new Error('घोषणा का संदेश लिखें।');
+            await setAdminRemoteAppSetting('home_announcement',{enabled:true,text},true);
+            setRemoteAppSettings(old => ({...old,home_announcement:{enabled:true,text}}));
+            setRemoteAnnouncementDraft(null);
+            Alert.alert('सेव हो गया','Home Announcement अब ऐप में बिना नया APK बनाए दिखेगा।');
+          })} />
+          <Button title="घोषणा बंद करें" color="#B3261E" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            await setAdminRemoteAppSetting('home_announcement',{enabled:false,text:String(announcement.text || '')},true);
+            setRemoteAppSettings(old => ({...old,home_announcement:{enabled:false,text:String(announcement.text || '')}}));
+            Alert.alert('घोषणा बंद','Home Announcement छिपा दिया गया।');
+          })} />
+          <Text style={styles.cardSub}>सुरक्षा: केवल Owner Admin बदल सकता है। यह सुविधा केवल data/content बदलती है; नया फीचर या स्क्रीन बदलने के लिए APK update जरूरी रहेगा।</Text>
+        </View>
       </>;
     }
     if (page === 'serviceControls') {
@@ -4123,6 +4202,16 @@ export default function App() {
         </View>
         {isHome ? (
           <>
+            {remoteAppSettings.home_banner_text?.enabled === true && String(remoteAppSettings.home_banner_text?.text || '').trim() ? (
+              <View style={{ marginHorizontal:12, marginTop:8, marginBottom:4, padding:12, borderRadius:10, backgroundColor:'#E8F1FF', borderWidth:1, borderColor:'#9CBCEB' }}>
+                <Text style={{ color:'#123B70', fontWeight:'700', textAlign:'center' }}>{String(remoteAppSettings.home_banner_text.text).slice(0,160)}</Text>
+              </View>
+            ) : null}
+            {remoteAppSettings.home_announcement?.enabled === true && String(remoteAppSettings.home_announcement?.text || '').trim() ? (
+              <View style={{ marginHorizontal:12, marginTop:8, marginBottom:4, padding:10, borderRadius:10, backgroundColor:'#FFF3E6', borderWidth:1, borderColor:'#FFD0A3' }}>
+                <Text style={{ color:'#713B12', fontWeight:'700', textAlign:'center' }}>{String(remoteAppSettings.home_announcement.text).slice(0,240)}</Text>
+              </View>
+            ) : null}
             {(() => {
               const posterSlides = activeAds.flatMap(item => { const images=(Array.isArray(item.media)?item.media:[]).filter(media=>media.media_url && (media.media_type==='image' || String(media.mime_type||'').toLowerCase().startsWith('image/'))); return images.length ? images.map(media=>({ad:item,media})) : [{ad:item,media:null}]; });
               const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
