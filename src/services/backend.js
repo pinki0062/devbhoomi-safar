@@ -159,6 +159,25 @@ export async function bookOutstationPersonalTrip(tripId) {
   if (!tripId) throw new Error('Outstation Personal Trip चुनें।');
   return result(await supabase.rpc('customer_book_outstation_personal_trip', { p_trip_id: tripId }));
 }
+export async function getMyPendingOutstationPersonalRequests() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_pending_outstation_personal_requests'));
+}
+export async function reviewOutstationPersonalRequest(bookingId, accept) {
+  await currentUser();
+  if (!bookingId) throw new Error('Booking Request चुनें।');
+  return result(await supabase.rpc('driver_review_outstation_personal_request', {
+    p_booking_id: bookingId, p_accept: Boolean(accept)
+  }));
+}
+export async function getMyOutstationPersonalBookings() {
+  await currentUser();
+  return result(await supabase.rpc('customer_list_my_outstation_personal_bookings'));
+}
+export async function getMyOutstationPersonalDriverHistory() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_outstation_personal_history'));
+}
 
 export async function getAdminPublishedDriverRoutes() {
   await currentUser();
