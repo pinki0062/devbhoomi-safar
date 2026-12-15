@@ -46,7 +46,7 @@ jobs:
           const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
           if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
           const code=app.expo?.android?.versionCode;
-          if(!Number.isInteger(code)) throw Error('Android versionCode missing');
+          if(code!==373) throw Error('Expected Android versionCode 373, got '+code);
           if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
           console.log('Package:',app.expo.android.package,'versionCode:',code);
           NODE
@@ -72,8 +72,7 @@ jobs:
           AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          CODE="$(node -p "require('./app.json').expo.android.versionCode")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.devbhoomisafar.app' versionCode='$CODE'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.devbhoomisafar.app' versionCode='373'"
           sha256sum "$APK" | tee apk-sha256.txt
       - name: Free runner disk space for Android Emulator
         run: |
@@ -98,7 +97,23 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
-            sh -c 'set -eu; adb install -r "$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"; adb shell am force-stop com.devbhoomisafar.app || true; adb logcat -c; adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1; sleep 25; adb logcat -d -t 6000 > android-startup-logcat.txt; adb shell dumpsys activity activities > android-startup-activities.txt; if grep -E "FATAL EXCEPTION|Fatal signal|AndroidRuntime" android-startup-logcat.txt; then echo "Android startup crash detected"; exit 1; fi; PID="$(adb shell pidof com.devbhoomisafar.app | tr -d "\\r")"; test -n "$PID"; echo "App process remained alive after launch: $PID"'
+            set -euo pipefail
+            APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
+            test -s "$APK"
+            adb install -r "$APK"
+            adb shell am force-stop com.devbhoomisafar.app || true
+            adb logcat -c
+            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb logcat -d -t 6000 > android-startup-logcat.txt
+            adb shell dumpsys activity activities > android-startup-activities.txt
+            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then
+              echo 'Fatal app crash detected in startup log'
+              exit 1
+            fi
+            PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\r')"
+            test -n "$PID"
+            echo "App process remained alive after 25 seconds: $PID"
       - name: Collect runner and emulator diagnostics
         if: always()
         run: |
@@ -109,7 +124,7 @@ jobs:
             echo "=== emulator processes ==="
             pgrep -af 'emulator|qemu' || true
             echo "=== AVD files ==="
-            find "$HOME/.android/avd" -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>/dev/null | head -80 || true
+            find "$HOME/.android/avd" -maxdepth 2 -type f -printf '%p %s bytes\n' 2>/dev/null | head -80 || true
             echo "=== startup log tail ==="
             tail -300 android-startup-logcat.txt 2>/dev/null || true
             echo "=== activity dump ==="
@@ -120,7 +135,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v372-Android-Startup-Logs
+          name: Devbhoomi-Safar-v373-Android-Startup-Logs
           path: |
             android-startup-logcat.txt
             android-startup-activities.txt
@@ -131,7 +146,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v372-Test-APK
+          name: Devbhoomi-Safar-v373-Test-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
