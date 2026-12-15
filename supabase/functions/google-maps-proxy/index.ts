@@ -27,7 +27,7 @@ async function resolvePickupArea(origin: { latitude: number; longitude: number }
       const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
       url.searchParams.set("latlng", `${origin.latitude},${origin.longitude}`);
       url.searchParams.set("key", apiKey);
-      url.searchParams.set("language", "en");
+      url.searchParams.set("language", "hi");
       const response = await fetch(url);
       const data = await response.json().catch(() => ({}));
       if (response.ok && data.status === "OK") {
@@ -45,6 +45,7 @@ async function resolvePickupArea(origin: { latitude: number; longitude: number }
     url.searchParams.set("point.lon", String(origin.longitude));
     url.searchParams.set("size", "1");
     url.searchParams.set("boundary.country", "IND");
+    url.searchParams.set("lang", "hi");
     const response = await fetch(url, { headers: { Authorization: orsKey } });
     const data = await response.json().catch(() => ({}));
     const properties = data?.features?.[0]?.properties || {};
