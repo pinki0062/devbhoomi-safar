@@ -2,3 +2,4 @@ Trigger Android test APK build for deferred native-module startup-load fix. Sour
 Android emulator startup verification added 2026-12-14
 Retry Android emulator cold-start after enabling TCG software CPU emulation; verify launch logs before releasing APK.
 Trigger build for Admin-only AI Advertisement Studio loader routing. Source commit: 664360b9703b5c9223839496477b1b76cdf961b3.
+Trigger corrected v373 emulator test with fatal-only crash filter and 25-second process assertion; app versionCode 373.
