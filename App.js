@@ -3392,6 +3392,7 @@ export default function App() {
               {personalScheduleRows.map(trip => <View key={trip.trip_id} style={styles.record}>
                 <Text style={styles.cardTitle}>{trip.pickup} → {trip.drop_location}</Text>
                 <Text style={styles.cardSub}>प्रस्थान: {new Date(trip.departure_at).toLocaleString()} · {trip.vehicle_category || ''} {trip.vehicle_model || ''} · {trip.vehicle_registration || ''}</Text>
+                {Array.isArray(trip.stops) && trip.stops.length ? <Text style={styles.cardSub}>बीच के Stop: {trip.stops.map(stop => stop.address).filter(Boolean).join(' → ')}</Text> : null}
                 <Text style={styles.cardTitle}>पूरी गाड़ी का किराया ₹{Number(trip.total_fare || 0).toFixed(2)}</Text>
                 <Button title="इस Departure को Book करें" onPress={() => runBusy(async () => {
                   await bookOutstationPersonalTrip(trip.trip_id);
