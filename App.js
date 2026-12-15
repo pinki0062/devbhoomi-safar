@@ -417,7 +417,7 @@ export default function App() {
       setTaxiFarePreviewStatus('');
       return () => { active = false; };
     }
-    const scheduled = parseLocalTravelDateTime(form.date, form.time);
+    const scheduled = page === 'local' ? new Date() : parseLocalTravelDateTime(form.date, form.time);
     if (!scheduled) {
       setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया देखने के लिए यात्रा की तारीख और समय भरें।' : 'Enter travel date and time to see the fare.');
       return () => { active = false; };
