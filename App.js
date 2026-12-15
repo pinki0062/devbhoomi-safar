@@ -1295,7 +1295,8 @@ export default function App() {
       if (!selectedVehicle || !selectedVehicle.active || selectedVehicle.verification_status !== 'approved') throw new Error('केवल Admin-approved Active Vehicle चुनें।');
       const departure = parseLocalTravelDateTime(form.date, form.time);
       if (!departure || departure.getTime() <= Date.now()) throw new Error('भविष्य की सही Departure Date और Time भरें।');
-      if (!form.pickup_place_id || !form.drop_place_id || !form.pickup_latitude || !form.drop_latitude) throw new Error('Pickup और Drop दोनों Google Maps से verify करें।');
+      const coordinatesValid = (latitude, longitude) => String(latitude ?? '').trim() !== '' && String(longitude ?? '').trim() !== '' && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Number(latitude) >= -90 && Number(latitude) <= 90 && Number(longitude) >= -180 && Number(longitude) <= 180;
+      if (!form.pickup_place_id || !form.drop_place_id || !coordinatesValid(form.pickup_latitude, form.pickup_longitude) || !coordinatesValid(form.drop_latitude, form.drop_longitude)) throw new Error('Pickup और Drop दोनों Google Maps से सही coordinates सहित verify करें।');
       // The Edge Function recalculates the road route and fare distance server-side.
       // Never send or trust a client-calculated distance for publishing a Personal departure.
       result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id});
