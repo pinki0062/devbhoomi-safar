@@ -105,7 +105,7 @@ CREATE OR REPLACE FUNCTION public.advertiser_create_campaign(
   p_format text, p_title text, p_message text, p_media_storage_path text,
   p_daily_budget numeric, p_duration_days integer
 ) RETURNS public.advertisement_campaigns
-LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
 DECLARE v_price public.advertisement_pricing%ROWTYPE;
 DECLARE v_subtotal numeric(12,2); v_fee numeric(12,2); v_tax numeric(12,2);
@@ -156,7 +156,7 @@ GRANT EXECUTE ON FUNCTION public.advertiser_create_campaign(text,text,text,text,
 CREATE OR REPLACE FUNCTION public.admin_review_advertisement_campaign(
   p_campaign_id uuid, p_decision text, p_rejection_reason text DEFAULT NULL
 ) RETURNS boolean
-LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
 DECLARE v public.advertisement_campaigns%ROWTYPE;
 BEGIN
