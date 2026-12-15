@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS public.advertisement_pricing (
   daily_min numeric(12,2) NOT NULL DEFAULT 1 CHECK (daily_min > 0),
   daily_max numeric(12,2) NOT NULL DEFAULT 100000 CHECK (daily_max >= daily_min),
   platform_fee_percent numeric(6,3) NOT NULL DEFAULT 0 CHECK (platform_fee_percent >= 0),
-  gst_percent numeric(6,3) NOT NULL DEFAULT 0 CHECK (gst_percent >= 0),
+  gst_percent numeric(6,3) NOT NULL DEFAULT 0 CHECK (gst_percent >= 0 AND gst_percent <= 100),
   min_days integer NOT NULL DEFAULT 1 CHECK (min_days >= 1),
   max_days integer NOT NULL DEFAULT 30 CHECK (max_days >= min_days),
   active boolean NOT NULL DEFAULT false,
@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS public.advertisement_campaigns (
   total_amount numeric(12,2) NOT NULL CHECK (total_amount > 0),
   start_at timestamptz,
   end_at timestamptz,
-  payment_status text NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','pending','paid','failed','refunded')),
+  payment_status text NOT NULL DEFAULT 'unpaid' CHECK (payment_status IN ('unpaid','pending','paid','waived','failed','refunded')),
   approval_status text NOT NULL DEFAULT 'pending' CHECK (approval_status IN ('pending','approved','rejected','paused')),
   rejection_reason text,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -151,8 +151,6 @@ $$;
 REVOKE ALL ON FUNCTION public.advertiser_create_campaign(text,text,text,text,numeric,integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.advertiser_create_campaign(text,text,text,text,numeric,integer) TO authenticated;
 
--- Payment status must be updated only by a verified server-side gateway webhook.
--- Approval must require payment_status='paid'; the client cannot mark a campaign paid.
 CREATE OR REPLACE FUNCTION public.admin_review_advertisement_campaign(
   p_campaign_id uuid, p_decision text, p_rejection_reason text DEFAULT NULL
 ) RETURNS boolean
@@ -164,8 +162,8 @@ BEGIN
   SELECT * INTO v FROM public.advertisement_campaigns WHERE id=p_campaign_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Campaign not found'; END IF;
   IF p_decision NOT IN ('approved','rejected','paused') THEN RAISE EXCEPTION 'Invalid decision'; END IF;
-  IF p_decision='approved' AND v.payment_status <> 'paid' THEN
-    RAISE EXCEPTION 'Verified payment is required before approval';
+  IF p_decision='approved' AND v.payment_status NOT IN ('paid','waived') THEN
+    RAISE EXCEPTION 'Verified payment or a zero-price waiver is required before approval';
   END IF;
   UPDATE public.advertisement_campaigns SET approval_status=p_decision,
     rejection_reason=CASE WHEN p_decision='rejected' THEN nullif(trim(p_rejection_reason),'') ELSE NULL END,
@@ -206,7 +204,7 @@ BEGIN
     RAISE EXCEPTION 'Advertisement permission required';
   END IF;
   IF p_format NOT IN ('ticker','poster') OR p_daily_min<=0 OR p_daily_max<p_daily_min
-     OR p_platform_fee_percent<0 OR p_gst_percent<0 OR p_min_days<1 OR p_max_days<p_min_days THEN
+     OR p_platform_fee_percent<0 OR p_gst_percent<0 OR p_gst_percent>100 OR p_min_days<1 OR p_max_days<p_min_days THEN
     RAISE EXCEPTION 'Invalid advertisement pricing values';
   END IF;
   INSERT INTO public.advertisement_pricing(format,daily_min,daily_max,platform_fee_percent,gst_percent,min_days,max_days,active,updated_by,updated_at)
