@@ -1316,6 +1316,9 @@ export default function App() {
       if (!departure || departure.getTime() <= Date.now()) throw new Error('भविष्य की सही Departure Date और Time भरें।');
       const coordinatesValid = (latitude, longitude) => String(latitude ?? '').trim() !== '' && String(longitude ?? '').trim() !== '' && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Number(latitude) >= -90 && Number(latitude) <= 90 && Number(longitude) >= -180 && Number(longitude) <= 180;
       if (!form.pickup_place_id || !form.drop_place_id || !coordinatesValid(form.pickup_latitude, form.pickup_longitude) || !coordinatesValid(form.drop_latitude, form.drop_longitude)) throw new Error('Pickup और Drop दोनों Google Maps से सही coordinates सहित verify करें।');
+      const personalStops = (Array.isArray(form.stops) ? form.stops : []).filter(stop => String(stop?.address || '').trim());
+      if (personalStops.length > 2) throw new Error('Personal Trip में अधिकतम 2 Stops ही जोड़ सकते हैं।');
+      if (personalStops.some(stop => !stop.place_id || !coordinatesValid(stop.latitude, stop.longitude))) throw new Error('हर Stop को Google Maps के सुझाव से चुनकर coordinates सहित verify करें।');
       // The Edge Function recalculates the road route and fare distance server-side.
       // Never send or trust a client-calculated distance for publishing a Personal departure.
       result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id,stops:form.stops || []});
@@ -3473,6 +3476,28 @@ export default function App() {
             <Text style={styles.cardSub}>ऊपर Quick Select है। नीचे Category का नाम Driver के Vehicle Registration में दर्ज नाम से बिल्कुल मिलाएँ; जरूरत हो तो manually बदलें।</Text>
           </View> : null}
           {['publishTrip','publishPersonalTrip'].includes(page) ? <View style={styles.record}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
+          {page === 'publishPersonalTrip' && role === 'driver' ? <View style={styles.record}>
+            <Text style={styles.cardTitle}>{lang === 'hi' ? 'रास्ते में Stops (अधिकतम 2)' : 'Route stops (maximum 2)'}</Text>
+            <Text style={styles.cardSub}>{lang === 'hi' ? 'बीच के Stop वैकल्पिक हैं। हर Stop को Google Maps के सुझाव से चुनकर verify करना जरूरी है।' : 'Intermediate stops are optional. Select each stop from Google Maps suggestions to verify it.'}</Text>
+            {(form.stops || []).map((stop, index) => <View key={index} style={{marginTop:10}}>
+              <Text style={styles.fieldLabel}>{lang === 'hi' ? `Stop ${index + 1}` : `Stop ${index + 1}`}</Text>
+              <TextInput
+                style={styles.input}
+                value={stop.address || ''}
+                placeholder={lang === 'hi' ? 'गाँव, कस्बा या जगह खोजें' : 'Search village, town or place'}
+                onChangeText={value => onStopTextChange(index, value)}
+                autoCorrect={false}
+              />
+              {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>
+                {locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}>
+                  <Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text>
+                </TouchableOpacity>)}
+              </View> : null}
+              <Text style={styles.cardSub}>{stop.place_id ? (lang === 'hi' ? '✓ Google Maps से verified' : '✓ Verified with Google Maps') : (lang === 'hi' ? 'अभी verify नहीं हुआ' : 'Not verified yet')}</Text>
+              <Button title={lang === 'hi' ? 'यह Stop हटाएँ' : 'Remove this stop'} color="#777" onPress={() => setForm(old => ({...old, ...clearTaxiRouteSnapshot, stops:(old.stops || []).filter((_, i) => i !== index)}))} />
+            </View>)}
+            {(form.stops || []).length < 2 ? <Button title={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} color="#4267A5" onPress={() => setForm(old => ({...old, stops:[...(old.stops || []), {address:'', place_id:null, latitude:null, longitude:null}]}))} /> : null}
+          </View> : null}
           {fields.map((f) => (f === 'area_type' && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate'].includes(f) ? 'numeric' : 'default')))}
           {page === 'fares' && role === 'admin' ? <View style={styles.record}><Text style={styles.cardTitle}>Fare Components (₹)</Text><Text style={styles.cardSub}>Base Fare = शुरुआती किराया · Minimum Fare = न्यूनतम कुल किराया सीमा · Per KM = प्रति किलोमीटर · Waiting = प्रतीक्षा दर · Night = रात्रि शुल्क। केवल Admin द्वारा स्वीकृत वास्तविक दरें भरें। शून्य तभी रखें जब वह शुल्क लागू न हो।</Text><TouchableOpacity style={styles.card} onPress={() => setForm(old => ({ ...old, active:old.active === false ? true : false }))}><Text style={styles.cardTitle}>Fare Rule स्थिति: {form.active === false ? 'Inactive' : 'Active'}</Text><Text style={styles.cardSub}>Active नियम ही नई Taxi Fare Quote में इस्तेमाल होगा। Active करने पर उसी terrain और vehicle category का पुराना Active Rule अपने-आप inactive होगा।</Text></TouchableOpacity></View> : null}
           {page === 'register' && role === 'tour_operator' ? <View style={styles.record}>
