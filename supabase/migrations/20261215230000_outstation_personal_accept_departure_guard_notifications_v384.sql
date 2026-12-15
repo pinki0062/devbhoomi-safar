@@ -43,6 +43,7 @@ DECLARE
   v_online boolean;
 BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
+  IF p_accept IS NULL THEN RAISE EXCEPTION 'Accept या Reject का निर्णय चुनें।'; END IF;
   SELECT d.online INTO v_online FROM public.driver_profiles d
   WHERE d.user_id=auth.uid() AND d.verification_status='approved';
   IF NOT FOUND THEN RAISE EXCEPTION 'केवल Approved Driver ही Request पर निर्णय ले सकता है।'; END IF;
