@@ -26,7 +26,9 @@ BEGIN
      OR p_distance_km IS NULL OR p_distance_km <= 0 OR p_distance_km > 2000 THEN
     RAISE EXCEPTION 'Valid server-verified route and distance are required';
   END IF;
-  IF p_pickup_latitude NOT BETWEEN -90 AND 90 OR p_drop_latitude NOT BETWEEN -90 AND 90
+  IF p_pickup_latitude IS NULL OR p_drop_latitude IS NULL
+     OR p_pickup_longitude IS NULL OR p_drop_longitude IS NULL
+     OR p_pickup_latitude NOT BETWEEN -90 AND 90 OR p_drop_latitude NOT BETWEEN -90 AND 90
      OR p_pickup_longitude NOT BETWEEN -180 AND 180 OR p_drop_longitude NOT BETWEEN -180 AND 180
      OR NULLIF(trim(p_pickup_place_id),'') IS NULL OR NULLIF(trim(p_drop_place_id),'') IS NULL THEN
     RAISE EXCEPTION 'Verified map locations are required';
