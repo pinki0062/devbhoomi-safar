@@ -20,7 +20,7 @@ BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
   RETURN QUERY
   SELECT b.id,b.trip_id,b.customer_id,t.pickup,t.drop_location,t.departure_at,
-         t.distance_km,b.fare_snapshot,v.category,v.vehicle_model,v.registration_number
+         t.distance_km,b.fare_snapshot,v.category,v.model,v.registration_number
   FROM public.outstation_personal_bookings b
   JOIN public.outstation_personal_trips t ON t.id=b.trip_id
   JOIN public.vehicles v ON v.id=t.vehicle_id
@@ -76,7 +76,7 @@ BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
   RETURN QUERY
   SELECT b.id,t.id,t.driver_id,t.pickup,t.drop_location,t.departure_at,t.distance_km,
-         b.fare_snapshot,b.status,t.status,v.category,v.vehicle_model,v.registration_number
+         b.fare_snapshot,b.status,t.status,v.category,v.model,v.registration_number
   FROM public.outstation_personal_bookings b
   JOIN public.outstation_personal_trips t ON t.id=b.trip_id
   JOIN public.vehicles v ON v.id=t.vehicle_id
@@ -98,7 +98,7 @@ BEGIN
   IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
   RETURN QUERY
   SELECT b.id,t.id,b.customer_id,t.pickup,t.drop_location,t.departure_at,t.distance_km,
-         b.fare_snapshot,b.status,t.status,v.category,v.vehicle_model,v.registration_number
+         b.fare_snapshot,b.status,t.status,v.category,v.model,v.registration_number
   FROM public.outstation_personal_bookings b
   JOIN public.outstation_personal_trips t ON t.id=b.trip_id
   JOIN public.vehicles v ON v.id=t.vehicle_id
