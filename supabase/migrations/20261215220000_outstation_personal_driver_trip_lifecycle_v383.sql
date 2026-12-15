@@ -169,3 +169,32 @@ REVOKE ALL ON FUNCTION public.driver_update_outstation_personal_trip_status(uuid
 REVOKE ALL ON FUNCTION public.driver_cancel_outstation_personal_trip_emergency(uuid,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.driver_update_outstation_personal_trip_status(uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.driver_cancel_outstation_personal_trip_emergency(uuid,text) TO authenticated;
+
+
+-- Include emergency cancellation accounting in the driver's Personal trip history.
+CREATE OR REPLACE FUNCTION public.driver_list_my_outstation_personal_history()
+RETURNS TABLE(
+  booking_id uuid, trip_id uuid, customer_id uuid, pickup text, drop_location text,
+  departure_at timestamptz, distance_km numeric, fare numeric, booking_status text,
+  trip_status text, vehicle_category text, vehicle_model text, vehicle_registration text,
+  driver_cancellation_reason text, driver_cancellation_penalty numeric,
+  driver_penalty_outstanding numeric
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path TO 'public','pg_temp'
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
+  RETURN QUERY
+  SELECT b.id,t.id,b.customer_id,t.pickup,t.drop_location,t.departure_at,t.distance_km,
+         b.fare_snapshot,b.status,t.status,v.category,v.model,v.registration_number,
+         t.driver_cancellation_reason,t.driver_cancellation_penalty,t.driver_penalty_outstanding
+  FROM public.outstation_personal_bookings b
+  JOIN public.outstation_personal_trips t ON t.id=b.trip_id
+  JOIN public.vehicles v ON v.id=t.vehicle_id
+  WHERE b.driver_id=auth.uid()
+  ORDER BY b.created_at DESC;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.driver_list_my_outstation_personal_history() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.driver_list_my_outstation_personal_history() TO authenticated;
