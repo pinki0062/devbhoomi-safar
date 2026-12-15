@@ -299,7 +299,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
+  admin: ['dashboard','partnerSubscriptions','remoteSettings','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -310,7 +310,7 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
   dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
-  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
+  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', remoteSettings: '🛠️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
 };
 
 export default function App() {
@@ -536,6 +536,7 @@ export default function App() {
   const [operatorAccounts, setOperatorAccounts] = useState([]);
   const [adminAccess, setAdminAccess] = useState(null);
   const [remoteAppSettings, setRemoteAppSettings] = useState({});
+  const [remoteAnnouncementDraft, setRemoteAnnouncementDraft] = useState('');
   const [platformServices, setPlatformServices] = useState([
     { service_key:'hotel', enabled:true, customer_message:'' },
     { service_key:'tour_packages', enabled:true, customer_message:'' },
@@ -1604,7 +1605,7 @@ export default function App() {
     }
     setRoleItems(rows || []);
     const pageBySection = {
-      approvals: 'approvalsList', routeFares: 'routeFaresList', driverDocumentReview: 'driverDocumentReviewList', driverVehicleReview: 'driverVehicleReviewList', seatLayouts: 'seatLayoutsList', vehicleOwnerReview: 'vehicleOwnerReviewList', hotelPhotoReview: 'hotelPhotoReviewList',
+      remoteSettings: 'remoteSettingsList', approvals: 'approvalsList', routeFares: 'routeFaresList', driverDocumentReview: 'driverDocumentReviewList', driverVehicleReview: 'driverVehicleReviewList', seatLayouts: 'seatLayoutsList', vehicleOwnerReview: 'vehicleOwnerReviewList', hotelPhotoReview: 'hotelPhotoReviewList',
       hotelDocumentReview: 'hotelDocumentReviewList', fares: 'faresList',
       bookings: 'bookingsList', complaints: 'complaintsList', users: 'usersList', ads: 'adsList', adminUsers: 'adminUsersList', tourPackages: 'tourPackagesList', tourismDestinations: 'tourismDestinationsList', tourOperatorReview: 'tourOperatorReviewList', parcelBookings: 'parcelBookingsList', auditLogs: 'auditLogsList', financialManagement: 'financialManagement'
     };
@@ -1897,6 +1898,40 @@ export default function App() {
           {row.entity_type?.startsWith('shared_taxi') ? <Button title={lang === 'hi' ? 'संबंधित बुकिंग / ट्रिप देखें' : 'View related booking / trip'} onPress={() => { if (role === 'driver') runBusy(async () => { if (!row.read_at) await markMyNotificationRead(row.id); const rows = await getMySharingTrips(); setSharingDriverTrips(rows || []); setPage('rides'); setNotificationRows(old => old.map(item => item.id === row.id ? { ...item, read_at: new Date().toISOString() } : item)); setNotificationUnreadCount(await getMyUnreadNotificationCount()); }); else { if (!row.read_at) runBusy(async () => { await markMyNotificationRead(row.id); setNotificationRows(old => old.map(item => item.id === row.id ? { ...item, read_at: new Date().toISOString() } : item)); setNotificationUnreadCount(await getMyUnreadNotificationCount()); }); loadHistory(); } }} /> : null}
         </View>)}
         {!notificationRows.length ? <Text style={styles.empty}>{lang === 'hi' ? 'अभी कोई सूचना नहीं है।' : 'No notifications yet.'}</Text> : null}
+      </>;
+    }
+    if (page === 'remoteSettingsList') {
+      const announcement = remoteAppSettings.home_announcement || {};
+      return <>
+        <Text style={styles.sectionTitle}>Remote App Settings / बिना APK छोटे अपडेट</Text>
+        <Text style={styles.cardSub}>यहाँ से Home Page पर छोटा announcement बदला जा सकता है। सेव होने के बाद ऐप इसे अधिकतम 1 मिनट में अपने-आप refresh करेगी।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Home Announcement / होम घोषणा</Text>
+          <TextInput
+            style={[styles.input,{minHeight:100,textAlignVertical:'top'}]}
+            multiline
+            maxLength={240}
+            value={remoteAnnouncementDraft || String(announcement.text || '')}
+            placeholder="यहाँ छोटा संदेश लिखें"
+            onChangeText={setRemoteAnnouncementDraft}
+          />
+          <Button title="घोषणा चालू करके सेव करें" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            const text = String(remoteAnnouncementDraft || '').trim();
+            if (!text) throw new Error('घोषणा का संदेश लिखें।');
+            await setAdminRemoteAppSetting('home_announcement',{enabled:true,text},true);
+            setRemoteAppSettings(old => ({...old,home_announcement:{enabled:true,text}}));
+            setRemoteAnnouncementDraft('');
+            Alert.alert('सेव हो गया','Home Announcement अब ऐप में बिना नया APK बनाए दिखेगा।');
+          })} />
+          <Button title="घोषणा बंद करें" color="#B3261E" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            await setAdminRemoteAppSetting('home_announcement',{enabled:false,text:String(announcement.text || '')},true);
+            setRemoteAppSettings(old => ({...old,home_announcement:{enabled:false,text:String(announcement.text || '')}}));
+            Alert.alert('घोषणा बंद','Home Announcement छिपा दिया गया।');
+          })} />
+          <Text style={styles.cardSub}>सुरक्षा: केवल Owner Admin बदल सकता है। यह सुविधा केवल data/content बदलती है; नया फीचर या स्क्रीन बदलने के लिए APK update जरूरी रहेगा।</Text>
+        </View>
       </>;
     }
     if (page === 'serviceControls') {
