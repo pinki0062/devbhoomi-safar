@@ -350,6 +350,7 @@ export default function App() {
   const [remoteItems, setRemoteItems] = useState([]);
   const [personalScheduleRows, setPersonalScheduleRows] = useState([]);
   const [pendingPersonalRequests, setPendingPersonalRequests] = useState([]);
+  const [driverPersonalHistory, setDriverPersonalHistory] = useState([]);
   const [sharingSeatTrip, setSharingSeatTrip] = useState(null);
   const [sharingSeatMap, setSharingSeatMap] = useState([]);
   useEffect(() => {
@@ -3859,6 +3860,14 @@ export default function App() {
           </View>
         </View>)}
         {!pendingPersonalRequests.length ? <Text style={styles.empty}>कोई Pending Personal Outstation Request नहीं है।</Text> : null}
+        <Text style={styles.sectionTitle}>Personal Outstation History / पुरानी Personal Trips</Text>
+        <Button title="Personal Trip History Refresh करें" onPress={() => runBusy(async () => setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory() || []))} />
+        {driverPersonalHistory.map(item => <View key={item.booking_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.pickup} → {item.drop_location}</Text>
+          <Text style={styles.cardSub}>Departure: {new Date(item.departure_at).toLocaleString()} · Booking: {item.booking_status} · Trip: {item.trip_status}</Text>
+          <Text style={styles.cardSub}>{item.vehicle_category || ''} {item.vehicle_model || ''} · ₹{Number(item.fare || 0).toFixed(2)} · {Number(item.distance_km || 0).toFixed(1)} km</Text>
+        </View>)}
+        {!driverPersonalHistory.length ? <Text style={styles.empty}>History देखने के लिए Refresh दबाएँ।</Text> : null}
         <Text style={styles.sectionTitle}>Sharing Seat Requests / शेयरिंग सीट रिक्वेस्ट</Text>
         {pendingSharingRequests.map(request => <View key={request.booking_id} style={styles.record}>
           <Text style={styles.cardTitle}>{request.pickup} → {request.drop_location}</Text>
