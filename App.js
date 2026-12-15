@@ -3354,6 +3354,29 @@ export default function App() {
               {(form.stops || []).length < 2 ? <Button title={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} color="#4267A5" onPress={() => setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: [...(old.stops || []), { address: '' }] }))} /> : null}
               <Text style={styles.cardSub}>{lang === 'hi' ? 'Stops का क्रम ऊपर से नीचे रहेगा। जगह बदलते ही Route अपने-आप अपडेट होगा।' : 'Stops are visited in the order shown. The route updates automatically when a place changes.'}</Text>
             </View> : null}
+            {page === 'personal' ? <View style={[styles.record,{marginTop:12}]}>
+              <Text style={styles.sectionTitle}>ड्राइवर की प्रकाशित Departure खोजें</Text>
+              <Text style={styles.cardSub}>Pickup, Drop और यात्रा की तारीख भरकर उस समय जाने वाली उपलब्ध गाड़ियाँ देखें।</Text>
+              <Button title="उपलब्ध Personal Outstation गाड़ियाँ खोजें" onPress={() => runBusy(async () => {
+                if (!String(form.pickup || '').trim() || !String(form.drop || '').trim()) throw new Error('Pickup और Drop भरें।');
+                const parsedDate = parseLocalTravelDateTime(form.date,'00:00');
+                if (!parsedDate) throw new Error('सही यात्रा तारीख भरें।');
+                const departureDate = [parsedDate.getFullYear(),String(parsedDate.getMonth()+1).padStart(2,'0'),String(parsedDate.getDate()).padStart(2,'0')].join('-');
+                const rows = await listOutstationPersonalTrips(form.pickup,form.drop,departureDate);
+                setPersonalScheduleRows(rows || []);
+                if (!(rows || []).length) Alert.alert('गाड़ी नहीं मिली','इस तारीख और Route पर अभी कोई प्रकाशित Departure उपलब्ध नहीं है।');
+              })} />
+              {personalScheduleRows.map(trip => <View key={trip.trip_id} style={styles.record}>
+                <Text style={styles.cardTitle}>{trip.pickup} → {trip.drop_location}</Text>
+                <Text style={styles.cardSub}>प्रस्थान: {new Date(trip.departure_at).toLocaleString()} · {trip.vehicle_category || ''} {trip.vehicle_model || ''} · {trip.vehicle_registration || ''}</Text>
+                <Text style={styles.cardTitle}>पूरी गाड़ी का किराया ₹{Number(trip.total_fare || 0).toFixed(2)}</Text>
+                <Button title="इस Departure को Book करें" onPress={() => runBusy(async () => {
+                  await bookOutstationPersonalTrip(trip.trip_id);
+                  setPersonalScheduleRows([]);
+                  Alert.alert('Request भेज दी गई','Driver के Accept करने तक Booking Pending रहेगी।');
+                })} />
+              </View>)}
+            </View> : null}
             {taxiFarePreview || taxiFarePreviewStatus ? <View style={[styles.record, { marginTop: 10, borderColor: '#B8CBE7' }]}>
               <Text style={styles.sectionTitle}>{lang === 'hi' ? 'बुकिंग से पहले अनुमानित किराया' : 'Estimated fare before booking'}</Text>
               {taxiFarePreview?.total_fare != null ? <Text style={styles.cardTitle}>₹{Number(taxiFarePreview.total_fare).toFixed(2)}</Text> : null}
