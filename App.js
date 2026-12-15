@@ -923,11 +923,12 @@ export default function App() {
   });
 
   const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+    const [taxi, sharing, personal] = await Promise.all([getMyTaxiBookings(), getMySharingBookings(), getMyOutstationPersonalBookings()]);
     const merged = [
       ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
-      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
-    ].sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' })),
+      ...(personal || []).map(x => ({ ...x, id: x.booking_id, booking_type: 'outstation_personal_schedule', status: x.booking_status, scheduled_at: x.departure_at, fare_quote: x.fare, _kind: 'Personal Outstation' }))
+    ].sort((a,b) => new Date(b.created_at || b.scheduled_at || 0) - new Date(a.created_at || a.scheduled_at || 0));
     setRemoteItems(merged);
     go('history');
   });
@@ -3966,7 +3967,7 @@ export default function App() {
       return <>
         <Text style={styles.sectionTitle}>मेरी पूरी Ride History / My Ride History</Text>
         <Button title="Ride History लोड करें / Load history" onPress={() => runBusy(async () => {
-          const rows = await getMyDriverBookingHistory(); setRoleItems(rows || []);
+          const [rows, personalRows] = await Promise.all([getMyDriverBookingHistory(), getMyOutstationPersonalDriverHistory()]); setRoleItems([...(rows || []), ...(personalRows || []).map(x => ({ ...x, id: x.booking_id, booking_type: 'outstation_personal_schedule', status: x.booking_status, scheduled_at: x.departure_at, fare_quote: x.fare }))]);
         })} />
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Payment Transactions ({partnerFinancialHistory.payments?.length || 0})</Text>
