@@ -18,7 +18,7 @@ import {
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
-  getAvailableHotels, getAvailableSharedTrips, createHotelBooking, publishOutstationPersonalTrip, listOutstationPersonalTrips, bookOutstationPersonalTrip,
+  getAvailableHotels, getAvailableSharedTrips, createHotelBooking, publishOutstationPersonalTrip, listOutstationPersonalTrips, bookOutstationPersonalTrip, getMyPendingOutstationPersonalRequests, reviewOutstationPersonalRequest, getMyOutstationPersonalBookings, getMyOutstationPersonalDriverHistory,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getCustomerSharingDriverContact, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
@@ -348,6 +348,8 @@ export default function App() {
   const [tourismDistrict, setTourismDistrict] = useState('all');
   const [tourismCategory, setTourismCategory] = useState('all');
   const [remoteItems, setRemoteItems] = useState([]);
+  const [personalScheduleRows, setPersonalScheduleRows] = useState([]);
+  const [pendingPersonalRequests, setPendingPersonalRequests] = useState([]);
   const [sharingSeatTrip, setSharingSeatTrip] = useState(null);
   const [sharingSeatMap, setSharingSeatMap] = useState([]);
   useEffect(() => {
