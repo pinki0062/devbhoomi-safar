@@ -4,6 +4,7 @@
 CREATE OR REPLACE FUNCTION public.driver_publish_outstation_personal_trip_server_verified(
   p_driver_id uuid, p_vehicle_id uuid, p_pickup text, p_drop_location text,
   p_departure_at timestamptz, p_distance_km numeric,
+  p_pickup_locality text, p_pickup_district text,
   p_pickup_latitude double precision, p_pickup_longitude double precision,
   p_drop_latitude double precision, p_drop_longitude double precision,
   p_pickup_place_id text, p_drop_place_id text
@@ -26,6 +27,9 @@ BEGIN
      OR p_distance_km IS NULL OR p_distance_km <= 0 OR p_distance_km > 2000 THEN
     RAISE EXCEPTION 'Valid server-verified route and distance are required';
   END IF;
+  IF NULLIF(trim(p_pickup_locality),'') IS NULL OR NULLIF(trim(p_pickup_district),'') IS NULL THEN
+    RAISE EXCEPTION 'Pickup का verified Locality और District आवश्यक है।';
+  END IF;
   IF p_pickup_latitude IS NULL OR p_drop_latitude IS NULL
      OR p_pickup_longitude IS NULL OR p_drop_longitude IS NULL
      OR p_pickup_latitude NOT BETWEEN -90 AND 90 OR p_drop_latitude NOT BETWEEN -90 AND 90
@@ -40,8 +44,11 @@ BEGIN
 
   SELECT * INTO v_area
   FROM public.service_areas sa
-  WHERE sa.active=true AND lower(trim(p_pickup)) LIKE '%'||lower(sa.locality)||'%'
-  ORDER BY length(sa.locality) DESC LIMIT 1;
+  WHERE sa.active=true
+    AND lower(trim(sa.locality))=lower(trim(p_pickup_locality))
+    AND lower(trim(sa.district))=lower(trim(p_pickup_district))
+  ORDER BY sa.created_at DESC
+  LIMIT 1;
   IF NOT FOUND OR lower(COALESCE(v_area.area_type,'')) NOT IN ('plain','hilly','maidaani','pahadi') THEN
     RAISE EXCEPTION 'Pickup क्षेत्र का Hilly/Plain प्रकार Admin द्वारा सेट नहीं है।';
   END IF;
@@ -77,10 +84,10 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION public.driver_publish_outstation_personal_trip_server_verified(
-  uuid,uuid,text,text,timestamptz,numeric,double precision,double precision,double precision,double precision,text,text
+  uuid,uuid,text,text,timestamptz,numeric,text,text,double precision,double precision,double precision,double precision,text,text
 ) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.driver_publish_outstation_personal_trip_server_verified(
-  uuid,uuid,text,text,timestamptz,numeric,double precision,double precision,double precision,double precision,text,text
+  uuid,uuid,text,text,timestamptz,numeric,text,text,double precision,double precision,double precision,double precision,text,text
 ) TO service_role;
 
 -- The older client-callable function trusts a caller-supplied distance; disable it.
