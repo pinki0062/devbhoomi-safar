@@ -54,14 +54,20 @@ jobs:
           const pkg = app.android?.package;
           const version = app.android?.versionCode;
           if (!pkg || !Number.isInteger(version)) throw new Error('Missing Android package/versionCode');
-          const parser = require('@babel/parser');
-          parser.parse(fs.readFileSync('App.js','utf8'), {sourceType:'unambiguous', plugins:['jsx']});
           console.log('Android identity:', pkg, 'versionCode:', version);
-          console.log('App.js JSX syntax: PASS');
           NODE
 
       - name: Install locked dependencies
         run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate JavaScript and JSX syntax after dependency install
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const parser = require('@babel/parser');
+          parser.parse(fs.readFileSync('App.js','utf8'), {sourceType:'unambiguous', plugins:['jsx']});
+          console.log('App.js JSX syntax: PASS');
+          NODE
 
       - name: Validate Expo configuration
         run: npx expo config --type public
