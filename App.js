@@ -1296,9 +1296,9 @@ export default function App() {
       const departure = parseLocalTravelDateTime(form.date, form.time);
       if (!departure || departure.getTime() <= Date.now()) throw new Error('भविष्य की सही Departure Date और Time भरें।');
       if (!form.pickup_place_id || !form.drop_place_id || !form.pickup_latitude || !form.drop_latitude) throw new Error('Pickup और Drop दोनों Google Maps से verify करें।');
-      const verifiedRoute = await getDrivingRoute(form.pickup, form.drop, {pickup_latitude:Number(form.pickup_latitude),pickup_longitude:Number(form.pickup_longitude),drop_latitude:Number(form.drop_latitude),drop_longitude:Number(form.drop_longitude),pickup_place_id:form.pickup_place_id,drop_place_id:form.drop_place_id}, lang, []);
-      if (!verifiedRoute.distanceKm || !['google_maps','openrouteservice'].includes(verifiedRoute.provider)) throw new Error('Verified road route नहीं मिली।');
-      result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),distanceKm:verifiedRoute.distanceKm,pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id});
+      // The Edge Function recalculates the road route and fare distance server-side.
+      // Never send or trust a client-calculated distance for publishing a Personal departure.
+      result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id});
       setForm({});
       Alert.alert('Personal Trip प्रकाशित', 'आपकी Outstation Personal गाड़ी उपलब्ध सूची में जोड़ दी गई।');
     } else if (page === 'publishTrip' && role === 'driver') {
