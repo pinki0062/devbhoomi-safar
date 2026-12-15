@@ -20,6 +20,40 @@ function waypoint(address: string, _lat: unknown, _lng: unknown, placeId?: strin
   if (placeId && !String(placeId).startsWith('ors:')) return { placeId: String(placeId) };
   return { address };
 }
+async function resolvePickupArea(origin: { latitude: number; longitude: number }, apiKey?: string, orsKey?: string) {
+  // Resolve terrain from a server-side reverse geocode, never from user-entered pickup text.
+  if (apiKey) {
+    try {
+      const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+      url.searchParams.set("latlng", `${origin.latitude},${origin.longitude}`);
+      url.searchParams.set("key", apiKey);
+      url.searchParams.set("language", "en");
+      const response = await fetch(url);
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.status === "OK") {
+        const components = data.results?.[0]?.address_components || [];
+        const get = (type: string) => components.find((part: any) => part.types?.includes(type))?.long_name || "";
+        const locality = get("locality") || get("sublocality_level_1") || get("administrative_area_level_3");
+        const district = get("administrative_area_level_2");
+        if (locality && district) return { locality, district, provider: "google_reverse_geocode" };
+      }
+    } catch (_) { /* Try ORS reverse geocoding below. */ }
+  }
+  if (orsKey) {
+    const url = new URL("https://api.openrouteservice.org/geocode/reverse");
+    url.searchParams.set("point.lat", String(origin.latitude));
+    url.searchParams.set("point.lon", String(origin.longitude));
+    url.searchParams.set("size", "1");
+    url.searchParams.set("boundary.country", "IND");
+    const response = await fetch(url, { headers: { Authorization: orsKey } });
+    const data = await response.json().catch(() => ({}));
+    const properties = data?.features?.[0]?.properties || {};
+    const locality = properties.locality || properties.localadmin || properties.name || "";
+    const district = properties.county || properties.district || "";
+    if (response.ok && locality && district) return { locality: String(locality), district: String(district), provider: "ors_reverse_geocode" };
+  }
+  throw new Error("Pickup का सही Admin Service Area (Locality और District) Map से verify नहीं हुआ। कृपया सही Pickup location चुनें।");
+}
 async function googleFetch(url: string, apiKey: string, body?: unknown, fieldMask?: string) {
   const response = await fetch(url, {
     method: body === undefined ? "GET" : "POST",
@@ -164,13 +198,18 @@ Deno.serve(async (req: Request) => {
           || !body.pickup_place_id || !body.drop_place_id || cleanStops.length) {
         return json({ error: "Valid future departure, vehicle and verified Pickup/Drop places are required." }, 400);
       }
-      // Distance is taken only from the server's Google Routes / ORS response, never from the app.
+      // Both route distance and terrain locality are resolved server-side from the route origin.
+      if (!originPoint || !validPoint(originPoint.latitude, originPoint.longitude)) {
+        return json({ error: "Server-verified Pickup coordinates are unavailable." }, 400);
+      }
+      const pickupArea = await resolvePickupArea(originPoint, apiKey, orsKey);
       const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!serviceRoleKey) return json({ error: "Server booking credentials are not configured" }, 503);
       const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
       const { data: tripId, error: tripError } = await adminClient.rpc("driver_publish_outstation_personal_trip_server_verified", {
         p_driver_id: userData.user.id, p_vehicle_id: vehicleId, p_pickup: pickup, p_drop_location: drop,
         p_departure_at: new Date(departureMs).toISOString(), p_distance_km: distanceKm,
+        p_pickup_locality: pickupArea.locality, p_pickup_district: pickupArea.district,
         p_pickup_latitude: originPoint?.latitude ?? null, p_pickup_longitude: originPoint?.longitude ?? null,
         p_drop_latitude: destinationPoint?.latitude ?? null, p_drop_longitude: destinationPoint?.longitude ?? null,
         p_pickup_place_id: String(body.pickup_place_id), p_drop_place_id: String(body.drop_place_id)
