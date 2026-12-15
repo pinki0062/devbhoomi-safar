@@ -2528,7 +2528,8 @@ export default function App() {
     if (page === 'local') {
       fields = ['pickup', 'drop', 'vehicle'];
     } else if (page === 'personal') {
-      fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
+      // Customer chooses a travel date to filter published Driver departures; departure time is always Driver-defined.
+      fields = ['pickup', 'drop', 'date'];
     } else if (page === 'sharing') {
       fields = [];
     } else if (page === 'taxi') {
