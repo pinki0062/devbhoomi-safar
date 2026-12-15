@@ -24,6 +24,21 @@ CREATE POLICY advertisement_pricing_admin_all ON public.advertisement_pricing
 FOR ALL TO authenticated USING (private.admin_has_permission('advertisements'))
 WITH CHECK (private.admin_has_permission('advertisements'));
 
+DROP POLICY IF EXISTS advertiser_campaign_media_insert ON storage.objects;
+CREATE POLICY advertiser_campaign_media_insert ON storage.objects
+FOR INSERT TO authenticated WITH CHECK (
+  bucket_id='advertisement-images'
+  AND (storage.foldername(name))[1]='advertiser-campaigns'
+  AND (storage.foldername(name))[2]=auth.uid()::text
+);
+DROP POLICY IF EXISTS advertiser_campaign_media_owner_read ON storage.objects;
+CREATE POLICY advertiser_campaign_media_owner_read ON storage.objects
+FOR SELECT TO authenticated USING (
+  bucket_id='advertisement-images'
+  AND (storage.foldername(name))[1]='advertiser-campaigns'
+  AND (storage.foldername(name))[2]=auth.uid()::text
+);
+
 CREATE TABLE IF NOT EXISTS public.advertisement_campaigns (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   advertiser_id uuid NOT NULL REFERENCES auth.users(id),
@@ -145,7 +160,7 @@ LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp
 AS $$
 DECLARE v public.advertisement_campaigns%ROWTYPE;
 BEGIN
-  IF NOT private.admin_has_permission('advertisements') THEN RAISE EXCEPTION 'Advertisement permission required'; END IF;
+  IF auth.uid() IS NULL OR NOT private.admin_has_permission('advertisements') THEN RAISE EXCEPTION 'Advertisement permission required'; END IF;
   SELECT * INTO v FROM public.advertisement_campaigns WHERE id=p_campaign_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Campaign not found'; END IF;
   IF p_decision NOT IN ('approved','rejected','paused') THEN RAISE EXCEPTION 'Invalid decision'; END IF;
@@ -166,3 +181,42 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.admin_review_advertisement_campaign(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_review_advertisement_campaign(uuid,text,text) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.admin_list_advertisement_campaigns()
+RETURNS SETOF public.advertisement_campaigns
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.admin_has_permission('advertisements') THEN
+    RAISE EXCEPTION 'Advertisement permission required';
+  END IF;
+  RETURN QUERY SELECT * FROM public.advertisement_campaigns ORDER BY created_at DESC LIMIT 200;
+END;
+$$;
+CREATE OR REPLACE FUNCTION public.admin_set_advertisement_pricing(
+  p_format text,p_daily_min numeric,p_daily_max numeric,p_platform_fee_percent numeric,
+  p_gst_percent numeric,p_min_days integer,p_max_days integer,p_active boolean
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.admin_has_permission('advertisements') THEN
+    RAISE EXCEPTION 'Advertisement permission required';
+  END IF;
+  IF p_format NOT IN ('ticker','poster') OR p_daily_min<=0 OR p_daily_max<p_daily_min
+     OR p_platform_fee_percent<0 OR p_gst_percent<0 OR p_min_days<1 OR p_max_days<p_min_days THEN
+    RAISE EXCEPTION 'Invalid advertisement pricing values';
+  END IF;
+  INSERT INTO public.advertisement_pricing(format,daily_min,daily_max,platform_fee_percent,gst_percent,min_days,max_days,active,updated_by,updated_at)
+  VALUES(p_format,p_daily_min,p_daily_max,p_platform_fee_percent,p_gst_percent,p_min_days,p_max_days,p_active,auth.uid(),now())
+  ON CONFLICT(format) DO UPDATE SET daily_min=EXCLUDED.daily_min,daily_max=EXCLUDED.daily_max,
+    platform_fee_percent=EXCLUDED.platform_fee_percent,gst_percent=EXCLUDED.gst_percent,
+    min_days=EXCLUDED.min_days,max_days=EXCLUDED.max_days,active=EXCLUDED.active,
+    updated_by=auth.uid(),updated_at=now();
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.admin_list_advertisement_campaigns() FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.admin_set_advertisement_pricing(text,numeric,numeric,numeric,numeric,integer,integer,boolean) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_advertisement_campaigns() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_advertisement_pricing(text,numeric,numeric,numeric,numeric,integer,integer,boolean) TO authenticated;
