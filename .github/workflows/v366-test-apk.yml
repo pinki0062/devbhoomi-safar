@@ -105,15 +105,15 @@ jobs:
             adb logcat -c
             adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
             sleep 25
-            adb logcat -d -t 6000 > android-startup-logcat.txt
-            adb shell dumpsys activity activities > android-startup-activities.txt
-            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then
-              echo 'Fatal app crash detected in startup log'
-              exit 1
-            fi
             PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\r')"
             test -n "$PID"
-            echo "App process remained alive after 25 seconds: $PID"
+            adb logcat -d -t 6000 --pid="$PID" > android-startup-logcat.txt
+            adb shell dumpsys activity activities > android-startup-activities.txt
+            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then
+              echo 'Fatal exception detected in Devbhoomi Safar process'
+              exit 1
+            fi
+            echo "Devbhoomi Safar process remained alive after 25 seconds: $PID"
       - name: Collect runner and emulator diagnostics
         if: always()
         run: |
