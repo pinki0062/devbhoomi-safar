@@ -75,3 +75,25 @@ $function$;
 
 revoke all on function public.customer_get_shared_taxi_driver_live_location(uuid) from public, anon;
 grant execute on function public.customer_get_shared_taxi_driver_live_location(uuid) to authenticated;
+
+-- Expired rows from abandoned/stale trips are inaccessible via the RPC already;
+-- remove them periodically as storage hygiene. pg_cron is enabled in this project.
+do $schedule$
+declare
+  v_job_id bigint;
+begin
+  select jobid into v_job_id
+  from cron.job
+  where jobname = 'devbhoomi-expired-sharing-location-cleanup';
+
+  if v_job_id is not null then
+    perform cron.unschedule(v_job_id);
+  end if;
+
+  perform cron.schedule(
+    'devbhoomi-expired-sharing-location-cleanup',
+    '*/5 * * * *',
+    'delete from public.shared_taxi_driver_locations where expires_at <= now();'
+  );
+end;
+$schedule$;
