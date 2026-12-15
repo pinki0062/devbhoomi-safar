@@ -172,7 +172,8 @@ GRANT EXECUTE ON FUNCTION public.driver_cancel_outstation_personal_trip_emergenc
 
 
 -- Include emergency cancellation accounting in the driver's Personal trip history.
-CREATE OR REPLACE FUNCTION public.driver_list_my_outstation_personal_history()
+DROP FUNCTION IF EXISTS public.driver_list_my_outstation_personal_history();
+CREATE FUNCTION public.driver_list_my_outstation_personal_history()
 RETURNS TABLE(
   booking_id uuid, trip_id uuid, customer_id uuid, pickup text, drop_location text,
   departure_at timestamptz, distance_km numeric, fare numeric, booking_status text,
