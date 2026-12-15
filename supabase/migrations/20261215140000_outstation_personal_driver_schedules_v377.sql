@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS outstation_personal_trips_search_idx
 
 CREATE TABLE IF NOT EXISTS public.outstation_personal_bookings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  trip_id uuid NOT NULL UNIQUE REFERENCES public.outstation_personal_trips(id) ON DELETE RESTRICT,
+  trip_id uuid NOT NULL REFERENCES public.outstation_personal_trips(id) ON DELETE RESTRICT,
   customer_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE RESTRICT,
   driver_id uuid NOT NULL REFERENCES public.driver_profiles(user_id) ON DELETE RESTRICT,
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','rejected','cancelled','completed')),
@@ -31,6 +31,11 @@ CREATE TABLE IF NOT EXISTS public.outstation_personal_bookings (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- Permit another customer to request this departure after a rejection/cancellation,
+-- while allowing at most one pending or accepted request at any moment.
+CREATE UNIQUE INDEX IF NOT EXISTS outstation_personal_bookings_one_active_per_trip_idx
+  ON public.outstation_personal_bookings (trip_id)
+  WHERE status IN ('pending','accepted');
 ALTER TABLE public.outstation_personal_trips ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.outstation_personal_bookings ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.outstation_personal_trips, public.outstation_personal_bookings FROM anon, authenticated;
