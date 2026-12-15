@@ -15,8 +15,8 @@ function validPoint(lat: unknown, lng: unknown) {
   return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
     && Number(lat) >= -90 && Number(lat) <= 90 && Number(lng) >= -180 && Number(lng) <= 180;
 }
-function waypoint(address: string, lat: unknown, lng: unknown, placeId?: string) {
-  if (validPoint(lat, lng)) return { location: { latLng: { latitude: Number(lat), longitude: Number(lng) } } };
+function waypoint(address: string, _lat: unknown, _lng: unknown, placeId?: string) {
+  // Never route from client-supplied coordinates. Google resolves the Place ID server-side.
   if (placeId && !String(placeId).startsWith('ors:')) return { placeId: String(placeId) };
   return { address };
 }
@@ -111,12 +111,8 @@ Deno.serve(async (req: Request) => {
         const legs = Array.isArray(route.legs) ? route.legs : [];
         const first = legs[0]?.startLocation?.latLng || {};
         const last = legs[legs.length - 1]?.endLocation?.latLng || {};
-        originPoint = validPoint(body.pickup_latitude, body.pickup_longitude)
-          ? { latitude: Number(body.pickup_latitude), longitude: Number(body.pickup_longitude) }
-          : { latitude: first.latitude ?? null, longitude: first.longitude ?? null };
-        destinationPoint = validPoint(body.drop_latitude, body.drop_longitude)
-          ? { latitude: Number(body.drop_latitude), longitude: Number(body.drop_longitude) }
-          : { latitude: last.latitude ?? null, longitude: last.longitude ?? null };
+        originPoint = { latitude: first.latitude ?? null, longitude: first.longitude ?? null };
+        destinationPoint = { latitude: last.latitude ?? null, longitude: last.longitude ?? null };
         resolvedStops = cleanStops.map((s: any, i: number) => { const p = legs[i]?.endLocation?.latLng || {}; return { ...s, latitude: s.latitude ?? p.latitude ?? null, longitude: s.longitude ?? p.longitude ?? null }; });
         provider = "google_maps";
       } catch (_googleError) {
@@ -126,8 +122,8 @@ Deno.serve(async (req: Request) => {
 
     if (!provider) {
       if (!orsKey) return json({ error: "Google Routes उपलब्ध नहीं है और ORS_API_KEY भी Supabase secrets में सेट नहीं है।" }, 503);
-      async function resolvePoint(address: string, lat: unknown, lng: unknown) {
-        if (validPoint(lat, lng)) return { latitude: Number(lat), longitude: Number(lng) };
+      async function resolvePoint(address: string, _lat: unknown, _lng: unknown) {
+        // ORS fallback also geocodes the submitted address on the server; ignore client GPS.
         const url = new URL("https://api.openrouteservice.org/geocode/search");
         url.searchParams.set("text", address); url.searchParams.set("boundary.country", "IND"); url.searchParams.set("size", "1");
         const response = await fetch(url, { headers: { Authorization: orsKey } });
