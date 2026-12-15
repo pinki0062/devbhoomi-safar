@@ -18,7 +18,7 @@ import {
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
-  getAvailableHotels, getAvailableSharedTrips, createHotelBooking, publishOutstationPersonalTrip, listOutstationPersonalTrips, bookOutstationPersonalTrip, getMyPendingOutstationPersonalRequests, reviewOutstationPersonalRequest, getMyOutstationPersonalBookings, getMyOutstationPersonalDriverHistory,
+  getAvailableHotels, getAvailableSharedTrips, createHotelBooking, publishOutstationPersonalTrip, listOutstationPersonalTrips, bookOutstationPersonalTrip, getMyPendingOutstationPersonalRequests, reviewOutstationPersonalRequest, getMyOutstationPersonalBookings, getMyOutstationPersonalDriverHistory, cancelMyOutstationPersonalBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getCustomerSharingDriverContact, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
@@ -933,6 +933,24 @@ export default function App() {
     setRemoteItems(merged);
     go('history');
   });
+
+  const requestPersonalOutstationCancellation = (booking) => Alert.alert(
+    lang === 'hi' ? 'Personal Outstation Request रद्द करें?' : 'Cancel Personal Outstation request?',
+    lang === 'hi' ? 'यह विकल्प केवल Driver के Accept करने से पहले Pending Request पर उपलब्ध है।' : 'This is available only while the request is still pending, before driver acceptance.',
+    [
+      { text: lang === 'hi' ? 'नहीं' : 'Keep request', style: 'cancel' },
+      { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Yes, cancel', style: 'destructive', onPress: () => runBusy(async () => {
+        await cancelMyOutstationPersonalBooking(booking.booking_id || booking.id);
+        const personal = await getMyOutstationPersonalBookings();
+        setRemoteItems(old => old.map(item => {
+          if (item._kind !== 'Personal Outstation') return item;
+          const fresh = (personal || []).find(row => row.booking_id === (item.booking_id || item.id));
+          return fresh ? { ...fresh, id: fresh.booking_id, booking_type: 'outstation_personal_schedule', status: fresh.booking_status, scheduled_at: fresh.departure_at, fare_quote: fresh.fare, _kind: 'Personal Outstation' } : item;
+        }));
+        Alert.alert(lang === 'hi' ? 'Request रद्द हो गई' : 'Request cancelled', lang === 'hi' ? 'Driver को अब इस Pending Booking को Accept करने की अनुमति नहीं होगी।' : 'The driver can no longer accept this pending booking.');
+      }) }
+    ]
+  );
 
   const requestTaxiCancellation = (booking) => Alert.alert(
     lang === 'hi' ? 'टैक्सी बुकिंग रद्द करें?' : 'Cancel taxi booking?',
@@ -3511,6 +3529,12 @@ export default function App() {
                     <Text style={styles.cardSub}>{lang === 'hi' ? 'Location लगभग हर 10 सेकंड में अपडेट होगी।' : 'Location refreshes about every 10 seconds.'}</Text>
                   </View> : null}
                 </> : null}
+              </> : null}
+              {r._kind === 'Personal Outstation' ? <>
+                <Text style={styles.cardSub}>{r.pickup} → {r.drop_location}</Text>
+                <Text style={styles.cardSub}>Departure: {r.departure_at ? new Date(r.departure_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'} {r.vehicle_model || ''}</Text>
+                <Text style={styles.cardSub}>दूरी: {Number(r.distance_km || 0).toFixed(1)} km · किराया: ₹{Number(r.fare || 0).toFixed(2)}</Text>
+                {r.booking_status === 'pending' ? <Button title="Personal Request रद्द करें" color="#B42318" onPress={() => requestPersonalOutstationCancellation(r)} /> : null}
               </> : null}
               {r._kind === 'Sharing Taxi' ? <>
                 <Text style={styles.cardSub}>{r.pickup} → {r.drop_location}</Text>
