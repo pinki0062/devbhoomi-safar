@@ -136,6 +136,30 @@ export async function saveAdminTaxiRouteFare({ pickupServiceAreaId, dropServiceA
   }));
 }
 
+
+export async function publishOutstationPersonalTrip(input) {
+  await currentUser();
+  return result(await supabase.rpc('driver_publish_outstation_personal_trip', {
+    p_vehicle_id: input.vehicleId, p_pickup: input.pickup, p_drop_location: input.dropLocation,
+    p_departure_at: input.departureAt, p_distance_km: Number(input.distanceKm),
+    p_pickup_latitude: Number(input.pickupLatitude), p_pickup_longitude: Number(input.pickupLongitude),
+    p_drop_latitude: Number(input.dropLatitude), p_drop_longitude: Number(input.dropLongitude),
+    p_pickup_place_id: input.pickupPlaceId, p_drop_place_id: input.dropPlaceId
+  }));
+}
+export async function listOutstationPersonalTrips(pickup, dropLocation, departureDate) {
+  await currentUser();
+  if (!pickup || !departureDate) throw new Error('Pickup और Departure Date जरूरी हैं।');
+  return result(await supabase.rpc('customer_list_outstation_personal_trips', {
+    p_pickup: pickup, p_drop_location: dropLocation || '', p_departure_date: departureDate
+  }));
+}
+export async function bookOutstationPersonalTrip(tripId) {
+  await currentUser();
+  if (!tripId) throw new Error('Outstation Personal Trip चुनें।');
+  return result(await supabase.rpc('customer_book_outstation_personal_trip', { p_trip_id: tripId }));
+}
+
 export async function getAdminPublishedDriverRoutes() {
   await currentUser();
   return result(await supabase.rpc('admin_list_published_driver_routes'));
