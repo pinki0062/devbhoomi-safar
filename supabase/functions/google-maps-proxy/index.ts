@@ -56,17 +56,49 @@ Deno.serve(async (req: Request) => {
     }
     const action = String(body?.action || "");
     if (action === "autocomplete") {
-      if (!apiKey) return json({ suggestions: [], provider: "openrouteservice", message: "Google Places is unavailable; enter the full address." });
       const input = String(body.input || "").trim();
       if (input.length < 3 || input.length > 200) return json({ suggestions: [] });
-      const data = await googleFetch("https://places.googleapis.com/v1/places:autocomplete", apiKey, {
-        input, languageCode: body.language === "en" ? "en" : "hi", includedRegionCodes: ["in"]
-      }, "suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat");
-      const suggestions = (data.suggestions || []).map((item: any) => {
-        const p = item.placePrediction || {};
-        return { placeId: p.placeId, description: p.text?.text || "", mainText: p.structuredFormat?.mainText?.text || p.text?.text || "", secondaryText: p.structuredFormat?.secondaryText?.text || "" };
-      }).filter((item: any) => item.placeId && item.description);
-      return json({ suggestions });
+
+      // Prefer Google Places. If it is not configured or temporarily unavailable,
+      // use ORS geocoding so pickup/drop search remains usable without Google billing.
+      if (apiKey) {
+        try {
+          const data = await googleFetch("https://places.googleapis.com/v1/places:autocomplete", apiKey, {
+            input, languageCode: body.language === "en" ? "en" : "hi", includedRegionCodes: ["in"]
+          }, "suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat");
+          const suggestions = (data.suggestions || []).map((item: any) => {
+            const p = item.placePrediction || {};
+            return { placeId: p.placeId, description: p.text?.text || "", mainText: p.structuredFormat?.mainText?.text || p.text?.text || "", secondaryText: p.structuredFormat?.secondaryText?.text || "" };
+          }).filter((item: any) => item.placeId && item.description);
+          if (suggestions.length) return json({ suggestions, provider: "google_places" });
+        } catch (googleError) {
+          console.warn("Google Places autocomplete failed; trying ORS geocoding:", googleError);
+        }
+      }
+
+      if (!orsKey) return json({ error: "Google Places उपलब्ध नहीं है और ORS_API_KEY भी सेट नहीं है। Pickup/Drop manually भरें।" }, 503);
+      const url = new URL("https://api.openrouteservice.org/geocode/search");
+      url.searchParams.set("text", input);
+      url.searchParams.set("boundary.country", "IND");
+      url.searchParams.set("size", "8");
+      const orsResponse = await fetch(url, { headers: { Authorization: orsKey } });
+      const orsData = await orsResponse.json().catch(() => ({}));
+      if (!orsResponse.ok) return json({ error: orsData?.error?.message || orsData?.error?.code || "ORS address search failed" }, orsResponse.status);
+      const suggestions = (orsData.features || []).map((feature: any) => {
+        const coords = feature?.geometry?.coordinates;
+        const label = String(feature?.properties?.label || "").trim();
+        if (!label || !Array.isArray(coords) || coords.length < 2) return null;
+        const longitude = Number(coords[0]);
+        const latitude = Number(coords[1]);
+        if (!validPoint(latitude, longitude)) return null;
+        return {
+          placeId: `ors:${latitude},${longitude}`,
+          description: label,
+          mainText: String(feature?.properties?.name || label),
+          secondaryText: label
+        };
+      }).filter(Boolean);
+      return json({ suggestions, provider: "openrouteservice" });
     }
     if (action === "details") {
       if (!apiKey) return json({ error: "Google Places Details के लिए Google Maps key उपलब्ध नहीं है। पूरा पता manually भरें।" }, 503);
