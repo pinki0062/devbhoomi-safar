@@ -169,8 +169,11 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Valid future departure, vehicle and verified Pickup/Drop places are required." }, 400);
       }
       // Distance is taken only from the server's Google Routes / ORS response, never from the app.
-      const { data: tripId, error: tripError } = await userClient.rpc("driver_publish_outstation_personal_trip", {
-        p_vehicle_id: vehicleId, p_pickup: pickup, p_drop_location: drop,
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) return json({ error: "Server booking credentials are not configured" }, 503);
+      const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: tripId, error: tripError } = await adminClient.rpc("driver_publish_outstation_personal_trip_server_verified", {
+        p_driver_id: userData.user.id, p_vehicle_id: vehicleId, p_pickup: pickup, p_drop_location: drop,
         p_departure_at: new Date(departureMs).toISOString(), p_distance_km: distanceKm,
         p_pickup_latitude: originPoint?.latitude ?? null, p_pickup_longitude: originPoint?.longitude ?? null,
         p_drop_latitude: destinationPoint?.latitude ?? null, p_drop_longitude: destinationPoint?.longitude ?? null,
