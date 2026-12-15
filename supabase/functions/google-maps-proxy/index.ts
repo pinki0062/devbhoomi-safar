@@ -75,7 +75,7 @@ Deno.serve(async (req: Request) => {
       const data = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, apiKey, undefined, "id,displayName,formattedAddress,location");
       return json({ place_id: data.id || placeId, name: data.displayName?.text || "", address: data.formattedAddress || "", latitude: data.location?.latitude ?? null, longitude: data.location?.longitude ?? null });
     }
-    if (action !== "route" && action !== "create_taxi_booking") return json({ error: "Unsupported action" }, 400);
+    if (action !== "route" && action !== "create_taxi_booking" && action !== "publish_outstation_personal_trip") return json({ error: "Unsupported action" }, 400);
     const pickup = String(body.pickup || "").trim();
     const drop = String(body.drop || "").trim();
     if (!pickup || !drop || pickup.length > 300 || drop.length > 300) return json({ error: "Valid pickup and drop are required" }, 400);
@@ -159,6 +159,27 @@ Deno.serve(async (req: Request) => {
     const distanceKm = Number((meters / 1000).toFixed(2));
     const durationText = `${Math.round(seconds / 60)} min`;
     if (action === "route") return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops });
+
+    if (action === "publish_outstation_personal_trip") {
+      const vehicleId = String(body.vehicle_id || "").trim();
+      const departureAt = String(body.departure_at || "");
+      const departureMs = Date.parse(departureAt);
+      if (!vehicleId || !Number.isFinite(departureMs) || departureMs <= Date.now()
+          || !body.pickup_place_id || !body.drop_place_id || cleanStops.length) {
+        return json({ error: "Valid future departure, vehicle and verified Pickup/Drop places are required." }, 400);
+      }
+      // Distance is taken only from the server's Google Routes / ORS response, never from the app.
+      const { data: tripId, error: tripError } = await userClient.rpc("driver_publish_outstation_personal_trip", {
+        p_vehicle_id: vehicleId, p_pickup: pickup, p_drop_location: drop,
+        p_departure_at: new Date(departureMs).toISOString(), p_distance_km: distanceKm,
+        p_pickup_latitude: originPoint?.latitude ?? null, p_pickup_longitude: originPoint?.longitude ?? null,
+        p_drop_latitude: destinationPoint?.latitude ?? null, p_drop_longitude: destinationPoint?.longitude ?? null,
+        p_pickup_place_id: String(body.pickup_place_id), p_drop_place_id: String(body.drop_place_id)
+      });
+      if (tripError) return json({ error: tripError.message || "Personal departure could not be published." }, 400);
+      if (!tripId) return json({ error: "Server did not return a Personal Trip ID." }, 500);
+      return json({ tripId, distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider: `${provider}_server_verified` });
+    }
 
     const bookingType = String(body.booking_type || "");
     const vehicleCategory = String(body.vehicle_category || "").trim();
