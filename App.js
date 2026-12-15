@@ -4146,7 +4146,7 @@ export default function App() {
               <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - middleTickerViewportWidth) > 1) setMiddleTickerViewportWidth(width); }} style={{ flex:1, overflow:'hidden' }}>
                 <Text style={{ color:'#FFFFFF', fontWeight:'800', flex:1, flexShrink:1, flexWrap:'wrap', lineHeight:20 }}>
                   {(() => { const ad = platformAds.length ? (platformAds[platformAdIndex % platformAds.length] || platformAds[0]) : null; return ad ? `${ad.message || ad.title || ''}     ` : (lang === 'hi' ? 'देवभूमि सफर के अपने ऑफर और घोषणाएँ     ' : 'Devbhoomi Safar offers and announcements     '); })()}
-                </Animated.Text>
+                </Text>
               </View>
             </View>
             {/* Compact taxi promotion banner, matching the approved home-screen layout. */}
@@ -4380,7 +4380,7 @@ export default function App() {
           <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - bottomTickerViewportWidth) > 1) setBottomTickerViewportWidth(width); }} style={{ flex:1, overflow:'hidden' }}>
             <Text style={{ color:'#FFFFFF', fontWeight:'700', flex:1, flexShrink:1, flexWrap:'wrap', lineHeight:19 }}>
               {(() => { const ad = partnerAds.length ? (partnerAds[partnerAdIndex % partnerAds.length] || partnerAds[0]) : null; return ad ? `${ad.message || ad.title || ''}     ` : (lang === 'hi' ? 'होटल और टैक्सी पार्टनर के ऑफर यहाँ दिखेंगे     ' : 'Hotel and taxi partner offers will appear here     '); })()}
-            </Animated.Text>
+            </Text>
           </View>
         </View>
       ) : null}
