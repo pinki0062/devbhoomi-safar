@@ -537,6 +537,7 @@ export default function App() {
   const [adminAccess, setAdminAccess] = useState(null);
   const [remoteAppSettings, setRemoteAppSettings] = useState({});
   const [remoteAnnouncementDraft, setRemoteAnnouncementDraft] = useState(null);
+  const [remoteBannerDraft, setRemoteBannerDraft] = useState(null);
   const [platformServices, setPlatformServices] = useState([
     { service_key:'hotel', enabled:true, customer_message:'' },
     { service_key:'tour_packages', enabled:true, customer_message:'' },
@@ -1902,9 +1903,36 @@ export default function App() {
     }
     if (page === 'remoteSettingsList') {
       const announcement = remoteAppSettings.home_announcement || {};
+      const banner = remoteAppSettings.home_banner_text || {};
       return <>
         <Text style={styles.sectionTitle}>Remote App Settings / बिना APK छोटे अपडेट</Text>
         <Text style={styles.cardSub}>यहाँ से Home Page पर छोटा announcement बदला जा सकता है। सेव होने के बाद ऐप इसे अधिकतम 1 मिनट में अपने-आप refresh करेगी।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Home Banner Text / होम बैनर संदेश</Text>
+          <TextInput
+            style={[styles.input,{minHeight:76,textAlignVertical:'top'}]}
+            multiline
+            maxLength={160}
+            value={remoteBannerDraft ?? String(banner.text || '')}
+            placeholder="होम बैनर का संदेश लिखें"
+            onChangeText={setRemoteBannerDraft}
+          />
+          <Button title="बैनर चालू करके सेव करें" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            const text = String(remoteBannerDraft || '').trim();
+            if (!text) throw new Error('बैनर संदेश लिखें।');
+            await setAdminRemoteAppSetting('home_banner_text',{enabled:true,text},true);
+            setRemoteAppSettings(old => ({...old,home_banner_text:{enabled:true,text}}));
+            setRemoteBannerDraft(null);
+            Alert.alert('सेव हो गया','Home Banner Text अपडेट हो गया।');
+          })} />
+          <Button title="बैनर बंद करें" color="#B3261E" onPress={() => runBusy(async () => {
+            if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Admin Owner Remote Settings बदल सकता है।');
+            await setAdminRemoteAppSetting('home_banner_text',{enabled:false,text:String(banner.text || '')},true);
+            setRemoteAppSettings(old => ({...old,home_banner_text:{enabled:false,text:String(banner.text || '')}}));
+            Alert.alert('बैनर बंद','Home Banner छिपा दिया गया।');
+          })} />
+        </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Home Announcement / होम घोषणा</Text>
           <TextInput
@@ -4174,6 +4202,11 @@ export default function App() {
         </View>
         {isHome ? (
           <>
+            {remoteAppSettings.home_banner_text?.enabled === true && String(remoteAppSettings.home_banner_text?.text || '').trim() ? (
+              <View style={{ marginHorizontal:12, marginTop:8, marginBottom:4, padding:12, borderRadius:10, backgroundColor:'#E8F1FF', borderWidth:1, borderColor:'#9CBCEB' }}>
+                <Text style={{ color:'#123B70', fontWeight:'700', textAlign:'center' }}>{String(remoteAppSettings.home_banner_text.text).slice(0,160)}</Text>
+              </View>
+            ) : null}
             {remoteAppSettings.home_announcement?.enabled === true && String(remoteAppSettings.home_announcement?.text || '').trim() ? (
               <View style={{ marginHorizontal:12, marginTop:8, marginBottom:4, padding:10, borderRadius:10, backgroundColor:'#FFF3E6', borderWidth:1, borderColor:'#FFD0A3' }}>
                 <Text style={{ color:'#713B12', fontWeight:'700', textAlign:'center' }}>{String(remoteAppSettings.home_announcement.text).slice(0,240)}</Text>
