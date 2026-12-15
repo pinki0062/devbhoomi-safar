@@ -415,7 +415,7 @@ export default function App() {
       setTaxiFarePreviewStatus('');
       return () => { active = false; };
     }
-    const scheduled = parseLocalTravelDateTime(form.date, form.time);
+    const scheduled = page === 'local' ? new Date() : parseLocalTravelDateTime(form.date, form.time);
     if (!scheduled) {
       setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया देखने के लिए यात्रा की तारीख और समय भरें।' : 'Enter travel date and time to see the fare.');
       return () => { active = false; };
@@ -1142,7 +1142,7 @@ export default function App() {
       return;
     } else if (['local','personal'].includes(page)) {
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
-      const scheduled = parseLocalTravelDateTime(form.date, form.time);
+      const scheduled = page === 'local' ? new Date() : parseLocalTravelDateTime(form.date, form.time);
       if (!scheduled) throw new Error('यात्रा की तारीख YYYY-MM-DD या DD-MM-YYYY और समय HH:MM (24-hour) में सही भरें।');
       if (scheduled.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('Taxi booking का समय वर्तमान या भविष्य का रखें।');
       if (!form.vehicle) throw new Error('कृपया वाहन चुनें।');
@@ -2489,7 +2489,7 @@ export default function App() {
     }
 
     if (page === 'local') {
-      fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
+      fields = ['pickup', 'drop', 'vehicle'];
     } else if (page === 'personal') {
       fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
     } else if (page === 'sharing') {
