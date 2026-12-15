@@ -136,3 +136,8 @@ ALTER TABLE public.advertisement_campaigns
     (total_amount = 0 AND payment_status = 'waived')
     OR (total_amount > 0 AND payment_status <> 'waived')
   );
+
+-- Explicit API grants paired with the RLS policies above.
+GRANT SELECT ON public.advertisement_package_rates TO anon, authenticated;
+GRANT SELECT ON public.advertisement_campaigns TO authenticated;
+GRANT SELECT ON public.advertisement_campaign_payment_events TO authenticated;
