@@ -182,6 +182,11 @@ export async function reviewOutstationPersonalRequest(bookingId, accept) {
     p_booking_id: bookingId, p_accept: Boolean(accept)
   }));
 }
+export async function cancelMyOutstationPersonalBooking(bookingId) {
+  await currentUser();
+  if (!bookingId) throw new Error('Personal Outstation Booking ID जरूरी है।');
+  return result(await supabase.rpc('customer_cancel_outstation_personal_booking', { p_booking_id: bookingId }));
+}
 export async function getMyOutstationPersonalBookings() {
   await currentUser();
   return result(await supabase.rpc('customer_list_my_outstation_personal_bookings'));
