@@ -1318,7 +1318,7 @@ export default function App() {
       if (!form.pickup_place_id || !form.drop_place_id || !coordinatesValid(form.pickup_latitude, form.pickup_longitude) || !coordinatesValid(form.drop_latitude, form.drop_longitude)) throw new Error('Pickup और Drop दोनों Google Maps से सही coordinates सहित verify करें।');
       // The Edge Function recalculates the road route and fare distance server-side.
       // Never send or trust a client-calculated distance for publishing a Personal departure.
-      result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id});
+      result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id,stops:form.stops || []});
       setForm({});
       Alert.alert('Personal Trip प्रकाशित', 'आपकी Outstation Personal गाड़ी उपलब्ध सूची में जोड़ दी गई।');
     } else if (page === 'publishTrip' && role === 'driver') {
