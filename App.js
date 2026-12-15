@@ -3834,7 +3834,7 @@ export default function App() {
         if (results[6].status === 'fulfilled') setPendingPersonalRequests(results[6].value || []);
         else console.warn('Pending Personal Outstation requests refresh failed:', results[6].reason?.message || results[6].reason);
         setDriverRideRefreshAt(new Date());
-        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests'][index] : null).filter(Boolean);
+        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests', 'Pending Personal Requests'][index] : null).filter(Boolean);
         setDriverRideRefreshError(failedFeeds.length ? `${failedFeeds.join(', ')} Refresh नहीं हो सके।` : '');
         if (results.every(item => item.status === 'rejected')) {
           throw new Error('कोई भी Ride सूची Refresh नहीं हो सकी। Internet और Driver Approval जाँचें।');
