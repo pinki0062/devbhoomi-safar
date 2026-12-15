@@ -3,7 +3,12 @@
 -- causing every new AI-created/manual ad save to fail with a PostgREST function error.
 
 ALTER TABLE public.ads
-  ADD COLUMN IF NOT EXISTS placement text NOT NULL DEFAULT 'poster';
+  ADD COLUMN IF NOT EXISTS placement text;
+
+-- Normalize older rows and enforce the invariant even if the column pre-existed.
+UPDATE public.ads SET placement = 'poster' WHERE placement IS NULL;
+ALTER TABLE public.ads ALTER COLUMN placement SET DEFAULT 'poster';
+ALTER TABLE public.ads ALTER COLUMN placement SET NOT NULL;
 
 DO $$
 BEGIN
@@ -27,7 +32,7 @@ CREATE OR REPLACE FUNCTION public.admin_save_ad(
   p_message text,
   p_start_at timestamptz,
   p_end_at timestamptz,
-  p_placement text DEFAULT 'poster'
+  p_placement text
 ) RETURNS uuid
 LANGUAGE plpgsql
 SECURITY DEFINER
