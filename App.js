@@ -2503,7 +2503,7 @@ export default function App() {
     }
 
     if (page === 'local') {
-      fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
+      fields = ['pickup', 'drop', 'vehicle'];
     } else if (page === 'personal') {
       fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
     } else if (page === 'sharing') {
