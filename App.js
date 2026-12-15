@@ -536,7 +536,7 @@ export default function App() {
   const [operatorAccounts, setOperatorAccounts] = useState([]);
   const [adminAccess, setAdminAccess] = useState(null);
   const [remoteAppSettings, setRemoteAppSettings] = useState({});
-  const [remoteAnnouncementDraft, setRemoteAnnouncementDraft] = useState('');
+  const [remoteAnnouncementDraft, setRemoteAnnouncementDraft] = useState(null);
   const [platformServices, setPlatformServices] = useState([
     { service_key:'hotel', enabled:true, customer_message:'' },
     { service_key:'tour_packages', enabled:true, customer_message:'' },
@@ -1911,7 +1911,7 @@ export default function App() {
             style={[styles.input,{minHeight:100,textAlignVertical:'top'}]}
             multiline
             maxLength={240}
-            value={remoteAnnouncementDraft || String(announcement.text || '')}
+            value={remoteAnnouncementDraft ?? String(announcement.text || '')}
             placeholder="यहाँ छोटा संदेश लिखें"
             onChangeText={setRemoteAnnouncementDraft}
           />
@@ -1921,7 +1921,7 @@ export default function App() {
             if (!text) throw new Error('घोषणा का संदेश लिखें।');
             await setAdminRemoteAppSetting('home_announcement',{enabled:true,text},true);
             setRemoteAppSettings(old => ({...old,home_announcement:{enabled:true,text}}));
-            setRemoteAnnouncementDraft('');
+            setRemoteAnnouncementDraft(null);
             Alert.alert('सेव हो गया','Home Announcement अब ऐप में बिना नया APK बनाए दिखेगा।');
           })} />
           <Button title="घोषणा बंद करें" color="#B3261E" onPress={() => runBusy(async () => {
