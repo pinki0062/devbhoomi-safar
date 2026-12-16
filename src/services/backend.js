@@ -348,7 +348,7 @@ export async function cancelHotelBooking(groupId) {
   await currentUser();
   return result(await supabase.rpc('cancel_hotel_booking', { p_group_id: groupId }));
 }
-export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id }) {
+export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id, selected_route_type, selected_route_id }) {
   const user = await currentUser();
   let photoPath = null;
   if (parcel_photo_uri) {
@@ -376,7 +376,28 @@ export async function createParcelBooking({ pickup, drop_location, parcel_detail
     if (photoPath) await supabase.storage.from('parcel-private').remove([photoPath]);
     throw saved.error;
   }
+  if (selected_route_type && selected_route_id) {
+    try {
+      const dispatched = await supabase.rpc('customer_start_parcel_driver_requests', {
+        p_booking_id: saved.data.id, p_source_type: selected_route_type, p_source_id: selected_route_id
+      });
+      if (dispatched.error) throw dispatched.error;
+      return { ...saved.data, dispatch: dispatched.data };
+    } catch (error) {
+      // Keep the booking visible for retry; do not silently delete customer data or uploaded proof.
+      throw new Error(`Parcel request saved, but driver dispatch could not start: ${error?.message || 'unknown error'}`);
+    }
+  }
   return saved.data;
+}
+export async function getMyParcelDriverRequests() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_parcel_requests'));
+}
+export async function respondToParcelDriverRequest(requestId, decision) {
+  await currentUser();
+  if (!requestId || !['accept','reject'].includes(decision)) throw new Error('Valid Parcel request and decision are required.');
+  return result(await supabase.rpc('driver_respond_parcel_request', { p_request_id: requestId, p_decision: decision }));
 }
 export async function createComplaint({ subject, description, relatedBookingId = null }) {
   const user = await currentUser();
