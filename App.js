@@ -3932,7 +3932,7 @@ export default function App() {
       const refreshParcels = async () => { const [assigned,requests] = await Promise.all([getMyTripParcels(),getMyParcelDriverRequests()]); setDriverParcelRows([...(requests||[]).map(x=>({...x,_request:true})),...(assigned||[])]); };
       return <>
         <Text style={styles.sectionTitle}>मेरी Trip की Parcel Deliveries</Text>
-        <Text style={styles.cardSub}>केवल आपकी Admin-approved Sharing Trip से जुड़ी accepted Parcel bookings यहाँ दिखेंगी।</Text>
+        <Text style={styles.cardSub}>आपके Personal और Sharing Outstation Route के नए अनुरोध तथा assigned Parcel deliveries यहाँ दिखेंगी।</Text>
         <Button title="Refresh Parcel List" onPress={() => runBusy(refreshParcels)} />
         {driverParcelRows.filter(item=>item._request).map(item=><View key={item.request_id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.pickup} → {item.drop_location}</Text>
@@ -3940,7 +3940,7 @@ export default function App() {
           <Text style={styles.cardSub}>Sender: {item.parcel_details?.sender_name||'—'} · Receiver: {item.parcel_details?.receiver_name||'—'} · {item.parcel_details?.weight_kg||'—'} KG</Text>
           <View style={{flexDirection:'row',gap:8}}><Button title="Accept" color="#16834A" onPress={()=>runBusy(async()=>{await respondToParcelDriverRequest(item.request_id,'accept');await refreshParcels();})}/><Button title="Reject" color="#A33A32" onPress={()=>runBusy(async()=>{await respondToParcelDriverRequest(item.request_id,'reject');await refreshParcels();})}/></View>
         </View>)}
-        {driverParcelRows.map(item => <View key={item.id} style={styles.record}>
+        {driverParcelRows.filter(item=>!item._request).map(item => <View key={item.id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.pickup} → {item.drop_location}</Text>
           <Text style={styles.cardSub}>Status: {item.status} · {item.parcel_details?.description || 'Parcel'}</Text>
           <Text style={styles.cardSub}>Sender: {item.parcel_details?.sender_name || '—'} · Receiver: {item.parcel_details?.receiver_name || '—'}</Text>
@@ -4468,7 +4468,7 @@ export default function App() {
                   } else if (role === 'hotel' && (k === 'rooms' || k === 'availability' || k === 'hotelLocation' || k === 'hotelPhotos' || k === 'hotelDocuments')) {
                     runBusy(async () => { const rows = await getMyHotels(); setOwnedHotels(rows || []); go(k); });
                   } else if (role === 'driver' && k === 'parcelRides') {
-                    runBusy(async () => { const rows = await getMyTripParcels(); setDriverParcelRows(rows || []); go('parcelDriver'); });
+                    runBusy(async () => { const [assigned,requests] = await Promise.all([getMyTripParcels(),getMyParcelDriverRequests()]); setDriverParcelRows([...(requests||[]).map(x=>({...x,_request:true})),...(assigned||[])]); go('parcelDriver'); });
                   } else if (role === 'driver' && k === 'subscription') {
                     runBusy(async () => { const data = await getDriverSubscriptionOverview(); setDriverSubscriptionData(data); go('subscription'); });
                   } else if (role === 'driver' && k === 'addVehicle') {
