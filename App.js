@@ -1149,14 +1149,17 @@ export default function App() {
       if (page === 'personal' && scheduled.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('Outstation Personal का समय वर्तमान या भविष्य का रखें।');
       if (!form.vehicle) throw new Error('कृपया वाहन चुनें।');
       let calculatedDistance = Number(form.distance_km || 0);
-      if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) {
+      let routeProvider = form.route_provider;
+      if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(routeProvider)) {
         const route = await getDrivingRoute(form.pickup, form.drop, { pickup_latitude:form.pickup_latitude, pickup_longitude:form.pickup_longitude, drop_latitude:form.drop_latitude, drop_longitude:form.drop_longitude, pickup_place_id:form.pickup_place_id, drop_place_id:form.drop_place_id }, lang, []);
         calculatedDistance = Number(route.distanceKm);
+        routeProvider = route.provider;
         setForm(old => ({ ...old, distance_km: String(route.distanceKm), route_duration: route.durationText || '', route_duration_minutes: Number(route.durationMinutes || 0), route_provider: route.provider, route_geometry: route.routeGeometry || [], route_origin_point: route.originPoint || null, route_destination_point: route.destinationPoint || null, route_stop_points: Array.isArray(route.stops) ? route.stops : [], route_updated_at: Date.now() }));
       }
-      if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) throw new Error('पहले Route दूरी की गणना करें।');
+      if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(routeProvider)) throw new Error('पहले Route दूरी की गणना करें।');
       try {
-        taxiFareEstimate = await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: calculatedDistance, terrain: page === 'personal' ? 'hilly' : 'auto' });
+        // Let the server derive Hilly/Plain from the Admin-managed pickup service area for both booking types.
+        taxiFareEstimate = await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: calculatedDistance, terrain: 'auto' });
       } catch (fareError) {
         const reason = fareError?.message || 'Fare estimate उपलब्ध नहीं है।';
         throw new Error(`अभी Taxi booking नहीं भेजी गई। पहले Admin को Pickup क्षेत्र का Hilly/Plain प्रकार और इस Vehicle का सक्रिय Fare Rule सेट करना होगा। विवरण: ${reason}`);
