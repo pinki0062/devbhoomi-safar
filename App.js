@@ -2841,14 +2841,28 @@ export default function App() {
         });
       };
       const chooseAdPhoto = async () => {
-        const picked = await DocumentPicker.getDocumentAsync({ type:['image/jpeg','image/png','image/webp'], copyToCacheDirectory:true, multiple:true });
+        // Use the native photo library for posters. Android document providers can
+        // return a misleading filename extension (for example .png for HEIC bytes),
+        // which the upload validator correctly rejects as a MIME/signature mismatch.
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert('अनुमति जरूरी', 'Poster फोटो चुनने के लिए Gallery की अनुमति दें।');
+          return;
+        }
+        const picked = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes:['images'], allowsMultipleSelection:true, selectionLimit:4,
+          quality:0.9, exif:false
+        });
         if (!picked.canceled && picked.assets?.length) {
-          validateAdVideoDuration(picked.assets);
-          const combined = [...selectedAdMedia, ...picked.assets];
+          const normalizedAssets = picked.assets.map((asset, index) => ({
+            ...asset,
+            name: asset.fileName || `poster-${Date.now()}-${index + 1}.${String(asset.mimeType || '').toLowerCase().includes('png') ? 'png' : String(asset.mimeType || '').toLowerCase().includes('webp') ? 'webp' : 'jpg'}`,
+            mimeType: asset.mimeType || 'image/jpeg'
+          }));
+          const combined = [...selectedAdMedia, ...normalizedAssets];
           if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster के लिए अधिकतम 4 फोटो चुन सकते हैं।'); return; }
           setSelectedAdMedia(combined);
-          const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || ''));
-          if (firstImage) setSelectedAdImage(firstImage);
+          if (combined[0]) setSelectedAdImage(combined[0]);
         }
       };
       return <>
