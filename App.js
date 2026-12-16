@@ -3825,15 +3825,15 @@ export default function App() {
             setSharingSeatMap(rows);
             setSharingSelectedSeatCodes([]);
           })} />
+          <Button title={lang === 'hi' ? 'इस Outstation गाड़ी को चुनें · Parcel भेजें' : 'Select this Outstation vehicle · Send parcel'} color="#2458C6" disabled={new Date(trip.departure_at).getTime() <= Date.now()} onPress={() => {
+            const departure = new Date(trip.departure_at);
+            const tripDate = String(departure.getFullYear()) + '-' + String(departure.getMonth()+1).padStart(2,'0') + '-' + String(departure.getDate()).padStart(2,'0');
+            setSelectedParcelPhoto(null);
+            go('parcel');
+            setForm({ shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: tripDate, parcel_trip_departure_at: trip.departure_at });
+          }} />
           {sharingSeatTrip?.id === trip.id ? <View style={{marginTop:8,padding:10,borderRadius:12,borderWidth:1,borderColor:'#B7DDF7',backgroundColor:'#F4FAFF'}}>
             <Text style={styles.sectionTitle}>Physical Seat Map · {trip.vehicle_name || trip.vehicle_type || trip.vehicle_category || 'Vehicle'}</Text>
-            <Button title={lang === 'hi' ? 'इसी Outstation Trip में Parcel भेजें' : 'Send parcel on this Outstation trip'} color="#2458C6" onPress={() => {
-              const departure = new Date(trip.departure_at);
-              const tripDate = String(departure.getFullYear()) + '-' + String(departure.getMonth()+1).padStart(2,'0') + '-' + String(departure.getDate()).padStart(2,'0');
-              setSelectedParcelPhoto(null);
-              go('parcel');
-              setForm({ shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: tripDate, parcel_trip_departure_at: trip.departure_at });
-            }} />
             <Text style={styles.cardSub}>केवल server से मिले वास्तविक seat codes दिखाए जा रहे हैं। Driver seat शामिल नहीं है।</Text>
             <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginVertical:8}}>
               {sharingSeatMap.map(seat => {
