@@ -2181,9 +2181,6 @@ export default function App() {
         <Text style={styles.fieldLabel}>{lang === 'hi' ? 'मैसेज' : 'Message'}</Text>
         <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} multiline value={String(form.sms_message || '')} onChangeText={value => setForm(old => ({...old, sms_message:value}))} placeholder="SMS का संदेश लिखें" maxLength={1000} />
         <Text style={styles.fieldLabel}>{lang === 'hi' ? 'किसे भेजना है (केवल opted-in)' : 'Audience (opt-in only)'}</Text>
-        <View style={styles.row}>
-          {['customer','driver','hotel'].map((key) => <Button key={key} title={(form.sms_audience || 'customer') === key ? '✓ ' : ''}{...({})} />)}
-        </View>
         <View style={styles.record}>
           {['customer','driver','hotel'].map(key => <TouchableOpacity key={key} style={styles.card} onPress={() => setForm(old => ({...old,sms_audience:key}))}><Text style={styles.cardTitle}>{(form.sms_audience || 'customer') === key ? '🔘' : '◯'} {({customer:'ग्राहक',driver:'ड्राइवर',hotel:'होटल पार्टनर'})[key]}</Text></TouchableOpacity>)}
         </View>
