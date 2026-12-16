@@ -89,10 +89,9 @@ jobs:
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
             set -eu
-            APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
             timeout 180s adb wait-for-device
             timeout 180s adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done'
-            adb install -r "$APK"
+            adb install -r "$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
             adb shell am force-stop com.devbhoomisafar.app || true
             adb logcat -c
             adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
