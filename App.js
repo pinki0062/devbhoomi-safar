@@ -2141,7 +2141,7 @@ export default function App() {
           <Button title="विज्ञापन Edit करें" color="#4267A5" onPress={() => { setForm({ id:ad.id, title:ad.title || '', advertiser_type:(/hotel/i.test(String(ad.advertiser_type||''))?'hotel':/taxi|cab|driver/i.test(String(ad.advertiser_type||''))?'taxi':'platform'), placement:ad.placement || (/hotel|taxi|cab|driver/i.test(String(ad.advertiser_type||''))?'partner_ticker':'devbhoomi_ticker'), image_path:ad.image_path || '', message:ad.message || '', start_at:ad.start_at || '', end_at:ad.end_at || '' }); go('ads'); }} />
           {!ad.active ? <Button title={ad.approval_status === 'approved' ? 'Activate Advertisement' : 'Approve & Activate'} onPress={() => runBusy(async () => { await setAdminAdStatus(ad.id, 'approved', true); const rows = await getAdminAds(); setRoleItems(rows || []); })} /> : <Button title={lang === 'hi' ? 'विज्ञापन रोकें' : 'Pause Advertisement'} color="#B3261E" onPress={() => runBusy(async () => { await setAdminAdStatus(ad.id, 'approved', false); const rows = await getAdminAds(); setRoleItems(rows || []); })} />}
           {ad.approval_status !== 'rejected' ? <Button title={lang === 'hi' ? 'अस्वीकार करें' : 'Reject'} color="#777" onPress={() => runBusy(async () => { await setAdminAdStatus(ad.id, 'rejected'); const rows = await getAdminAds(); setRoleItems(rows || []); })} /> : null}
-          <Button title="विज्ञापन Delete करें" color="#B3261E" onPress={() => Alert.alert('विज्ञापन हटाएँ?', `“${ad.title || 'यह विज्ञापन'}” स्थायी रूप से हट जाएगा।`, [{ text:'रद्द करें', style:'cancel' }, { text:'Delete करें', style:'destructive', onPress:() => runBusy(async () => { await deleteAdminAd(ad.id); const rows = await getAdminAds(); setRoleItems(rows || []); setActiveAds(current => current.filter(item => item.id !== ad.id)); setActiveAdIndex(0); Alert.alert('हटा दिया गया','विज्ञापन हट गया है।'); }) }])} />
+          <Button title="विज्ञापन Delete करें" color="#B3261E" onPress={() => Alert.alert('विज्ञापन हटाएँ?', `“${ad.title || 'यह विज्ञापन'}” स्थायी रूप से हट जाएगा।`, [{ text:'रद्द करें', style:'cancel' }, { text:'Delete करें', style:'destructive', onPress:() => runBusy(async () => { await deleteAdminAd(ad.id); const rows = await getAdminAds(); setRoleItems(rows || []); setActiveAds(current => current.filter(item => item.id !== ad.id)); setPosterAdIndex(0); Alert.alert('हटा दिया गया','विज्ञापन हट गया है।'); }) }])} />
         </View>)}</>;
     }
     if (page === 'tourPackagesList') {
@@ -2722,7 +2722,7 @@ export default function App() {
             if (isDelete) {
               Alert.alert('स्थायी Delete की पुष्टि', `“${target.title || 'यह विज्ञापन'}” स्थायी रूप से हटेगा।`, [
                 { text:'रद्द करें', style:'cancel' },
-                { text:'Delete करें', style:'destructive', onPress:() => runBusy(async () => { await deleteAdminAd(target.id); const latest=await getAdminAds(); setRoleItems(latest || []); setActiveAds(current=>current.filter(item=>item.id!==target.id)); setActiveAdIndex(0); Alert.alert('सफल','विज्ञापन Delete हो गया।'); }) }
+                { text:'Delete करें', style:'destructive', onPress:() => runBusy(async () => { await deleteAdminAd(target.id); const latest=await getAdminAds(); setRoleItems(latest || []); setActiveAds(current=>current.filter(item=>item.id!==target.id)); setPosterAdIndex(0); Alert.alert('सफल','विज्ञापन Delete हो गया।'); }) }
               ]); return;
             }
             if (isActivate) {
