@@ -950,7 +950,7 @@ export default function App() {
 
   const requestSharingCancellation = (booking) => Alert.alert(
     lang === 'hi' ? 'Sharing Taxi बुकिंग रद्द करें?' : 'Cancel Sharing Taxi booking?',
-    lang === 'hi' ? 'रद्द करने पर बुक की गई सीटें तभी वापस उपलब्ध होंगी जब ट्रिप शुरू नहीं हुई है।' : 'Booked seats are released only if the trip has not started.',
+    lang === 'hi' ? 'बुकिंग केवल Departure/Fare Cutoff से पहले रद्द हो सकती है। रद्द करने पर सीटें वापस उपलब्ध होंगी। Home Pickup का ₹100 Advance, 2 घंटे या उससे पहले रद्द करने पर Refund Eligible होगा; 2 घंटे से कम समय पर Advance Non-refundable रहेगा।' : 'Cancellation is allowed only before departure/fare cutoff. Seats will be released. The ₹100 Home Pickup advance is refund-eligible only when cancelled at least 2 hours before departure; otherwise it is non-refundable.',
     [
       { text: lang === 'hi' ? 'नहीं' : 'Keep booking', style: 'cancel' },
       { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Cancel booking', style: 'destructive', onPress: () => runBusy(async () => {
