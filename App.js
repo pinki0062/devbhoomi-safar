@@ -446,11 +446,24 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (role === 'customer' && ['panel','taxi','outstation','local','personal','sharing','hotelService','tour','parcel'].includes(page)) {
-      getPlatformServiceSettings().then(rows => { if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows); })
+    let refreshTimer = null;
+    const refreshCustomerServices = () => {
+      getPlatformServiceSettings()
+        .then(rows => {
+          if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows);
+        })
         .catch(error => console.warn('Could not refresh customer service availability:', error?.message || error));
+    };
+    if (role === 'customer' && ['home','panel','taxi','outstation','local','personal','sharing','hotelService','tour','parcel'].includes(page)) {
+      refreshCustomerServices();
+      // The Home screen stays open while Admin may change switches from another device.
+      // Polling keeps Home tiles and the taxi banner in sync without requiring an app restart.
+      if (page === 'home') refreshTimer = setInterval(refreshCustomerServices, 10000);
     }
-    return () => { active = false; };
+    return () => {
+      active = false;
+      if (refreshTimer) clearInterval(refreshTimer);
+    };
   }, [page, role]);
 
   useEffect(() => {
@@ -4216,19 +4229,24 @@ export default function App() {
                 </Text>
               </View>
             </View>
-            {/* Compact taxi promotion banner, matching the approved home-screen layout. */}
-            <TouchableOpacity activeOpacity={0.9} onPress={() => { setRole('customer'); setForm({}); go('local'); }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
-              <View style={{ flex:1, paddingRight:8 }}>
-                <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · DEV BHOOMI SAFAR</Text>
-                <Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'900', marginTop:1 }}>{lang === 'hi' ? 'टैक्सी बुक करें' : 'Book a Taxi'}</Text>
-                <Text style={{ color:'#FFFFFF', fontSize:12, fontWeight:'800', marginTop:0 }}>{lang === 'hi' ? 'आसानी से और सुरक्षित' : 'Easy and Safe'}</Text>
-                <Text style={{ color:'#C9DCE8', fontSize:9, marginTop:2 }}>{lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Travel Uttarakhand with ease'}</Text>
-                <View style={{ alignSelf:'flex-start', backgroundColor:ORANGE, borderRadius:22, paddingHorizontal:9, paddingVertical:4, marginTop:4 }}>
-                  <Text style={{ color:'#FFFFFF', fontSize:10, fontWeight:'900' }}>{lang === 'hi' ? 'लोकल  •  आउटस्टेशन  •  शेयरिंग' : 'Local  •  Outstation  •  Sharing'}</Text>
+            {/* Show the taxi banner only while at least one taxi service is enabled by Admin. */}
+            {platformServices.some(row => ['local_taxi','outstation_taxi','sharing_taxi'].includes(row.service_key) && row.enabled === true) ? (
+              <TouchableOpacity activeOpacity={0.9} onPress={() => {
+                const localEnabled = platformServices.some(row => row.service_key === 'local_taxi' && row.enabled === true);
+                setRole('customer'); setForm({}); go(localEnabled ? 'local' : 'outstation');
+              }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
+                <View style={{ flex:1, paddingRight:8 }}>
+                  <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · DEV BHOOMI SAFAR</Text>
+                  <Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'900', marginTop:1 }}>{lang === 'hi' ? 'टैक्सी बुक करें' : 'Book a Taxi'}</Text>
+                  <Text style={{ color:'#FFFFFF', fontSize:12, fontWeight:'800', marginTop:0 }}>{lang === 'hi' ? 'आसानी से और सुरक्षित' : 'Easy and Safe'}</Text>
+                  <Text style={{ color:'#C9DCE8', fontSize:9, marginTop:2 }}>{lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Travel Uttarakhand with ease'}</Text>
+                  <View style={{ alignSelf:'flex-start', backgroundColor:ORANGE, borderRadius:22, paddingHorizontal:9, paddingVertical:4, marginTop:4 }}>
+                    <Text style={{ color:'#FFFFFF', fontSize:10, fontWeight:'900' }}>{lang === 'hi' ? 'लोकल  •  आउटस्टेशन  •  शेयरिंग' : 'Local  •  Outstation  •  Sharing'}</Text>
+                  </View>
                 </View>
-              </View>
-              <Text style={{ fontSize:30 }}>🚙</Text>
-            </TouchableOpacity>
+                <Text style={{ fontSize:30 }}>🚙</Text>
+              </TouchableOpacity>
+            ) : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>
             <View style={{flexDirection:'row',flexWrap:'nowrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,gap:4}}>
               {[{key:'local',icon:'🚕',hi:'लोकल टैक्सी',en:'Local Taxi',subHi:'शहर और आसपास की यात्रा',subEn:'City and nearby rides'},{key:'outstation',icon:'🚙',hi:'आउटस्टेशन टैक्सी',en:'Outstation Taxi',subHi:'पर्सनल या शेयरिंग',subEn:'Personal or Sharing'},{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे',en:'Hotel / Homestay',subHi:'होटल खोजें और कमरे बुक करें',subEn:'Find and book rooms'},{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और ट्रैक करें',subEn:'Send and track parcels'}].filter(item=>{const enabled=key=>platformServices.find(row=>row.service_key===key)?.enabled===true;if(item.key==='local')return enabled('local_taxi');if(item.key==='outstation')return enabled('outstation_taxi')||enabled('sharing_taxi');if(item.key==='hotelService')return enabled('hotel');if(item.key==='parcel')return enabled('parcel');return false;}).map(item=>(
