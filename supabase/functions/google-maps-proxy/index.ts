@@ -15,10 +15,45 @@ function validPoint(lat: unknown, lng: unknown) {
   return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng))
     && Number(lat) >= -90 && Number(lat) <= 90 && Number(lng) >= -180 && Number(lng) <= 180;
 }
-function waypoint(address: string, lat: unknown, lng: unknown, placeId?: string) {
-  if (validPoint(lat, lng)) return { location: { latLng: { latitude: Number(lat), longitude: Number(lng) } } };
+function waypoint(address: string, _lat: unknown, _lng: unknown, placeId?: string) {
+  // Never route from client-supplied coordinates. Google resolves the Place ID server-side.
   if (placeId && !String(placeId).startsWith('ors:')) return { placeId: String(placeId) };
   return { address };
+}
+async function resolvePickupArea(origin: { latitude: number; longitude: number }, apiKey?: string, orsKey?: string) {
+  // Resolve terrain from a server-side reverse geocode, never from user-entered pickup text.
+  if (apiKey) {
+    try {
+      const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+      url.searchParams.set("latlng", `${origin.latitude},${origin.longitude}`);
+      url.searchParams.set("key", apiKey);
+      url.searchParams.set("language", "hi");
+      const response = await fetch(url);
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.status === "OK") {
+        const components = data.results?.[0]?.address_components || [];
+        const get = (type: string) => components.find((part: any) => part.types?.includes(type))?.long_name || "";
+        const locality = get("locality") || get("sublocality_level_1") || get("administrative_area_level_3");
+        const district = get("administrative_area_level_2");
+        if (locality && district) return { locality, district, provider: "google_reverse_geocode" };
+      }
+    } catch (_) { /* Try ORS reverse geocoding below. */ }
+  }
+  if (orsKey) {
+    const url = new URL("https://api.openrouteservice.org/geocode/reverse");
+    url.searchParams.set("point.lat", String(origin.latitude));
+    url.searchParams.set("point.lon", String(origin.longitude));
+    url.searchParams.set("size", "1");
+    url.searchParams.set("boundary.country", "IND");
+    url.searchParams.set("lang", "hi");
+    const response = await fetch(url, { headers: { Authorization: orsKey } });
+    const data = await response.json().catch(() => ({}));
+    const properties = data?.features?.[0]?.properties || {};
+    const locality = properties.locality || properties.localadmin || properties.name || "";
+    const district = properties.county || properties.district || "";
+    if (response.ok && locality && district) return { locality: String(locality), district: String(district), provider: "ors_reverse_geocode" };
+  }
+  throw new Error("Pickup का सही Admin Service Area (Locality और District) Map से verify नहीं हुआ। कृपया सही Pickup location चुनें।");
 }
 async function googleFetch(url: string, apiKey: string, body?: unknown, fieldMask?: string) {
   const response = await fetch(url, {
@@ -75,7 +110,7 @@ Deno.serve(async (req: Request) => {
       const data = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, apiKey, undefined, "id,displayName,formattedAddress,location");
       return json({ place_id: data.id || placeId, name: data.displayName?.text || "", address: data.formattedAddress || "", latitude: data.location?.latitude ?? null, longitude: data.location?.longitude ?? null });
     }
-    if (action !== "route" && action !== "create_taxi_booking") return json({ error: "Unsupported action" }, 400);
+    if (action !== "route" && action !== "create_taxi_booking" && action !== "publish_outstation_personal_trip") return json({ error: "Unsupported action" }, 400);
     const pickup = String(body.pickup || "").trim();
     const drop = String(body.drop || "").trim();
     if (!pickup || !drop || pickup.length > 300 || drop.length > 300) return json({ error: "Valid pickup and drop are required" }, 400);
@@ -111,12 +146,8 @@ Deno.serve(async (req: Request) => {
         const legs = Array.isArray(route.legs) ? route.legs : [];
         const first = legs[0]?.startLocation?.latLng || {};
         const last = legs[legs.length - 1]?.endLocation?.latLng || {};
-        originPoint = validPoint(body.pickup_latitude, body.pickup_longitude)
-          ? { latitude: Number(body.pickup_latitude), longitude: Number(body.pickup_longitude) }
-          : { latitude: first.latitude ?? null, longitude: first.longitude ?? null };
-        destinationPoint = validPoint(body.drop_latitude, body.drop_longitude)
-          ? { latitude: Number(body.drop_latitude), longitude: Number(body.drop_longitude) }
-          : { latitude: last.latitude ?? null, longitude: last.longitude ?? null };
+        originPoint = { latitude: first.latitude ?? null, longitude: first.longitude ?? null };
+        destinationPoint = { latitude: last.latitude ?? null, longitude: last.longitude ?? null };
         resolvedStops = cleanStops.map((s: any, i: number) => { const p = legs[i]?.endLocation?.latLng || {}; return { ...s, latitude: s.latitude ?? p.latitude ?? null, longitude: s.longitude ?? p.longitude ?? null }; });
         provider = "google_maps";
       } catch (_googleError) {
@@ -126,8 +157,8 @@ Deno.serve(async (req: Request) => {
 
     if (!provider) {
       if (!orsKey) return json({ error: "Google Routes उपलब्ध नहीं है और ORS_API_KEY भी Supabase secrets में सेट नहीं है।" }, 503);
-      async function resolvePoint(address: string, lat: unknown, lng: unknown) {
-        if (validPoint(lat, lng)) return { latitude: Number(lat), longitude: Number(lng) };
+      async function resolvePoint(address: string, _lat: unknown, _lng: unknown) {
+        // ORS fallback also geocodes the submitted address on the server; ignore client GPS.
         const url = new URL("https://api.openrouteservice.org/geocode/search");
         url.searchParams.set("text", address); url.searchParams.set("boundary.country", "IND"); url.searchParams.set("size", "1");
         const response = await fetch(url, { headers: { Authorization: orsKey } });
@@ -159,6 +190,53 @@ Deno.serve(async (req: Request) => {
     const distanceKm = Number((meters / 1000).toFixed(2));
     const durationText = `${Math.round(seconds / 60)} min`;
     if (action === "route") return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops });
+
+    if (action === "publish_outstation_personal_trip") {
+      const vehicleId = String(body.vehicle_id || "").trim();
+      const departureAt = String(body.departure_at || "");
+      const departureMs = Date.parse(departureAt);
+      if (!vehicleId || !Number.isFinite(departureMs) || departureMs <= Date.now()
+          || !body.pickup_place_id || !body.drop_place_id || cleanStops.length > 2
+          || cleanStops.some((s: any) => !s.place_id)) {
+        return json({ error: "Valid future departure, vehicle, verified Pickup/Drop and up to 2 verified Stops are required." }, 400);
+      }
+      // Both route distance and terrain locality are resolved server-side from the route origin.
+      if (!originPoint || !validPoint(originPoint.latitude, originPoint.longitude)) {
+        return json({ error: "Server-verified Pickup coordinates are unavailable." }, 400);
+      }
+      const pickupArea = await resolvePickupArea(originPoint, apiKey, orsKey);
+      const verifiedStops = [];
+      for (let i = 0; i < cleanStops.length; i++) {
+        const stopPoint = resolvedStops[i];
+        if (!stopPoint || !validPoint(stopPoint.latitude, stopPoint.longitude)) {
+          return json({ error: `Stop ${i + 1} की verified map location नहीं मिली।` }, 400);
+        }
+        const area = await resolvePickupArea(stopPoint, apiKey, orsKey);
+        verifiedStops.push({
+          address: cleanStops[i].address,
+          place_id: cleanStops[i].place_id,
+          latitude: stopPoint.latitude,
+          longitude: stopPoint.longitude,
+          locality: area.locality,
+          district: area.district
+        });
+      }
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) return json({ error: "Server booking credentials are not configured" }, 503);
+      const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data: tripId, error: tripError } = await adminClient.rpc("driver_publish_outstation_personal_trip_server_verified", {
+        p_driver_id: userData.user.id, p_vehicle_id: vehicleId, p_pickup: pickup, p_drop_location: drop,
+        p_departure_at: new Date(departureMs).toISOString(), p_distance_km: distanceKm,
+        p_pickup_locality: pickupArea.locality, p_pickup_district: pickupArea.district,
+        p_pickup_latitude: originPoint?.latitude ?? null, p_pickup_longitude: originPoint?.longitude ?? null,
+        p_drop_latitude: destinationPoint?.latitude ?? null, p_drop_longitude: destinationPoint?.longitude ?? null,
+        p_pickup_place_id: String(body.pickup_place_id), p_drop_place_id: String(body.drop_place_id),
+        p_stops: verifiedStops
+      });
+      if (tripError) return json({ error: tripError.message || "Personal departure could not be published." }, 400);
+      if (!tripId) return json({ error: "Server did not return a Personal Trip ID." }, 500);
+      return json({ tripId, distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider: `${provider}_server_verified` });
+    }
 
     const bookingType = String(body.booking_type || "");
     const vehicleCategory = String(body.vehicle_category || "").trim();

@@ -18,7 +18,7 @@ import {
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
-  getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
+  getAvailableHotels, getAvailableSharedTrips, createHotelBooking, publishOutstationPersonalTrip, listOutstationPersonalTrips, bookOutstationPersonalTrip, getMyPendingOutstationPersonalRequests, reviewOutstationPersonalRequest, getMyOutstationPersonalBookings, getMyOutstationPersonalDriverHistory, cancelMyOutstationPersonalBooking, updateMyOutstationPersonalTripStatus, cancelMyOutstationPersonalTripEmergency,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getCustomerSharingDriverContact, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
@@ -170,7 +170,7 @@ const words = {
     profile: 'मेरी प्रोफाइल',
     register: 'रजिस्ट्रेशन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन',
     addVehicle: 'अपना वाहन जोड़ें', driverVehicles: 'मेरे वाहन', serviceAreasDriver: 'मेरे सेवा क्षेत्र',
-    publishTrip: 'शेयरिंग ट्रिप डालें',
+    publishTrip: 'शेयरिंग ट्रिप डालें', publishPersonalTrip: 'पर्सनल आउटस्टेशन ट्रिप डालें',
     rides: 'राइड रिक्वेस्ट', parcelRides: 'पार्सल डिलीवरी',
     earnings: 'कमाई और भुगतान',
     documents: 'डॉक्यूमेंट',
@@ -243,7 +243,7 @@ const words = {
     profile: 'My Profile',
     register: 'Registration', tourOperatorDocuments:'Tour Operator Documents', tourOperatorReview:'Tour Operator Verification',
     addVehicle: 'Add Vehicle', driverVehicles: 'My Vehicles', serviceAreasDriver: 'My Service Areas',
-    publishTrip: 'Publish Sharing Trip',
+    publishTrip: 'Publish Sharing Trip', publishPersonalTrip: 'Publish Personal Outstation Trip',
     rides: 'Ride Requests',
     earnings: 'Earnings & Payments',
     documents: 'Documents',
@@ -297,7 +297,7 @@ const menu = {
   customer: ['taxi', 'parcel', 'history', 'notifications', 'support', 'profile'],
   vehicle_owner: [],
   tour_operator: [],
-  driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
+  driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalTrip', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
   admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
 };
@@ -348,6 +348,9 @@ export default function App() {
   const [tourismDistrict, setTourismDistrict] = useState('all');
   const [tourismCategory, setTourismCategory] = useState('all');
   const [remoteItems, setRemoteItems] = useState([]);
+  const [personalScheduleRows, setPersonalScheduleRows] = useState([]);
+  const [pendingPersonalRequests, setPendingPersonalRequests] = useState([]);
+  const [driverPersonalHistory, setDriverPersonalHistory] = useState([]);
   const [sharingSeatTrip, setSharingSeatTrip] = useState(null);
   const [sharingSeatMap, setSharingSeatMap] = useState([]);
   useEffect(() => {
@@ -372,7 +375,7 @@ export default function App() {
   // Fill Pickup from GPS when a taxi booking screen opens; keep it editable.
   useEffect(() => {
     let active = true;
-    if (!['local', 'personal', 'sharingSearch', 'publishTrip'].includes(page) || String(form.pickup || '').trim()) return () => { active = false; };
+    if (!['local', 'personal', 'sharingSearch', 'publishTrip', 'publishPersonalTrip'].includes(page) || String(form.pickup || '').trim()) return () => { active = false; };
     getCurrentPickupAddress().then(location => {
       if (!active) return;
       setForm(old => ({ ...old, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
@@ -383,7 +386,7 @@ export default function App() {
   // Quietly refresh road distance after Pickup, Drop or either of the two Stops changes.
   useEffect(() => {
     let active = true;
-    if (!['local', 'personal', 'sharingSearch', 'publishTrip'].includes(page) || !String(form.pickup || '').trim() || !String(form.drop || '').trim()) {
+    if (!['local', 'personal', 'sharingSearch', 'publishTrip', 'publishPersonalTrip'].includes(page) || !String(form.pickup || '').trim() || !String(form.drop || '').trim()) {
       setAutoRouteStatus('');
       return () => { active = false; };
     }
@@ -415,7 +418,7 @@ export default function App() {
       setTaxiFarePreviewStatus('');
       return () => { active = false; };
     }
-    const scheduled = parseLocalTravelDateTime(form.date, form.time);
+    const scheduled = page === 'local' ? new Date() : parseLocalTravelDateTime(form.date, form.time);
     if (!scheduled) {
       setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया देखने के लिए यात्रा की तारीख और समय भरें।' : 'Enter travel date and time to see the fare.');
       return () => { active = false; };
@@ -782,7 +785,7 @@ export default function App() {
         if (results[5].status === 'fulfilled') setPendingHomePickupRequests(results[5].value || []);
         else console.warn('Pending Home Pickup requests auto-refresh failed:', results[5].reason?.message || results[5].reason);
         setDriverRideRefreshAt(new Date());
-        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests'][index] : null).filter(Boolean);
+        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests', 'Pending Personal Outstation Requests'][index] : null).filter(Boolean);
         setDriverRideRefreshError(failedFeeds.length ? `${failedFeeds.join(', ')} Refresh नहीं हो सके।` : '');
       } catch (error) {
         console.warn('Automatic driver ride refresh failed:', error?.message || error);
@@ -921,14 +924,33 @@ export default function App() {
   });
 
   const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+    const [taxi, sharing, personal] = await Promise.all([getMyTaxiBookings(), getMySharingBookings(), getMyOutstationPersonalBookings()]);
     const merged = [
       ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
-      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
-    ].sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' })),
+      ...(personal || []).map(x => ({ ...x, id: x.booking_id, booking_type: 'outstation_personal_schedule', status: x.booking_status, scheduled_at: x.departure_at, fare_quote: x.fare, _kind: 'Personal Outstation' }))
+    ].sort((a,b) => new Date(b.created_at || b.scheduled_at || 0) - new Date(a.created_at || a.scheduled_at || 0));
     setRemoteItems(merged);
     go('history');
   });
+
+  const requestPersonalOutstationCancellation = (booking) => Alert.alert(
+    lang === 'hi' ? 'Personal Outstation Request रद्द करें?' : 'Cancel Personal Outstation request?',
+    lang === 'hi' ? 'यह विकल्प केवल Driver के Accept करने से पहले Pending Request पर उपलब्ध है।' : 'This is available only while the request is still pending, before driver acceptance.',
+    [
+      { text: lang === 'hi' ? 'नहीं' : 'Keep request', style: 'cancel' },
+      { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Yes, cancel', style: 'destructive', onPress: () => runBusy(async () => {
+        await cancelMyOutstationPersonalBooking(booking.booking_id || booking.id);
+        const personal = await getMyOutstationPersonalBookings();
+        setRemoteItems(old => old.map(item => {
+          if (item._kind !== 'Personal Outstation') return item;
+          const fresh = (personal || []).find(row => row.booking_id === (item.booking_id || item.id));
+          return fresh ? { ...fresh, id: fresh.booking_id, booking_type: 'outstation_personal_schedule', status: fresh.booking_status, scheduled_at: fresh.departure_at, fare_quote: fresh.fare, _kind: 'Personal Outstation' } : item;
+        }));
+        Alert.alert(lang === 'hi' ? 'Request रद्द हो गई' : 'Request cancelled', lang === 'hi' ? 'Driver को अब इस Pending Booking को Accept करने की अनुमति नहीं होगी।' : 'The driver can no longer accept this pending booking.');
+      }) }
+    ]
+  );
 
   const requestTaxiCancellation = (booking) => Alert.alert(
     lang === 'hi' ? 'टैक्सी बुकिंग रद्द करें?' : 'Cancel taxi booking?',
@@ -1142,9 +1164,8 @@ export default function App() {
       return;
     } else if (['local','personal'].includes(page)) {
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
-      const scheduled = parseLocalTravelDateTime(form.date, form.time);
-      if (!scheduled) throw new Error('यात्रा की तारीख YYYY-MM-DD या DD-MM-YYYY और समय HH:MM (24-hour) में सही भरें।');
-      if (scheduled.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('Taxi booking का समय वर्तमान या भविष्य का रखें।');
+      if (page === 'personal') throw new Error('Personal Outstation के लिए नीचे प्रकाशित Driver Departure खोजें और उसी पर Book करें।');
+      const scheduled = new Date();
       if (!form.vehicle) throw new Error('कृपया वाहन चुनें।');
       let calculatedDistance = Number(form.distance_km || 0);
       if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) {
@@ -1287,6 +1308,22 @@ export default function App() {
       const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
       setForm({});
       Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। RC, Pollution और Insurance जाँच के बाद Admin Approval देगा।');
+    } else if (page === 'publishPersonalTrip' && role === 'driver') {
+      if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) throw new Error('केवल Approved और Online Driver Personal Trip प्रकाशित कर सकता है।');
+      const selectedVehicle = ownedVehicles.find(vehicle => vehicle.id === form.vehicle_id);
+      if (!selectedVehicle || !selectedVehicle.active || selectedVehicle.verification_status !== 'approved') throw new Error('केवल Admin-approved Active Vehicle चुनें।');
+      const departure = parseLocalTravelDateTime(form.date, form.time);
+      if (!departure || departure.getTime() <= Date.now()) throw new Error('भविष्य की सही Departure Date और Time भरें।');
+      const coordinatesValid = (latitude, longitude) => String(latitude ?? '').trim() !== '' && String(longitude ?? '').trim() !== '' && Number.isFinite(Number(latitude)) && Number.isFinite(Number(longitude)) && Number(latitude) >= -90 && Number(latitude) <= 90 && Number(longitude) >= -180 && Number(longitude) <= 180;
+      if (!form.pickup_place_id || !form.drop_place_id || !coordinatesValid(form.pickup_latitude, form.pickup_longitude) || !coordinatesValid(form.drop_latitude, form.drop_longitude)) throw new Error('Pickup और Drop दोनों Google Maps से सही coordinates सहित verify करें।');
+      const personalStops = (Array.isArray(form.stops) ? form.stops : []).filter(stop => String(stop?.address || '').trim());
+      if (personalStops.length > 2) throw new Error('Personal Trip में अधिकतम 2 Stops ही जोड़ सकते हैं।');
+      if (personalStops.some(stop => !stop.place_id || !coordinatesValid(stop.latitude, stop.longitude))) throw new Error('हर Stop को Google Maps के सुझाव से चुनकर coordinates सहित verify करें।');
+      // The Edge Function recalculates the road route and fare distance server-side.
+      // Never send or trust a client-calculated distance for publishing a Personal departure.
+      result = await publishOutstationPersonalTrip({vehicleId:form.vehicle_id,pickup:form.pickup,dropLocation:form.drop,departureAt:departure.toISOString(),pickupLatitude:form.pickup_latitude,pickupLongitude:form.pickup_longitude,dropLatitude:form.drop_latitude,dropLongitude:form.drop_longitude,pickupPlaceId:form.pickup_place_id,dropPlaceId:form.drop_place_id,stops:form.stops || []});
+      setForm({});
+      Alert.alert('Personal Trip प्रकाशित', 'आपकी Outstation Personal गाड़ी उपलब्ध सूची में जोड़ दी गई।');
     } else if (page === 'publishTrip' && role === 'driver') {
       if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) {
         throw new Error('Sharing Trip प्रकाशित करने के लिए Approved Driver और Online स्थिति जरूरी है।');
@@ -2489,9 +2526,10 @@ export default function App() {
     }
 
     if (page === 'local') {
-      fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
+      fields = ['pickup', 'drop', 'vehicle'];
     } else if (page === 'personal') {
-      fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
+      // Customer chooses a travel date to filter published Driver departures; departure time is always Driver-defined.
+      fields = ['pickup', 'drop', 'date'];
     } else if (page === 'sharing') {
       fields = [];
     } else if (page === 'taxi') {
@@ -2602,6 +2640,8 @@ export default function App() {
       fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'fuel_type', 'facilities'];
     } else if (page === 'publishTrip') {
       fields = ['vehicle_id', 'pickup', 'drop', 'departure_at'];
+    } else if (page === 'publishPersonalTrip') {
+      fields = ['vehicle_id', 'pickup', 'drop', 'date', 'time'];
     } else if (page === 'hotelLocation' && role === 'hotel') {
       fields = ['address'];
     } else if (page === 'rooms') {
@@ -2801,14 +2841,28 @@ export default function App() {
         });
       };
       const chooseAdPhoto = async () => {
-        const picked = await DocumentPicker.getDocumentAsync({ type:['image/jpeg','image/png','image/webp'], copyToCacheDirectory:true, multiple:true });
+        // Use the native photo library for posters. Android document providers can
+        // return a misleading filename extension (for example .png for HEIC bytes),
+        // which the upload validator correctly rejects as a MIME/signature mismatch.
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          Alert.alert('अनुमति जरूरी', 'Poster फोटो चुनने के लिए Gallery की अनुमति दें।');
+          return;
+        }
+        const picked = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes:['images'], allowsMultipleSelection:true, selectionLimit:4,
+          quality:0.9, exif:false
+        });
         if (!picked.canceled && picked.assets?.length) {
-          validateAdVideoDuration(picked.assets);
-          const combined = [...selectedAdMedia, ...picked.assets];
+          const normalizedAssets = picked.assets.map((asset, index) => ({
+            ...asset,
+            name: asset.fileName || `poster-${Date.now()}-${index + 1}.${String(asset.mimeType || '').toLowerCase().includes('png') ? 'png' : String(asset.mimeType || '').toLowerCase().includes('webp') ? 'webp' : 'jpg'}`,
+            mimeType: asset.mimeType || 'image/jpeg'
+          }));
+          const combined = [...selectedAdMedia, ...normalizedAssets];
           if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster के लिए अधिकतम 4 फोटो चुन सकते हैं।'); return; }
           setSelectedAdMedia(combined);
-          const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || ''));
-          if (firstImage) setSelectedAdImage(firstImage);
+          if (combined[0]) setSelectedAdImage(combined[0]);
         }
       };
       return <>
@@ -3338,6 +3392,30 @@ export default function App() {
               {(form.stops || []).length < 2 ? <Button title={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} color="#4267A5" onPress={() => setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: [...(old.stops || []), { address: '' }] }))} /> : null}
               <Text style={styles.cardSub}>{lang === 'hi' ? 'Stops का क्रम ऊपर से नीचे रहेगा। जगह बदलते ही Route अपने-आप अपडेट होगा।' : 'Stops are visited in the order shown. The route updates automatically when a place changes.'}</Text>
             </View> : null}
+            {page === 'personal' ? <View style={[styles.record,{marginTop:12}]}>
+              <Text style={styles.sectionTitle}>ड्राइवर की प्रकाशित Departure खोजें</Text>
+              <Text style={styles.cardSub}>Pickup, Drop और यात्रा की तारीख भरकर उस समय जाने वाली उपलब्ध गाड़ियाँ देखें।</Text>
+              <Button title="उपलब्ध Personal Outstation गाड़ियाँ खोजें" onPress={() => runBusy(async () => {
+                if (!String(form.pickup || '').trim() || !String(form.drop || '').trim()) throw new Error('Pickup और Drop भरें।');
+                const parsedDate = parseLocalTravelDateTime(form.date,'00:00');
+                if (!parsedDate) throw new Error('सही यात्रा तारीख भरें।');
+                const departureDate = [parsedDate.getFullYear(),String(parsedDate.getMonth()+1).padStart(2,'0'),String(parsedDate.getDate()).padStart(2,'0')].join('-');
+                const rows = await listOutstationPersonalTrips(form.pickup,form.drop,departureDate);
+                setPersonalScheduleRows(rows || []);
+                if (!(rows || []).length) Alert.alert('गाड़ी नहीं मिली','इस तारीख और Route पर अभी कोई प्रकाशित Departure उपलब्ध नहीं है।');
+              })} />
+              {personalScheduleRows.map(trip => <View key={trip.trip_id} style={styles.record}>
+                <Text style={styles.cardTitle}>{trip.pickup} → {trip.drop_location}</Text>
+                <Text style={styles.cardSub}>प्रस्थान: {new Date(trip.departure_at).toLocaleString()} · {trip.vehicle_category || ''} {trip.vehicle_model || ''} · {trip.vehicle_registration || ''}</Text>
+                {Array.isArray(trip.stops) && trip.stops.length ? <Text style={styles.cardSub}>बीच के Stop: {trip.stops.map(stop => stop.address).filter(Boolean).join(' → ')}</Text> : null}
+                <Text style={styles.cardTitle}>पूरी गाड़ी का किराया ₹{Number(trip.total_fare || 0).toFixed(2)}</Text>
+                <Button title="इस Departure को Book करें" onPress={() => runBusy(async () => {
+                  await bookOutstationPersonalTrip(trip.trip_id);
+                  setPersonalScheduleRows([]);
+                  Alert.alert('Request भेज दी गई','Driver के Accept करने तक Booking Pending रहेगी।');
+                })} />
+              </View>)}
+            </View> : null}
             {taxiFarePreview || taxiFarePreviewStatus ? <View style={[styles.record, { marginTop: 10, borderColor: '#B8CBE7' }]}>
               <Text style={styles.sectionTitle}>{lang === 'hi' ? 'बुकिंग से पहले अनुमानित किराया' : 'Estimated fare before booking'}</Text>
               {taxiFarePreview?.total_fare != null ? <Text style={styles.cardTitle}>₹{Number(taxiFarePreview.total_fare).toFixed(2)}</Text> : null}
@@ -3387,13 +3465,13 @@ export default function App() {
             </View>)}
             {page === 'availability' && (h.hotel_rooms || []).map(r => <Card key={r.id} title={`${r.room_type} · ${r.total_inventory} rooms`} subtitle={`Room ID: ${r.id}`} icon="🛏️" onPress={() => update('room_id', r.id)} />)}
           </View>)}
-          {page === 'publishTrip' ? <View style={styles.record}>
+          {['publishTrip','publishPersonalTrip'].includes(page) ? <View style={styles.record}>
             <Text style={styles.cardTitle}>अपना Pickup और Drop खुद लिखें</Text>
             <Text style={styles.cardSub}>कोई fixed गाँव, कस्बा या locality list नहीं है। Pickup और Drop दोनों में गाँव/कस्बे/पते का नाम खुद लिखें; Google Maps के सुझाव में सही जगह चुनकर पुष्टि करें। सुझाव न दिखे तो नाम थोड़ा बदलकर खोजें। पुष्टि के बिना Trip प्रकाशित नहीं होगी।</Text>
             <Text style={styles.cardSub}>Platform की मौजूदा driver-approval/Service Area authorization जाँच backend में बनी रहेगी; यह सूची ग्राहक के सामने route चुनने के लिए नहीं दिखाई जाएगी।</Text>
           </View> : null}
-          {page === 'publishTrip' && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${v.category} · ${v.registration_number}`} subtitle={`RC Passenger Capacity: ${v.seats} · Trip seats Admin-approved layout से तय · ID: ${v.id}`} icon="🚐" onPress={() => update('vehicle_id', v.id)} />)}
-          {page === 'publishTrip' && !ownedVehicles.some(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())) ? <Text style={styles.cardSub}>Sharing Trip प्रकाशित करने के लिए Approved Max / Bolero, Sedan, SUV / MUV, 7 Seater या Tempo Traveller जरूरी है।</Text> : null}
+          {['publishTrip','publishPersonalTrip'].includes(page) && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${v.category} · ${v.registration_number}`} subtitle={`RC Passenger Capacity: ${v.seats} · Trip seats Admin-approved layout से तय · ID: ${v.id}`} icon="🚐" onPress={() => update('vehicle_id', v.id)} />)}
+          {['publishTrip','publishPersonalTrip'].includes(page) && !ownedVehicles.some(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())) ? <Text style={styles.cardSub}>Sharing Trip प्रकाशित करने के लिए Approved Max / Bolero, Sedan, SUV / MUV, 7 Seater या Tempo Traveller जरूरी है।</Text> : null}
           {page === 'ads' && role === 'admin' ? <View style={styles.record}>
             <Text style={styles.cardTitle}>विज्ञापन फोटो (10:3 बैनर)</Text>
             <Button title={selectedAdImage ? 'दूसरी फोटो चुनें' : 'Gallery से बैनर फोटो चुनें'} onPress={chooseAdminAdImage} color="#4267A5" />
@@ -3413,7 +3491,29 @@ export default function App() {
             </View>
             <Text style={styles.cardSub}>ऊपर Quick Select है। नीचे Category का नाम Driver के Vehicle Registration में दर्ज नाम से बिल्कुल मिलाएँ; जरूरत हो तो manually बदलें।</Text>
           </View> : null}
-          {page === 'publishTrip' ? <View style={styles.record}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
+          {['publishTrip','publishPersonalTrip'].includes(page) ? <View style={styles.record}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
+          {page === 'publishPersonalTrip' && role === 'driver' ? <View style={styles.record}>
+            <Text style={styles.cardTitle}>{lang === 'hi' ? 'रास्ते में Stops (अधिकतम 2)' : 'Route stops (maximum 2)'}</Text>
+            <Text style={styles.cardSub}>{lang === 'hi' ? 'बीच के Stop वैकल्पिक हैं। हर Stop को Google Maps के सुझाव से चुनकर verify करना जरूरी है।' : 'Intermediate stops are optional. Select each stop from Google Maps suggestions to verify it.'}</Text>
+            {(form.stops || []).map((stop, index) => <View key={index} style={{marginTop:10}}>
+              <Text style={styles.fieldLabel}>{lang === 'hi' ? `Stop ${index + 1}` : `Stop ${index + 1}`}</Text>
+              <TextInput
+                style={styles.input}
+                value={stop.address || ''}
+                placeholder={lang === 'hi' ? 'गाँव, कस्बा या जगह खोजें' : 'Search village, town or place'}
+                onChangeText={value => onStopTextChange(index, value)}
+                autoCorrect={false}
+              />
+              {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>
+                {locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}>
+                  <Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text>
+                </TouchableOpacity>)}
+              </View> : null}
+              <Text style={styles.cardSub}>{stop.place_id ? (lang === 'hi' ? '✓ Google Maps से verified' : '✓ Verified with Google Maps') : (lang === 'hi' ? 'अभी verify नहीं हुआ' : 'Not verified yet')}</Text>
+              <Button title={lang === 'hi' ? 'यह Stop हटाएँ' : 'Remove this stop'} color="#777" onPress={() => setForm(old => ({...old, ...clearTaxiRouteSnapshot, stops:(old.stops || []).filter((_, i) => i !== index)}))} />
+            </View>)}
+            {(form.stops || []).length < 2 ? <Button title={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} color="#4267A5" onPress={() => setForm(old => ({...old, stops:[...(old.stops || []), {address:'', place_id:null, latitude:null, longitude:null}]}))} /> : null}
+          </View> : null}
           {fields.map((f) => (f === 'area_type' && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate'].includes(f) ? 'numeric' : 'default')))}
           {page === 'fares' && role === 'admin' ? <View style={styles.record}><Text style={styles.cardTitle}>Fare Components (₹)</Text><Text style={styles.cardSub}>Base Fare = शुरुआती किराया · Minimum Fare = न्यूनतम कुल किराया सीमा · Per KM = प्रति किलोमीटर · Waiting = प्रतीक्षा दर · Night = रात्रि शुल्क। केवल Admin द्वारा स्वीकृत वास्तविक दरें भरें। शून्य तभी रखें जब वह शुल्क लागू न हो।</Text><TouchableOpacity style={styles.card} onPress={() => setForm(old => ({ ...old, active:old.active === false ? true : false }))}><Text style={styles.cardTitle}>Fare Rule स्थिति: {form.active === false ? 'Inactive' : 'Active'}</Text><Text style={styles.cardSub}>Active नियम ही नई Taxi Fare Quote में इस्तेमाल होगा। Active करने पर उसी terrain और vehicle category का पुराना Active Rule अपने-आप inactive होगा।</Text></TouchableOpacity></View> : null}
           {page === 'register' && role === 'tour_operator' ? <View style={styles.record}>
@@ -3470,6 +3570,12 @@ export default function App() {
                     <Text style={styles.cardSub}>{lang === 'hi' ? 'Location लगभग हर 10 सेकंड में अपडेट होगी।' : 'Location refreshes about every 10 seconds.'}</Text>
                   </View> : null}
                 </> : null}
+              </> : null}
+              {r._kind === 'Personal Outstation' ? <>
+                <Text style={styles.cardSub}>{r.pickup} → {r.drop_location}</Text>
+                <Text style={styles.cardSub}>Departure: {r.departure_at ? new Date(r.departure_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'} {r.vehicle_model || ''}</Text>
+                <Text style={styles.cardSub}>दूरी: {Number(r.distance_km || 0).toFixed(1)} km · किराया: ₹{Number(r.fare || 0).toFixed(2)}</Text>
+                {r.booking_status === 'pending' ? <Button title="Personal Request रद्द करें" color="#B42318" onPress={() => requestPersonalOutstationCancellation(r)} /> : null}
               </> : null}
               {r._kind === 'Sharing Taxi' ? <>
                 <Text style={styles.cardSub}>{r.pickup} → {r.drop_location}</Text>
@@ -3615,25 +3721,22 @@ export default function App() {
         const pickupMatch = !searchPickup || pickupSearchText.includes(searchPickup);
         const dropMatch = !searchDrop || String(trip.drop_location || '').toLocaleLowerCase().includes(searchDrop);
         const tripDate = trip.departure_at ? new Date(trip.departure_at) : null;
-        const requestedDateTime = form.date ? parseLocalTravelDateTime(form.date, form.time || '00:00') : null;
-        const dateMatch = !form.date || (tripDate && requestedDateTime && tripDate.toDateString() === requestedDateTime.toDateString());
-        const timeMatch = !form.time || (tripDate && requestedDateTime && tripDate.getTime() >= requestedDateTime.getTime());
-        return pickupMatch && dropMatch && dateMatch && timeMatch;
+        const requestedDate = form.date ? new Date(`${form.date}T00:00:00`) : null;
+        const dateMatch = !form.date || (tripDate && requestedDate && tripDate.toDateString() === requestedDate.toDateString());
+        // Passenger selects only the travel date and departure area.
+        // Departure time is published by the driver and must never be guessed by the passenger.
+        return pickupMatch && dropMatch && dateMatch;
       });
       return <>
         <Text style={styles.sectionTitle}>Sharing Taxi · तारीख और प्रस्थान क्षेत्र चुनें</Text>
         <Text style={styles.cardSub}>चुनी हुई तारीख और प्रस्थान क्षेत्र से सभी प्रकाशित गाड़ियाँ देखें। हर गाड़ी का गंतव्य/रूट अलग हो सकता है; Drop वैकल्पिक फ़िल्टर है।</Text>
         {renderField('pickup')}
         {renderField('drop')}
-        <View style={{flexDirection:'row',gap:8}}>
-          <View style={{flex:1}}>{renderField('date')}</View>
-          <View style={{flex:1}}>{renderField('time')}</View>
-        </View>
+        {renderField('date')}
         <Button title={lang === 'hi' ? 'इस तारीख/क्षेत्र की सभी गाड़ियाँ खोजें' : 'Find all vehicles for this date/area'} onPress={() => runBusy(async () => {
           if (!form.pickup || !form.date) throw new Error('Sharing Taxi खोजने के लिए प्रस्थान क्षेत्र और तारीख भरें।');
-          const requested = parseLocalTravelDateTime(form.date, form.time || '00:00');
-          if (!requested || requested.getTime() < new Date(new Date().setHours(0,0,0,0)).getTime()) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
-          if (form.time && requested.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('प्रस्थान का समय वर्तमान या भविष्य का रखें।');
+          const requestedDate = new Date(`${form.date}T00:00:00`);
+          if (Number.isNaN(requestedDate.getTime()) || requestedDate < new Date(new Date().setHours(0,0,0,0))) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
           const rows = await getAvailableSharedTrips();
           setRemoteItems(rows || []);
         })} />
@@ -3779,7 +3882,7 @@ export default function App() {
     if (page === 'rides' && role === 'driver') {
       const refreshDriverRides = async () => {
         // Keep each feed independent: a Sharing Trips error must not hide regular taxi rides.
-        const results = await Promise.allSettled([getOpenTaxiBookings(), getMyActiveTaxiRides(), getMySharingTrips(), getMyPendingSharingRequests(), getMySharingHomePickupAdvances(), getMyPendingHomePickupRequests()]);
+        const results = await Promise.allSettled([getOpenTaxiBookings(), getMyActiveTaxiRides(), getMySharingTrips(), getMyPendingSharingRequests(), getMySharingHomePickupAdvances(), getMyPendingHomePickupRequests(), getMyPendingOutstationPersonalRequests()]);
         if (results[0].status === 'fulfilled') setRoleItems(results[0].value || []);
         else console.warn('Open taxi rides refresh failed:', results[0].reason?.message || results[0].reason);
         if (results[1].status === 'fulfilled') setActiveDriverRides(results[1].value || []);
@@ -3792,8 +3895,10 @@ export default function App() {
         else console.warn('Home Pickup advance list refresh failed:', results[4].reason?.message || results[4].reason);
         if (results[5].status === 'fulfilled') setPendingHomePickupRequests(results[5].value || []);
         else console.warn('Pending Home Pickup requests refresh failed:', results[5].reason?.message || results[5].reason);
+        if (results[6].status === 'fulfilled') setPendingPersonalRequests(results[6].value || []);
+        else console.warn('Pending Personal Outstation requests refresh failed:', results[6].reason?.message || results[6].reason);
         setDriverRideRefreshAt(new Date());
-        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests'][index] : null).filter(Boolean);
+        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests', 'Pending Personal Requests'][index] : null).filter(Boolean);
         setDriverRideRefreshError(failedFeeds.length ? `${failedFeeds.join(', ')} Refresh नहीं हो सके।` : '');
         if (results.every(item => item.status === 'rejected')) {
           throw new Error('कोई भी Ride सूची Refresh नहीं हो सकी। Internet और Driver Approval जाँचें।');
@@ -3803,9 +3908,39 @@ export default function App() {
       const statusLabel = { accepted: 'Driver Arriving', ongoing: 'Complete Ride' };
       return <>
         <Text style={styles.sectionTitle}>Driver status: {driverOnline ? 'ONLINE' : 'OFFLINE'}</Text>
-        {driverOnline ? <><Text style={styles.cardSub}>नई Rides अपने-आप हर 15 सेकंड में Refresh होंगी{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}</> : <Text style={styles.cardSub}>Ride Requests देखने के लिए Online हों।</Text>}
+        {driverOnline ? <><Text style={styles.cardSub}>नई Rides अपने-आप हर 15 सेकंड में Refresh होंगी{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}</> : <Text style={styles.cardSub}>Offline में भी Pending Personal Requests देख और Reject कर सकते हैं। नई Taxi/Sharing Rides के लिए Online हों।</Text>}
         <Button title={driverOnline ? 'Go Offline' : 'Go Online'} color={driverOnline ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { const next = !driverOnline; await setMyDriverOnline(next); setDriverOnline(next); if (next) await refreshDriverRides(); else { setRoleItems([]); setActiveDriverRides([]); setDriverRideRefreshError(''); } })} />
-        <Button title="Refresh ride requests" onPress={() => runBusy(refreshDriverRides)} disabled={!driverOnline} />
+        <Button title={driverOnline ? 'Refresh ride requests' : 'Refresh Personal Requests'} onPress={() => runBusy(async () => { if (driverOnline) await refreshDriverRides(); else setPendingPersonalRequests(await getMyPendingOutstationPersonalRequests() || []); })} />
+        <Text style={styles.sectionTitle}>Personal Outstation Requests / निजी आउटस्टेशन रिक्वेस्ट</Text>
+        {pendingPersonalRequests.map(request => <View key={request.booking_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{request.pickup} → {request.drop_location}</Text>
+          <Text style={styles.cardSub}>प्रस्थान: {new Date(request.departure_at).toLocaleString()} · ग्राहक की Booking Pending · {request.vehicle_category || ''} {request.vehicle_model || ''}</Text>
+          <Text style={styles.cardSub}>दूरी: {Number(request.distance_km || 0).toFixed(1)} km · पूरी गाड़ी का किराया: ₹{Number(request.fare_snapshot || 0).toFixed(2)}</Text>
+          <View style={{flexDirection:'row',gap:8}}>
+            <View style={{flex:1}}><Button title="Accept Request" disabled={!driverOnline} onPress={() => runBusy(async () => { await reviewOutstationPersonalRequest(request.booking_id,true); setPendingPersonalRequests(await getMyPendingOutstationPersonalRequests() || []); Alert.alert('Booking स्वीकार हुई','Outstation Personal Departure अब Confirmed है।'); })} /></View>
+            <View style={{flex:1}}><Button title="Reject Request" color="#B3261E" onPress={() => runBusy(async () => { await reviewOutstationPersonalRequest(request.booking_id,false); setPendingPersonalRequests(await getMyPendingOutstationPersonalRequests() || []); Alert.alert('Request अस्वीकार हुई','Departure फिर से Customer के लिए उपलब्ध है।'); })} /></View>
+          </View>
+        </View>)}
+        {!pendingPersonalRequests.length ? <Text style={styles.empty}>कोई Pending Personal Outstation Request नहीं है।</Text> : null}
+        <Text style={styles.sectionTitle}>Personal Outstation History / पुरानी Personal Trips</Text>
+        <Button title="Personal Trip History Refresh करें" onPress={() => runBusy(async () => setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory() || []))} />
+        {driverPersonalHistory.map(item => <View key={item.booking_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.pickup} → {item.drop_location}</Text>
+          <Text style={styles.cardSub}>Departure: {new Date(item.departure_at).toLocaleString()} · Booking: {item.booking_status} · Trip: {item.trip_status}</Text>
+          <Text style={styles.cardSub}>{item.vehicle_category || ''} {item.vehicle_model || ''} · ₹{Number(item.fare || 0).toFixed(2)} · {Number(item.distance_km || 0).toFixed(1)} km</Text>
+          {Number(item.driver_cancellation_penalty || 0) > 0 ? <Text style={styles.cardSub}>Emergency Penalty: ₹{Number(item.driver_cancellation_penalty).toFixed(2)} · अगली Payout से बाकी: ₹{Number(item.driver_penalty_outstanding || 0).toFixed(2)} · कारण: {item.driver_cancellation_reason || '—'}</Text> : null}
+          {item.booking_status === 'accepted' && item.trip_status === 'booked' ? <>
+            <Button title="Start Personal Trip" onPress={() => runBusy(async () => { await updateMyOutstationPersonalTripStatus(item.booking_id,'started'); setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory() || []); Alert.alert('Trip Started','Outstation Personal यात्रा शुरू हो गई।'); })} />
+            <Button title="Emergency Cancel Personal Trip" color="#B3261E" onPress={() => Alert.alert('केवल वास्तविक Emergency में', 'Emergency cancellation पर पूरी गाड़ी के Confirmed Fare का 70% Penalty अगली Payout / Settlement से adjust होगी। कारण चुनें:', [
+              {text:'Medical Emergency',onPress:()=>runBusy(async()=>{await cancelMyOutstationPersonalTripEmergency(item.booking_id,'Medical emergency');setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory()||[]);})},
+              {text:'Vehicle Breakdown / Accident',onPress:()=>runBusy(async()=>{await cancelMyOutstationPersonalTripEmergency(item.booking_id,'Vehicle breakdown or accident');setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory()||[]);})},
+              {text:'Family / Personal Emergency',onPress:()=>runBusy(async()=>{await cancelMyOutstationPersonalTripEmergency(item.booking_id,'Family or personal emergency');setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory()||[]);})},
+              {text:'वापस',style:'cancel'}
+            ])} />
+          </> : null}
+          {item.booking_status === 'accepted' && item.trip_status === 'started' ? <Button title="Complete Personal Trip" onPress={() => runBusy(async () => { await updateMyOutstationPersonalTripStatus(item.booking_id,'completed'); setDriverPersonalHistory(await getMyOutstationPersonalDriverHistory() || []); Alert.alert('Trip Completed','Outstation Personal यात्रा पूरी हो गई।'); })} /> : null}
+        </View>)}
+        {!driverPersonalHistory.length ? <Text style={styles.empty}>History देखने के लिए Refresh दबाएँ।</Text> : null}
         <Text style={styles.sectionTitle}>Sharing Seat Requests / शेयरिंग सीट रिक्वेस्ट</Text>
         {pendingSharingRequests.map(request => <View key={request.booking_id} style={styles.record}>
           <Text style={styles.cardTitle}>{request.pickup} → {request.drop_location}</Text>
@@ -3914,7 +4049,7 @@ export default function App() {
       return <>
         <Text style={styles.sectionTitle}>मेरी पूरी Ride History / My Ride History</Text>
         <Button title="Ride History लोड करें / Load history" onPress={() => runBusy(async () => {
-          const rows = await getMyDriverBookingHistory(); setRoleItems(rows || []);
+          const [rows, personalRows] = await Promise.all([getMyDriverBookingHistory(), getMyOutstationPersonalDriverHistory()]); setRoleItems([...(rows || []), ...(personalRows || []).map(x => ({ ...x, id: x.booking_id, booking_type: 'outstation_personal_schedule', status: x.booking_status, scheduled_at: x.departure_at, fare_quote: x.fare }))]);
         })} />
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Payment Transactions ({partnerFinancialHistory.payments?.length || 0})</Text>
@@ -4145,9 +4280,9 @@ export default function App() {
             <View style={{ backgroundColor:'#173B8F', borderRadius:13, paddingVertical:10, paddingHorizontal:12, flexDirection:'row', alignItems:'center', overflow:'hidden', marginBottom:14, elevation:3 }}>
               <Text style={{ color:'#FFFFFF', fontWeight:'900', marginRight:9 }}>📢</Text>
               <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - middleTickerViewportWidth) > 1) setMiddleTickerViewportWidth(width); }} style={{ flex:1, overflow:'hidden' }}>
-                <Text style={{ color:'#FFFFFF', fontWeight:'800', flex:1, flexShrink:1, flexWrap:'wrap', lineHeight:20 }}>
+                <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - middleTickerContentWidth) > 1) setMiddleTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontWeight:'800', alignSelf:'flex-start', includeFontPadding:false, transform:[{ translateX:middleTickerAnim.interpolate({ inputRange:[0,1], outputRange:[middleTickerViewportWidth, -Math.max(middleTickerContentWidth, 160)] }) }] }}>
                   {(() => { const ad = platformAds.length ? (platformAds[platformAdIndex % platformAds.length] || platformAds[0]) : null; return ad ? `${ad.message || ad.title || ''}     ` : (lang === 'hi' ? 'देवभूमि सफर के अपने ऑफर और घोषणाएँ     ' : 'Devbhoomi Safar offers and announcements     '); })()}
-                </Text>
+                </Animated.Text>
               </View>
             </View>
             {/* Compact taxi promotion banner, matching the approved home-screen layout. */}
@@ -4379,9 +4514,9 @@ export default function App() {
         <View style={{ backgroundColor:'#173B8F', paddingVertical:9, paddingHorizontal:12, flexDirection:'row', alignItems:'center', overflow:'hidden' }}>
           <Text style={{ color:'#FFFFFF', fontWeight:'900', marginRight:9 }}>📢 {lang === 'hi' ? 'विज्ञापन' : 'AD'}</Text>
           <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - bottomTickerViewportWidth) > 1) setBottomTickerViewportWidth(width); }} style={{ flex:1, overflow:'hidden' }}>
-            <Text style={{ color:'#FFFFFF', fontWeight:'700', flex:1, flexShrink:1, flexWrap:'wrap', lineHeight:19 }}>
+            <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - bottomTickerContentWidth) > 1) setBottomTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontWeight:'700', alignSelf:'flex-start', includeFontPadding:false, transform:[{ translateX:bottomTickerAnim.interpolate({ inputRange:[0,1], outputRange:[bottomTickerViewportWidth, -Math.max(bottomTickerContentWidth, 160)] }) }] }}>
               {(() => { const ad = partnerAds.length ? (partnerAds[partnerAdIndex % partnerAds.length] || partnerAds[0]) : null; return ad ? `${ad.message || ad.title || ''}     ` : (lang === 'hi' ? 'होटल और टैक्सी पार्टनर के ऑफर यहाँ दिखेंगे     ' : 'Hotel and taxi partner offers will appear here     '); })()}
-            </Text>
+            </Animated.Text>
           </View>
         </View>
       ) : null}

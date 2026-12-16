@@ -136,6 +136,88 @@ export async function saveAdminTaxiRouteFare({ pickupServiceAreaId, dropServiceA
   }));
 }
 
+
+export async function publishOutstationPersonalTrip(input) {
+  await currentUser();
+  const { data, error } = await supabase.functions.invoke('google-maps-proxy', {
+    body: {
+      action: 'publish_outstation_personal_trip',
+      vehicle_id: input.vehicleId,
+      pickup: input.pickup,
+      drop: input.dropLocation,
+      departure_at: input.departureAt,
+      pickup_latitude: Number(input.pickupLatitude),
+      pickup_longitude: Number(input.pickupLongitude),
+      drop_latitude: Number(input.dropLatitude),
+      drop_longitude: Number(input.dropLongitude),
+      pickup_place_id: input.pickupPlaceId,
+      drop_place_id: input.dropPlaceId,
+      stops: Array.isArray(input.stops) ? input.stops.map(stop => ({
+        address: stop.address,
+        place_id: stop.place_id,
+        latitude: Number(stop.latitude),
+        longitude: Number(stop.longitude)
+      })) : []
+    }
+  });
+  if (error) throw new Error(error.message || 'Server-side route verification failed.');
+  if (data?.error) throw new Error(data.error);
+  if (!data?.tripId) throw new Error('Server ने Personal Trip ID नहीं लौटाई।');
+  return data;
+}
+export async function listOutstationPersonalTrips(pickup, dropLocation, departureDate) {
+  await currentUser();
+  if (!pickup || !departureDate) throw new Error('Pickup और Departure Date जरूरी हैं।');
+  return result(await supabase.rpc('customer_list_outstation_personal_trips', {
+    p_pickup: pickup, p_drop_location: dropLocation || '', p_departure_date: departureDate
+  }));
+}
+export async function bookOutstationPersonalTrip(tripId) {
+  await currentUser();
+  if (!tripId) throw new Error('Outstation Personal Trip चुनें।');
+  return result(await supabase.rpc('customer_book_outstation_personal_trip', { p_trip_id: tripId }));
+}
+export async function getMyPendingOutstationPersonalRequests() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_pending_outstation_personal_requests'));
+}
+export async function reviewOutstationPersonalRequest(bookingId, accept) {
+  await currentUser();
+  if (!bookingId) throw new Error('Booking Request चुनें।');
+  return result(await supabase.rpc('driver_review_outstation_personal_request', {
+    p_booking_id: bookingId, p_accept: Boolean(accept)
+  }));
+}
+export async function cancelMyOutstationPersonalBooking(bookingId) {
+  await currentUser();
+  if (!bookingId) throw new Error('Personal Outstation Booking ID जरूरी है।');
+  return result(await supabase.rpc('customer_cancel_outstation_personal_booking', { p_booking_id: bookingId }));
+}
+
+export async function updateMyOutstationPersonalTripStatus(bookingId, status) {
+  await currentUser();
+  if (!bookingId || !['started', 'completed'].includes(status)) throw new Error('Personal Trip और सही Status चुनें।');
+  return result(await supabase.rpc('driver_update_outstation_personal_trip_status', {
+    p_booking_id: bookingId, p_new_status: status
+  }));
+}
+
+export async function cancelMyOutstationPersonalTripEmergency(bookingId, reason) {
+  await currentUser();
+  if (!bookingId || !reason || reason.trim().length < 8) throw new Error('Emergency कारण कम से कम 8 अक्षरों में लिखें।');
+  return result(await supabase.rpc('driver_cancel_outstation_personal_trip_emergency', {
+    p_booking_id: bookingId, p_emergency_reason: reason.trim()
+  }));
+}
+export async function getMyOutstationPersonalBookings() {
+  await currentUser();
+  return result(await supabase.rpc('customer_list_my_outstation_personal_bookings'));
+}
+export async function getMyOutstationPersonalDriverHistory() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_outstation_personal_history'));
+}
+
 export async function getAdminPublishedDriverRoutes() {
   await currentUser();
   return result(await supabase.rpc('admin_list_published_driver_routes'));
@@ -1246,9 +1328,9 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
   const user = await currentUser();
   if (!uri) throw new Error('विज्ञापन की फाइल चुनें।');
   const originalName = String(fileName || `advertisement-${Date.now()}`).split('/').pop();
-  const cleanName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.includes('.') ? cleanName.split('.').pop() : '').toLowerCase();
-  const spec = ADMIN_AD_FILE_TYPES[ext];
+  let cleanName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  let ext = (cleanName.includes('.') ? cleanName.split('.').pop() : '').toLowerCase();
+  let spec = ADMIN_AD_FILE_TYPES[ext];
   if (!spec) throw new Error(`यह फाइल प्रकार समर्थित नहीं है: .${ext || 'unknown'}। JPG, PNG, WEBP, HEIC, BMP, GIF, MP4, MOV, WEBM, 3GP, PDF, DOC, DOCX, TXT, MP3, M4A या WAV चुनें।`);
   // Use the detected extension's canonical MIME, not the URI/blob's often-generic text/plain value.
   // If the picker provides a meaningful MIME that conflicts with the extension, reject the file.
@@ -1256,7 +1338,9 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
   const genericMime = ['', 'application/octet-stream', 'text/plain'].includes(suppliedMime);
   const mimeAliases = { 'image/jpg': 'image/jpeg', 'audio/x-wav': 'audio/wav', 'video/3gpp2': 'video/3gpp' };
   const normalizedMime = mimeAliases[suppliedMime] || suppliedMime;
-  if (suppliedMime && !genericMime && normalizedMime !== spec.mime) {
+  // Android gallery providers may report a stale extension/MIME after image conversion.
+  // For images, trust the actual file signature below and normalize the stored filename.
+  if (suppliedMime && !genericMime && normalizedMime !== spec.mime && spec.kind !== 'image') {
     throw new Error(`फाइल का प्रकार (${suppliedMime}) और नाम (.${ext}) मेल नहीं खाते। सही फाइल चुनें।`);
   }
   const response = await fetch(uri);
@@ -1297,6 +1381,23 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
       else if (ext === 'wav') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WAVE';
       else if (ext === 'mp3') valid = ascii(0,3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
       else if (ext === 'txt') valid = !bytes.some(byte => byte === 0);
+      if (!valid && spec.kind === 'image') {
+        // Normalize image format from its real signature instead of trusting Android's
+        // provider filename. This prevents false extension mismatch errors on Gallery picks.
+        let detected = null;
+        if (starts(0xff,0xd8,0xff)) detected = 'jpg';
+        else if (starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a)) detected = 'png';
+        else if (['GIF87a','GIF89a'].includes(ascii(0,6))) detected = 'gif';
+        else if (ascii(0,2) === 'BM') detected = 'bmp';
+        else if (ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP') detected = 'webp';
+        else if (ascii(4,4) === 'ftyp' && /heic|heix|hevc|hevx|mif1|msf1/.test(ascii(8,8).toLowerCase())) detected = 'heic';
+        if (detected) {
+          ext = detected;
+          spec = ADMIN_AD_FILE_TYPES[detected];
+          cleanName = cleanName.replace(/\.[^.]*$/, '') + '.' + detected;
+          valid = true;
+        }
+      }
       if (!valid) throw new Error('फाइल की वास्तविक सामग्री उसके extension से मेल नहीं खाती। सही फाइल चुनें।');
     } else {
       console.warn('Advertisement file header verification unavailable; extension, MIME and size checks remain active.');

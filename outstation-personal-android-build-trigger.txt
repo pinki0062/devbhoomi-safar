@@ -1,0 +1,1 @@
+Trigger the existing native Gradle Android release APK validation for feature/outstation-personal-schedules-v377.

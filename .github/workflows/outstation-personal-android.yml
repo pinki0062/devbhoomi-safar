@@ -1,0 +1,106 @@
+name: Outstation Personal Android Validation
+
+on:
+  push:
+    branches:
+      - feature/outstation-personal-schedules-v377
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'App.js'
+      - 'src/**'
+      - 'supabase/migrations/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
+      - '.github/workflows/outstation-personal-android.yml'
+      - 'outstation-personal-android-build-trigger.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outstation-personal-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Validate source identity and JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const app = JSON.parse(fs.readFileSync('app.json','utf8')).expo;
+          const pkg = app.android?.package;
+          const version = app.android?.versionCode;
+          if (!pkg || !Number.isInteger(version)) throw new Error('Missing Android package/versionCode');
+          console.log('Android identity:', pkg, 'versionCode:', version);
+          NODE
+
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate JavaScript and JSX syntax after dependency install
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const parser = require('@babel/parser');
+          parser.parse(fs.readFileSync('App.js','utf8'), {sourceType:'unambiguous', plugins:['jsx']});
+          console.log('App.js JSX syntax: PASS');
+          NODE
+
+      - name: Validate Expo configuration
+        run: npx expo config --type public
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify APK package, version and integrity
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          APP_ID="$(node -p "require('./app.json').expo.android.package")"
+          VERSION_CODE="$(node -p "require('./app.json').expo.android.versionCode")"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -F "package: name='$APP_ID' versionCode='$VERSION_CODE'"
+          unzip -t "$APK" >/dev/null
+          sha256sum "$APK" | tee apk-sha256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-Outstation-Personal-Android-APK
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
