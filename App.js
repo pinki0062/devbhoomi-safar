@@ -1161,7 +1161,7 @@ export default function App() {
       }
       if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) throw new Error('पहले Route दूरी की गणना करें।');
       try {
-        taxiFareEstimate = await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: calculatedDistance, terrain: page === 'personal' ? 'hilly' : 'auto' });
+        taxiFareEstimate = await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: calculatedDistance, terrain: 'auto' });
       } catch (fareError) {
         const reason = fareError?.message || 'Fare estimate उपलब्ध नहीं है।';
         throw new Error(`अभी Taxi booking नहीं भेजी गई। पहले Admin को Pickup क्षेत्र का Hilly/Plain प्रकार और इस Vehicle का सक्रिय Fare Rule सेट करना होगा। विवरण: ${reason}`);
