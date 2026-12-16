@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build-and-startup-test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,8 +76,10 @@ jobs:
           sha256sum "$APK" | tee apk-sha256.txt
       - name: Install and launch APK in Android Emulator
         id: emulator_test
+        timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-boot-timeout: 600
           api-level: 35
           arch: x86_64
           profile: pixel_6
@@ -86,11 +88,13 @@ jobs:
           script: |
             set -euo pipefail
             APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
+            timeout 180s adb wait-for-device
+            timeout 180s adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done'
             adb install -r "$APK"
             adb shell am force-stop com.devbhoomisafar.app || true
             adb logcat -c
             adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
-            sleep 25
+            sleep 20
             PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\r')"
             test -n "$PID"
             adb logcat -d -t 6000 --pid="$PID" > android-startup-logcat.txt
