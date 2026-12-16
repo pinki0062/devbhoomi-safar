@@ -1271,9 +1271,9 @@ export default function App() {
         ? result.service_areas
         : (result.admin_service_areas || []);
       setSelectedDriverAreaIds(existingAreas);
-      setForm({});
-      go('serviceAreasDriver');
-      Alert.alert('ड्राइवर आवेदन जमा', 'आपका आवेदन Pending है। अगला कदम: अपने काम के Service Areas चुनें। फिर Vehicle जोड़ें और Driving Licence, Vehicle RC, Pollution Certificate, Insurance और Live Photo Admin जाँच के लिए अपलोड करें। Admin की मंज़ूरी के बाद ही आप Online होकर Ride स्वीकार कर पाएँगे।');
+      setForm({ owner_is_self: true });
+      go('addVehicle');
+      Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब इसी Registration प्रक्रिया में अपनी गाड़ी की जानकारी भरें। इसके बाद जरूरी दस्तावेज़ अपलोड करें और Service Area चुनें। Admin Approval के बाद ही आप Online होकर Ride स्वीकार कर पाएँगे।');
     } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
@@ -1286,7 +1286,8 @@ export default function App() {
       result = await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(x=>x.trim()).filter(Boolean), ownerIsSelf: true });
       const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
       setForm({});
-      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। RC, Pollution और Insurance जाँच के बाद Admin Approval देगा।');
+      go('documents');
+      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। उसके बाद Service Area चुनें।');
     } else if (page === 'publishTrip' && role === 'driver') {
       if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) {
         throw new Error('Sharing Trip प्रकाशित करने के लिए Approved Driver और Online स्थिति जरूरी है।');
