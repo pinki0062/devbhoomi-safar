@@ -415,9 +415,9 @@ export default function App() {
       setTaxiFarePreviewStatus('');
       return () => { active = false; };
     }
-    const scheduled = parseLocalTravelDateTime(form.date, form.time);
+    const scheduled = page === 'local' ? new Date() : parseLocalTravelDateTime(form.date, form.time);
     if (!scheduled) {
-      setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया देखने के लिए यात्रा की तारीख और समय भरें।' : 'Enter travel date and time to see the fare.');
+      setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया देखने के लिए Outstation Personal की तारीख और समय भरें।' : 'Enter the Outstation Personal travel date and time to see the fare.');
       return () => { active = false; };
     }
     setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया निकाला जा रहा है…' : 'Calculating fare…');
@@ -1142,9 +1142,11 @@ export default function App() {
       return;
     } else if (['local','personal'].includes(page)) {
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
-      const scheduled = parseLocalTravelDateTime(form.date, form.time);
-      if (!scheduled) throw new Error('यात्रा की तारीख YYYY-MM-DD या DD-MM-YYYY और समय HH:MM (24-hour) में सही भरें।');
-      if (scheduled.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('Taxi booking का समय वर्तमान या भविष्य का रखें।');
+      const scheduled = page === 'local'
+        ? new Date()
+        : parseLocalTravelDateTime(form.date, form.time);
+      if (!scheduled || Number.isNaN(scheduled.getTime())) throw new Error('Outstation Personal के लिए यात्रा की तारीख और समय सही भरें।');
+      if (page === 'personal' && scheduled.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('Outstation Personal का समय वर्तमान या भविष्य का रखें।');
       if (!form.vehicle) throw new Error('कृपया वाहन चुनें।');
       let calculatedDistance = Number(form.distance_km || 0);
       if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) {
@@ -2490,7 +2492,7 @@ export default function App() {
     }
 
     if (page === 'local') {
-      fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
+      fields = ['pickup', 'drop', 'vehicle'];
     } else if (page === 'personal') {
       fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
     } else if (page === 'sharing') {
