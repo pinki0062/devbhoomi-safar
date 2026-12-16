@@ -617,7 +617,7 @@ export default function App() {
   }, [posterAdIndex]);
 
   useEffect(() => {
-    const slideCount = activeAds.reduce((count, ad) => count + Math.max(1, (Array.isArray(ad.media) ? ad.media : []).filter(item => item.media_url && (item.media_type === 'image' || String(item.mime_type || '').toLowerCase().startsWith('image/'))).length), 0);
+    const slideCount = activeAds.reduce((count, ad) => { const imageCount = (Array.isArray(ad.media) ? ad.media : []).filter(item => item.media_url && (item.media_type === 'image' || String(item.mime_type || '').toLowerCase().startsWith('image/'))).length; return count + Math.max(1, imageCount); }, 0);
     if (page !== 'home' || slideCount < 2) return undefined;
     const timer = setInterval(() => setPosterAdIndex(index => (index + 1) % slideCount), 20000);
     return () => clearInterval(timer);
