@@ -70,6 +70,11 @@ const SUCCESS = '#16834A'; // Semantic success status
 const DARK = '#102B43'; // Deep blue premium brand color
 const ORANGE = '#FF8A2A'; // Taxi accent
 
+const SERVICE_UNAVAILABLE_TITLE_HI = 'सेवा अभी उपलब्ध नहीं है';
+const SERVICE_UNAVAILABLE_MESSAGE_HI = 'अभी यह सेवा देवभूमि सफर की ओर से बंद है। बहुत ही जल्द आपको इस सेवा का लाभ मिलेगा। जुड़े रहें देवभूमि सफर के साथ। धन्यवाद।';
+const SERVICE_UNAVAILABLE_MESSAGE_EN = 'This service is temporarily unavailable from Devbhoomi Safar. You will be able to use it very soon. Stay connected with Devbhoomi Safar. Thank you.';
+const getServiceUnavailableMessage = (language = 'hi') => language === 'hi' ? SERVICE_UNAVAILABLE_MESSAGE_HI : SERVICE_UNAVAILABLE_MESSAGE_EN;
+
 const parseLocalTravelDateTime = (dateValue, timeValue) => {
   // Accept ISO (YYYY-MM-DD) and Indian display dates (DD/MM/YYYY or DD-MM-YYYY).
   // Do not pass DD/MM/YYYY to Date(string), because JavaScript parsing is ambiguous.
@@ -1165,7 +1170,7 @@ export default function App() {
       if (Array.isArray(liveServiceSettings)) setPlatformServices(liveServiceSettings);
       const requiredServiceKey = page === 'local' ? 'local_taxi' : 'outstation_taxi';
       const requiredService = (liveServiceSettings || []).find(row => row.service_key === requiredServiceKey);
-      if (!requiredService || requiredService.enabled !== true) throw new Error(requiredService?.customer_message || 'यह सेवा अभी Admin द्वारा बंद है।');
+      if (!requiredService || requiredService.enabled !== true) throw new Error(getServiceUnavailableMessage(lang));
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
       const scheduled = page === 'local'
         ? new Date()
@@ -1205,7 +1210,7 @@ export default function App() {
       return;
     } else if (page === 'parcel') {
       const parcelServiceEnabled = platformServices.some(row => row.service_key === 'parcel' && row.enabled === true);
-      if (!parcelServiceEnabled) throw new Error('पार्सल सेवा अभी Admin द्वारा बंद है। सेवा चालू होने पर ही बुकिंग होगी।');
+      if (!parcelServiceEnabled) throw new Error(getServiceUnavailableMessage(lang));
       if (!form.pickup || !form.drop) throw new Error('पार्सल pickup और drop भरें।');
       if (!form.shared_trip_id) throw new Error('पार्सल के लिए उपलब्ध Scheduled Outstation Trip चुनें।');
       const parcelTrip = (remoteItems || []).find(trip => trip.id === form.shared_trip_id);
@@ -2543,7 +2548,7 @@ export default function App() {
         <>
           {localEnabled ? <Card title={label('local')} icon="🚖" onPress={() => go('local')} /> : null}
           {(outstationEnabled || sharingEnabled) ? <Card title={label('outstation')} icon="🚙" onPress={() => go('outstation')} /> : null}
-          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'टैक्सी की सभी सेवाएँ अभी Admin द्वारा बंद हैं।' : 'All taxi services are currently disabled by Admin.'}</Text> : null}
+          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{getServiceUnavailableMessage(lang)}</Text> : null}
         </>
       );
     } else if (page === 'outstation') {
@@ -2553,7 +2558,7 @@ export default function App() {
         <>
           {outstationEnabled ? <Card title={label('personal')} subtitle={lang === 'hi' ? 'पूरी गाड़ी का फिक्स रूट किराया' : 'Fixed route fare for the whole vehicle'} icon="🚗" onPress={() => go('personal')} /> : null}
           {sharingEnabled ? <Card title={label('sharing')} subtitle={lang === 'hi' ? 'कुल रूट किराया confirmed सीटों में बाँटा जाएगा' : 'Route total is divided by confirmed seats'} icon="🚐" onPress={() => go('sharing')} /> : null}
-          {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'आउटस्टेशन और शेयरिंग सेवाएँ अभी Admin द्वारा बंद हैं।' : 'Outstation and Sharing services are currently disabled by Admin.'}</Text> : null}
+          {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{getServiceUnavailableMessage(lang)}</Text> : null}
         </>
       );
     } else if (page === 'tour') {
@@ -4250,7 +4255,7 @@ export default function App() {
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>
             <View style={{flexDirection:'row',flexWrap:'nowrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,gap:4}}>
               {[{key:'local',icon:'🚕',hi:'लोकल टैक्सी',en:'Local Taxi',subHi:'शहर और आसपास की यात्रा',subEn:'City and nearby rides'},{key:'outstation',icon:'🚙',hi:'आउटस्टेशन टैक्सी',en:'Outstation Taxi',subHi:'पर्सनल या शेयरिंग',subEn:'Personal or Sharing'},{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे',en:'Hotel / Homestay',subHi:'होटल खोजें और कमरे बुक करें',subEn:'Find and book rooms'},{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और ट्रैक करें',subEn:'Send and track parcels'}].filter(item=>{const enabled=key=>platformServices.find(row=>row.service_key===key)?.enabled===true;if(item.key==='local')return enabled('local_taxi');if(item.key==='outstation')return enabled('outstation_taxi')||enabled('sharing_taxi');if(item.key==='hotelService')return enabled('hotel');if(item.key==='parcel')return enabled('parcel');return false;}).map(item=>(
-                <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{try{const rows=await getPlatformServiceSettings();if(!Array.isArray(rows)||!rows.length)throw new Error('सेवा की स्थिति उपलब्ध नहीं है।');setPlatformServices(rows);const enabled=key=>rows.some(row=>row.service_key===key&&row.enabled===true);const allowed=item.key==='local'?enabled('local_taxi'):item.key==='outstation'?(enabled('outstation_taxi')||enabled('sharing_taxi')):item.key==='hotelService'?enabled('hotel'):item.key==='parcel'?enabled('parcel'):false;if(!allowed){Alert.alert(lang==='hi'?'सेवा अभी बंद है':'Service unavailable',lang==='hi'?'यह सेवा अभी Admin द्वारा बंद रखी गई है।':'This service is currently disabled by Admin.');return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',e?.message||'Could not verify service status.');return;}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={{flex:1,minWidth:0,backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:2,paddingVertical:9,marginBottom:8,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:108,alignItems:'center',justifyContent:'center'}}>
+                <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{try{const rows=await getPlatformServiceSettings();if(!Array.isArray(rows)||!rows.length)throw new Error('सेवा की स्थिति उपलब्ध नहीं है।');setPlatformServices(rows);const enabled=key=>rows.some(row=>row.service_key===key&&row.enabled===true);const allowed=item.key==='local'?enabled('local_taxi'):item.key==='outstation'?(enabled('outstation_taxi')||enabled('sharing_taxi')):item.key==='hotelService'?enabled('hotel'):item.key==='parcel'?enabled('parcel'):false;if(!allowed){Alert.alert(lang==='hi'?SERVICE_UNAVAILABLE_TITLE_HI:'Service temporarily unavailable',getServiceUnavailableMessage(lang));return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',e?.message||'Could not verify service status.');return;}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={{flex:1,minWidth:0,backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:2,paddingVertical:9,marginBottom:8,borderWidth:1,borderColor:item.key==='hotelService'?'#FFB36F':'#CDE7F3',elevation:3,minHeight:108,alignItems:'center',justifyContent:'center'}}>
                   <Text style={{fontSize:23}}>{item.icon}</Text><Text numberOfLines={2} adjustsFontSizeToFit style={{color:DARK,fontSize:10.5,fontWeight:'900',marginTop:5,textAlign:'center'}}>{lang==='hi'?item.hi:item.en}</Text><Text numberOfLines={1} style={{color:'#527184',fontSize:8,marginTop:3,textAlign:'center'}}>{lang==='hi'?'बुक करें':'Book'}</Text>
                 </TouchableOpacity>
               ))}
