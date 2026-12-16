@@ -24,7 +24,7 @@ import {
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getCustomerTaxiDriverContact, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getAdminDashboardSummary, getAdminAds, getAdminSmsCampaigns, saveAdminSmsCampaign, submitAdminSmsCampaign, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getCustomerTaxiDriverContact, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -170,7 +170,7 @@ const words = {
     hotelService: 'होटल और होमस्टे',
     tour: 'टूर पैकेज', tourismExplorer: 'पर्यटन स्थल खोजें',
     parcel: 'पार्सल सेवा', parcelBookings: 'पार्सल बुकिंग प्रबंधन',
-    history: 'बुकिंग हिस्ट्री', adminMessages: 'मैसेज सेंटर', notifications: 'सूचनाएँ / Notifications',
+    history: 'बुकिंग हिस्ट्री', adminMessages: 'मैसेज सेंटर', smsCampaigns: 'SMS कैंपेन', notifications: 'सूचनाएँ / Notifications',
     support: 'सहायता और शिकायत', subscription: 'ड्राइवर सब्सक्रिप्शन', subscriptionPayments: 'सब्सक्रिप्शन पेमेंट जाँच',
     profile: 'मेरी प्रोफाइल',
     register: 'रजिस्ट्रेशन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन',
@@ -244,7 +244,7 @@ const words = {
     hotelService: 'Hotel & Homestay',
     tour: 'Tour Packages', tourismExplorer: 'Explore Destinations',
     parcel: 'Parcel Service', parcelBookings: 'Parcel Booking Management',
-    history: 'Booking History', adminMessages: 'Message Center', notifications: 'Notifications',
+    history: 'Booking History', adminMessages: 'Message Center', smsCampaigns: 'SMS Campaigns', notifications: 'Notifications',
     support: 'Help & Complaints', subscription: 'Driver Subscription', subscriptionPayments: 'Subscription Payment Review',
     profile: 'My Profile',
     register: 'Registration', tourOperatorDocuments:'Tour Operator Documents', tourOperatorReview:'Tour Operator Verification',
@@ -306,7 +306,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
+  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'smsCampaigns']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -316,7 +316,7 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   register: '📝', tourOperatorDocuments: '📄', documents: '📄', rides: '🚘',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
-  dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
+  dashboard: '📊', users: '👥', ads: '📢', smsCampaigns: '✉️', aiAds: '✨', reports: '📈',
   paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
 };
 
@@ -1561,6 +1561,7 @@ export default function App() {
     if (section !== 'dashboard' && !adminMenuAllowed(section)) {
       throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
     }
+    if (section === 'smsCampaigns') { rows = await getAdminSmsCampaigns(); setRoleItems(rows || []); go('smsCampaignsList'); return; }
     if (section === 'aiAds') { setForm({ advertiser_type: 'platform', placement: 'devbhoomi_ticker', title: '', message: '', start_at: '', end_at: '', ai_prompt: '' }); setSelectedAdImage(null); go('ads'); return; }
     let rows = [];
     if (section === 'serviceControls') {
@@ -1667,6 +1668,7 @@ export default function App() {
       complaints: ['complaints'],
       ads: ['advertisements'],
       aiAds: ['advertisements'],
+      smsCampaigns: ['advertisements'],
       reports: ['reports'],
       financialManagement: ['finance'],
       paymentGateway: ['finance'],
@@ -2167,6 +2169,37 @@ export default function App() {
           </View>;
         })}
         <Text style={styles.cardSub}>Fare estimate के लिए हर active locality में Hilly/Plain चुनना जरूरी है। पहाड़ी क्षेत्रों में सुबह और रात का समय भी अलग-अलग सेट करें; बिना समय के पहाड़ी Taxi और Sharing Trip database स्तर पर रोकी जाएगी।</Text>
+      </>;
+    }
+    if (page === 'smsCampaignsList') {
+      return <>
+        <Text style={styles.sectionTitle}>{lang === 'hi' ? 'SMS कैंपेन प्रबंधन' : 'SMS Campaign Manager'}</Text>
+        <Text style={styles.cardSub}>{lang === 'hi' ? 'केवल स्पष्ट सहमति (opt-in) वाले नंबर। अभी SMS gateway / DLT जुड़ा नहीं है; कोई SMS नहीं भेजा जाएगा।' : 'Opt-in recipients only. SMS gateway / DLT is not connected; no SMS will be sent.'}</Text>
+        <Text style={styles.cardTitle}>{lang === 'hi' ? 'नया कैंपेन ड्राफ्ट' : 'New campaign draft'}</Text>
+        <Text style={styles.fieldLabel}>{lang === 'hi' ? 'कैंपेन का नाम' : 'Campaign title'}</Text>
+        <TextInput style={styles.input} value={String(form.sms_title || '')} onChangeText={value => setForm(old => ({...old, sms_title:value}))} placeholder="जैसे: यात्रा ऑफर" maxLength={120} />
+        <Text style={styles.fieldLabel}>{lang === 'hi' ? 'मैसेज' : 'Message'}</Text>
+        <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} multiline value={String(form.sms_message || '')} onChangeText={value => setForm(old => ({...old, sms_message:value}))} placeholder="SMS का संदेश लिखें" maxLength={1000} />
+        <Text style={styles.fieldLabel}>{lang === 'hi' ? 'किसे भेजना है (केवल opted-in)' : 'Audience (opt-in only)'}</Text>
+        <View style={styles.row}>
+          {['customer','driver','hotel'].map((key) => <Button key={key} title={(form.sms_audience || 'customer') === key ? '✓ ' : ''}{...({})} />)}
+        </View>
+        <View style={styles.record}>
+          {['customer','driver','hotel'].map(key => <TouchableOpacity key={key} style={styles.card} onPress={() => setForm(old => ({...old,sms_audience:key}))}><Text style={styles.cardTitle}>{(form.sms_audience || 'customer') === key ? '🔘' : '◯'} {({customer:'ग्राहक',driver:'ड्राइवर',hotel:'होटल पार्टनर'})[key]}</Text></TouchableOpacity>)}
+        </View>
+        <Button title={lang === 'hi' ? 'ड्राफ्ट सेव करें' : 'Save draft'} onPress={() => runBusy(async () => {
+          const row = await saveAdminSmsCampaign({title:form.sms_title,message:form.sms_message,audience:form.sms_audience || 'customer'});
+          setRoleItems(old => [row,...old]); setForm(old => ({...old,sms_title:'',sms_message:''}));
+          Alert.alert(lang === 'hi' ? 'ड्राफ्ट सेव हुआ' : 'Draft saved', lang === 'hi' ? 'यह संदेश अभी किसी को नहीं भेजा गया है।' : 'This message has not been sent.');
+        })} />
+        <Text style={styles.sectionTitle}>{lang === 'hi' ? 'कैंपेन सूची' : 'Campaigns'}</Text>
+        {roleItems.map(item => <View key={item.id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.title}</Text>
+          <Text style={styles.cardSub}>{item.message}</Text>
+          <Text style={styles.cardSub}>Audience: {item.audience} · अनुमत सहमति वाले नंबर: {item.eligible_recipient_count || 0} · Status: {item.status}</Text>
+          {item.status === 'draft' ? <Button title="समीक्षा के लिए भेजें" onPress={() => runBusy(async () => { await submitAdminSmsCampaign(item.id); setRoleItems(await getAdminSmsCampaigns() || []); Alert.alert('समीक्षा हेतु भेजा', 'SMS नहीं भेजा गया है। Gateway और DLT सेटअप अभी बाकी है।'); })} /> : null}
+        </View>)}
+        <Button title="Refresh" onPress={() => runBusy(async () => setRoleItems(await getAdminSmsCampaigns() || []))} />
       </>;
     }
     if (page === 'adsList') {
