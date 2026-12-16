@@ -3316,6 +3316,25 @@ export default function App() {
                 </TouchableOpacity>;
               })}
             </View>
+            {page === 'local' && form.vehicle === 'car' ? <View style={{ marginTop: 12, padding: 12, borderRadius: 18, backgroundColor: '#F4F9FF', borderWidth: 1.5, borderColor: '#A9D7F5' }}>
+              <Text style={styles.sectionTitle}>{lang === 'hi' ? 'कौन-सी कार चाहिए?' : 'Choose car category'}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
+                {[
+                  ['sedan', 'सेडान', 'Sedan', require('./assets/vehicle3d/sharing_car.png')],
+                  ['suv_muv', 'SUV / MUV', 'SUV / MUV', require('./assets/vehicle3d/suv.png')],
+                  ['max_bolero', 'मैक्स / बोलेरो', 'Max / Bolero', require('./assets/vehicle3d/bolero.png')],
+                  ['seven_seater', '7 सीटर', '7 Seater', require('./assets/vehicle3d/ertiga.png')]
+                ].map(([value, hiTitle, enTitle, vehicleImage]) => {
+                  const selected = form.vehicle === value;
+                  return <TouchableOpacity key={value} activeOpacity={0.88} onPress={() => update('vehicle', value)}
+                    style={{ width: '48%', minHeight: 126, borderRadius: 16, padding: 8, backgroundColor: selected ? '#FFF0DE' : '#EAF5FF', borderWidth: selected ? 3 : 1.5, borderColor: selected ? ORANGE : '#A9D7F5', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Image source={vehicleImage} resizeMode="contain" style={{ width: '100%', height: 78 }} />
+                    <Text style={{ color: DARK, fontSize: 15, fontWeight: '900', textAlign: 'center' }}>{lang === 'hi' ? hiTitle : enTitle}</Text>
+                    {selected ? <Text style={{ color: ORANGE, fontWeight: '900' }}>✓</Text> : null}
+                  </TouchableOpacity>;
+                })}
+              </View>
+            </View> : null}
             <Button title={lang === 'hi' ? 'मेरी वर्तमान Location Pickup में भरें' : 'Use my current location as pickup'} onPress={() => runBusy(async () => {
               const location = await getCurrentPickupAddress();
               setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
