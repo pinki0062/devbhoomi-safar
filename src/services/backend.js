@@ -682,7 +682,7 @@ export async function addMyVehicle({ category, company, model, make_model, regis
   const normalizedCategory = String(category || '').trim().toLowerCase();
   const normalizedRegistration = String(registration_number || '').toUpperCase().replace(/\s+/g, '');
   const normalizedSeats = Number(seats);
-  if (!['bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(normalizedCategory)) throw new Error('सही Vehicle Category चुनें।');
+  if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(normalizedCategory)) throw new Error('सही Vehicle Category चुनें।');
   if (!/^[A-Z0-9]{6,12}$/.test(normalizedRegistration)) throw new Error('Vehicle Registration Number सही भरें।');
   if (!Number.isInteger(normalizedSeats) || normalizedSeats < 1 || normalizedSeats > 20) throw new Error('Seats 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
   if (!String(company || '').trim() || !String(model || make_model || '').trim()) throw new Error('Vehicle Company और Model जरूरी हैं।');
