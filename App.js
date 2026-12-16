@@ -596,7 +596,12 @@ export default function App() {
       const normalizePlacement = ad => String(ad?.placement || '').trim().toLowerCase();
       // The large home poster is a separate placement. Do not rotate ticker-only
       // campaigns into the poster, even when they are otherwise active/approved.
-      const posters = all.filter(ad => normalizePlacement(ad) === 'poster').slice(0, 20);
+      const posters = all.filter(ad => {
+        const hasPosterImage = !!ad?.image_url || (Array.isArray(ad?.media) && ad.media.some(media => media?.media_url && (media.media_type === 'image' || String(media.mime_type || '').toLowerCase().startsWith('image/'))));
+        // A partner/platform campaign with an uploaded poster image must also
+        // appear in the poster carousel; its text remains in its own ticker.
+        return normalizePlacement(ad) === 'poster' || hasPosterImage;
+      }).slice(0, 20);
       // Placement is authoritative; advertiser labels are display metadata only.
       const platform = all.filter(ad => normalizePlacement(ad) === 'devbhoomi_ticker');
       const partners = all.filter(ad => normalizePlacement(ad) === 'partner_ticker');
@@ -3275,7 +3280,8 @@ export default function App() {
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={styles.record}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Admin वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Admin will link the vehicle to your owner account.'}</Text></View> : null}
           {page === 'register' && role === 'driver' ? <View style={styles.record}>
-            <Text style={styles.cardSub}>पहले अपना Driver Profile जमा करें। इसके बाद Vehicle जोड़ें और Licence, RC तथा Identity दस्तावेज़ अपलोड करें। सेवा-क्षेत्र Registration के बाद चुनें। Driver तभी Approved होगा जब तीनों दस्तावेज़ और कम-से-कम एक Vehicle Approved हों।</Text>
+            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। Service Area बाद में चुन सकते हैं। Admin Approval के बाद ही Online होकर Ride स्वीकार कर पाएँगे।</Text>
+            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मोबाइल नंबर: {sessionUser.phone}</Text> : null}
           </View> : null}
           {page === 'addVehicle' && role === 'driver' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>Vehicle Category चुनें</Text>
@@ -3292,7 +3298,7 @@ export default function App() {
           </View> : null}
           {['local','personal'].includes(page) ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>{page === 'local' ? (lang === 'hi' ? 'Pickup और Drop लोकेशन' : 'Pickup and Drop locations') : (lang === 'hi' ? 'यात्रा की जानकारी' : 'Trip details')}</Text>
-            {page === 'local' ? <Text style={styles.cardSub}>{lang === 'hi' ? 'Pickup GPS से अपने-आप भरें या बदलें, Drop का स्थान चुनें और वाहन लेकर अभी बुकिंग करें।' : 'Use GPS for pickup, choose a drop location, and set your travel date and time.'}</Text> : null}
+            {page === 'local' ? <Text style={styles.cardSub}>{lang === 'hi' ? 'Pickup GPS से अपने-आप भरें या बदलें, Drop का स्थान चुनें और अभी उपलब्ध वाहन बुक करें। Local Taxi तुरंत बुकिंग के लिए है; इसमें तारीख या समय चुनने की जरूरत नहीं है।' : 'Use GPS for pickup, choose a drop location, and book an available vehicle now. Local Taxi is an immediate booking service; no date or time selection is needed.'}</Text> : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'कौन-सा वाहन चाहिए?' : 'Choose your vehicle'}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
               {(page === 'local'
