@@ -88,7 +88,7 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
-            set -euo pipefail
+            set -eu
             APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
             timeout 180s adb wait-for-device
             timeout 180s adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done'
