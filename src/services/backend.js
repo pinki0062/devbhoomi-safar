@@ -348,7 +348,7 @@ export async function cancelHotelBooking(groupId) {
   await currentUser();
   return result(await supabase.rpc('cancel_hotel_booking', { p_group_id: groupId }));
 }
-export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id }) {
+export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id, selected_route_type, selected_route_id }) {
   const user = await currentUser();
   let photoPath = null;
   if (parcel_photo_uri) {
@@ -376,7 +376,28 @@ export async function createParcelBooking({ pickup, drop_location, parcel_detail
     if (photoPath) await supabase.storage.from('parcel-private').remove([photoPath]);
     throw saved.error;
   }
+  if (selected_route_type && selected_route_id) {
+    try {
+      const dispatched = await supabase.rpc('customer_start_parcel_driver_requests', {
+        p_booking_id: saved.data.id, p_source_type: selected_route_type, p_source_id: selected_route_id
+      });
+      if (dispatched.error) throw dispatched.error;
+      return { ...saved.data, dispatch: dispatched.data };
+    } catch (error) {
+      // Keep the booking visible for retry; do not silently delete customer data or uploaded proof.
+      throw new Error(`Parcel request saved, but driver dispatch could not start: ${error?.message || 'unknown error'}`);
+    }
+  }
   return saved.data;
+}
+export async function getMyParcelDriverRequests() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_parcel_requests'));
+}
+export async function respondToParcelDriverRequest(requestId, decision) {
+  await currentUser();
+  if (!requestId || !['accept','reject'].includes(decision)) throw new Error('Valid Parcel request and decision are required.');
+  return result(await supabase.rpc('driver_respond_parcel_request', { p_request_id: requestId, p_decision: decision }));
 }
 export async function createComplaint({ subject, description, relatedBookingId = null }) {
   const user = await currentUser();
@@ -666,6 +687,18 @@ export async function getAvailableHotels() {
 export async function getAvailableSharedTrips() {
   await currentUser();
   return result(await supabase.rpc('customer_list_available_sharing_trips'));
+}
+
+export async function getAvailableParcelRoutes({ pickupLatitude, pickupLongitude, dropLatitude, dropLongitude, scheduledAt }) {
+  await currentUser();
+  if (![pickupLatitude,pickupLongitude,dropLatitude,dropLongitude].every(Number.isFinite) || !scheduledAt) {
+    throw new Error('Parcel route खोजने के लिए सही Pickup, Drop और तारीख जरूरी है।');
+  }
+  return result(await supabase.rpc('customer_list_available_parcel_routes', {
+    p_pickup_latitude: pickupLatitude, p_pickup_longitude: pickupLongitude,
+    p_drop_latitude: dropLatitude, p_drop_longitude: dropLongitude,
+    p_scheduled_at: scheduledAt
+  }));
 }
 
 // Returns only Admin-approved physical seats from the immutable trip inventory snapshot.
@@ -1818,4 +1851,34 @@ export async function setAdminTourOperatorStatus(profileId, status, note = null)
 export async function setAdminTourOperatorDocumentStatus(documentId, status, note = null) {
   await currentUser();
   return result(await supabase.rpc('admin_set_tour_operator_document_status', { p_document_id:documentId, p_status:status, p_review_note:note }));
+}
+
+
+export async function getAdminSmsCampaigns() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sms_campaigns')) || [];
+}
+export async function saveAdminSmsCampaign({ title, message, audience }) {
+  await currentUser();
+  return result(await supabase.rpc('admin_save_sms_campaign', {
+    p_title: String(title || '').trim(),
+    p_message: String(message || '').trim(),
+    p_audience: audience
+  }));
+}
+export async function submitAdminSmsCampaign(campaignId) {
+  await currentUser();
+  return result(await supabase.rpc('admin_submit_sms_campaign', { p_campaign_id: campaignId }));
+}
+
+
+export async function getMySmsMarketingConsent(audience = 'customer') {
+  await currentUser();
+  return result(await supabase.rpc('get_my_sms_marketing_consent', { p_audience: audience })) === true;
+}
+export async function setMySmsMarketingConsent(audience, consented) {
+  await currentUser();
+  return result(await supabase.rpc('set_my_sms_marketing_consent', {
+    p_audience: audience, p_consented: !!consented
+  }));
 }
