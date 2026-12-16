@@ -594,8 +594,8 @@ export default function App() {
       const all = (rows || []).slice(0, 50);
       const normalizeAdvertiserType = ad => String(ad?.advertiser_type || '').trim().toLowerCase();
       const normalizePlacement = ad => String(ad?.placement || '').trim().toLowerCase();
-      // The large home poster is a separate placement. Do not rotate ticker-only
-      // campaigns into the poster, even when they are otherwise active/approved.
+      // Show dedicated poster campaigns plus any ticker campaign that has an uploaded image;
+      // the campaign text still remains in its own blue ticker.
       const posters = all.filter(ad => {
         const hasPosterImage = !!ad?.image_url || (Array.isArray(ad?.media) && ad.media.some(media => media?.media_url && (media.media_type === 'image' || String(media.mime_type || '').toLowerCase().startsWith('image/'))));
         // A partner/platform campaign with an uploaded poster image must also
