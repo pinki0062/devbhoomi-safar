@@ -78,6 +78,8 @@ jobs:
         id: emulator_test
         timeout-minutes: 20
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           emulator-boot-timeout: 600
           api-level: 35
