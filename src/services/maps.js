@@ -70,14 +70,15 @@ async function callGoogleMapsProxy(payload) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
-export async function getDrivingRoute(pickup, drop, coordinates = {}, language = 'hi', stops = []) {
+export async function getDrivingRoute(pickup, drop, coordinates = {}, language = 'hi', stops = [], options = {}) {
   if (!pickup?.trim() || !drop?.trim()) throw new Error('Pickup और Drop दोनों भरें।');
   const data = await callGoogleMapsProxy({
     action: 'route', pickup: pickup.trim(), drop: drop.trim(),
     pickup_latitude: coordinates.pickup_latitude ?? null, pickup_longitude: coordinates.pickup_longitude ?? null,
     drop_latitude: coordinates.drop_latitude ?? null, drop_longitude: coordinates.drop_longitude ?? null,
     pickup_place_id: coordinates.pickup_place_id ?? null, drop_place_id: coordinates.drop_place_id ?? null,
-    stops: Array.isArray(stops) ? stops : [], language: language === 'en' ? 'en' : 'hi'
+    stops: Array.isArray(stops) ? stops : [], language: language === 'en' ? 'en' : 'hi',
+    resolve_pickup_area: options.resolvePickupArea === true
   });
   if (!data?.distanceKm || !['google_maps', 'openrouteservice'].includes(data.provider)) throw new Error('Google Maps / ORS से route distance नहीं मिली।');
   const routeOrigin = data.originPoint || data.origin || null;
