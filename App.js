@@ -2200,7 +2200,7 @@ export default function App() {
           {item._approvalChecklist.driver_review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>पिछला Reject कारण: {item._approvalChecklist.driver_review_note}</Text> : null}
           {Object.entries(item._approvalChecklist.document_review_notes || {}).map(([doc,note]) => <Text key={doc} style={[styles.cardSub,{color:'#B3261E'}]}>{doc.toUpperCase()} कारण: {note}</Text>)}
           {(item._approvalChecklist.vehicle_review_notes || []).map(v => <Text key={v.vehicle_id} style={[styles.cardSub,{color:'#B3261E'}]}>Vehicle {v.category} ({v.registration_number}) कारण: {v.review_note}</Text>)}
-          <Text style={styles.cardSub}>Approval के लिए Driver द्वारा कम-से-कम एक Active Service Area Save करना, Admin की सीमा के भीतर रहना, Licence, RC, Pollution, Insurance और Live Photo पाँचों Approved और कम-से-कम एक Vehicle Approved होना जरूरी है।</Text>
+          <Text style={styles.cardSub}>Approval के लिए Licence, RC, Pollution, Insurance और Live Photo पाँचों के latest versions Approved और कम-से-कम एक Vehicle Approved होना जरूरी है। Service Area चयन Approval के लिए अनिवार्य नहीं है।</Text>
         </View> : item._kind === 'driver' && item._approvalChecklistError ? <Text style={styles.cardSub}>Approval checklist: {item._approvalChecklistError}</Text> : null}
         {item._kind === 'driver' && adminMenuAllowed('serviceAreas') ? <View style={styles.record}>
           <Text style={styles.cardSub}>Admin द्वारा निर्धारित Service Areas (इनको Ride Matching में प्राथमिकता मिलेगी):</Text>
@@ -2440,8 +2440,8 @@ export default function App() {
         areas: driverAreaRows.filter(area => area.district === district && (!normalizedDriverAreaSearch || `${area.district} ${area.locality}`.toLocaleLowerCase('hi').includes(normalizedDriverAreaSearch)))
       })).filter(group => !normalizedDriverAreaSearch || group.areas.length > 0 || group.district.toLocaleLowerCase('hi').includes(normalizedDriverAreaSearch));
       return <>
-        <Text style={styles.cardSub}>यह Service Area चयन केवल Local Taxi की जिले/locality आधारित Ride Matching के लिए वैकल्पिक सेटिंग है। Outstation Personal और Sharing Taxi में 91 Active Service Areas की whitelist लागू नहीं होगी। Driver Google Maps से किसी भी valid Pickup और Destination को चुनकर अपनी Sharing Trip प्रकाशित कर सकता है।</Text>
-        <Text style={styles.cardSub}>Driver Approval के लिए Service Area अनिवार्य नहीं है। Approval के लिए latest Approved Documents और कम-से-कम एक Approved Vehicle जरूरी हैं।</Text>
+        <Text style={styles.cardSub}>यह Service Area चयन Local Taxi की जिले/locality आधारित Ride Matching के लिए है। Outstation Personal और Sharing Taxi में 91 Active Service Areas की whitelist लागू नहीं होगी। Driver Google Maps से valid Pickup और Destination चुनकर अपनी Sharing Trip प्रकाशित कर सकता है।</Text>
+        <Text style={styles.cardSub}>Driver Approval के लिए Service Area अनिवार्य नहीं है। Approval के लिए पाँचों latest Approved Documents (Licence, RC, Pollution, Insurance, Live Photo) और कम-से-कम एक Approved Vehicle जरूरी हैं।</Text>
         <TextInput style={styles.input} value={driverAreaSearch} onChangeText={setDriverAreaSearch} placeholder="13 जिलों या locality में खोजें…" placeholderTextColor="#888" />
         <Text style={styles.cardSub}>चुने गए क्षेत्र: {selectedDriverAreaIds.length} · जिले: 13</Text>
         {driverAreaGroups.map(group => <View key={group.district} style={styles.record}>
@@ -2478,7 +2478,7 @@ export default function App() {
           {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin की अधिकतम क्षेत्र सीमा: {adminAreaLimit} · Ride इन्हीं चुने हुए क्षेत्रों में मिलेगी।</Text> : null}
           <Text style={styles.cardSub}>Required Documents: {approvedDocs}/5 Approved</Text>
           <Text style={styles.cardSub}>Approved Vehicles: {approvedVehicles}</Text>
-          <Text style={styles.cardSub}>Online होने के लिए Driver Approval, तीनों latest Approved Documents, कम-से-कम एक Approved Vehicle और Driver द्वारा Save किया गया Active Service Area जरूरी है।</Text>
+          <Text style={styles.cardSub}>Online होने के लिए Driver Approval और कम-से-कम एक Active Approved Vehicle जरूरी है। Local Taxi की locality-based matching बेहतर करने के लिए अपने Active Service Areas चुनकर Save करें।</Text>
           <Button title="मेरे Service Areas" onPress={() => runBusy(async () => { const areas = await getDriverAvailableServiceAreas(); setDriverAreaRows(areas || []); setSelectedDriverAreaIds(driverProfile.service_areas?.length ? driverProfile.service_areas : (driverProfile.admin_service_areas || [])); go('serviceAreasDriver'); })} />
           <Button title="मेरे Documents" onPress={() => go('documents')} />
         </View> : null}
