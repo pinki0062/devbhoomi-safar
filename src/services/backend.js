@@ -1819,3 +1819,21 @@ export async function setAdminTourOperatorDocumentStatus(documentId, status, not
   await currentUser();
   return result(await supabase.rpc('admin_set_tour_operator_document_status', { p_document_id:documentId, p_status:status, p_review_note:note }));
 }
+
+
+export async function getAdminSmsCampaigns() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sms_campaigns')) || [];
+}
+export async function saveAdminSmsCampaign({ title, message, audience }) {
+  await currentUser();
+  return result(await supabase.rpc('admin_save_sms_campaign', {
+    p_title: String(title || '').trim(),
+    p_message: String(message || '').trim(),
+    p_audience: audience
+  }));
+}
+export async function submitAdminSmsCampaign(campaignId) {
+  await currentUser();
+  return result(await supabase.rpc('admin_submit_sms_campaign', { p_campaign_id: campaignId }));
+}
