@@ -668,6 +668,18 @@ export async function getAvailableSharedTrips() {
   return result(await supabase.rpc('customer_list_available_sharing_trips'));
 }
 
+export async function getAvailableParcelRoutes({ pickupLatitude, pickupLongitude, dropLatitude, dropLongitude, scheduledAt }) {
+  await currentUser();
+  if (![pickupLatitude,pickupLongitude,dropLatitude,dropLongitude].every(Number.isFinite) || !scheduledAt) {
+    throw new Error('Parcel route खोजने के लिए सही Pickup, Drop और तारीख जरूरी है।');
+  }
+  return result(await supabase.rpc('customer_list_available_parcel_routes', {
+    p_pickup_latitude: pickupLatitude, p_pickup_longitude: pickupLongitude,
+    p_drop_latitude: dropLatitude, p_drop_longitude: dropLongitude,
+    p_scheduled_at: scheduledAt
+  }));
+}
+
 // Returns only Admin-approved physical seats from the immutable trip inventory snapshot.
 // The RPC is intentionally required; the app never invents seat positions from passenger capacity.
 export async function getSharingTripSeatMap(tripId) {
