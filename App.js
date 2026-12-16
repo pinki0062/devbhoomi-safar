@@ -2712,7 +2712,7 @@ export default function App() {
     } else if (page === 'tourEnquiry') {
       fields = ['name','mobile','date','adults','children','message'];
     } else if (page === 'parcel') {
-      fields = ['sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight'];
+      fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_weight'];
     } else if (page === 'register' && role === 'driver') {
       fields = ['name'];
     } else if (page === 'register' && role === 'vehicle_owner') {
