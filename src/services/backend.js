@@ -1328,9 +1328,9 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
   const user = await currentUser();
   if (!uri) throw new Error('विज्ञापन की फाइल चुनें।');
   const originalName = String(fileName || `advertisement-${Date.now()}`).split('/').pop();
-  const cleanName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.includes('.') ? cleanName.split('.').pop() : '').toLowerCase();
-  const spec = ADMIN_AD_FILE_TYPES[ext];
+  let cleanName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  let ext = (cleanName.includes('.') ? cleanName.split('.').pop() : '').toLowerCase();
+  let spec = ADMIN_AD_FILE_TYPES[ext];
   if (!spec) throw new Error(`यह फाइल प्रकार समर्थित नहीं है: .${ext || 'unknown'}। JPG, PNG, WEBP, HEIC, BMP, GIF, MP4, MOV, WEBM, 3GP, PDF, DOC, DOCX, TXT, MP3, M4A या WAV चुनें।`);
   // Use the detected extension's canonical MIME, not the URI/blob's often-generic text/plain value.
   // If the picker provides a meaningful MIME that conflicts with the extension, reject the file.
@@ -1338,7 +1338,9 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
   const genericMime = ['', 'application/octet-stream', 'text/plain'].includes(suppliedMime);
   const mimeAliases = { 'image/jpg': 'image/jpeg', 'audio/x-wav': 'audio/wav', 'video/3gpp2': 'video/3gpp' };
   const normalizedMime = mimeAliases[suppliedMime] || suppliedMime;
-  if (suppliedMime && !genericMime && normalizedMime !== spec.mime) {
+  // Android gallery providers may report a stale extension/MIME after image conversion.
+  // For images, trust the actual file signature below and normalize the stored filename.
+  if (suppliedMime && !genericMime && normalizedMime !== spec.mime && spec.kind !== 'image') {
     throw new Error(`फाइल का प्रकार (${suppliedMime}) और नाम (.${ext}) मेल नहीं खाते। सही फाइल चुनें।`);
   }
   const response = await fetch(uri);
@@ -1379,6 +1381,23 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
       else if (ext === 'wav') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WAVE';
       else if (ext === 'mp3') valid = ascii(0,3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
       else if (ext === 'txt') valid = !bytes.some(byte => byte === 0);
+      if (!valid && spec.kind === 'image') {
+        // Normalize image format from its real signature instead of trusting Android's
+        // provider filename. This prevents false extension mismatch errors on Gallery picks.
+        let detected = null;
+        if (starts(0xff,0xd8,0xff)) detected = 'jpg';
+        else if (starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a)) detected = 'png';
+        else if (['GIF87a','GIF89a'].includes(ascii(0,6))) detected = 'gif';
+        else if (ascii(0,2) === 'BM') detected = 'bmp';
+        else if (ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP') detected = 'webp';
+        else if (ascii(4,4) === 'ftyp' && /heic|heix|hevc|hevx|mif1|msf1/.test(ascii(8,8).toLowerCase())) detected = 'heic';
+        if (detected) {
+          ext = detected;
+          spec = ADMIN_AD_FILE_TYPES[detected];
+          cleanName = cleanName.replace(/\.[^.]*$/, '') + '.' + detected;
+          valid = true;
+        }
+      }
       if (!valid) throw new Error('फाइल की वास्तविक सामग्री उसके extension से मेल नहीं खाती। सही फाइल चुनें।');
     } else {
       console.warn('Advertisement file header verification unavailable; extension, MIME and size checks remain active.');
