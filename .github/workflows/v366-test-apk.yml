@@ -57,7 +57,15 @@ jobs:
           npx expo config --type public
           node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','index.js','src/services/backend.js']){if(fs.existsSync(f)){p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});console.log(f+' syntax PASS')}}"
       - name: Generate Android native project
-        run: npx expo prebuild --platform android --no-install --clean
+        env:
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GOOGLE_MAPS_ANDROID_API_KEY:-}" ]; then
+            echo 'Missing GOOGLE_MAPS_ANDROID_API_KEY repository secret; Android Google Maps cannot be configured.'
+            exit 1
+          fi
+          npx expo prebuild --platform android --no-install --clean
       - name: Build release test APK
         working-directory: android
         run: |
