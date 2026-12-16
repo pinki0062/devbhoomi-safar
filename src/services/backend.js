@@ -1837,3 +1837,15 @@ export async function submitAdminSmsCampaign(campaignId) {
   await currentUser();
   return result(await supabase.rpc('admin_submit_sms_campaign', { p_campaign_id: campaignId }));
 }
+
+
+export async function getMySmsMarketingConsent(audience = 'customer') {
+  await currentUser();
+  return result(await supabase.rpc('get_my_sms_marketing_consent', { p_audience: audience })) === true;
+}
+export async function setMySmsMarketingConsent(audience, consented) {
+  await currentUser();
+  return result(await supabase.rpc('set_my_sms_marketing_consent', {
+    p_audience: audience, p_consented: !!consented
+  }));
+}
