@@ -1318,12 +1318,12 @@ export default function App() {
       // Server ignores this client count and derives the final trip seats from Admin-approved physical layout.
       if (departure.getTime() < Date.now() + 2 * 60 * 60 * 1000) throw new Error('Sharing trip कम से कम 2 घंटे बाद का रखें।');
       // Verify road distance from Maps; Backend resolves the Admin Hilly/Plain fare rule from the pickup Service Area.
-      const verifiedRoute = await getDrivingRoute(form.pickup, form.drop, { pickup_latitude:Number(form.pickup_latitude), pickup_longitude:Number(form.pickup_longitude), drop_latitude:Number(form.drop_latitude), drop_longitude:Number(form.drop_longitude), pickup_place_id:form.pickup_place_id, drop_place_id:form.drop_place_id }, lang, []);
+      const verifiedRoute = await getDrivingRoute(form.pickup, form.drop, { pickup_latitude:Number(form.pickup_latitude), pickup_longitude:Number(form.pickup_longitude), drop_latitude:Number(form.drop_latitude), drop_longitude:Number(form.drop_longitude), pickup_place_id:form.pickup_place_id, drop_place_id:form.drop_place_id }, lang, [], { resolvePickupArea: true });
       if (!verifiedRoute.distanceKm || !['google_maps','openrouteservice'].includes(verifiedRoute.provider)) throw new Error('Google Maps से verified route distance नहीं मिली।');
       result = await createSharedTaxiTrip({
         vehicleId: form.vehicle_id, pickup: form.pickup, dropLocation: form.drop,
         departureAt: departure.toISOString(), totalSeats: approvedPassengerCapacity,
-        distanceKm: Number(verifiedRoute.distanceKm), pickupServiceAreaId: null,
+        distanceKm: Number(verifiedRoute.distanceKm), pickupServiceAreaId: null, pickupArea: verifiedRoute.pickupArea,
         pickup_latitude: Number(form.pickup_latitude),
         pickup_longitude: Number(form.pickup_longitude),
         pickup_place_id: form.pickup_place_id,
