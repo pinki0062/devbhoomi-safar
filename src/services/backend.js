@@ -169,13 +169,15 @@ export async function deactivateMyPersonalOutstationRoute(routeId) {
   return result(await supabase.rpc('driver_deactivate_personal_outstation_route', { p_route_id: routeId }));
 }
 
-export async function quoteNearestDriverTaxiFare({ latitude, longitude, pickup, vehicleCategory, distanceKm, terrain = 'auto' }) {
+export async function quoteNearestDriverTaxiFare({ latitude, longitude, dropLatitude, dropLongitude, pickup, vehicleCategory, distanceKm, scheduledAt, terrain = 'auto' }) {
   await currentUser();
-  if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) throw new Error('Pickup की सही GPS location चुनें।');
-  if (!pickup || !vehicleCategory || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) <= 0) throw new Error('Pickup, vehicle और verified route distance जरूरी हैं।');
-  return result(await supabase.rpc('customer_quote_nearest_driver_taxi_fare', {
-    p_pickup_latitude: Number(latitude), p_pickup_longitude: Number(longitude), p_pickup: pickup,
-    p_vehicle_category: vehicleCategory, p_distance_km: Number(distanceKm), p_terrain: terrain
+  if (![latitude,longitude,dropLatitude,dropLongitude].every(value => Number.isFinite(Number(value)))) throw new Error('Pickup और Drop की सही GPS location चुनें।');
+  if (!pickup || !vehicleCategory || !scheduledAt || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) <= 0) throw new Error('Pickup, Drop, समय, vehicle और verified route distance जरूरी हैं।');
+  return result(await supabase.rpc('customer_quote_personal_outstation_route_fare', {
+    p_pickup_latitude: Number(latitude), p_pickup_longitude: Number(longitude),
+    p_drop_latitude: Number(dropLatitude), p_drop_longitude: Number(dropLongitude),
+    p_pickup: pickup, p_vehicle_category: vehicleCategory, p_distance_km: Number(distanceKm),
+    p_scheduled_at: scheduledAt, p_terrain: terrain
   }));
 }
 
