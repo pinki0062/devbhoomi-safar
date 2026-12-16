@@ -1237,7 +1237,7 @@ export default function App() {
       if (Array.isArray(liveServices)) setPlatformServices(liveServices);
       const serviceRows = Array.isArray(liveServices) ? liveServices : (platformServices || []);
       const enabled = key => serviceRows.some(row => row.service_key === key && row.enabled === true);
-      if (!enabled('parcel') || !enabled('outstation_taxi') || !enabled('sharing_taxi')) throw new Error(getServiceUnavailableMessage(lang));
+      if (!enabled('parcel') || !enabled('outstation_taxi')) throw new Error(getServiceUnavailableMessage(lang));
       if (!form.pickup || !form.drop) throw new Error('पार्सल pickup और drop भरें।');
       if (!form.shared_trip_id) throw new Error('पहले Outstation Sharing में अपनी गाड़ी चुनें, फिर Parcel जोड़ें।');
       const liveTrips = await getAvailableSharedTrips();
@@ -1250,12 +1250,10 @@ export default function App() {
       if (form.date && parcelTripLocalDate !== form.date) throw new Error('Parcel की तारीख चुनी हुई Outstation Trip से मेल नहीं खाती।');
       if (!form.sender_name || !form.sender_mobile || !form.sender_address || !form.receiver_name || !form.receiver_mobile || !form.receiver_address) throw new Error('Sender और Receiver का नाम, मोबाइल और पूरा पता जरूरी है।');
       if (!/^\d{10}$/.test(String(form.sender_mobile).replace(/\D/g,'')) || !/^\d{10}$/.test(String(form.receiver_mobile).replace(/\D/g,''))) throw new Error('Sender और Receiver के 10 अंकों के मोबाइल नंबर भरें।');
-      if (!form.parcel_description || !String(form.parcel_description).trim()) throw new Error('पार्सल का विवरण भरें।');
-      if (String(form.parcel_description).trim().length > 1000) throw new Error('पार्सल का विवरण 1000 अक्षरों से कम रखें।');
       if (!form.parcel_weight || !Number.isFinite(Number(form.parcel_weight)) || Number(form.parcel_weight) <= 0 || Number(form.parcel_weight) > 500) throw new Error('पार्सल का वजन 0 से अधिक और 500 KG तक भरें।');
       result = await createParcelBooking({
         pickup: form.pickup, drop_location: form.drop,
-        parcel_details: { description: form.parcel_description, sender_name: form.sender_name, sender_phone: form.sender_mobile, sender_address: form.sender_address, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, receiver_address: form.receiver_address, weight_kg: Number(form.parcel_weight), pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
+        parcel_details: { sender_name: form.sender_name, sender_phone: form.sender_mobile, sender_address: form.sender_address, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, receiver_address: form.receiver_address, weight_kg: Number(form.parcel_weight), pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
         parcel_photo_uri: selectedParcelPhoto?.uri || null, parcel_photo_name: selectedParcelPhoto?.fileName || selectedParcelPhoto?.uri?.split('/').pop() || null,
         shared_trip_id: form.shared_trip_id
       });
