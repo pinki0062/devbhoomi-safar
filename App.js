@@ -3291,7 +3291,7 @@ export default function App() {
           </View> : null}
           {['local','personal'].includes(page) ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>{page === 'local' ? (lang === 'hi' ? 'Pickup और Drop लोकेशन' : 'Pickup and Drop locations') : (lang === 'hi' ? 'यात्रा की जानकारी' : 'Trip details')}</Text>
-            {page === 'local' ? <Text style={styles.cardSub}>{lang === 'hi' ? 'Pickup GPS से भरें। Drop का स्थान खोजें और यात्रा की तारीख व समय चुनें।' : 'Use GPS for pickup, choose a drop location, and set your travel date and time.'}</Text> : null}
+            {page === 'local' ? <Text style={styles.cardSub}>{lang === 'hi' ? 'Pickup GPS से अपने-आप भरें या बदलें, Drop का स्थान चुनें और वाहन लेकर अभी बुकिंग करें।' : 'Use GPS for pickup, choose a drop location, and set your travel date and time.'}</Text> : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'कौन-सा वाहन चाहिए?' : 'Choose your vehicle'}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
               {(page === 'local'
