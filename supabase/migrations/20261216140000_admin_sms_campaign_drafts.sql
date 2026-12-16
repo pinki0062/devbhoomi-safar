@@ -85,3 +85,51 @@ REVOKE ALL ON FUNCTION public.admin_submit_sms_campaign(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_list_sms_campaigns() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_save_sms_campaign(text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_submit_sms_campaign(uuid) TO authenticated;
+
+
+-- Users can explicitly grant or revoke marketing consent for their own registered role.
+CREATE OR REPLACE FUNCTION public.set_my_sms_marketing_consent(p_audience text, p_consented boolean)
+RETURNS public.sms_marketing_consents
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+AS $$
+DECLARE v_phone text; v_row public.sms_marketing_consents;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  IF p_audience NOT IN ('customer','driver','hotel') THEN RAISE EXCEPTION 'Invalid audience'; END IF;
+  SELECT phone INTO v_phone FROM public.profiles WHERE id=auth.uid();
+  IF length(regexp_replace(coalesce(v_phone,''),'[^0-9]','','g')) NOT BETWEEN 10 AND 15 THEN
+    RAISE EXCEPTION 'Profile mobile number is missing or invalid';
+  END IF;
+  IF p_audience='driver' AND NOT EXISTS (SELECT 1 FROM public.driver_profiles WHERE user_id=auth.uid()) THEN
+    RAISE EXCEPTION 'Driver profile required';
+  ELSIF p_audience='hotel' AND NOT EXISTS (SELECT 1 FROM public.hotels WHERE owner_id=auth.uid()) THEN
+    RAISE EXCEPTION 'Hotel partner profile required';
+  END IF;
+  INSERT INTO public.sms_marketing_consents(user_id,phone_e164,audience,consented,consent_source,consented_at,revoked_at)
+  VALUES (auth.uid(),v_phone,p_audience,coalesce(p_consented,false),'in_app_settings',
+    CASE WHEN p_consented THEN now() ELSE NULL END,
+    CASE WHEN p_consented THEN NULL ELSE now() END)
+  ON CONFLICT (user_id,audience) DO UPDATE SET
+    phone_e164=excluded.phone_e164, consented=excluded.consented,
+    consent_source='in_app_settings',
+    consented_at=CASE WHEN excluded.consented THEN now() ELSE sms_marketing_consents.consented_at END,
+    revoked_at=CASE WHEN excluded.consented THEN NULL ELSE now() END,
+    updated_at=now()
+  RETURNING * INTO v_row;
+  RETURN v_row;
+END; $$;
+
+CREATE OR REPLACE FUNCTION public.get_my_sms_marketing_consent(p_audience text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp
+AS $$
+DECLARE v_value boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Authentication required'; END IF;
+  SELECT consented AND revoked_at IS NULL INTO v_value
+  FROM public.sms_marketing_consents WHERE user_id=auth.uid() AND audience=p_audience;
+  RETURN coalesce(v_value,false);
+END; $$;
+REVOKE ALL ON FUNCTION public.set_my_sms_marketing_consent(text,boolean) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.get_my_sms_marketing_consent(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.set_my_sms_marketing_consent(text,boolean) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_sms_marketing_consent(text) TO authenticated;
