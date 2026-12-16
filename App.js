@@ -425,7 +425,7 @@ export default function App() {
     setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया निकाला जा रहा है…' : 'Calculating fare…');
     farePreviewTimer.current = setTimeout(async () => {
       try {
-        const quote = page === 'personal' ? await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: Number(form.distance_km), terrain: 'auto' }) : await quoteTaxiFare({ vehicleCategory: form.vehicle, bookingType: 'local', pickup: form.pickup, distanceKm: Number(form.distance_km), durationMinutes: Number(form.route_duration_minutes || 0), scheduledAt: scheduled.toISOString() });
+        const quote = page === 'personal' ? await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), dropLatitude: Number(form.drop_latitude), dropLongitude: Number(form.drop_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: Number(form.distance_km), scheduledAt: scheduled.toISOString(), terrain: 'auto' }) : await quoteTaxiFare({ vehicleCategory: form.vehicle, bookingType: 'local', pickup: form.pickup, distanceKm: Number(form.distance_km), durationMinutes: Number(form.route_duration_minutes || 0), scheduledAt: scheduled.toISOString() });
         if (!active) return;
         setTaxiFarePreview(quote);
         setTaxiFarePreviewStatus('');
