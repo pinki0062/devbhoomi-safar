@@ -1,3 +1,16 @@
+-- Local admin authorization helper; only active Admin accounts pass.
+CREATE OR REPLACE FUNCTION public.is_active_devbhoomi_admin()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.admin_accounts aa
+    WHERE aa.user_id = auth.uid() AND aa.active = true
+  );
+$$;
+REVOKE ALL ON FUNCTION public.is_active_devbhoomi_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_active_devbhoomi_admin() TO authenticated;
+
 -- Permission-based SMS campaign drafts. No provider delivery is enabled by this migration.
 CREATE TABLE IF NOT EXISTS public.sms_marketing_consents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
