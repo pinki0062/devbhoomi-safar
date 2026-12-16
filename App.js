@@ -3615,25 +3615,21 @@ export default function App() {
         const pickupMatch = !searchPickup || pickupSearchText.includes(searchPickup);
         const dropMatch = !searchDrop || String(trip.drop_location || '').toLocaleLowerCase().includes(searchDrop);
         const tripDate = trip.departure_at ? new Date(trip.departure_at) : null;
-        const requestedDateTime = form.date ? parseLocalTravelDateTime(form.date, form.time || '00:00') : null;
-        const dateMatch = !form.date || (tripDate && requestedDateTime && tripDate.toDateString() === requestedDateTime.toDateString());
-        const timeMatch = !form.time || (tripDate && requestedDateTime && tripDate.getTime() >= requestedDateTime.getTime());
-        return pickupMatch && dropMatch && dateMatch && timeMatch;
+        const requestedDate = form.date ? new Date(`${form.date}T00:00:00`) : null;
+        const dateMatch = !form.date || (tripDate && requestedDate && tripDate.toDateString() === requestedDate.toDateString());
+        // Passenger chooses only travel date and pickup area. Departure time is set by driver.
+        return pickupMatch && dropMatch && dateMatch;
       });
       return <>
         <Text style={styles.sectionTitle}>Sharing Taxi · तारीख और प्रस्थान क्षेत्र चुनें</Text>
         <Text style={styles.cardSub}>चुनी हुई तारीख और प्रस्थान क्षेत्र से सभी प्रकाशित गाड़ियाँ देखें। हर गाड़ी का गंतव्य/रूट अलग हो सकता है; Drop वैकल्पिक फ़िल्टर है।</Text>
         {renderField('pickup')}
         {renderField('drop')}
-        <View style={{flexDirection:'row',gap:8}}>
-          <View style={{flex:1}}>{renderField('date')}</View>
-          <View style={{flex:1}}>{renderField('time')}</View>
-        </View>
+        {renderField('date')}
         <Button title={lang === 'hi' ? 'इस तारीख/क्षेत्र की सभी गाड़ियाँ खोजें' : 'Find all vehicles for this date/area'} onPress={() => runBusy(async () => {
           if (!form.pickup || !form.date) throw new Error('Sharing Taxi खोजने के लिए प्रस्थान क्षेत्र और तारीख भरें।');
-          const requested = parseLocalTravelDateTime(form.date, form.time || '00:00');
-          if (!requested || requested.getTime() < new Date(new Date().setHours(0,0,0,0)).getTime()) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
-          if (form.time && requested.getTime() < Date.now() - 5 * 60 * 1000) throw new Error('प्रस्थान का समय वर्तमान या भविष्य का रखें।');
+          const requestedDate = new Date(`${form.date}T00:00:00`);
+          if (Number.isNaN(requestedDate.getTime()) || requestedDate < new Date(new Date().setHours(0,0,0,0))) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
           const rows = await getAvailableSharedTrips();
           setRemoteItems(rows || []);
         })} />
