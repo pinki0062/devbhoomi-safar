@@ -369,6 +369,23 @@ export async function createComplaint({ subject, description, relatedBookingId =
 }
 export async function createSharedTaxiTrip(input) {
   await currentUser();
+  let pickupServiceAreaId = input.pickupServiceAreaId || null;
+  if (!pickupServiceAreaId) {
+    const area = input.pickupArea || {};
+    if (!area.locality || !area.district) {
+      throw new Error('Map से Pickup का Admin Service Area verify नहीं हुआ। कृपया Pickup location दोबारा चुनें।');
+    }
+    const resolvedArea = result(await supabase.from('service_areas')
+      .select('id,area_type')
+      .eq('active', true)
+      .eq('district', area.district)
+      .eq('locality', area.locality)
+      .maybeSingle());
+    if (!resolvedArea?.id || !['hilly','plain'].includes(String(resolvedArea.area_type || '').toLowerCase())) {
+      throw new Error('इस Pickup Locality का Hilly/Plain Service Area Admin सूची में नहीं मिला।');
+    }
+    pickupServiceAreaId = resolvedArea.id;
+  }
   return result(await supabase.rpc('create_sharing_trip_from_approved_seat_layout', {
     p_vehicle_id: input.vehicleId, p_pickup: input.pickup,
     p_drop_location: input.dropLocation, p_departure_at: input.departureAt,
@@ -376,7 +393,7 @@ export async function createSharedTaxiTrip(input) {
     p_pickup_latitude: input.pickup_latitude ?? null, p_pickup_longitude: input.pickup_longitude ?? null,
     p_drop_latitude: input.drop_latitude ?? null, p_drop_longitude: input.drop_longitude ?? null,
     p_pickup_place_id: input.pickup_place_id || null, p_drop_place_id: input.drop_place_id || null,
-    p_pickup_service_area_id: input.pickupServiceAreaId
+    p_pickup_service_area_id: pickupServiceAreaId
   }));
 }
 export async function bookSharingSeats(tripId, seats, pickupOption = 'self', homePickupAddress = null) {
