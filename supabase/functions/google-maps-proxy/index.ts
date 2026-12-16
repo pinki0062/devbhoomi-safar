@@ -158,7 +158,12 @@ Deno.serve(async (req: Request) => {
 
     const distanceKm = Number((meters / 1000).toFixed(2));
     const durationText = `${Math.round(seconds / 60)} min`;
-    if (action === "route") return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops });
+    if (action === "route") {
+      const pickupArea = body.resolve_pickup_area === true
+        ? await resolvePickupArea(originPoint, apiKey, orsKey)
+        : null;
+      return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops, ...(pickupArea ? { pickupArea } : {}) });
+    }
 
     const bookingType = String(body.booking_type || "");
     const vehicleCategory = String(body.vehicle_category || "").trim();
