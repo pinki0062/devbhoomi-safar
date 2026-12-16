@@ -102,16 +102,8 @@ jobs:
             adb logcat -d -t 12000 > android-startup-logcat.txt
             adb shell dumpsys activity activities > android-startup-activities.txt || true
             PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\r')"
-            if [ -z "$PID" ]; then
-              echo 'App process is not alive after launch; recent crash and activity diagnostics:'
-              grep -E 'FATAL EXCEPTION|Fatal signal|AndroidRuntime|ReactNativeJS|Process: com.devbhoomisafar.app|am_crash|START u[0-9]+' android-startup-logcat.txt | tail -n 160 || true
-              cat android-startup-activities.txt || true
-              exit 1
-            fi
-            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then
-              echo 'Fatal exception detected'
-              exit 1
-            fi
+            if [ -z "$PID" ]; then echo 'App process is not alive after launch; recent crash and activity diagnostics:'; grep -E 'FATAL EXCEPTION|Fatal signal|AndroidRuntime|ReactNativeJS|Process: com.devbhoomisafar.app|am_crash|START u[0-9]+' android-startup-logcat.txt | tail -n 160 || true; cat android-startup-activities.txt || true; exit 1; fi
+            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then echo 'Fatal exception detected'; exit 1; fi
             echo "App process remained alive after 25 seconds: $PID"
       - name: Upload verified test APK and startup log
         if: always()
