@@ -444,7 +444,7 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (page === 'panel' && role === 'customer') {
+    if (role === 'customer' && ['panel','taxi','outstation','local','personal','sharing','hotelService','tour','parcel'].includes(page)) {
       getPlatformServiceSettings().then(rows => { if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows); })
         .catch(error => console.warn('Could not refresh customer service availability:', error?.message || error));
     }
