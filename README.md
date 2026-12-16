@@ -128,3 +128,12 @@ See `DRIVER_SERVICE_AREA_ONLINE_RIDE_MATCHING_V115_HI.md`. Drivers must save the
 - Provider and Test/Live selections remain metadata only; no payment is activated and no fake success/refund records are created.
 - Apply `supabase/migrations/20261130_payment_gateway_deposit_collection_lock_v124.sql` in Supabase before relying on the database-side lock.
 - See `PAYMENT_GATEWAY_ADMIN_INTEGRATION_V124_HI.md` for verification steps and limitations.
+
+
+## v374 — Sharing Trip Admin Terrain Fare
+- Sharing Trip route fare no longer hard-codes the Hilly fare slab.
+- Backend resolves the pickup locality to its active Admin Service Area (or uses the supplied active Service Area ID), then selects the active Admin fare rule for that area's Hilly/Plain classification and the vehicle's approved RTO fare category.
+- The resolved pickup Service Area ID, district and locality are saved on the trip; fare-rule ID, terrain, rate and route-fare basis are recorded in audit metadata.
+- Google-verified route distance, existing approved vehicle checks, seat-layout wrapper, 2-hour departure guard, hill driving-time trigger, fare cutoff and seat-booking transaction logic remain in place.
+- No APK was built. Real driver/customer end-to-end fare and booking tests are still required.
+- Migration: `supabase/migrations/20261216055957_sharing_trip_admin_pickup_terrain_fare_v374.sql`.
