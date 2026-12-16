@@ -385,6 +385,15 @@ export default function App() {
     return () => { active = false; };
   }, [page, role, sessionUser?.id]);
 
+  useEffect(() => {
+    if (page !== 'smsCampaigns' || role !== 'admin') return;
+    let active = true; setSmsCampaignLoading(true);
+    getAdminSmsCampaigns().then(rows => { if (active) setSmsCampaignRows(rows || []); })
+      .catch(error => { if (active) Alert.alert('SMS कैंपेन', error?.message || 'कैंपेन लोड नहीं हुए।'); })
+      .finally(() => { if (active) setSmsCampaignLoading(false); });
+    return () => { active = false; };
+  }, [page, role]);
+
   // Fill Pickup from GPS when a taxi booking screen opens; keep it editable.
   useEffect(() => {
     let active = true;
@@ -537,6 +546,11 @@ export default function App() {
   const [adminMessagePhone, setAdminMessagePhone] = useState('');
   const [adminMessageTitle, setAdminMessageTitle] = useState('');
   const [adminMessageBody, setAdminMessageBody] = useState('');
+  const [smsCampaignTitle, setSmsCampaignTitle] = useState('');
+  const [smsCampaignMessage, setSmsCampaignMessage] = useState('');
+  const [smsCampaignAudience, setSmsCampaignAudience] = useState('customer');
+  const [smsCampaignRows, setSmsCampaignRows] = useState([]);
+  const [smsCampaignLoading, setSmsCampaignLoading] = useState(false);
   const [securityDepositSettings, setSecurityDepositSettings] = useState(null);
   const [adminFinancialSummary, setAdminFinancialSummary] = useState([]);
   const [adminFinancialLedger, setAdminFinancialLedger] = useState([]);
@@ -1900,6 +1914,22 @@ export default function App() {
 
   const renderForm = () => {
     let fields = [];
+    if (page === 'smsCampaigns' && role === 'admin') {
+      const refreshSmsCampaigns = async () => { setSmsCampaignLoading(true); try { setSmsCampaignRows(await getAdminSmsCampaigns() || []); } catch(error) { Alert.alert('SMS कैंपेन',error?.message || 'लोड नहीं हुआ'); } finally { setSmsCampaignLoading(false); } };
+      const saveSmsDraft = async () => { if(!smsCampaignTitle.trim() || !smsCampaignMessage.trim()) { Alert.alert('जानकारी अधूरी','कैंपेन नाम और संदेश लिखें।'); return; } setSmsCampaignLoading(true); try { await saveAdminSmsCampaign({title:smsCampaignTitle,message:smsCampaignMessage,audience:smsCampaignAudience}); setSmsCampaignTitle(''); setSmsCampaignMessage(''); await refreshSmsCampaigns(); Alert.alert('ड्राफ्ट सेव','अभी कोई SMS नहीं भेजा गया।'); } catch(error) { Alert.alert('SMS कैंपेन',error?.message || 'सेव नहीं हुआ'); } finally { setSmsCampaignLoading(false); } };
+      const submitSmsDraft = id => Alert.alert('समीक्षा के लिए भेजें?','केवल समीक्षा के लिए जाएगा, SMS नहीं भेजे जाएंगे।',[{text:'रद्द करें',style:'cancel'},{text:'हाँ',onPress:async()=>{setSmsCampaignLoading(true);try{await submitAdminSmsCampaign(id);await refreshSmsCampaigns();}catch(error){Alert.alert('SMS कैंपेन',error?.message || 'सबमिट नहीं हुआ');}finally{setSmsCampaignLoading(false);}}}]);
+      const names={customer:'ग्राहक',driver:'ड्राइवर',hotel:'होटल पार्टनर'}, states={draft:'ड्राफ्ट',pending_review:'समीक्षा लंबित',approved:'स्वीकृत',cancelled:'रद्द'};
+      return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
+        <Text style={styles.sectionTitle}>SMS कैंपेन मैनेजर</Text><Text style={styles.cardSub}>केवल स्पष्ट SMS सहमति वाले नंबर। Gateway जुड़ने तक SMS भेजना बंद है।</Text>
+        <Text style={styles.cardTitle}>कैंपेन का नाम</Text><TextInput style={styles.input} value={smsCampaignTitle} onChangeText={setSmsCampaignTitle} maxLength={120} placeholder="जैसे: यात्रा ऑफर"/>
+        <Text style={styles.cardTitle}>SMS संदेश</Text><TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} value={smsCampaignMessage} onChangeText={setSmsCampaignMessage} maxLength={1000} multiline placeholder="संदेश लिखें"/>
+        <Text style={styles.cardSub}>{smsCampaignMessage.length}/1000 अक्षर · लागत अभी उपलब्ध नहीं।</Text>
+        <Text style={styles.cardTitle}>ऑडियंस</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginVertical:8}}>{Object.entries(names).map(([v,l])=><Button key={v} title={(smsCampaignAudience===v?'✓ ':'')+l} color={smsCampaignAudience===v?'#1769AA':'#667788'} onPress={()=>setSmsCampaignAudience(v)}/>)}</View>
+        <Button title={smsCampaignLoading?'कृपया प्रतीक्षा करें':'ड्राफ्ट सेव करें'} onPress={saveSmsDraft} disabled={smsCampaignLoading}/>
+        <View style={{height:12}}/><View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><Text style={styles.cardTitle}>कैंपेन सूची</Text><Button title="रीफ्रेश" color="#667788" onPress={refreshSmsCampaigns} disabled={smsCampaignLoading}/></View>
+        {smsCampaignRows.length===0?<Text style={styles.cardSub}>अभी कोई कैंपेन नहीं।</Text>:smsCampaignRows.map(row=><View key={row.id} style={{borderWidth:1,borderColor:'#DCE7EF',borderRadius:10,padding:10,marginTop:8}}><Text style={styles.cardTitle}>{row.title}</Text><Text style={styles.cardSub}>{names[row.audience]||row.audience} · सहमति वाले नंबर: {row.eligible_recipient_count||0} · {states[row.status]||row.status}</Text><Text style={styles.cardSub}>{row.message}</Text>{row.status==='draft'?<Button title="समीक्षा के लिए भेजें" onPress={()=>submitSmsDraft(row.id)} disabled={smsCampaignLoading}/>:null}</View>)}
+      </View>;
+    }
     if (page === 'adminMessages') {
       return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
         <Text style={styles.sectionTitle}>{lang === 'hi' ? 'Admin Message Center' : 'Admin Message Center'}</Text>
