@@ -3641,17 +3641,24 @@ export default function App() {
         return pickupMatch && dropMatch && dateMatch;
       });
       return <>
-        <Text style={styles.sectionTitle}>Sharing Taxi · तारीख और प्रस्थान क्षेत्र चुनें</Text>
-        <Text style={styles.cardSub}>चुनी हुई तारीख और प्रस्थान क्षेत्र से सभी प्रकाशित गाड़ियाँ देखें। हर गाड़ी का गंतव्य/रूट अलग हो सकता है; Drop वैकल्पिक फ़िल्टर है।</Text>
+        <Text style={styles.sectionTitle}>Sharing Outstation · अपनी यात्रा खोजें</Text>
+        <Text style={styles.cardSub}>From और To चुनें, यात्रा की तारीख डालें और Search करें। ड्राइवर का Departure Time और उपलब्ध सीटें Search Results में दिखेंगी।</Text>
+        <Text style={styles.cardSub}>FROM · कहाँ से जाना है?</Text>
         {renderField('pickup')}
+        <Text style={styles.cardSub}>TO · कहाँ जाना है?</Text>
         {renderField('drop')}
+        <Text style={styles.cardSub}>DEPARTURE DATE · यात्रा की तारीख</Text>
         {renderField('date')}
-        <Button title={lang === 'hi' ? 'इस तारीख/क्षेत्र की सभी गाड़ियाँ खोजें' : 'Find all vehicles for this date/area'} onPress={() => runBusy(async () => {
-          if (!form.pickup || !form.date) throw new Error('Sharing Taxi खोजने के लिए प्रस्थान क्षेत्र और तारीख भरें।');
+        <Button title={lang === 'hi' ? 'गाड़ियाँ खोजें' : 'Search available taxis'} onPress={() => runBusy(async () => {
+          if (!String(form.pickup || '').trim() || !String(form.drop || '').trim() || !form.date) throw new Error('Sharing Taxi खोजने के लिए From, To और यात्रा की तारीख भरें।');
           const requestedDate = new Date(`${form.date}T00:00:00`);
           if (Number.isNaN(requestedDate.getTime()) || requestedDate < new Date(new Date().setHours(0,0,0,0))) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
           const rows = await getAvailableSharedTrips();
           setRemoteItems(rows || []);
+          setForm(old => ({ ...old, sharing_searched: true }));
+          setSharingSeatTrip(null);
+          setSharingSeatMap([]);
+          setSharingSelectedSeatCodes([]);
         })} />
         {autoRouteStatus ? <Text style={styles.cardSub}>{autoRouteStatus}</Text> : null}
         {mapRoutePoints.length > 1 && mapRouteCenter ? <View style={{marginTop:10,marginBottom:10,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:'#DCE7EF'}}>
@@ -3664,22 +3671,22 @@ export default function App() {
           </MapView> : <Text style={styles.cardSub}>Map Android ऐप में उपलब्ध होगा।</Text>}
           <Text style={[styles.cardSub,{padding:10}]}>{Number(form.distance_km || 0).toFixed(1)} km · {form.route_duration || ''}</Text>
         </View> : null}
-        <Text style={styles.sectionTitle}>उपलब्ध गाड़ियाँ / Available trips</Text>
+        {form.sharing_searched ? <Text style={styles.sectionTitle}>आपके रूट की उपलब्ध गाड़ियाँ / Available trips</Text> : null}
         <Text style={styles.cardSub}>हर trip का seat map केवल Admin-approved physical layout और server snapshot से खुलेगा। Layout न होने पर सीट नंबर बुक नहीं होंगे।</Text>
-        <Text style={styles.sectionTitle}>Pickup कैसे करेंगे?</Text>
+        {form.sharing_searched ? <Text style={styles.sectionTitle}>Pickup कैसे करेंगे?</Text> : null}
         <View style={{flexDirection:'row',gap:8}}>
           <View style={{flex:1}}><Button title={(form.pickup_option||'self')==='self'?'✓ खुद Pickup Point पर आएँ':'खुद Pickup Point पर आएँ'} color={(form.pickup_option||'self')==='self'?ORANGE:GREEN} onPress={()=>setForm(old=>({...old,pickup_option:'self',home_pickup_address:''}))}/></View>
           <View style={{flex:1}}><Button title={form.pickup_option==='home'?'✓ Home Pickup':'Home Pickup'} color={form.pickup_option==='home'?ORANGE:GREEN} onPress={()=>update('pickup_option','home')}/></View>
         </View>
         {form.pickup_option==='home' ? <><Text style={styles.cardSub}>Home Pickup कम-से-कम 2 घंटे पहले चुनें। ड्राइवर की मंजूरी जरूरी है। ₹100 एडवांस कुल किराये में एडजस्ट होगा। Pickup Point से घर तक की Google Maps सड़क दूरी का आने-जाने का चार्ज ₹12/km प्रति यात्री लगेगा; ड्राइवर Reject करे तो यह चार्ज और एडवांस लागू नहीं होगा।</Text>{renderField('home_pickup_address')}</> : <Text style={styles.cardSub}>खुद Pickup Point पर पहुँचने पर कोई Advance नहीं लगेगा।</Text>}
-        {visibleSharingTrips.map(trip => <View key={trip.id} style={{marginBottom:10}}>
+        {form.sharing_searched ? visibleSharingTrips.map(trip => <View key={trip.id} style={{marginBottom:10}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#EAF5FF',borderWidth:1.5,borderColor:'#B7DDF7',borderRadius:16,padding:8,marginBottom:6}}>
             <Image source={/tempo|traveller|bus|van/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/tempo_traveller.png') : /bolero|max/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/bolero.png') : /sedan|car/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/sharing_car.png') : require('./assets/vehicle3d/suv.png')} resizeMode="contain" style={{width:112,height:70}} />
             <View style={{flex:1}}><Text style={{color:DARK,fontSize:15,fontWeight:'900'}}>🚘 {trip.vehicle_name || trip.vehicle_type || trip.vehicle_category || 'उपलब्ध Sharing Taxi'}</Text><Text style={{color:'#526B83',fontSize:12,fontWeight:'700'}}>खाली सीटें: {trip.available_seats} · कुल: {trip.total_seats}</Text></View>
           </View>
           <Text style={styles.cardSub}>रूट: {trip.pickup} → {trip.drop_location}</Text>
           <Text style={styles.cardSub}>{trip.pickup_district || ''}{trip.pickup_locality ? ` · ${trip.pickup_locality}` : ''} · {new Date(trip.departure_at).toLocaleString()} · कुल सीट {trip.total_seats} · भरी {Number(trip.booked_seats || 0)} · खाली {trip.available_seats} · पूरी गाड़ी ₹{Number(trip.total_route_fare || 0).toFixed(2)} · प्रति सीट {trip.fare_locked_at ? `₹${trip.fare_per_seat}` : 'कटऑफ पर तय होगा'}</Text>
-          <Button title={sharingSeatTrip?.id === trip.id ? 'सीट मैप खुला है' : 'असली सीट नंबर देखें'} color={sharingSeatTrip?.id === trip.id ? GREEN : ORANGE} onPress={() => runBusy(async () => {
+          <Button title={sharingSeatTrip?.id === trip.id ? 'सीट मैप खुला है' : 'गाड़ी चुनें · सीटें देखें'} color={sharingSeatTrip?.id === trip.id ? GREEN : ORANGE} onPress={() => runBusy(async () => {
             const rows = await getSharingTripSeatMap(trip.id);
             if (!Array.isArray(rows) || !rows.length) throw new Error('इस वाहन का Admin-approved physical seat layout अभी उपलब्ध नहीं है। Admin approval और trip seat snapshot के बाद ही सीट नंबर बुक होंगे।');
             setSharingSeatTrip(trip);
@@ -3726,7 +3733,7 @@ export default function App() {
             <Text style={styles.cardSub}>Seat status: हरा = उपलब्ध, नारंगी = आपकी चुनी सीट, धूसर = बुक/बंद। वास्तविक reservation server की atomic RPC से ही होगी।</Text>
           </View> : null}
         </View>)}
-        {!visibleSharingTrips.length ? <Text style={styles.empty}>इस तारीख/प्रस्थान क्षेत्र के लिए अभी कोई Sharing Taxi उपलब्ध नहीं है।</Text> : null}
+        {form.sharing_searched && !visibleSharingTrips.length ? <Text style={styles.empty}>इस From–To और तारीख के लिए अभी कोई Sharing Taxi उपलब्ध नहीं है।</Text> : null}
       </>;
     }
     if (page === 'subscription' && role === 'driver') {
