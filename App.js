@@ -1146,6 +1146,11 @@ export default function App() {
       go('sharingSearch');
       return;
     } else if (['local','personal'].includes(page)) {
+      const liveServiceSettings = await getPlatformServiceSettings();
+      if (Array.isArray(liveServiceSettings)) setPlatformServices(liveServiceSettings);
+      const requiredServiceKey = page === 'local' ? 'local_taxi' : 'outstation_taxi';
+      const requiredService = (liveServiceSettings || []).find(row => row.service_key === requiredServiceKey);
+      if (!requiredService || requiredService.enabled !== true) throw new Error(requiredService?.customer_message || 'यह सेवा अभी Admin द्वारा बंद है।');
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
       const scheduled = page === 'local'
         ? new Date()
@@ -1901,8 +1906,8 @@ export default function App() {
       };
       return <>
         <Text style={styles.sectionTitle}>Platform Services · ON / OFF</Text>
-        <Text style={styles.cardSub}>यहाँ केवल Local Taxi, Outstation Taxi और Sharing Taxi की उपलब्धता नियंत्रित करें।</Text>
-        {platformServices.filter(service => ['local_taxi','outstation_taxi','sharing_taxi'].includes(service.service_key)).map(service => <View key={service.service_key} style={styles.record}>
+        <Text style={styles.cardSub}>यहाँ हर मुख्य सेवा ON/OFF करें। बदलाव Customer Home Page और Booking पर लागू होगा।</Text>
+        {platformServices.filter(service => ['hotel','tour_packages','tour_operator','local_taxi','outstation_taxi','sharing_taxi','parcel'].includes(service.service_key)).map(service => <View key={service.service_key} style={styles.record}>
           <Text style={styles.cardTitle}>{serviceLabels[service.service_key] || service.service_key}</Text>
           <Text style={[styles.cardSub,{fontWeight:'700',color:service.enabled ? SUCCESS : '#B3261E'}]}>{service.enabled ? 'चालू / ON' : 'बंद / OFF'}</Text>
           <TextInput style={styles.input} value={service.customer_message || ''} placeholder="ग्राहक को दिखने वाला संदेश" onChangeText={value => setPlatformServices(old => old.map(row => row.service_key === service.service_key ? {...row,customer_message:value} : row))} />
@@ -2504,17 +2509,24 @@ export default function App() {
     } else if (page === 'sharing') {
       fields = [];
     } else if (page === 'taxi') {
+      const localEnabled = platformServices.find(row => row.service_key === 'local_taxi')?.enabled === true;
+      const outstationEnabled = platformServices.find(row => row.service_key === 'outstation_taxi')?.enabled === true;
+      const sharingEnabled = platformServices.find(row => row.service_key === 'sharing_taxi')?.enabled === true;
       return (
         <>
-          <Card title={label('local')} icon="🚖" onPress={() => go('local')} />
-          <Card title={label('outstation')} icon="🚙" onPress={() => go('outstation')} />
+          {localEnabled ? <Card title={label('local')} icon="🚖" onPress={() => go('local')} /> : null}
+          {(outstationEnabled || sharingEnabled) ? <Card title={label('outstation')} icon="🚙" onPress={() => go('outstation')} /> : null}
+          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'टैक्सी की सभी सेवाएँ अभी Admin द्वारा बंद हैं।' : 'All taxi services are currently disabled by Admin.'}</Text> : null}
         </>
       );
     } else if (page === 'outstation') {
+      const outstationEnabled = platformServices.find(row => row.service_key === 'outstation_taxi')?.enabled === true;
+      const sharingEnabled = platformServices.find(row => row.service_key === 'sharing_taxi')?.enabled === true;
       return (
         <>
-          <Card title={label('personal')} subtitle={lang === 'hi' ? 'पूरी गाड़ी का फिक्स रूट किराया' : 'Fixed route fare for the whole vehicle'} icon="🚗" onPress={() => go('personal')} />
-          <Card title={label('sharing')} subtitle={lang === 'hi' ? 'कुल रूट किराया confirmed सीटों में बाँटा जाएगा' : 'Route total is divided by confirmed seats'} icon="🚐" onPress={() => go('sharing')} />
+          {outstationEnabled ? <Card title={label('personal')} subtitle={lang === 'hi' ? 'पूरी गाड़ी का फिक्स रूट किराया' : 'Fixed route fare for the whole vehicle'} icon="🚗" onPress={() => go('personal')} /> : null}
+          {sharingEnabled ? <Card title={label('sharing')} subtitle={lang === 'hi' ? 'कुल रूट किराया confirmed सीटों में बाँटा जाएगा' : 'Route total is divided by confirmed seats'} icon="🚐" onPress={() => go('sharing')} /> : null}
+          {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'आउटस्टेशन और शेयरिंग सेवाएँ अभी Admin द्वारा बंद हैं।' : 'Outstation and Sharing services are currently disabled by Admin.'}</Text> : null}
         </>
       );
     } else if (page === 'tour') {
