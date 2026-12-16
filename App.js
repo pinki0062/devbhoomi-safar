@@ -3373,6 +3373,26 @@ export default function App() {
       return (
         <>
           {page === 'parcel' ? <View style={styles.record}>
+            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'Outstation गाड़ी खोजें' : 'Find an Outstation vehicle'}</Text>
+            <Text style={styles.cardSub}>{lang === 'hi' ? 'Pickup और Drop के Google Maps स्थान चुनें, फिर तारीख के अनुसार Personal और Sharing दोनों गाड़ियाँ खोजें।' : 'Select mapped Pickup and Drop locations, then search Personal and Sharing vehicles for the selected date.'}</Text>
+            <Button title={lang === 'hi' ? 'इस Route पर गाड़ियाँ खोजें' : 'Find vehicles on this route'} color="#1769AA" onPress={() => runBusy(async () => {
+              if (!form.pickup || !form.drop || !form.date) throw new Error('Pickup, Drop और तारीख भरें।');
+              const coords = [form.pickup_latitude,form.pickup_longitude,form.drop_latitude,form.drop_longitude].map(Number);
+              if (!coords.every(Number.isFinite)) throw new Error('Pickup और Drop दोनों Google Maps से चुनें ताकि सही लोकेशन मिले।');
+              const scheduledAt = new Date(form.date + 'T12:00:00').toISOString();
+              const rows = await getAvailableParcelRoutes({pickupLatitude:coords[0],pickupLongitude:coords[1],dropLatitude:coords[2],dropLongitude:coords[3],scheduledAt});
+              setRemoteItems(rows || []);
+              setForm(old => ({...old,parcel_routes_searched:true,parcel_route_id:null,parcel_route_type:null}));
+            })} />
+            {form.parcel_routes_searched ? (remoteItems || []).filter(row => row && ['personal','sharing'].includes(row.source_type)).map(row => <View key={row.source_type + ':' + row.source_id} style={{borderWidth:1,borderColor:form.parcel_route_id===row.source_id?'#16834A':'#D5E2EC',borderRadius:10,padding:10,marginTop:8}}>
+              <Text style={styles.cardTitle}>{row.pickup} → {row.drop_location}</Text>
+              <Text style={styles.cardSub}>{row.source_type === 'personal' ? 'Personal Outstation' : 'Sharing Taxi'} · {new Date(row.departure_at).toLocaleString()}</Text>
+              <Text style={styles.cardSub}>{row.vehicle_category || 'Taxi'} · {row.vehicle_registration || ''} · Pickup/Drop deviation {row.pickup_deviation_km}/{row.drop_deviation_km} km</Text>
+              <Button title={form.parcel_route_id===row.source_id ? (lang==='hi'?'गाड़ी चुनी गई':'Vehicle selected') : (lang==='hi'?'यह गाड़ी चुनें':'Select this vehicle')} color={form.parcel_route_id===row.source_id?'#16834A':'#4267A5'} onPress={() => setForm(old=>({...old,parcel_route_id:row.source_id,parcel_route_type:row.source_type,parcel_route_driver_id:row.driver_id,parcel_route_vehicle_id:row.vehicle_id,parcel_trip_departure_at:row.departure_at}))}/>
+            </View>) : null}
+            {form.parcel_routes_searched && !(remoteItems || []).some(row => row && ['personal','sharing'].includes(row.source_type)) ? <Text style={styles.empty}>{lang==='hi'?'इस तारीख और Route पर कोई योग्य Outstation गाड़ी नहीं मिली।':'No eligible Outstation vehicles found for this route and date.'}</Text> : null}
+          </View> : null}
+          {page === 'parcel' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>चुनी हुई Outstation Trip</Text>
             <Text style={styles.cardTitle}>{form.pickup || '—'} → {form.drop || '—'}</Text>
             <Text style={styles.cardSub}>{form.parcel_trip_departure_at ? new Date(form.parcel_trip_departure_at).toLocaleString() : (form.date || 'यात्रा तारीख उपलब्ध नहीं')} · Trip ID: {form.shared_trip_id || '—'}</Text>
