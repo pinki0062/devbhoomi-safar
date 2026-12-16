@@ -2602,6 +2602,9 @@ export default function App() {
     }
 
     if (page === 'local') {
+      if (role === 'customer' && platformServices.find(row => row.service_key === 'local_taxi')?.enabled !== true) {
+        return <Text style={styles.empty}>{getServiceUnavailableMessage(lang)}</Text>;
+      }
       fields = ['pickup', 'drop', 'vehicle'];
     } else if (page === 'personal') {
       fields = ['pickup', 'drop', 'date', 'time', 'vehicle'];
