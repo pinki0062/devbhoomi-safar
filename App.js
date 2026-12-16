@@ -3775,7 +3775,7 @@ export default function App() {
             })} />
             <Text style={styles.cardSub}>Seat status: हरा = उपलब्ध, नारंगी = आपकी चुनी सीट, धूसर = बुक/बंद। वास्तविक reservation server की atomic RPC से ही होगी।</Text>
           </View> : null}
-        </View>)}
+        </View>) : null}
         {form.sharing_searched && !visibleSharingTrips.length ? <Text style={styles.empty}>इस From–To और तारीख के लिए अभी कोई Sharing Taxi उपलब्ध नहीं है।</Text> : null}
       </>;
     }
