@@ -3674,11 +3674,14 @@ export default function App() {
         {form.sharing_searched ? <Text style={styles.sectionTitle}>आपके रूट की उपलब्ध गाड़ियाँ / Available trips</Text> : null}
         <Text style={styles.cardSub}>हर trip का seat map केवल Admin-approved physical layout और server snapshot से खुलेगा। Layout न होने पर सीट नंबर बुक नहीं होंगे।</Text>
         {form.sharing_searched ? <Text style={styles.sectionTitle}>Pickup कैसे करेंगे?</Text> : null}
-        <View style={{flexDirection:'row',gap:8}}>
-          <View style={{flex:1}}><Button title={(form.pickup_option||'self')==='self'?'✓ खुद Pickup Point पर आएँ':'खुद Pickup Point पर आएँ'} color={(form.pickup_option||'self')==='self'?ORANGE:GREEN} onPress={()=>setForm(old=>({...old,pickup_option:'self',home_pickup_address:''}))}/></View>
-          <View style={{flex:1}}><Button title={form.pickup_option==='home'?'✓ Home Pickup':'Home Pickup'} color={form.pickup_option==='home'?ORANGE:GREEN} onPress={()=>update('pickup_option','home')}/></View>
-        </View>
-        {form.pickup_option==='home' ? <><Text style={styles.cardSub}>Home Pickup कम-से-कम 2 घंटे पहले चुनें। ड्राइवर की मंजूरी जरूरी है। ₹100 एडवांस कुल किराये में एडजस्ट होगा। Pickup Point से घर तक की Google Maps सड़क दूरी का आने-जाने का चार्ज ₹12/km प्रति यात्री लगेगा; ड्राइवर Reject करे तो यह चार्ज और एडवांस लागू नहीं होगा।</Text>{renderField('home_pickup_address')}</> : <Text style={styles.cardSub}>खुद Pickup Point पर पहुँचने पर कोई Advance नहीं लगेगा।</Text>}
+        {form.sharing_searched ? <>
+          <Text style={styles.sectionTitle}>Pickup कैसे करेंगे?</Text>
+          <View style={{flexDirection:'row',gap:8}}>
+            <View style={{flex:1}}><Button title={(form.pickup_option||'self')==='self'?'✓ खुद Pickup Point पर आएँ':'खुद Pickup Point पर आएँ'} color={(form.pickup_option||'self')==='self'?ORANGE:GREEN} onPress={()=>setForm(old=>({...old,pickup_option:'self',home_pickup_address:''}))}/></View>
+            <View style={{flex:1}}><Button title={form.pickup_option==='home'?'✓ Home Pickup':'Home Pickup'} color={form.pickup_option==='home'?ORANGE:GREEN} onPress={()=>update('pickup_option','home')}/></View>
+          </View>
+          {form.pickup_option==='home' ? <><Text style={styles.cardSub}>Home Pickup कम-से-कम 2 घंटे पहले चुनें। ड्राइवर की मंजूरी जरूरी है। ₹100 एडवांस कुल किराये में एडजस्ट होगा। Pickup Point से घर तक की Google Maps सड़क दूरी का आने-जाने का चार्ज ₹12/km प्रति यात्री लगेगा; ड्राइवर Reject करे तो यह चार्ज और एडवांस लागू नहीं होगा।</Text>{renderField('home_pickup_address')}</> : <Text style={styles.cardSub}>खुद Pickup Point पर पहुँचने पर कोई Advance नहीं लगेगा।</Text>}
+        </> : null}
         {form.sharing_searched ? visibleSharingTrips.map(trip => <View key={trip.id} style={{marginBottom:10}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#EAF5FF',borderWidth:1.5,borderColor:'#B7DDF7',borderRadius:16,padding:8,marginBottom:6}}>
             <Image source={/tempo|traveller|bus|van/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/tempo_traveller.png') : /bolero|max/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/bolero.png') : /sedan|car/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/sharing_car.png') : require('./assets/vehicle3d/suv.png')} resizeMode="contain" style={{width:112,height:70}} />
