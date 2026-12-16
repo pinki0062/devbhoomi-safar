@@ -1313,9 +1313,10 @@ export default function App() {
       if (!form.drop_place_id || !form.drop_latitude || !form.drop_longitude) {
         throw new Error(lang === 'hi' ? 'Drop का पता खुद लिखें या Google सुझाव से सही जगह चुनकर सत्यापित करें।' : 'Enter the drop address or select the correct Google suggestion to verify it.');
       }
-      const approvedPassengerCapacity = Number(selectedVehicle.seats);
-      if (!Number.isInteger(approvedPassengerCapacity) || approvedPassengerCapacity < 1) throw new Error('इस Approved Vehicle की RC Passenger Capacity उपलब्ध नहीं है। Admin से RC जाँच पूरी करवाएँ।');
-      // Server ignores this client count and derives the final trip seats from Admin-approved physical layout.
+      const approvedPassengerCapacity = Number(selectedVehicle.rc_passenger_capacity);
+      if (selectedVehicle.rc_capacity_verified !== true || !Number.isInteger(approvedPassengerCapacity) || approvedPassengerCapacity < 1) throw new Error('इस Approved Vehicle की RC Passenger Capacity Admin ने verify नहीं की है। पहले RC verification पूरा करवाएँ।');
+      if (Number(selectedVehicle.seats) > approvedPassengerCapacity) throw new Error('Vehicle में दर्ज seats, verified RC passenger capacity से अधिक हैं। Admin से vehicle record ठीक करवाएँ।');
+      // Backend derives trip seats from the immutable Admin-approved physical layout and independently enforces verified RC capacity.
       if (departure.getTime() < Date.now() + 2 * 60 * 60 * 1000) throw new Error('Sharing trip कम से कम 2 घंटे बाद का रखें।');
       // Verify road distance from Maps; Backend resolves the Admin Hilly/Plain fare rule from the pickup Service Area.
       const verifiedRoute = await getDrivingRoute(form.pickup, form.drop, { pickup_latitude:Number(form.pickup_latitude), pickup_longitude:Number(form.pickup_longitude), drop_latitude:Number(form.drop_latitude), drop_longitude:Number(form.drop_longitude), pickup_place_id:form.pickup_place_id, drop_place_id:form.drop_place_id }, lang, [], { resolvePickupArea: true });
