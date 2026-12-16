@@ -61,6 +61,9 @@ jobs:
       - name: Build release APK
         working-directory: android
         run: |
+          set -euo pipefail
+          # CI already provisions Java 17; skip Foojay auto-provisioning plugin resolution.
+          sed -i '/id("org.gradle.toolchains.foojay-resolver-convention")/d' ../node_modules/@react-native/gradle-plugin/settings.gradle.kts
           chmod +x gradlew
           timeout 50m ./gradlew --no-daemon --max-workers=2 --console=plain --stacktrace assembleRelease
       - name: Verify APK identity and integrity
