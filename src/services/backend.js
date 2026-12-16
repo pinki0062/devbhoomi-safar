@@ -149,6 +149,26 @@ export async function quoteTaxiRouteFare(pickup, dropLocation, vehicleCategory) 
 }
 
 // Outstation Personal: server selects the nearest fresh, approved online driver and quotes that vehicle's terrain rate.
+export async function publishMyPersonalOutstationRoute(input) {
+  await currentUser();
+  return result(await supabase.rpc('driver_publish_personal_outstation_route', {
+    p_vehicle_id: input.vehicleId, p_pickup: input.pickup, p_drop_location: input.drop,
+    p_pickup_place_id: input.pickupPlaceId, p_drop_place_id: input.dropPlaceId,
+    p_pickup_latitude: Number(input.pickupLatitude), p_pickup_longitude: Number(input.pickupLongitude),
+    p_drop_latitude: Number(input.dropLatitude), p_drop_longitude: Number(input.dropLongitude),
+    p_departure_at: input.departureAt, p_distance_km: Number(input.distanceKm),
+    p_route_duration_minutes: Number(input.routeDurationMinutes)
+  }));
+}
+export async function getMyPersonalOutstationRoutes() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_personal_outstation_routes'));
+}
+export async function deactivateMyPersonalOutstationRoute(routeId) {
+  await currentUser();
+  return result(await supabase.rpc('driver_deactivate_personal_outstation_route', { p_route_id: routeId }));
+}
+
 export async function quoteNearestDriverTaxiFare({ latitude, longitude, pickup, vehicleCategory, distanceKm, terrain = 'auto' }) {
   await currentUser();
   if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) throw new Error('Pickup की सही GPS location चुनें।');
