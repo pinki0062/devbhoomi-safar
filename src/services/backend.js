@@ -1819,3 +1819,39 @@ export async function setAdminTourOperatorDocumentStatus(documentId, status, not
   await currentUser();
   return result(await supabase.rpc('admin_set_tour_operator_document_status', { p_document_id:documentId, p_status:status, p_review_note:note }));
 }
+
+// UNIFIED SUPPORT INBOX: private customer, driver and hotel-owner conversations with Admin.
+export async function getUnifiedSupportThreads() {
+  await currentUser();
+  return result(await supabase.from('support_threads').select('*').order('last_message_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }));
+}
+export async function createUnifiedSupportThread({ subject, body }) {
+  const user = await currentUser();
+  const cleanSubject = String(subject || '').trim();
+  const cleanBody = String(body || '').trim();
+  if (!cleanSubject || !cleanBody) throw new Error('विषय और संदेश दोनों लिखें।');
+  const created = result(await supabase.from('support_threads').insert({
+    user_id: user.id, subject: cleanSubject, status: 'pending'
+  }).select('id').single());
+  const message = await supabase.from('support_messages').insert({
+    thread_id: created.id, sender_id: user.id, body: cleanBody
+  });
+  if (message.error) {
+    await supabase.from('support_threads').delete().eq('id', created.id);
+    throw message.error;
+  }
+  return created;
+}
+export async function getUnifiedSupportMessages(threadId) {
+  await currentUser();
+  if (!threadId) throw new Error('Support conversation चुनें।');
+  return result(await supabase.from('support_messages').select('*').eq('thread_id', threadId).order('created_at', { ascending: true }));
+}
+export async function sendUnifiedSupportMessage({ threadId, body }) {
+  const user = await currentUser();
+  const cleanBody = String(body || '').trim();
+  if (!threadId || !cleanBody) throw new Error('संदेश लिखें।');
+  return result(await supabase.from('support_messages').insert({
+    thread_id: threadId, sender_id: user.id, body: cleanBody
+  }).select().single());
+}
