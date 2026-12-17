@@ -24,7 +24,7 @@ import {
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, sendTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getCustomerTaxiDriverContact, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getCustomerTaxiDriverContact, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -166,7 +166,7 @@ const words = {
     tour: 'टूर पैकेज', tourismExplorer: 'पर्यटन स्थल खोजें',
     parcel: 'पार्सल सेवा', parcelBookings: 'पार्सल बुकिंग प्रबंधन',
     history: 'बुकिंग हिस्ट्री', adminMessages: 'मैसेज सेंटर', notifications: 'सूचनाएँ / Notifications',
-    support: 'सहायता और शिकायत', subscription: 'ड्राइवर सब्सक्रिप्शन', subscriptionPayments: 'सब्सक्रिप्शन पेमेंट जाँच',
+    supportInbox: 'Help & Support संदेश', support: 'सहायता और शिकायत', subscription: 'ड्राइवर सब्सक्रिप्शन', subscriptionPayments: 'सब्सक्रिप्शन पेमेंट जाँच',
     profile: 'मेरी प्रोफाइल',
     register: 'रजिस्ट्रेशन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन',
     addVehicle: 'अपना वाहन जोड़ें', driverVehicles: 'मेरे वाहन', serviceAreasDriver: 'मेरे सेवा क्षेत्र',
@@ -296,12 +296,12 @@ const words = {
 };
 
 const menu = {
-  customer: ['taxi', 'parcel', 'history', 'notifications', 'support', 'profile'],
+  customer: ['taxi', 'parcel', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
   vehicle_owner: [],
   tour_operator: [],
-  driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'support'],
+  driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments']
+  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -525,6 +525,11 @@ export default function App() {
   const [selectedDriverDocument, setSelectedDriverDocument] = useState(null);
   const [documentType, setDocumentType] = useState('license');
   const [chatThreads, setChatThreads] = useState([]);
+  const [unifiedSupportThreads, setUnifiedSupportThreads] = useState([]);
+  const [unifiedSupportSubject, setUnifiedSupportSubject] = useState('');
+  const [unifiedSupportText, setUnifiedSupportText] = useState('');
+  const [unifiedSupportThreadId, setUnifiedSupportThreadId] = useState(null);
+  const [unifiedSupportMessages, setUnifiedSupportMessages] = useState([]);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatThreadId, setChatThreadId] = useState(null);
   const [chatText, setChatText] = useState('');
@@ -1668,6 +1673,17 @@ export default function App() {
       : (required[key] || []).some(permission => permissions.includes(permission));
   };
 
+  const openUnifiedSupport = () => runBusy(async () => {
+    const rows = await getUnifiedSupportThreads();
+    setUnifiedSupportThreads(rows || []);
+    setUnifiedSupportThreadId(null); setUnifiedSupportMessages([]);
+    setUnifiedSupportSubject(''); setUnifiedSupportText('');
+    go('supportInbox');
+  });
+  const openUnifiedSupportThread = (thread) => runBusy(async () => {
+    const rows = await getUnifiedSupportMessages(thread.id);
+    setUnifiedSupportThreadId(thread.id); setUnifiedSupportMessages(rows || []);
+  });
   const openHotelChat = () => runBusy(async () => {
     const rows = await getHotelSupportThreads();
     setChatThreads(rows || []);
@@ -3124,6 +3140,46 @@ export default function App() {
           <Button title={chatAttachment ? `📎 ${chatAttachment.name}` : 'फोटो / PDF / Document जोड़ें'} onPress={chooseChatFile} color="#4267A5" />
           <Button title="संदेश भेजें" onPress={sendChat} />
         </> : null}
+      </>;
+    }
+
+    if (page === 'supportInbox' && ['customer','driver','hotel','admin'].includes(role)) {
+      const senderRole = role === 'hotel' ? 'hotel' : role === 'driver' ? 'driver' : role === 'admin' ? 'admin' : 'customer';
+      const startSupport = () => runBusy(async () => {
+        const created = await createUnifiedSupportThread({ subject: unifiedSupportSubject, body: unifiedSupportText, userRole: senderRole });
+        setUnifiedSupportText(''); setUnifiedSupportSubject('');
+        const rows = await getUnifiedSupportMessages(created.id);
+        setUnifiedSupportThreadId(created.id); setUnifiedSupportMessages(rows || []);
+        setUnifiedSupportThreads(await getUnifiedSupportThreads());
+      });
+      const replySupport = () => runBusy(async () => {
+        await sendUnifiedSupportMessage({ threadId: unifiedSupportThreadId, body: unifiedSupportText, senderRole });
+        setUnifiedSupportText('');
+        setUnifiedSupportMessages(await getUnifiedSupportMessages(unifiedSupportThreadId));
+        setUnifiedSupportThreads(await getUnifiedSupportThreads());
+      });
+      return <>
+        <Text style={styles.sectionTitle}>{role === 'admin' ? 'सभी सहायता संदेश' : 'Help & Support'}</Text>
+        {!unifiedSupportThreadId ? <>
+          {role !== 'admin' ? <>
+            <TextInput value={unifiedSupportSubject} onChangeText={setUnifiedSupportSubject} placeholder="समस्या का विषय" style={styles.input} />
+            <TextInput value={unifiedSupportText} onChangeText={setUnifiedSupportText} placeholder="अपनी समस्या लिखें…" multiline style={[styles.input,{minHeight:80}]} />
+            <Button title="नई सहायता बातचीत शुरू करें" onPress={startSupport} />
+          </> : null}
+          {unifiedSupportThreads.map(th => <Card key={th.id} title={th.subject || 'Support'} subtitle={`${th.user_role} · ${th.status} · ${th.last_message_at ? new Date(th.last_message_at).toLocaleString() : ''}`} icon="💬" onPress={() => openUnifiedSupportThread(th)} />)}
+          {!unifiedSupportThreads.length ? <Text style={styles.empty}>अभी कोई सहायता बातचीत नहीं है।</Text> : null}
+        </> : <>
+          <Button title="← बातचीत सूची" color="#777" onPress={() => { setUnifiedSupportThreadId(null); setUnifiedSupportMessages([]); openUnifiedSupport(); }} />
+          <View style={styles.chatBox}>{unifiedSupportMessages.map(m => <View key={m.id} style={[styles.chatBubble,{alignSelf:m.sender_id === sessionUser?.id ? 'flex-end' : 'flex-start'}]}>
+            <Text style={styles.cardSub}>{m.sender_role === 'admin' ? 'Devbhoomi Safar Support' : m.sender_role}</Text>
+            <Text style={styles.cardTitle}>{m.body}</Text>
+            <Text style={styles.cardSub}>{m.created_at ? new Date(m.created_at).toLocaleString() : ''}</Text>
+          </View>)}</View>
+          {unifiedSupportThreads.find(th => th.id === unifiedSupportThreadId)?.status !== 'resolved' ? <>
+            <TextInput value={unifiedSupportText} onChangeText={setUnifiedSupportText} placeholder="जवाब लिखें…" multiline style={[styles.input,{minHeight:70}]} />
+            <Button title="संदेश भेजें" onPress={replySupport} />
+          </> : <Text style={styles.empty}>यह बातचीत बंद (Resolved) है।</Text>}
+        </>}
       </>;
     }
 
