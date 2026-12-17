@@ -457,11 +457,6 @@ export async function getMySharingBookings() {
   await currentUser();
   return result(await supabase.rpc('get_my_sharing_bookings'));
 }
-export async function getCustomerSharingDriverContact(tripId) {
-  await currentUser();
-  const rows = result(await supabase.rpc('customer_get_sharing_driver_contact', { p_trip_id: tripId }));
-  return Array.isArray(rows) ? rows[0] || null : rows;
-}
 export async function getMySharingTrips() {
   await currentUser();
   return result(await supabase.rpc('driver_list_my_sharing_trips'));
@@ -554,16 +549,6 @@ export async function getMyTaxiBookings() {
   return result(await supabase.from('bookings').select('*').eq('customer_id', user.id).order('created_at', { ascending: false }));
 }
 
-// Exposes driver contact and vehicle details only to the customer who owns an active assigned ride.
-export async function getCustomerTaxiDriverContact(bookingId) {
-  await currentUser();
-  if (!bookingId) throw new Error('Taxi booking ID जरूरी है।');
-  const rows = result(await supabase.rpc('customer_get_taxi_driver_contact', { p_booking_id: bookingId }));
-  // PostgreSQL RETURNS TABLE RPCs arrive as an array through supabase-js.
-  const contact = Array.isArray(rows) ? rows[0] : rows;
-  if (!contact) throw new Error('इस बुकिंग के लिए Driver विवरण उपलब्ध नहीं है।');
-  return contact;
-}
 export async function cancelMyTaxiBooking(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('टैक्सी बुकिंग ID जरूरी है।');
