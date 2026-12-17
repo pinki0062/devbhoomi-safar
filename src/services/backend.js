@@ -337,7 +337,7 @@ export async function getCharDhamRates() {
 export async function createCharDhamBooking({ dhamOption, travelDate, passengerCount }) {
   await currentUser();
   if (!['one_dham','two_dham','four_dham'].includes(dhamOption)) throw new Error('चारधाम पैकेज चुनें।');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(travelDate || ''))) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(travelDate || ''))) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
   const count = Number(passengerCount);
   if (!Number.isInteger(count) || count < 1 || count > 20) throw new Error('यात्रियों की संख्या 1 से 20 रखें।');
   return result(await supabase.rpc('create_char_dham_booking', {
