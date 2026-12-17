@@ -2711,12 +2711,12 @@ export default function App() {
         <>
           <Button title={lang === 'hi' ? 'ऑनलाइन पैकेज लोड करें' : 'Load live packages'} onPress={loadTours} />
           <Button title="चारधाम यात्रा · पूरी गाड़ी की बुकिंग" onPress={loadCharDham} />
-          {tourPackages.length ? tourPackages.map(p => (
+          {tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).length ? tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).map(p => (
             <Card key={p.id} title={p.title} subtitle={`वयस्क ₹${p.adult_price ?? p.price ?? '—'} · बच्चा ₹${p.child_price ?? '—'} · ${p.duration_days || '—'} दिन`} icon="🏔️" onPress={() => {
               go('tourPackageDetail');
               setForm({ package_id: p.id, package_title: p.title, adults: '1', children: '0' });
             }} />
-          )) : <Text style={styles.empty}>पहले ऊपर से approved tour packages लोड करें।</Text>}
+          )) : <Text style={styles.empty}>अभी कोई अन्य approved tour package उपलब्ध नहीं है।</Text>}
         </>
       );
     } else if (page === 'tourPackageDetail') {
