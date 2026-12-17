@@ -25,7 +25,7 @@ import {
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, adminSetCharDhamRate, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -346,6 +346,7 @@ export default function App() {
   const [tourPackages, setTourPackages] = useState([]);
   const [charDhamRates, setCharDhamRates] = useState([]);
   const [adminCharDhamBookings, setAdminCharDhamBookings] = useState([]);
+  const [charDhamEligibleDrivers, setCharDhamEligibleDrivers] = useState([]);
   const [tourismDestinations, setTourismDestinations] = useState([]);
   const [selectedTourismDestination, setSelectedTourismDestination] = useState(null);
   const [tourismSearch, setTourismSearch] = useState('');
@@ -1670,10 +1671,11 @@ export default function App() {
       setActiveFareRuleCount(Number.isFinite(Number(readiness?.fare_rules?.active)) ? Number(readiness.fare_rules.active) : null);
     }
     else if (section === 'tourPackages') {
-      const [packages, rates, bookings] = await Promise.all([getAdminTourPackages(), getCharDhamRates(), getAdminCharDhamBookings()]);
+      const [packages, rates, bookings, eligibleDrivers] = await Promise.all([getAdminTourPackages(), getCharDhamRates(), getAdminCharDhamBookings(), getAdminEligibleCharDhamDrivers()]);
       rows = packages || [];
       setCharDhamRates(rates || []);
       setAdminCharDhamBookings(bookings || []);
+      setCharDhamEligibleDrivers(eligibleDrivers || []);
     }
     else if (section === 'tourismDestinations') rows = await getAdminTourismDestinations();
     else if (section === 'tourOperatorReview') rows = await getAdminPendingTourOperators();
@@ -2269,6 +2271,14 @@ export default function App() {
           <Text style={styles.cardTitle}>{item.package_title || item.dham_option}</Text>
           <Text style={styles.cardSub}>तारीख: {item.travel_date} · यात्री: {item.passenger_count} · ₹{Number(item.vehicle_price).toLocaleString('en-IN')} पूरी गाड़ी</Text>
           <Text style={styles.cardSub}>स्थिति: {item.booking_status} · Driver: {item.assigned_driver_id || 'अभी assign नहीं'}</Text>
+          {!item.assigned_driver_id ? (charDhamEligibleDrivers.length ? charDhamEligibleDrivers.map(driver => driver.vehicles.map(vehicle =>
+            <Button key={item.id+'-'+vehicle.id} title={`Assign ${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`} onPress={()=>Alert.alert('चारधाम ड्राइवर असाइन करें?',`${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`,[{text:'रद्द',style:'cancel'},{text:'Assign',onPress:()=>runBusy(async()=>{
+              await adminAssignCharDhamDriver({bookingId:item.id,driverId:driver.user_id,vehicleId:vehicle.id});
+              const [bookings,eligible]=await Promise.all([getAdminCharDhamBookings(),getAdminEligibleCharDhamDrivers()]);
+              setAdminCharDhamBookings(bookings||[]);setCharDhamEligibleDrivers(eligible||[]);
+              Alert.alert('असाइन हो गया','ड्राइवर और गाड़ी बुकिंग में जोड़ दिए गए।');
+            })}])} />
+          )) : <Text style={styles.cardSub}>अभी कोई Approved Driver और Active Approved Vehicle उपलब्ध नहीं है। Approval पूरा होने के बाद यहाँ Assign विकल्प आएगा।</Text>) : null}
         </View>)}
         <Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
         {roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text><Text style={styles.cardSub}>{item.approval_status} · {item.active ? 'Active' : 'Inactive'}</Text>
