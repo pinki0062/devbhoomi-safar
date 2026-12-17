@@ -1856,3 +1856,13 @@ export async function sendUnifiedSupportMessage({ threadId, body, senderRole = '
     thread_id: threadId, sender_id: user.id, sender_role: safeRole, body: cleanBody
   }).select().single());
 }
+
+// Ask the first-line AI assistant to answer the latest customer/partner support message.
+export async function requestSupportAiAnswer(threadId) {
+  await currentUser();
+  if (!threadId) throw new Error('Support conversation चुनें।');
+  const { data, error } = await supabase.functions.invoke('support-ai-answer', { body: { thread_id: threadId } });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
