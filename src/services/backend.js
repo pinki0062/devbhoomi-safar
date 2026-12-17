@@ -1052,7 +1052,7 @@ export async function sendHotelBookingChatMessage(threadId, body) {
   if (!threadId || !cleanBody) throw new Error('मैसेज खाली नहीं हो सकता।');
   if (cleanBody.length > 4000) throw new Error('मैसेज 4000 अक्षरों से छोटा रखें।');
   return result(await supabase.from('hotel_booking_chat_messages').insert({
-    thread_id: threadId, sender_id: user.id, body: cleanBody
+    thread_id: threadId, sender_id: user.id, sender_role: senderRole === 'admin' ? 'admin' : senderRole === 'hotel' ? 'hotel' : senderRole === 'driver' ? 'driver' : 'customer', body: cleanBody
   }).select('id,thread_id,sender_id,body,created_at').single());
 }
 
@@ -1825,16 +1825,16 @@ export async function getUnifiedSupportThreads() {
   await currentUser();
   return result(await supabase.from('support_threads').select('*').order('last_message_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }));
 }
-export async function createUnifiedSupportThread({ subject, body }) {
+export async function createUnifiedSupportThread({ subject, body, userRole = 'customer' }) {
   const user = await currentUser();
   const cleanSubject = String(subject || '').trim();
   const cleanBody = String(body || '').trim();
   if (!cleanSubject || !cleanBody) throw new Error('विषय और संदेश दोनों लिखें।');
   const created = result(await supabase.from('support_threads').insert({
-    user_id: user.id, subject: cleanSubject, status: 'pending'
+    user_id: user.id, user_role: userRole === 'hotel' ? 'hotel' : userRole === 'driver' ? 'driver' : 'customer', subject: cleanSubject, status: 'pending'
   }).select('id').single());
   const message = await supabase.from('support_messages').insert({
-    thread_id: created.id, sender_id: user.id, body: cleanBody
+    thread_id: created.id, sender_id: user.id, sender_role: userRole === 'hotel' ? 'hotel' : userRole === 'driver' ? 'driver' : 'customer', body: cleanBody
   });
   if (message.error) {
     await supabase.from('support_threads').delete().eq('id', created.id);
@@ -1847,7 +1847,7 @@ export async function getUnifiedSupportMessages(threadId) {
   if (!threadId) throw new Error('Support conversation चुनें।');
   return result(await supabase.from('support_messages').select('*').eq('thread_id', threadId).order('created_at', { ascending: true }));
 }
-export async function sendUnifiedSupportMessage({ threadId, body }) {
+export async function sendUnifiedSupportMessage({ threadId, body, senderRole = 'customer' }) {
   const user = await currentUser();
   const cleanBody = String(body || '').trim();
   if (!threadId || !cleanBody) throw new Error('संदेश लिखें।');
