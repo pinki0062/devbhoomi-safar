@@ -359,7 +359,7 @@ export async function getAdminEligibleCharDhamDrivers() {
   if (!drivers?.length) return [];
   const ids = drivers.map(row => row.user_id);
   const [profiles, vehicles] = await Promise.all([
-    supabase.from('profiles').select('id,full_name,phone').in('id',ids),
+    supabase.from('profiles').select('id,full_name').in('id',ids),
     supabase.from('vehicles').select('id,driver_id,category,make_model,registration_number,seats,active,verification_status')
       .in('driver_id',ids).eq('active',true).eq('verification_status','approved')
   ]);
