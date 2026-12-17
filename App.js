@@ -2643,7 +2643,7 @@ export default function App() {
         <Button title="चारधाम बुकिंग अनुरोध भेजें" onPress={() => runBusy(async () => {
           if (!form.dham_option) throw new Error('पहले धाम पैकेज चुनें।');
           const date = String(form.travel_date || '');
-          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
           const parsed = new Date(date+'T00:00:00');
           if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0,10)!==date) throw new Error('यात्रा की सही तारीख भरें।');
           await createCharDhamBooking({dhamOption:form.dham_option,travelDate:date,passengerCount:Number(form.passenger_count||1)});
