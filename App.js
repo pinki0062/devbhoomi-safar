@@ -4378,6 +4378,8 @@ export default function App() {
                     loadTourismDestinations();
                   } else if (k === 'adminMessages') {
                     go('adminMessages');
+                  } else if (k === 'supportInbox') {
+                    openUnifiedSupport();
                   } else if (k === 'notifications') {
                     runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
                   } else if (role === 'admin' && k === 'reports') {
