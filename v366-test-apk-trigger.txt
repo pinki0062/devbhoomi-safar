@@ -5,3 +5,5 @@ Trigger build for Admin-only AI Advertisement Studio loader routing. Source comm
 Trigger corrected v373 emulator test with fatal-only crash filter and 25-second process assertion; app versionCode 373.
 
 Trigger APK build after EXPO_TOKEN update on 2026-12-15.
+
+Trigger v373 Android test build for Char Dham Driver assigned-trip screen. Source commit: 872d677e7b8fe17acf750ee20989d49fdaf65355.
