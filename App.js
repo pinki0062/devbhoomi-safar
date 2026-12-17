@@ -3577,19 +3577,7 @@ export default function App() {
                 <Text style={styles.cardSub}>{r.pickup || '—'} → {r.drop_location || '—'}</Text>
                 <Text style={styles.cardSub}>समय: {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'}</Text>
                 <Text style={styles.cardSub}>किराया अनुमान: {r.fare_quote != null ? `₹${r.fare_quote}` : '—'} · {r.driver_id ? 'Driver assigned' : 'अभी Driver आवंटित नहीं'}</Text>
-                {['accepted','driver_arriving','ongoing'].includes(r.status) && r.driver_id ? <>
-                  <Button title={driverContactByBooking[r.id] ? (lang === 'hi' ? 'Driver विवरण Refresh करें' : 'Refresh driver details') : (lang === 'hi' ? 'Driver और गाड़ी का विवरण देखें' : 'View driver and vehicle details')} onPress={() => runBusy(async () => {
-                    const contact = await getCustomerTaxiDriverContact(r.id);
-                    setDriverContactByBooking(old => ({ ...old, [r.id]: contact }));
-                  })} />
-                  {driverContactByBooking[r.id] ? <View style={styles.record}>
-                    <Text style={styles.cardTitle}>{driverContactByBooking[r.id].driver_name || 'Driver'}</Text>
-                    <Text style={styles.cardSub}>{lang === 'hi' ? 'मोबाइल' : 'Mobile'}: {driverContactByBooking[r.id].driver_phone || (lang === 'hi' ? 'उपलब्ध नहीं' : 'Not available')}</Text>
-                    <Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन' : 'Vehicle'}: {driverContactByBooking[r.id].vehicle_category || '—'} · {driverContactByBooking[r.id].vehicle_model || '—'}</Text>
-                    <Text style={styles.cardSub}>{lang === 'hi' ? 'नंबर' : 'Registration'}: {driverContactByBooking[r.id].vehicle_registration || '—'}</Text>
-                    {driverContactByBooking[r.id].driver_phone ? <Button title={lang === 'hi' ? 'Driver को Call करें' : 'Call driver'} onPress={() => Linking.openURL(`tel:${driverContactByBooking[r.id].driver_phone}`)} /> : null}
-                  </View> : null}
-                </> : null}
+                {['accepted','driver_arriving','ongoing'].includes(r.status) && r.driver_id ? <Text style={styles.cardSub}>सुरक्षित In-App Chat और Call सुविधा तैयार की जा रही है। मोबाइल नंबर साझा नहीं किया जाएगा।</Text> : null}
                 {r.status === 'pending' && !r.driver_id ? <Button title={lang === 'hi' ? 'टैक्सी बुकिंग रद्द करें' : 'Cancel taxi booking'} color="#B42318" onPress={() => requestTaxiCancellation(r)} /> : null}
                 {['accepted','driver_arriving','ongoing'].includes(r.status) && r.driver_id ? <>
                   <Button title={trackingBookingId === r.id ? (lang === 'hi' ? 'Live Tracking बंद करें' : 'Stop live tracking') : (lang === 'hi' ? 'Live Tracking शुरू करें' : 'Start live tracking')} onPress={() => { setTrackingBookingId(old => old === r.id ? null : r.id); setTrackingLocation(null); setTrackingLocationError(''); }} />
@@ -3611,8 +3599,7 @@ export default function App() {
                 <Text style={styles.cardSub}>Pickup Area: {r.pickup_district || '—'} · {r.pickup_locality || '—'}</Text>
                 <Text style={styles.cardSub}>Departure: {r.departure_at ? new Date(r.departure_at).toLocaleString() : '—'} · Seats: {r.seats_booked} · {r.fare_locked_at ? 'Final Amount' : 'Provisional Amount'}: ₹{Number(r.amount || 0).toFixed(2)}</Text>
                 <Text style={styles.cardSub}>Pickup: {r.pickup_option==='home'?'Home Pickup · '+(r.home_pickup_address||''):'Self Pickup'} · Advance ₹{Number(r.home_pickup_advance||0)} · {r.advance_payment_status||'not_required'} · Refund: {r.advance_refund_status||'—'} {Number(r.advance_refund_due||0)>0?`₹${r.advance_refund_due} due`:''}</Text>
-                {r.booking_status==='confirmed' ? <Button title={driverContactByBooking[r.trip_id]?'Driver विवरण Refresh करें':'Driver का मोबाइल नंबर देखें'} onPress={()=>runBusy(async()=>{const contact=await getCustomerSharingDriverContact(r.trip_id);setDriverContactByBooking(old=>({...old,[r.trip_id]:contact}));})}/> : null}
-                {driverContactByBooking[r.trip_id] ? <View style={styles.record}><Text style={styles.cardTitle}>{driverContactByBooking[r.trip_id].driver_name||'Driver'}</Text><Text style={styles.cardSub}>मोबाइल: {driverContactByBooking[r.trip_id].driver_phone||'—'}</Text><Text style={styles.cardSub}>वाहन: {driverContactByBooking[r.trip_id].vehicle_category||'—'} · {driverContactByBooking[r.trip_id].vehicle_model||'—'} · {driverContactByBooking[r.trip_id].vehicle_registration||'—'}</Text>{driverContactByBooking[r.trip_id].driver_phone ? <Button title="Driver को Call करें" onPress={()=>Linking.openURL(`tel:${driverContactByBooking[r.trip_id].driver_phone}`)}/> : null}</View> : null}
+                {r.booking_status==='confirmed' ? <Text style={styles.cardSub}>सुरक्षित In-App Chat और Call सुविधा तैयार की जा रही है। मोबाइल नंबर साझा नहीं किया जाएगा।</Text> : null}
                 <Text style={styles.cardSub}>{lang === 'hi' ? 'बुकिंग स्थिति' : 'Booking status'}: {r.booking_status === 'confirmed' ? (lang === 'hi' ? 'पक्की' : 'Confirmed') : r.booking_status === 'cancelled' ? (lang === 'hi' ? 'रद्द' : 'Cancelled') : (r.booking_status || '—')}</Text>
                 <Text style={styles.cardSub}>{lang === 'hi' ? 'यात्रा स्थिति' : 'Trip status'}: {r.trip_status === 'scheduled' ? (lang === 'hi' ? 'निर्धारित' : 'Scheduled') : r.trip_status === 'started' ? (lang === 'hi' ? 'यात्रा शुरू' : 'Started') : r.trip_status === 'completed' ? (lang === 'hi' ? 'पूरी' : 'Completed') : r.trip_status === 'cancelled' ? (lang === 'hi' ? 'रद्द' : 'Cancelled') : (r.trip_status || '—')}</Text>
                 {r.booking_status==='confirmed' && ['scheduled','started'].includes(r.trip_status) ? <Button title={trackingBookingId===r.trip_id?'Live Satellite Map Refresh':'Driver Live Satellite Map देखें'} onPress={()=>{setTrackingBookingId(r.trip_id);setTrackingLocation(null);setTrackingLocationError('');}}/> : null}
