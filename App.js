@@ -24,7 +24,8 @@ import {
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -343,6 +344,7 @@ export default function App() {
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
+  const [charDhamRates, setCharDhamRates] = useState([]);
   const [tourismDestinations, setTourismDestinations] = useState([]);
   const [selectedTourismDestination, setSelectedTourismDestination] = useState(null);
   const [tourismSearch, setTourismSearch] = useState('');
@@ -938,6 +940,13 @@ export default function App() {
     setOtpSent(false);
     setAuthCode('');
     Alert.alert('लॉगिन सफल', 'आपका मोबाइल नंबर सत्यापित हो गया है।');
+  });
+
+  const loadCharDham = () => runBusy(async () => {
+    const rows = await getCharDhamRates();
+    setCharDhamRates((rows || []).filter(row => row.active));
+    setForm({ dham_option:'four_dham', travel_date:'', passenger_count:'1' });
+    go('charDham');
   });
 
   const loadTours = () => runBusy(async () => {
@@ -2617,10 +2626,37 @@ export default function App() {
           {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'आउटस्टेशन और शेयरिंग सेवाएँ अभी Admin द्वारा बंद हैं।' : 'Outstation and Sharing services are currently disabled by Admin.'}</Text> : null}
         </>
       );
+    } else if (page === 'charDham') {
+      const names = { one_dham:'1 धाम', two_dham:'2 धाम', four_dham:'चारों धाम' };
+      return <>
+        <Text style={styles.sectionTitle}>चारधाम यात्रा · Char Dham Yatra</Text>
+        <Text style={styles.cardSub}>किराया पूरी गाड़ी का है, प्रति व्यक्ति नहीं। अंतिम किराया बुकिंग के समय सर्वर से तय होगा।</Text>
+        {charDhamRates.map(rate => <TouchableOpacity key={rate.dham_option} onPress={() => setForm(current => ({...current,dham_option:rate.dham_option}))} style={[styles.record,{borderWidth:form.dham_option===rate.dham_option?2:1,borderColor:form.dham_option===rate.dham_option?'#E87524':'#D5DCE5'}]}>
+          <Text style={styles.cardTitle}>{names[rate.dham_option] || rate.dham_option}</Text>
+          <Text style={styles.cardSub}>₹{Number(rate.vehicle_price).toLocaleString('en-IN')} / पूरी गाड़ी · {rate.duration_days} दिन</Text>
+          <Text style={styles.cardSub}>{form.dham_option===rate.dham_option?'✓ चुना गया':'चुनने के लिए टैप करें'}</Text>
+        </TouchableOpacity>)}
+        <Text style={styles.cardTitle}>यात्रा की तारीख (YYYY-MM-DD)</Text>
+        <TextInput style={styles.input} value={form.travel_date || ''} placeholder="2027-05-15" onChangeText={value=>setForm(current=>({...current,travel_date:value}))} />
+        <Text style={styles.cardTitle}>कुल यात्री</Text>
+        <TextInput style={styles.input} keyboardType="number-pad" value={form.passenger_count || '1'} onChangeText={value=>setForm(current=>({...current,passenger_count:value}))} />
+        <Button title="चारधाम बुकिंग अनुरोध भेजें" onPress={() => runBusy(async () => {
+          if (!form.dham_option) throw new Error('पहले धाम पैकेज चुनें।');
+          const date = String(form.travel_date || '');
+          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
+          const parsed = new Date(date+'T00:00:00');
+          if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0,10)!==date) throw new Error('यात्रा की सही तारीख भरें।');
+          await createCharDhamBooking({dhamOption:form.dham_option,travelDate:date,passengerCount:Number(form.passenger_count||1)});
+          Alert.alert('अनुरोध भेज दिया गया','आपकी चारधाम बुकिंग Admin के पास पहुँच गई है। गाड़ी और ड्राइवर Admin द्वारा तय किए जाएँगे।');
+          go('tour');
+        })} />
+        <Button title="वापस Tour Packages" color="#4267A5" onPress={()=>go('tour')} />
+      </>;
     } else if (page === 'tour') {
       return (
         <>
           <Button title={lang === 'hi' ? 'ऑनलाइन पैकेज लोड करें' : 'Load live packages'} onPress={loadTours} />
+          <Button title="चारधाम यात्रा · पूरी गाड़ी की बुकिंग" onPress={loadCharDham} />
           {tourPackages.length ? tourPackages.map(p => (
             <Card key={p.id} title={p.title} subtitle={`वयस्क ₹${p.adult_price ?? p.price ?? '—'} · बच्चा ₹${p.child_price ?? '—'} · ${p.duration_days || '—'} दिन`} icon="🏔️" onPress={() => {
               go('tourPackageDetail');
