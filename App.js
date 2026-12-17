@@ -300,7 +300,7 @@ const menu = {
   vehicle_owner: [],
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
-  hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'notifications', 'support', 'profile'],
+  hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
   admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
 };
 
@@ -312,7 +312,7 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
   dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
-  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
+  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
 };
 
 export default function App() {
