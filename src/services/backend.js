@@ -1851,7 +1851,8 @@ export async function sendUnifiedSupportMessage({ threadId, body, senderRole = '
   const user = await currentUser();
   const cleanBody = String(body || '').trim();
   if (!threadId || !cleanBody) throw new Error('संदेश लिखें।');
+  const safeRole = senderRole === 'admin' ? 'admin' : senderRole === 'hotel' ? 'hotel' : senderRole === 'driver' ? 'driver' : 'customer';
   return result(await supabase.from('support_messages').insert({
-    thread_id: threadId, sender_id: user.id, body: cleanBody
+    thread_id: threadId, sender_id: user.id, sender_role: safeRole, body: cleanBody
   }).select().single());
 }
