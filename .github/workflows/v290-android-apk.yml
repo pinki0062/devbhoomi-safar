@@ -2,13 +2,6 @@ name: Devbhoomi Safar v291 Admin Message Center Fix
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/v290-android-apk.yml'
-      - 'v290-build-trigger.txt'
-      - 'v290-build-trigger-2.txt'
-      - 'v291-build-trigger.txt'
 
 permissions:
   contents: read
