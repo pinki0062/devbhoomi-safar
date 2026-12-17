@@ -25,7 +25,7 @@ import {
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -345,6 +345,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
   const [charDhamRates, setCharDhamRates] = useState([]);
+  const [adminCharDhamBookings, setAdminCharDhamBookings] = useState([]);
   const [tourismDestinations, setTourismDestinations] = useState([]);
   const [selectedTourismDestination, setSelectedTourismDestination] = useState(null);
   const [tourismSearch, setTourismSearch] = useState('');
@@ -1668,7 +1669,12 @@ export default function App() {
       setTaxiSetupFareRules(fareRules || []);
       setActiveFareRuleCount(Number.isFinite(Number(readiness?.fare_rules?.active)) ? Number(readiness.fare_rules.active) : null);
     }
-    else if (section === 'tourPackages') rows = await getAdminTourPackages();
+    else if (section === 'tourPackages') {
+      const [packages, rates, bookings] = await Promise.all([getAdminTourPackages(), getCharDhamRates(), getAdminCharDhamBookings()]);
+      rows = packages || [];
+      setCharDhamRates(rates || []);
+      setAdminCharDhamBookings(bookings || []);
+    }
     else if (section === 'tourismDestinations') rows = await getAdminTourismDestinations();
     else if (section === 'tourOperatorReview') rows = await getAdminPendingTourOperators();
     else if (section === 'parcelBookings') rows = await getAdminParcelBookings();
@@ -2243,7 +2249,28 @@ export default function App() {
         </View>)}</>;
     }
     if (page === 'tourPackagesList') {
-      return <><Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
+      return <>
+        <Text style={styles.sectionTitle}>चारधाम वाहन दरें · Admin</Text>
+        <Text style={styles.cardSub}>दरें पूरी गाड़ी के लिए हैं। नई दर केवल नई बुकिंग पर लागू होगी।</Text>
+        {charDhamRates.map(rate => <View key={rate.dham_option} style={styles.record}>
+          <Text style={styles.cardTitle}>{rate.dham_option==='four_dham'?'चारों धाम':rate.dham_option==='two_dham'?'2 धाम':'1 धाम'}</Text>
+          <TextInput style={styles.input} keyboardType="number-pad" defaultValue={String(Number(rate.vehicle_price))} onChangeText={value=>setCharDhamRates(current=>current.map(x=>x.dham_option===rate.dham_option?{...x,_editPrice:value}:x))} />
+          <TextInput style={styles.input} keyboardType="number-pad" defaultValue={String(rate.duration_days)} onChangeText={value=>setCharDhamRates(current=>current.map(x=>x.dham_option===rate.dham_option?{...x,_editDays:value}:x))} />
+          <Button title="दर सेव करें" onPress={()=>runBusy(async()=>{
+            const price=Number(rate._editPrice ?? rate.vehicle_price), days=Number(rate._editDays ?? rate.duration_days);
+            if(!Number.isFinite(price)||price<1||!Number.isInteger(days)||days<1||days>30) throw new Error('किराया और दिन सही भरें।');
+            await adminSetCharDhamRate({dhamOption:rate.dham_option,vehiclePrice:price,durationDays:days,active:rate.active});
+            setCharDhamRates(await getCharDhamRates() || []);
+            Alert.alert('दर अपडेट','चारधाम की नई वाहन दर सेव हो गई।');
+          })} />
+        </View>)}
+        <Text style={styles.sectionTitle}>चारधाम बुकिंग अनुरोध ({adminCharDhamBookings.length})</Text>
+        {adminCharDhamBookings.map(item=><View key={item.id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.package_title || item.dham_option}</Text>
+          <Text style={styles.cardSub}>तारीख: {item.travel_date} · यात्री: {item.passenger_count} · ₹{Number(item.vehicle_price).toLocaleString('en-IN')} पूरी गाड़ी</Text>
+          <Text style={styles.cardSub}>स्थिति: {item.booking_status} · Driver: {item.assigned_driver_id || 'अभी assign नहीं'}</Text>
+        </View>)}
+        <Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
         {roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text><Text style={styles.cardSub}>{item.approval_status} · {item.active ? 'Active' : 'Inactive'}</Text>
           <Button title="Edit" onPress={() => { setForm({...item, itinerary:Array.isArray(item.itinerary)?item.itinerary.join('\n'):'', inclusions:Array.isArray(item.inclusions)?item.inclusions.join('\n'):'', exclusions:Array.isArray(item.exclusions)?item.exclusions.join('\n'):''}); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
           {item.approval_status !== 'approved' ? <Button title="Approve & Publish" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',true); setRoleItems(await getAdminTourPackages() || []); })} /> : <Button title="Pause" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',false); setRoleItems(await getAdminTourPackages() || []); })} />}
