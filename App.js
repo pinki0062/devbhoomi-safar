@@ -346,6 +346,7 @@ export default function App() {
   const [tourPackages, setTourPackages] = useState([]);
   const [charDhamRates, setCharDhamRates] = useState([]);
   const [adminCharDhamBookings, setAdminCharDhamBookings] = useState([]);
+  const [myCharDhamBookings, setMyCharDhamBookings] = useState([]);
   const [charDhamEligibleDrivers, setCharDhamEligibleDrivers] = useState([]);
   const [driverCharDhamBookings, setDriverCharDhamBookings] = useState([]);
   const [tourismDestinations, setTourismDestinations] = useState([]);
@@ -950,6 +951,12 @@ export default function App() {
     setCharDhamRates((rows || []).filter(row => row.active));
     setForm({ dham_option:'four_dham', travel_date:'', passenger_count:'1' });
     go('charDham');
+  });
+
+  const loadMyCharDhamBookings = () => runBusy(async () => {
+    const rows = await getMyCharDhamBookings();
+    setMyCharDhamBookings(rows || []);
+    go('myCharDhamBookings');
   });
 
   const loadTours = () => runBusy(async () => {
@@ -2706,11 +2713,27 @@ export default function App() {
         })} />
         <Button title="वापस Tour Packages" color="#4267A5" onPress={()=>go('tour')} />
       </>;
+    } else if (page === 'myCharDhamBookings') {
+      const names = { one_dham:'1 धाम', two_dham:'2 धाम', four_dham:'चारों धाम' };
+      return <>
+        <Text style={styles.sectionTitle}>मेरी चारधाम बुकिंग</Text>
+        {myCharDhamBookings.map(item => <View key={item.id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.package_title || names[item.dham_option] || item.dham_option}</Text>
+          <Text style={styles.cardSub}>यात्रा तारीख: {item.travel_date} · यात्री: {item.passenger_count}</Text>
+          <Text style={styles.cardSub}>पूरी गाड़ी का किराया: ₹{Number(item.vehicle_price).toLocaleString('en-IN')}</Text>
+          <Text style={styles.cardSub}>बुकिंग स्थिति: {item.booking_status}</Text>
+          <Text style={styles.cardSub}>Driver और गाड़ी का आवंटन Admin द्वारा किया जाएगा।</Text>
+        </View>)}
+        {!myCharDhamBookings.length ? <Text style={styles.empty}>अभी आपकी कोई चारधाम बुकिंग नहीं है।</Text> : null}
+        <Button title="Refresh बुकिंग" color="#4267A5" onPress={loadMyCharDhamBookings} />
+        <Button title="वापस Tour Packages" onPress={() => go('tour')} />
+      </>;
     } else if (page === 'tour') {
       return (
         <>
           <Button title={lang === 'hi' ? 'ऑनलाइन पैकेज लोड करें' : 'Load live packages'} onPress={loadTours} />
           <Button title="चारधाम यात्रा · पूरी गाड़ी की बुकिंग" onPress={loadCharDham} />
+        <Button title="मेरी चारधाम बुकिंग देखें" color="#4267A5" onPress={loadMyCharDhamBookings} />
           {tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).length ? tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).map(p => (
             <Card key={p.id} title={p.title} subtitle={`वयस्क ₹${p.adult_price ?? p.price ?? '—'} · बच्चा ₹${p.child_price ?? '—'} · ${p.duration_days || '—'} दिन`} icon="🏔️" onPress={() => {
               go('tourPackageDetail');
