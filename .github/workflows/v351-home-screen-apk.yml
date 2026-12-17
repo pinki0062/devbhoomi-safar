@@ -1,11 +1,6 @@
 name: Devbhoomi Safar v352 Corrected Home Screen APK
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'Devbhoomi-Safar-v351-Home-Screen-Update-Source.zip'
-      - '.github/workflows/v351-home-screen-apk.yml'
 permissions:
   contents: read
   actions: read
