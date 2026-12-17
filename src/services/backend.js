@@ -791,9 +791,10 @@ export async function updateTaxiRideStatus(bookingId, status) {
   if (!bookingId || !status) throw new Error('Ride और नया status जरूरी है।');
   return result(await supabase.rpc('driver_update_taxi_booking_status', { p_booking_id: bookingId, p_new_status: status }));
 }
-export async function sendTaxiRideStartOtp(bookingId) {
+export async function generateTaxiRideStartOtp(bookingId) {
   await currentUser();
-  const { data, error } = await supabase.functions.invoke('taxi-ride-otp', { body: { action: 'send', booking_id: bookingId } });
+  if (!bookingId) throw new Error('Ride booking ID जरूरी है।');
+  const { data, error } = await supabase.functions.invoke('taxi-ride-otp', { body: { action: 'generate', booking_id: bookingId } });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
   return data;
