@@ -1647,6 +1647,7 @@ export default function App() {
       hotelPhotoReview: ['hotel_media_review'],
       hotelDocumentReview: ['hotel_verification'],
       supportChat: ['hotel_support'],
+      supportInbox: ['hotel_support'],
       fares: ['fare_management'],
       routeFares: ['fare_management'],
       users: ['reports'],
