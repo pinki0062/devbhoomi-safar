@@ -97,22 +97,7 @@ jobs:
           disable-animations: true
           emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
           script: |
-            set -eu
-            APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"; test -s "$APK"
-            adb install -r "$APK"
-            adb shell am force-stop com.devbhoomisafar.app || true
-            adb logcat -c
-            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
-            sleep 25
-            PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\r')"
-            test -n "$PID"
-            adb logcat -d -t 6000 --pid="$PID" > android-startup-logcat.txt
-            adb shell dumpsys activity activities > android-startup-activities.txt
-            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then
-              echo 'Fatal exception detected in Devbhoomi Safar process'
-              exit 1
-            fi
-            echo "Devbhoomi Safar process remained alive after 25 seconds: $PID"
+            sh -c 'set -eu; APK="$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"; test -s "$APK"; adb install -r "$APK"; adb shell am force-stop com.devbhoomisafar.app || true; adb logcat -c; adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1; sleep 25; PID="$(adb shell pidof com.devbhoomisafar.app | tr -d "\\r")"; test -n "$PID"; adb logcat -d -t 6000 --pid="$PID" > android-startup-logcat.txt; adb shell dumpsys activity activities > android-startup-activities.txt; if grep -E "FATAL EXCEPTION|Fatal signal" android-startup-logcat.txt; then echo "Fatal exception detected in Devbhoomi Safar process"; exit 1; fi; echo "Devbhoomi Safar process remained alive after 25 seconds: $PID"'
       - name: Collect runner and emulator diagnostics
         if: always()
         run: |
