@@ -1052,7 +1052,7 @@ export async function sendHotelBookingChatMessage(threadId, body) {
   if (!threadId || !cleanBody) throw new Error('मैसेज खाली नहीं हो सकता।');
   if (cleanBody.length > 4000) throw new Error('मैसेज 4000 अक्षरों से छोटा रखें।');
   return result(await supabase.from('hotel_booking_chat_messages').insert({
-    thread_id: threadId, sender_id: user.id, sender_role: senderRole === 'admin' ? 'admin' : senderRole === 'hotel' ? 'hotel' : senderRole === 'driver' ? 'driver' : 'customer', body: cleanBody
+    thread_id: threadId, sender_id: user.id, body: cleanBody
   }).select('id,thread_id,sender_id,body,created_at').single());
 }
 
