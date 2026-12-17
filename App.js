@@ -4333,19 +4333,21 @@ export default function App() {
                 </Text>
               </View>
             </View>
-            {/* Compact taxi promotion banner, matching the approved home-screen layout. */}
-            <TouchableOpacity activeOpacity={0.9} onPress={() => { setRole('customer'); setForm({}); go('local'); }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
-              <View style={{ flex:1, paddingRight:8 }}>
-                <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · DEV BHOOMI SAFAR</Text>
-                <Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'900', marginTop:1 }}>{lang === 'hi' ? 'टैक्सी बुक करें' : 'Book a Taxi'}</Text>
-                <Text style={{ color:'#FFFFFF', fontSize:12, fontWeight:'800', marginTop:0 }}>{lang === 'hi' ? 'आसानी से और सुरक्षित' : 'Easy and Safe'}</Text>
-                <Text style={{ color:'#C9DCE8', fontSize:9, marginTop:2 }}>{lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Travel Uttarakhand with ease'}</Text>
-                <View style={{ alignSelf:'flex-start', backgroundColor:ORANGE, borderRadius:22, paddingHorizontal:9, paddingVertical:4, marginTop:4 }}>
-                  <Text style={{ color:'#FFFFFF', fontSize:10, fontWeight:'900' }}>{lang === 'hi' ? 'लोकल  •  आउटस्टेशन  •  शेयरिंग' : 'Local  •  Outstation  •  Sharing'}</Text>
+            {/* Taxi promotion is hidden when all taxi services are OFF; it opens the filtered taxi menu, never Local directly. */}
+            {['local_taxi','outstation_taxi','sharing_taxi'].some(key => platformServices.some(row => row.service_key === key && row.enabled === true)) ? (
+              <TouchableOpacity activeOpacity={0.9} onPress={() => { setRole('customer'); setForm({}); go('taxi'); }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
+                <View style={{ flex:1, paddingRight:8 }}>
+                  <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · DEV BHOOMI SAFAR</Text>
+                  <Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'900', marginTop:1 }}>{lang === 'hi' ? 'टैक्सी बुक करें' : 'Book a Taxi'}</Text>
+                  <Text style={{ color:'#FFFFFF', fontSize:12, fontWeight:'800', marginTop:0 }}>{lang === 'hi' ? 'आसानी से और सुरक्षित' : 'Easy and Safe'}</Text>
+                  <Text style={{ color:'#C9DCE8', fontSize:9, marginTop:2 }}>{lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Travel Uttarakhand with ease'}</Text>
+                  <View style={{ alignSelf:'flex-start', backgroundColor:ORANGE, borderRadius:22, paddingHorizontal:9, paddingVertical:4, marginTop:4 }}>
+                    <Text style={{ color:'#FFFFFF', fontSize:10, fontWeight:'900' }}>{lang === 'hi' ? 'उपलब्ध टैक्सी सेवाएँ देखें' : 'View available taxi services'}</Text>
+                  </View>
                 </View>
-              </View>
-              <Text style={{ fontSize:30 }}>🚙</Text>
-            </TouchableOpacity>
+                <Text style={{ fontSize:30 }}>🚙</Text>
+              </TouchableOpacity>
+            ) : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>
             <View style={{flexDirection:'row',flexWrap:'nowrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:8,gap:4}}>
               {[{key:'local',icon:'🚕',hi:'लोकल टैक्सी',en:'Local Taxi',subHi:'शहर और आसपास की यात्रा',subEn:'City and nearby rides'},{key:'outstation',icon:'🚙',hi:'आउटस्टेशन टैक्सी',en:'Outstation Taxi',subHi:'पर्सनल या शेयरिंग',subEn:'Personal or Sharing'},{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे',en:'Hotel / Homestay',subHi:'होटल खोजें और कमरे बुक करें',subEn:'Find and book rooms'},{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और ट्रैक करें',subEn:'Send and track parcels'}].filter(item=>{const enabled=key=>platformServices.find(row=>row.service_key===key)?.enabled===true;if(item.key==='local')return enabled('local_taxi');if(item.key==='outstation')return enabled('outstation_taxi')||enabled('sharing_taxi');if(item.key==='hotelService')return enabled('hotel');if(item.key==='parcel')return enabled('parcel');return false;}).map(item=>(
