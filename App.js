@@ -1291,7 +1291,7 @@ export default function App() {
       setForm({}); go('tour'); return result;
     } else if (page === 'tourBooking') {
       if (!form.package_id) throw new Error('पहले टूर पैकेज चुनें।');
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(form.date || '')) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(form.date || '')) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
       result = await createTourBooking({
         packageId: form.package_id, travelDate: form.date,
         adults: Number(form.adults || 1), children: Number(form.children || 0),
