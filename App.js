@@ -1159,6 +1159,23 @@ export default function App() {
     if (page === 'personal' && Array.isArray(form.stops) && form.stops.filter(x => String(x.address || '').trim()).length > 2) throw new Error(lang === 'hi' ? 'Outstation में अधिकतम 2 बीच के Stops जोड़ सकते हैं।' : 'A maximum of 2 intermediate stops is allowed for outstation.');
     let result = null;
     let taxiFareEstimate = null;
+    const requiredServiceByPage = {
+      local: 'local_taxi',
+      personal: 'outstation_taxi',
+      sharing: 'sharing_taxi',
+      parcel: 'parcel',
+      hotelBooking: 'hotel',
+      tourBooking: 'tour_packages'
+    };
+    const requiredServiceKey = requiredServiceByPage[page];
+    if (requiredServiceKey && role === 'customer') {
+      const liveSettings = await getPlatformServiceSettings();
+      if (Array.isArray(liveSettings) && liveSettings.length) setPlatformServices(liveSettings);
+      const service = (liveSettings || []).find(row => row.service_key === requiredServiceKey);
+      if (!service || service.enabled !== true) {
+        throw new Error(service?.customer_message || 'यह सेवा अभी Admin द्वारा बंद है। सेवा चालू होने पर ही आगे बढ़ सकेंगे।');
+      }
+    }
     if (page === 'declaration') {
       if (!declarationAccepted) throw new Error(lang === 'hi' ? 'आगे बढ़ने से पहले घोषणा पढ़कर सहमति दें।' : 'Please read and accept the declaration before continuing.');
       await acceptMyPartnerDeclaration(declarationRole, lang, declarationDoc.version);
