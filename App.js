@@ -1224,7 +1224,19 @@ export default function App() {
         shared_trip_id: form.shared_trip_id
       });
     } else if (page === 'support') {
-      result = await createComplaint({ subject: form.name || 'Customer support', description: form.message || 'Support request' });
+      const complaintSubject = String(form.name || '').trim() || 'Customer support';
+      const complaintMessage = String(form.message || '').trim() || 'Support request';
+      result = await createComplaint({ subject: complaintSubject, description: complaintMessage });
+      // Keep the existing Admin complaint record and also open an AI-first private support conversation.
+      const supportRole = role === 'hotel' ? 'hotel' : role === 'driver' ? 'driver' : 'customer';
+      try {
+        const supportThread = await createUnifiedSupportThread({ subject: complaintSubject, body: complaintMessage, userRole: supportRole });
+        try { await requestSupportAiAnswer(supportThread.id); }
+        catch (aiError) { console.warn('Complaint AI unavailable; Admin complaint remains submitted:', aiError?.message || aiError); }
+      } catch (supportError) {
+        console.warn('AI support thread could not be opened; Admin complaint remains submitted:', supportError?.message || supportError);
+      }
+      Alert.alert(lang === 'hi' ? 'शिकायत जमा हो गई' : 'Complaint submitted', lang === 'hi' ? 'आपकी शिकायत Admin के पास दर्ज हो गई है। AI सहायता भी उपलब्ध है; जरूरत होने पर Admin/Operator जवाब देगा।' : 'Your complaint is recorded for Admin. AI support is also available; an Admin/Operator will reply if needed.');
     } else if (page === 'tourEnquiry') {
       if (!form.package_id || !String(form.package_title || '').trim()) throw new Error('पहले Tour Package चुनें।');
       if (!String(form.name || '').trim()) throw new Error('अपना नाम भरें।');
