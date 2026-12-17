@@ -329,6 +329,47 @@ export async function getAdminParcelBookings() {
 export async function updateAdminParcelBooking(id, status, price) {
   await currentUser(); return result(await supabase.rpc('admin_update_parcel_booking', { p_booking_id:id, p_status:status, p_quoted_price:price === '' || price == null ? null : Number(price) }));
 }
+// Char Dham uses whole-vehicle pricing, separate from legacy per-person tour packages.
+export async function getCharDhamRates() {
+  await currentUser();
+  return result(await supabase.from('char_dham_rates').select('dham_option,vehicle_price,duration_days,active').order('dham_option'));
+}
+export async function createCharDhamBooking({ dhamOption, travelDate, passengerCount }) {
+  await currentUser();
+  if (!['one_dham','two_dham','four_dham'].includes(dhamOption)) throw new Error('चारधाम पैकेज चुनें।');
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(travelDate || ''))) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
+  const count = Number(passengerCount);
+  if (!Number.isInteger(count) || count < 1 || count > 20) throw new Error('यात्रियों की संख्या 1 से 20 रखें।');
+  return result(await supabase.rpc('create_char_dham_booking', {
+    p_dham_option: dhamOption, p_travel_date: travelDate, p_passenger_count: count
+  }));
+}
+export async function adminSetCharDhamRate({ dhamOption, vehiclePrice, durationDays, active = true }) {
+  await currentUser();
+  return result(await supabase.rpc('admin_set_char_dham_rate', {
+    p_dham_option: dhamOption, p_vehicle_price: Number(vehiclePrice),
+    p_duration_days: Number(durationDays), p_active: !!active
+  }));
+}
+export async function getAdminCharDhamBookings() {
+  await currentUser();
+  return result(await supabase.from('char_dham_bookings').select('*').order('created_at', { ascending: false }).limit(200));
+}
+export async function getMyCharDhamBookings() {
+  const user = await currentUser();
+  return result(await supabase.from('char_dham_bookings').select('*').eq('customer_id', user.id).order('created_at', { ascending: false }));
+}
+export async function getDriverCharDhamBookings() {
+  const user = await currentUser();
+  return result(await supabase.from('char_dham_bookings').select('*').eq('assigned_driver_id', user.id).order('travel_date'));
+}
+export async function adminAssignCharDhamDriver({ bookingId, driverId, vehicleId }) {
+  await currentUser();
+  return result(await supabase.rpc('admin_assign_char_dham_driver', {
+    p_booking_id: bookingId, p_driver_id: driverId, p_vehicle_id: vehicleId
+  }));
+}
+
 export async function createTourBooking({ packageId, travelDate, adults = 1, children = 0, paymentMethod = 'pay_at_hotel' }) {
   await currentUser();
   return result(await supabase.rpc('create_tour_booking', {
