@@ -20,12 +20,24 @@ Deno.serve(async(req:Request)=>{
   if(!bookingId||!["pickup","delivery"].includes(type))return json({error:"Booking ID and pickup/delivery challenge type required"},400);
   const {data:driverProfile}=await admin.from("driver_profiles").select("verification_status").eq("user_id",authData.user.id).maybeSingle();
   if(driverProfile?.verification_status!=="approved")return json({error:"Admin-approved driver profile required"},403);
-  const {data:booking,error}=await admin.from("parcel_bookings").select("id,status,shared_trip_id,parcel_details").eq("id",bookingId).maybeSingle();
+  const {data:booking,error}=await admin.from("parcel_bookings").select("id,status,shared_trip_id,assigned_driver_id,assigned_vehicle_id,assigned_route_type,assigned_route_id,parcel_details").eq("id",bookingId).maybeSingle();
   if(error||!booking)return json({error:"Parcel booking not found"},404);
-  const {data:trip}=await admin.from("shared_taxi_trips").select("id,driver_id,status,vehicle_id").eq("id",booking.shared_trip_id).maybeSingle();
-  if(!trip||trip.driver_id!==authData.user.id)return json({error:"Only the assigned trip driver can manage this parcel"},403);
-  if(!["scheduled","started"].includes(trip.status))return json({error:"Parcel trip is no longer active"},409);
-  const {data:vehicle}=await admin.from("vehicles").select("active,verification_status").eq("id",trip.vehicle_id).maybeSingle();
+  let route:any=null;
+  if(booking.assigned_route_type==="personal"&&booking.assigned_route_id){
+   const {data}=await admin.from("driver_personal_outstation_routes").select("id,driver_id,vehicle_id,active,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
+   if(data&&data.driver_id===authData.user.id&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+  }else if(booking.assigned_route_type==="sharing"&&booking.assigned_route_id){
+   const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
+   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+  }else if(booking.shared_trip_id){
+   const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.shared_trip_id).maybeSingle();
+   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status))route=data;
+  }
+  if(!route)return json({error:"Only the assigned active Personal or Sharing route driver can manage this parcel"},403);
+  const assignedDriver=booking.assigned_driver_id||route.driver_id;
+  const assignedVehicle=booking.assigned_vehicle_id||route.vehicle_id;
+  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);
+  const {data:vehicle}=await admin.from("vehicles").select("active,verification_status").eq("id",assignedVehicle).maybeSingle();
   if(!vehicle?.active||vehicle.verification_status!=="approved")return json({error:"Admin-approved active vehicle required"},403);
   const expected=type==="pickup"?"accepted":"in_transit";
   if(booking.status!==expected)return json({error:type==="pickup"?"Parcel must be accepted before pickup OTP":"Parcel must be in transit before delivery OTP"},409);
@@ -55,7 +67,7 @@ Deno.serve(async(req:Request)=>{
    const {data,error:rpcError}=await user.rpc("driver_verify_parcel_otp",{p_booking_id:bookingId,p_challenge_type:type,p_otp_hash:await hash(bookingId+":"+type+":"+otp),p_delivery_proof_path:body?.delivery_proof_path||null,p_signature_path:body?.signature_path||null});
    if(rpcError)return json({error:rpcError.message||"Parcel OTP verification failed"},409);
    const result=data as {ok?:boolean;code?:string;attempts_remaining?:number;parcel_status?:string};
-   if(!result?.ok){const messages:Record<string,string>={login_required:"Signed-in driver required",driver_not_approved:"Admin-approved driver profile required",assigned_active_parcel_trip_not_found:"Assigned active parcel trip not found",invalid_request:"Invalid OTP request",otp_not_found:"Send OTP first",forbidden:"Only assigned driver can verify",otp_already_used:"OTP already used",otp_expired:"OTP expired",attempt_limit:"Too many attempts",incorrect_otp:"Incorrect OTP",assigned_parcel_not_found:"Assigned parcel not found",invalid_parcel_status:"Parcel is not in the required status",delivery_proof_required:"Delivery photo and receiver signature are required",invalid_delivery_proof:"Delivery proof files are invalid"};
+   if(!result?.ok){const messages:Record<string,string>={login_required:"Signed-in driver required",driver_not_approved:"Admin-approved driver profile required",assigned_active_parcel_route_not_found:"Assigned active parcel route not found",assigned_active_parcel_trip_not_found:"Assigned active parcel trip not found",invalid_request:"Invalid OTP request",otp_not_found:"Send OTP first",forbidden:"Only assigned driver can verify",otp_already_used:"OTP already used",otp_expired:"OTP expired",attempt_limit:"Too many attempts",incorrect_otp:"Incorrect OTP",assigned_parcel_not_found:"Assigned parcel not found",invalid_parcel_status:"Parcel is not in the required status",delivery_proof_required:"Delivery photo and receiver signature are required",invalid_delivery_proof:"Delivery proof files are invalid"};
     const status=result.code==="otp_expired"?410:result.code==="attempt_limit"?429:result.code==="incorrect_otp"?400:result.code==="forbidden"?403:409;
     return json({error:messages[result.code||""]||"Parcel OTP verification failed",attempts_remaining:result.attempts_remaining},status);
    }
