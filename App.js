@@ -446,11 +446,32 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (role === 'customer' && ['panel','taxi','outstation','local','personal','sharing','hotelService','tour','parcel'].includes(page)) {
-      getPlatformServiceSettings().then(rows => { if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows); })
-        .catch(error => console.warn('Could not refresh customer service availability:', error?.message || error));
+    let refreshInFlight = false;
+    const customerPages = ['home','panel','taxi','outstation','local','personal','sharing','hotelService','tour','parcel'];
+    const refreshServices = async () => {
+      if (refreshInFlight) return;
+      refreshInFlight = true;
+      try {
+        const rows = await getPlatformServiceSettings();
+        if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows);
+      } catch (error) {
+        console.warn('Could not refresh customer service availability:', error?.message || error);
+      } finally {
+        refreshInFlight = false;
+      }
+    };
+    if (role === 'customer' && customerPages.includes(page)) {
+      refreshServices();
     }
-    return () => { active = false; };
+    // Keep the public Home Page in sync if Admin changes a service while a
+    // customer is already viewing it. The tap handler also re-checks on server.
+    const timer = role === 'customer' && page === 'home'
+      ? setInterval(refreshServices, 4000)
+      : null;
+    return () => {
+      active = false;
+      if (timer) clearInterval(timer);
+    };
   }, [page, role]);
 
   useEffect(() => {
