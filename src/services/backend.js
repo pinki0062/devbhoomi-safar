@@ -1018,6 +1018,23 @@ export async function confirmHotelOwnerBooking(groupId) {
   return result(await supabase.rpc('hotel_owner_confirm_booking', { p_group_id: groupId }));
 }
 
+export async function generateHotelCheckinOtp(bookingGroupId) {
+  await currentUser();
+  if (!bookingGroupId) throw new Error('Hotel booking ID जरूरी है।');
+  const { data, error } = await supabase.functions.invoke('hotel-checkin-otp', { body: { action: 'generate', booking_group_id: bookingGroupId } });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+export async function verifyHotelCheckinOtp(bookingGroupId, otp) {
+  await currentUser();
+  if (!bookingGroupId || !/^\\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
+  const { data, error } = await supabase.functions.invoke('hotel-checkin-otp', { body: { action: 'verify', booking_group_id: bookingGroupId, otp: String(otp).trim() } });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
 // Customer ↔ Hotel Owner booking chat. The database RPC verifies booking participation.
 export async function getOrCreateHotelBookingChat(groupId) {
   await currentUser();
