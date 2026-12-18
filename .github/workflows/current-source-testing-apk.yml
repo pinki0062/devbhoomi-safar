@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/nacaller-edge-security-audit
+      - integration/final-testing-apk-v375
     paths:
       - "App.js"
       - "app.json"
@@ -42,7 +43,7 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           if (!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
           if (app.android?.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package: '+app.android?.package);
-          if (app.android?.versionCode !== 374) throw new Error('Expected current versionCode 374');
+          if (app.android?.versionCode !== 375) throw new Error('Expected current versionCode 375');
           console.log('Current source identity:',app.android.package,'versionCode',app.android.versionCode);
           NODE
 
@@ -89,13 +90,13 @@ jobs:
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='374'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='375'"
           sha256sum "$APK" | tee apk-sha256.txt
 
       - name: Upload testing APK
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-Current-Source-v374-Testing-APK
+          name: Devbhoomi-Safar-Final-Testing-v375-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
