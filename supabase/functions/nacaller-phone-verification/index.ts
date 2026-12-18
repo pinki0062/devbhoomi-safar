@@ -19,6 +19,16 @@ const json = (req: Request, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: responseHeaders(req) });
 
 
+async function getClientIpHash(req: Request): Promise<string | null> {
+  // Prefer the edge gateway's client-IP header; fall back to the first forwarded IP.
+  const forwarded = req.headers.get("cf-connecting-ip")
+    || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+    || "";
+  if (!forwarded || forwarded.length > 64) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(forwarded));
+  return Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
+}
+
 async function api(path: string, method: string, body?: unknown) {
   const key = Deno.env.get("NACALLER_API_KEY");
   if (!key) throw new Error("NaCaller is not configured on the server.");
@@ -131,7 +141,11 @@ Deno.serve(async (req: Request) => {
     if (action === "start" || action === "voice") {
       const phone = normalizePhone(body.phone);
       if (!phone) return json(req, { error: "Enter a valid 10-digit Indian mobile number." }, 400);
-      const { data: allowed, error: limitError } = await db.rpc("nacaller_allow_start", { p_phone: phone });
+      const ipHash = await getClientIpHash(req);
+      const { data: allowed, error: limitError } = await db.rpc("nacaller_allow_start_v2", {
+        p_phone: phone,
+        p_ip_hash: ipHash,
+      });
       if (limitError) throw new Error("Could not verify request limits. Please try again.");
       if (allowed !== true) return json(req, { error: "इस मोबाइल नंबर से 15 मिनट में अधिकतम 3 verification requests की अनुमति है। कृपया बाद में कोशिश करें।" }, 429);
       const isVoice = action === "voice";
