@@ -22,6 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install repository npm dependencies for Deno npm resolution
+        run: npm ci --ignore-scripts
       - name: Type-check NaCaller Edge Function
         run: deno check supabase/functions/nacaller-phone-verification/index.ts
       - name: Run NaCaller source-contract security tests
