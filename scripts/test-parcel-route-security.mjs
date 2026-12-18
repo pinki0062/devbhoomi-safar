@@ -40,7 +40,7 @@ assert.match(verify, /bucket_id='parcel-private'/);
 assert.match(edge, /assignedVehicle!==route\.vehicle_id/);
 assert.match(edge, /assigned_route_type==="personal"/);
 assert.match(edge, /assigned_route_type==="sharing"/);
-assert.match(edge, /Only the assigned active Personal or Sharing route driver can manage this parcel/);
+assert.match(edge, /Assigned active Personal or Sharing route not found/);
 
 // One-time NaCaller registration is separate; Parcel transaction OTPs are generated in-app.
 assert.match(edge, /action==="issue"/);
