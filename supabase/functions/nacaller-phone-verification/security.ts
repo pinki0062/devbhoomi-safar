@@ -101,3 +101,14 @@ export async function fetchWithTimeout(
     throw Object.assign(new Error("NaCaller provider is temporarily unavailable."), { status: 503 });
   }
 }
+
+
+export function getStatusRequestId(
+  method: string,
+  url: URL,
+  body: unknown,
+): unknown {
+  if (method === "GET") return url.searchParams.get("requestId");
+  if (method !== "POST" || !isProviderObject(body)) return null;
+  return body.requestId;
+}
