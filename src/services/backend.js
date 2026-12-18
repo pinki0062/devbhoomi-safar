@@ -984,6 +984,13 @@ export async function getAdminTaxiFinanceReport() {
   return result(await supabase.rpc('admin_list_taxi_finance_report'));
 }
 
+export async function getAdminOtpVerificationReport({ limit = 200, offset = 0 } = {}) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_otp_verification_report', {
+    p_limit: limit, p_offset: offset
+  }));
+}
+
 export async function getAdminTaxiDriverLiveLocation(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Booking ID जरूरी है।');
