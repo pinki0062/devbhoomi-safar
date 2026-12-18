@@ -51,6 +51,7 @@ const checks = [
   ["mobile app starts NaCaller missed-call verification", app.includes("startNaCallerMissedCall") && app.includes("startNaCallerVerification(phone, 'missed_call')")],
   ["mobile app supports NaCaller voice fallback", app.includes("startNaCallerVoice") && app.includes("startNaCallerVerification(phone, 'voice')")],
   ["mobile app completes a real Supabase magic-link session", backend.includes("verifyOtp({ token_hash: tokenHash, type: 'magiclink' })")],
+  ["NaCaller login preserves existing profile fields", backend.includes("ensureNaCallerProfile") && app.includes("ensureNaCallerProfile(phone, lang)")],
   ["legacy SMS login remains available as backup", app.includes("SMS Login (Backup)") && backend.includes("supabase.auth.signInWithOtp({ phone })")],
 
 ];
