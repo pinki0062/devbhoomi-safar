@@ -44,13 +44,13 @@ assert.match(edge, /Assigned active Personal or Sharing route not found/);
 
 // One-time NaCaller registration is separate; Parcel transaction OTPs are generated in-app.
 assert.match(edge, /action==="issue"/);
-assert.match(edge, /booking\\.sender_user_id===authData\\.user\\.id/);
-assert.match(edge, /booking\\.receiver_user_id===authData\\.user\\.id/);
-assert.match(edge, /booking\\.receiver_accepted_at/);
+assert.match(edge, /booking\.sender_user_id===authData\.user\.id/);
+assert.match(edge, /booking\.receiver_user_id===authData\.user\.id/);
+assert.match(edge, /booking\.receiver_accepted_at/);
 assert.match(edge, /delivery_method:"in_app"/);
 assert.match(edge, /action==="verify"/);
-assert.match(edge, /authData\\.user\\.id!==assignedDriver/);
-assert.doesNotMatch(edge, /TWILIO_|api\\.twilio\\.com|MessagingServiceSid/);
+assert.match(edge, /authData\.user\.id!==assignedDriver/);
+assert.doesNotMatch(edge, /TWILIO_|api\.twilio\.com|MessagingServiceSid/);
 assert.match(edge, /expires_in_seconds:300/);
 assert.match(edge, /attempts:0/);
 
