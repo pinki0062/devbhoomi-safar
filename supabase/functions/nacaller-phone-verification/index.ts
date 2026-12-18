@@ -41,6 +41,62 @@ function getDb() {
   if (!url || !key) throw new Error("Verification storage is not configured.");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
+
+async function issueVerifiedPhoneLoginLink(db: ReturnType<typeof getDb>, phone: string) {
+  const e164 = `+91${phone}`;
+  const alias = `phone-${phone}@login.devbhoomisafar.invalid`;
+  const { data: matches, error: lookupError } = await db.rpc("nacaller_lookup_auth_user", { p_phone: phone });
+  if (lookupError) throw Object.assign(new Error("Could not safely resolve the verified account."), { status: 503 });
+  const rows = Array.isArray(matches) ? matches : [];
+  if (rows.length > 1) throw Object.assign(new Error("More than one account matches this verified phone."), { status: 409 });
+
+  let loginEmail = alias;
+  if (rows.length === 0) {
+    const { error } = await db.auth.admin.createUser({
+      email: alias,
+      email_confirm: true,
+      phone: e164,
+      phone_confirm: true,
+    });
+    if (error) throw Object.assign(new Error("Could not create the verified account."), { status: 409 });
+  } else {
+    const account = rows[0] as {
+      user_id: string;
+      email: string | null;
+      user_phone: string | null;
+      email_confirmed_at: string | null;
+      is_admin: boolean;
+    };
+    if (account.is_admin) throw Object.assign(new Error("Admin accounts must use the separate Admin sign-in."), { status: 403 });
+
+    // Keep a real, already-confirmed contact email. An unconfirmed or missing email
+    // is replaced with a non-deliverable phone alias; the profile contact field stays intact.
+    loginEmail = account.email && account.email_confirmed_at ? account.email : alias;
+    const attributes: Record<string, unknown> = {};
+    if (account.user_phone !== e164) {
+      attributes.phone = e164;
+      attributes.phone_confirm = true;
+    }
+    if (loginEmail !== account.email) {
+      attributes.email = loginEmail;
+      attributes.email_confirm = true;
+    }
+    if (Object.keys(attributes).length > 0) {
+      const { error } = await db.auth.admin.updateUserById(account.user_id, attributes);
+      if (error) throw Object.assign(new Error("Could not safely update the verified account."), { status: 409 });
+    }
+  }
+
+  const { data: link, error: linkError } = await db.auth.admin.generateLink({
+    type: "magiclink",
+    email: loginEmail,
+  });
+  const tokenHash = link?.properties?.hashed_token;
+  if (linkError || typeof tokenHash !== "string" || tokenHash.length < 20) {
+    throw Object.assign(new Error("Could not create a one-time login session."), { status: 503 });
+  }
+  return { token_hash: tokenHash, type: "magiclink" as const };
+}
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   const allowlist = parseAllowedOrigins(Deno.env.get("NACALLER_ALLOWED_ORIGINS"));
@@ -171,7 +227,8 @@ Deno.serve(async (req: Request) => {
         return json(req, { error: "Could not safely consume this verification. Please try again." }, 503);
       }
       if (consumed !== true) return json(req, { error: "This verification was already used, expired, or is not valid." }, 409);
-      return json(req, { verified: true, phone, consumed: true });
+      const auth = await issueVerifiedPhoneLoginLink(db, phone);
+      return json(req, { verified: true, phone, consumed: true, auth });
     }
     return json(req, { error: "Unknown verification action." }, 400);
   } catch (error) {
@@ -179,7 +236,7 @@ Deno.serve(async (req: Request) => {
     if (status === 402) console.error("NaCaller credits exhausted (402).");
     // Never log provider payloads, phone numbers, verification codes, or raw errors.
     console.error("NaCaller verification request failed.");
-    const safeStatus = [400, 401, 402, 404, 410, 413, 429, 503].includes(status) ? status : 500;
+    const safeStatus = [400, 401, 402, 403, 404, 409, 410, 413, 429, 503].includes(status) ? status : 500;
     return json(req, { error: "Verification service temporarily unavailable. Please try again." }, safeStatus);
   }
 });
