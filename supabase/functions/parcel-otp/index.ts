@@ -18,48 +18,51 @@ Deno.serve(async(req:Request)=>{
  try{
   const body=await req.json(),action=String(body?.action||""),bookingId=String(body?.booking_id||""),type=String(body?.challenge_type||"");
   if(!bookingId||!["pickup","delivery"].includes(type))return json({error:"Booking ID and pickup/delivery challenge type required"},400);
-  const {data:booking,error}=await admin.from("parcel_bookings").select("id,status,shared_trip_id,assigned_driver_id,assigned_vehicle_id,assigned_route_type,assigned_route_id,parcel_details,sender_user_id,receiver_user_id,receiver_accepted_at").eq("id",bookingId).maybeSingle();
+  const {data:driverProfile}=await admin.from("driver_profiles").select("verification_status").eq("user_id",authData.user.id).maybeSingle();
+  if(driverProfile?.verification_status!=="approved")return json({error:"Admin-approved driver profile required"},403);
+  const {data:booking,error}=await admin.from("parcel_bookings").select("id,status,shared_trip_id,assigned_driver_id,assigned_vehicle_id,assigned_route_type,assigned_route_id,parcel_details").eq("id",bookingId).maybeSingle();
   if(error||!booking)return json({error:"Parcel booking not found"},404);
   let route:any=null;
   if(booking.assigned_route_type==="personal"&&booking.assigned_route_id){
    const {data}=await admin.from("driver_personal_outstation_routes").select("id,driver_id,vehicle_id,active,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&(!booking.assigned_driver_id||data.driver_id===booking.assigned_driver_id)&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+   if(data&&data.driver_id===authData.user.id&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }else if(booking.assigned_route_type==="sharing"&&booking.assigned_route_id){
    const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&(!booking.assigned_driver_id||data.driver_id===booking.assigned_driver_id)&&["scheduled","started"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+   if(data&&data.driver_id===authData.user.id&&["scheduled","started","active","published"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }else if(booking.shared_trip_id){
    const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.shared_trip_id).maybeSingle();
-   if(data&&(!booking.assigned_driver_id||data.driver_id===booking.assigned_driver_id)&&["scheduled","started"].includes(data.status))route=data;
+   if(data&&data.driver_id===authData.user.id&&["scheduled","started","active","published"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }
-  if(!route)return json({error:"Assigned active Personal or Sharing route not found"},403);
+  if(!route)return json({error:"Only the assigned active Personal or Sharing route driver can manage this parcel"},403);
   const assignedDriver=booking.assigned_driver_id||route.driver_id;
   const assignedVehicle=booking.assigned_vehicle_id||route.vehicle_id;
-
+  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);\n  if(assignedVehicle!==route.vehicle_id)return json({error:"Assigned vehicle does not match the route vehicle"},403);
   const {data:vehicle}=await admin.from("vehicles").select("active,verification_status").eq("id",assignedVehicle).maybeSingle();
   if(!vehicle?.active||vehicle.verification_status!=="approved")return json({error:"Admin-approved active vehicle required"},403);
   const expected=type==="pickup"?"accepted":"in_transit";
   if(booking.status!==expected)return json({error:type==="pickup"?"Parcel must be accepted before pickup OTP":"Parcel must be in transit before delivery OTP"},409);
-  if(action==="issue"){
-   const recipientId=type==="pickup"?booking.sender_user_id:booking.receiver_user_id;
-   const requiredStatus=type==="pickup"?"accepted":"in_transit";
-   if(!recipientId||recipientId!==authData.user.id)return json({error:type==="pickup"?"Only the verified Sender account can view Pickup OTP":"Receiver must accept the invitation and sign in to view Delivery OTP"},403);
-   if(type==="delivery"&&!booking.receiver_accepted_at)return json({error:"Receiver invitation must be accepted first"},409);
-   if(booking.status!==requiredStatus)return json({error:type==="pickup"?"Parcel must be accepted before Pickup OTP":"Parcel must be in transit before Delivery OTP"},409);
-   const {data:driverProfile}=await admin.from("driver_profiles").select("verification_status").eq("user_id",assignedDriver).maybeSingle();
-   if(driverProfile?.verification_status!=="approved")return json({error:"Assigned approved driver not found"},403);
+  if(action==="send"){
+   const sid=Deno.env.get("TWILIO_ACCOUNT_SID"),token=Deno.env.get("TWILIO_AUTH_TOKEN"),from=Deno.env.get("TWILIO_FROM_NUMBER"),serviceSid=Deno.env.get("TWILIO_MESSAGING_SERVICE_SID");
+   if(!sid||!token||(!from&&!serviceSid))return json({error:"Twilio SMS secrets are not configured"},503);
+   const details=booking.parcel_details||{};
+   const raw=type==="pickup"?(details.sender_phone||details.sender_mobile):(details.receiver_phone||details.receiver_mobile);
+   const phone=String(raw||"").replace(/\s+/g,"");
+   if(!/^\+?[1-9]\d{9,14}$/.test(phone))return json({error:type==="pickup"?"Valid sender mobile number is missing":"Valid receiver mobile number is missing"},409);
    const {data:old}=await admin.from("parcel_otp_challenges").select("last_sent_at,verified_at").eq("parcel_booking_id",bookingId).eq("challenge_type",type).maybeSingle();
    if(old?.verified_at)return json({error:"This OTP challenge has already been completed"},409);
-   if(old?.last_sent_at&&Date.now()-new Date(old.last_sent_at).getTime()<60000)return json({error:"Wait 60 seconds before requesting a new OTP"},429);
+   if(old?.last_sent_at&&Date.now()-new Date(old.last_sent_at).getTime()<60000)return json({error:"Wait 60 seconds before resending OTP"},429);
    const otp=makeOtp(),now=new Date();
-   const {error:saveError}=await admin.from("parcel_otp_challenges").upsert({parcel_booking_id:bookingId,challenge_type:type,driver_id:assignedDriver,otp_hash:await hash(bookingId+":"+type+":"+otp),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()},{onConflict:"parcel_booking_id,challenge_type"});
+   const {error:saveError}=await admin.from("parcel_otp_challenges").upsert({parcel_booking_id:bookingId,challenge_type:type,driver_id:authData.user.id,otp_hash:await hash(bookingId+":"+type+":"+otp),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()},{onConflict:"parcel_booking_id,challenge_type"});
    if(saveError)return json({error:"Could not create parcel OTP"},500);
-   return json({issued:true,otp,expires_in_seconds:300});
+   const to=phone.startsWith("+")?phone:"+91"+phone.replace(/^0/,"").replace(/\D/g,"");
+   const params=new URLSearchParams({To:to,Body:`Devbhoomi Safar parcel ${type} OTP: ${otp}. Valid for 5 minutes. Share only to confirm ${type}.`});
+   if(serviceSid)params.set("MessagingServiceSid",serviceSid);else params.set("From",from!);
+   const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,{method:"POST",headers:{Authorization:"Basic "+btoa(sid+":"+token),"Content-Type":"application/x-www-form-urlencoded"},body:params.toString()});
+   const result=await response.json().catch(()=>({}));
+   if(!response.ok){await admin.from("parcel_otp_challenges").delete().eq("parcel_booking_id",bookingId).eq("challenge_type",type);return json({error:result?.message||"SMS provider rejected parcel OTP"},502);}
+   return json({sent:true,expires_in_seconds:300});
   }
-  if(action==="send")return json({error:"Driver-initiated SMS OTP has been disabled in this version. Recipient must request OTP from their signed-in app."},410);
   if(action==="verify"){
-   if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can verify this OTP"},403);
-   const {data:driverProfile}=await admin.from("driver_profiles").select("verification_status").eq("user_id",authData.user.id).maybeSingle();
-   if(driverProfile?.verification_status!=="approved")return json({error:"Admin-approved driver profile required"},403);
    const otp=String(body?.otp||"").trim();if(!/^\d{6}$/.test(otp))return json({error:"Enter the 6-digit OTP"},400);
    const {data,error:rpcError}=await user.rpc("driver_verify_parcel_otp",{p_booking_id:bookingId,p_challenge_type:type,p_otp_hash:await hash(bookingId+":"+type+":"+otp),p_delivery_proof_path:body?.delivery_proof_path||null,p_signature_path:body?.signature_path||null});
    if(rpcError)return json({error:rpcError.message||"Parcel OTP verification failed"},409);
