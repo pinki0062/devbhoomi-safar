@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAllowedOrigin, isExpired, isProviderObject, isValidRequestId, normalizePhone, parseAllowedOrigins } from "./security.ts";
 
 const BASE = "https://api.nacaller.com/api/verify";
 function responseHeaders(req: Request): Headers {
@@ -10,22 +11,14 @@ function responseHeaders(req: Request): Headers {
     "Vary": "Origin",
   });
   const origin = req.headers.get("origin");
-  if (origin) {
-    const allowlist = (Deno.env.get("NACALLER_ALLOWED_ORIGINS") ?? "")
-      .split(",").map((value) => value.trim()).filter(Boolean);
-    if (allowlist.includes(origin)) headers.set("Access-Control-Allow-Origin", origin);
-  }
+  const allowlist = parseAllowedOrigins(Deno.env.get("NACALLER_ALLOWED_ORIGINS"));
+  if (origin && isAllowedOrigin(origin, allowlist)) headers.set("Access-Control-Allow-Origin", origin);
   return headers;
 }
 const json = (req: Request, body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: responseHeaders(req) });
 
-function normalizePhone(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const digits = value.replace(/\D/g, "");
-  const ten = digits.slice(-10);
-  return /^[6-9]\d{9}$/.test(ten) ? ten : null;
-}
+
 async function api(path: string, method: string, body?: unknown) {
   const key = Deno.env.get("NACALLER_API_KEY");
   if (!key) throw new Error("NaCaller is not configured on the server.");
@@ -75,7 +68,7 @@ async function api(path: string, method: string, body?: unknown) {
     const status = [400, 401, 402, 404, 410, 429].includes(response.status) ? response.status : 502;
     throw Object.assign(new Error("NaCaller verification failed."), { status });
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
+  if (!isProviderObject(data)) {
     throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
   }
   return data;
@@ -88,11 +81,10 @@ function getDb() {
 }
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
-  const allowlist = (Deno.env.get("NACALLER_ALLOWED_ORIGINS") ?? "")
-    .split(",").map((value) => value.trim()).filter(Boolean);
+  const allowlist = parseAllowedOrigins(Deno.env.get("NACALLER_ALLOWED_ORIGINS"));
   // Browser-origin allowlisting is defense-in-depth, not caller authentication.
   // Native app requests normally have no Origin header and are handled without ACAO.
-  if (origin && !allowlist.includes(origin)) {
+  if (!isAllowedOrigin(origin, allowlist)) {
     return new Response(JSON.stringify({ error: "Origin not allowed." }), {
       status: 403,
       headers: { "Content-Type": "application/json", "Vary": "Origin" },
@@ -136,7 +128,7 @@ Deno.serve(async (req: Request) => {
       }
       const { data: saved, error } = await db.from("nacaller_verifications").select("phone,method,expires_at,used_at").eq("request_id", requestId).maybeSingle();
       if (error || !saved || saved.used_at) return json(req, { error: "Verification request not found or already used." }, 404);
-      if (new Date(saved.expires_at).getTime() <= Date.now()) {
+      if (isExpired(saved.expires_at)) {
         await db.from("nacaller_verifications").update({ status: "expired" }).eq("request_id", requestId).is("used_at", null);
         return json(req, { error: "Verification request has expired." }, 410);
       }
