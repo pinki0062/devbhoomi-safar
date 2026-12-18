@@ -83,10 +83,11 @@ export async function verifyOtp(phone, token) {
   return result(await supabase.auth.verifyOtp({ phone, token, type: 'sms' }));
 }
 
-export async function startNaCallerVerification(phone, method = 'missed_call') {
+export async function startNaCallerVerification(phone, method = 'voice') {
   const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
   if (!/^[6-9]\d{9}$/.test(normalized)) throw new Error('Valid 10-digit Indian mobile number required.');
-  const action = method === 'voice' ? 'voice' : 'start';
+  if (method !== 'voice') throw new Error('केवल NaCaller Voice Call verification उपलब्ध है।');
+  const action = 'voice';
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action, phone: normalized, language: 'hi' }
   });
