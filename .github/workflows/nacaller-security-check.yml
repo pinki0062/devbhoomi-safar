@@ -25,6 +25,6 @@ jobs:
       - name: Install repository npm dependencies for Deno npm resolution
         run: npm ci --ignore-scripts
       - name: Type-check NaCaller Edge Function
-        run: deno check supabase/functions/nacaller-phone-verification/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/nacaller-phone-verification/index.ts
       - name: Run NaCaller source-contract security tests
         run: node scripts/test-nacaller-security.mjs
