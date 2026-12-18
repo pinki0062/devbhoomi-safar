@@ -42,7 +42,7 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           if (!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
           if (app.android?.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package: '+app.android?.package);
-          if (app.android?.versionCode !== 373) throw new Error('Expected current versionCode 373');
+          if (app.android?.versionCode !== 374) throw new Error('Expected current versionCode 374');
           console.log('Current source identity:',app.android.package,'versionCode',app.android.versionCode);
           NODE
 
@@ -95,7 +95,7 @@ jobs:
       - name: Upload testing APK
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-Current-Source-v373-Testing-APK
+          name: Devbhoomi-Safar-Current-Source-v374-Testing-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
