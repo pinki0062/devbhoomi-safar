@@ -928,6 +928,13 @@ export default function App() {
     setNacallerVoiceCode('');
     setAuthCode('');
     setOtpSent(false);
+    if (role === 'driver') {
+      // Continue directly into the Driver panel after successful OTP login.
+      // Hotel Owner and Customer login/navigation flows remain unchanged.
+      await openPartnerPanel('driver');
+      Alert.alert('लॉगिन सफल', 'मोबाइल सत्यापन पूरा हुआ। अब Driver Registration / Panel खुल रहा है।');
+      return;
+    }
     Alert.alert('लॉगिन सफल', 'NaCaller से मोबाइल सत्यापन पूरा हुआ और सुरक्षित Login Session बन गया।');
   };
 
@@ -1167,11 +1174,16 @@ export default function App() {
       const partnerLabel = partnerRole === 'driver'
         ? (lang === 'hi' ? 'ड्राइवर रजिस्ट्रेशन' : 'Driver registration')
         : (lang === 'hi' ? 'होटल मालिक रजिस्ट्रेशन' : 'Hotel owner registration');
+      const isDriver = partnerRole === 'driver';
       Alert.alert(
         lang === 'hi' ? 'मोबाइल Voice OTP लॉगिन जरूरी है' : 'Mobile Voice OTP login required',
-        lang === 'hi'
-          ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सत्यापन के बाद संबंधित पैनल फिर से चुनें।`
-          : `Verify your mobile number with the Voice Call OTP below before starting ${partnerLabel.toLowerCase()}. After verification, select the same panel again.`
+        isDriver
+          ? (lang === 'hi'
+              ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
+              : 'Verify your mobile number with the Voice Call OTP below. The Driver Panel will open automatically after successful verification.')
+          : (lang === 'hi'
+              ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
+              : `Verify your mobile number with the Voice Call OTP below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
       );
       return;
     }
