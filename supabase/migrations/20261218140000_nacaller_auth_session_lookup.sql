@@ -29,7 +29,8 @@ BEGIN
       )
     ) AS is_admin
   FROM auth.users u
-  WHERE right(regexp_replace(coalesce(u.phone, ''), '[^0-9]', '', 'g'), 10) = v_phone
+  LEFT JOIN public.profiles p ON p.id = u.id
+  WHERE right(regexp_replace(coalesce(u.phone, p.phone, ''), '[^0-9]', '', 'g'), 10) = v_phone
   ORDER BY u.created_at ASC
   LIMIT 2;
 END;
