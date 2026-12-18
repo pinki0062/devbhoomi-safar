@@ -63,3 +63,10 @@ These are review findings only. No Production function, database, Auth setting, 
 ## Bounded client request bodies
 
 The current branch now reads POST bodies through `readRequestJson` with an 8 KiB streaming cap, rejects oversized declared or streamed bodies with HTTP 413, rejects malformed/non-object JSON with HTTP 400, and rejects methods other than GET/POST with HTTP 405. These checks are committed to the isolated branch only. Helper tests cover the parser; they are not a substitute for executing the full request handler with mocked dependencies.
+
+
+## Pre-authentication abuse-control design
+
+A separate design note now documents the required layered controls before enabling the unauthenticated pre-authentication endpoint: server-verified human challenge, Android device-integrity evaluation, atomic per-action and global spend limits, polling minimization, redacted observability, retention, and a safe request sequence. This is design only; no challenge provider, secret, Play Integrity verifier, or Production control has been configured. See `docs/security/nacaller-preauth-abuse-control-design.md`.
+
+The design deliberately does not treat CORS, a client installation ID, or a client-supplied IP header as authentication. It also preserves the requirement for a genuine Supabase access/refresh session before claiming NaCaller login is complete.
