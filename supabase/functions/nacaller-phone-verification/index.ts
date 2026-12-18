@@ -25,7 +25,16 @@ async function getClientIpHash(req: Request): Promise<string | null> {
     || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
     || "";
   if (!forwarded || forwarded.length > 64) return null;
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(forwarded));
+  const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!secret) return null;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(forwarded));
   return Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, "0")).join("");
 }
 
