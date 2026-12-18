@@ -29,8 +29,8 @@ Status: owner-confirmed target behavior; implementation audit and integration st
 - The checked-in Expo app uses Supabase SMS OTP for sign-in through `requestOtp()` and `verifyOtp()`.
 - The NaCaller Edge Function is not wired into the app's first-time Customer/Driver/Hotel Owner verification screens.
 - The NaCaller Edge Function has an unresolved pre-authentication abuse-control and supported Supabase Auth session-handoff gate; it must not be enabled for live onboarding until those are addressed.
-- Parcel OTP code generates a server-side random code and stores a hash, but its current `send` action sends the code through Twilio SMS. That is not yet proof of the intended app-generated/in-app delivery experience; review and align delivery without weakening server-side generation or verification.
-- Taxi Ride Start and Hotel Check-in already have dedicated backend OTP functions; audit their storage, expiry, resend invalidation, one-time atomic consumption, and delivery channel against this contract before marking them complete.
+- Parcel OTP now follows the intended in-app flow on the security branch: the verified Sender can view the Pickup OTP, the accepted verified Receiver can view the Delivery OTP, and only the assigned approved Driver can verify it. The backend generates a fresh code, stores only its hash, enforces expiry and attempt limits, and does not call an SMS provider. This change is not deployed to Production yet.
+- Taxi Ride Start and Hotel Check-in already use backend-generated in-app OTPs. Their independent storage tables and verification RPCs still require a consolidated security audit; do not replace them with a static/shared OTP value.
 - The existing operational OTP functions and NaCaller phone-verification function must remain separate.
 
 ## 4. Required end-to-end acceptance tests
