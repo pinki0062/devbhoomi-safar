@@ -96,12 +96,12 @@ jobs:
           if(end<0) throw new Error('Could not parse pluginManagement block');
           const block=s.slice(start,end+1);
           if(!block.includes('repositories {')){
-            const patched=block.slice(0,-1)+'\\n  repositories {\\n    google()\\n    mavenCentral()\\n    gradlePluginPortal()\\n  }\\n}';
+            const patched=block.slice(0,-1)+'\n  repositories {\n    google()\n    mavenCentral()\n    gradlePluginPortal()\n  }\n}';
             s=s.slice(0,start)+patched+s.slice(end+1);
             fs.writeFileSync(p,s);
           } else if(!block.includes('gradlePluginPortal()')){
             const pos=block.indexOf('repositories {')+'repositories {'.length;
-            const patched=block.slice(0,pos)+'\\n    gradlePluginPortal()'+block.slice(pos);
+            const patched=block.slice(0,pos)+'\n    gradlePluginPortal()'+block.slice(pos);
             s=s.slice(0,start)+patched+s.slice(end+1);
             fs.writeFileSync(p,s);
           }
