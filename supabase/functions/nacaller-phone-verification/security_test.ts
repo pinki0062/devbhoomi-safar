@@ -7,6 +7,7 @@ import {
   normalizePhone,
   readProviderJson,
   parseAllowedOrigins,
+  fetchWithTimeout,
 } from "./security.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -116,4 +117,42 @@ Deno.test("consume candidate rejects phone mismatch, replay, expiry, and unverif
   assert(!isValidConsumeCandidate({ ...base, method: "voice", status: "pending" }, base.phone, now), "unverified voice challenge");
   assert(isValidConsumeCandidate({ ...base, method: "voice", status: "verified" }, base.phone, now), "verified voice challenge");
   assert(!isValidConsumeCandidate({ ...base, method: "unknown" }, base.phone, now), "unknown method");
+});
+
+
+Deno.test("provider fetch attaches an abort timeout and preserves request options", async () => {
+  let observedSignal: AbortSignal | null = null;
+  const response = await fetchWithTimeout(
+    "https://provider.invalid/test",
+    { method: "POST", headers: { "x-test": "yes" } },
+    1_000,
+    async (_input, init) => {
+      observedSignal = init?.signal as AbortSignal;
+      assert(init?.method === "POST", "method preserved");
+      assert((init?.headers as Record<string, string>)["x-test"] === "yes", "headers preserved");
+      return new Response(JSON.stringify({ ok: true }));
+    },
+  );
+  assert(response.ok, "mock response returned");
+  assert(observedSignal instanceof AbortSignal, "an abort signal is attached");
+});
+
+Deno.test("provider fetch converts an abort timeout into a safe 503", async () => {
+  let caught = false;
+  try {
+    await fetchWithTimeout(
+      "https://provider.invalid/slow",
+      {},
+      5,
+      (_input, init) => new Promise((_resolve, reject) => {
+        const signal = init?.signal as AbortSignal;
+        if (signal.aborted) reject(new DOMException("Aborted", "AbortError"));
+        else signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true });
+      }),
+    );
+  } catch (error) {
+    caught = (error as { status?: number }).status === 503 &&
+      (error as Error).message === "NaCaller provider is temporarily unavailable.";
+  }
+  assert(caught, "timeout must fail closed with a generic 503");
 });
