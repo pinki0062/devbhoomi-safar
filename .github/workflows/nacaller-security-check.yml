@@ -26,5 +26,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Type-check NaCaller Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/nacaller-phone-verification/index.ts
+      - name: Run NaCaller helper unit tests
+        run: deno test supabase/functions/nacaller-phone-verification/security_test.ts
       - name: Run NaCaller source-contract security tests
         run: node scripts/test-nacaller-security.mjs
