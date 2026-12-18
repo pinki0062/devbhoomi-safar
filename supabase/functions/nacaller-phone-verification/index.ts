@@ -147,7 +147,10 @@ Deno.serve(async (req: Request) => {
     const body = req.method === "POST" ? await readRequestJson(req, 8_192) : {};
     const action = req.method === "GET" ? "status" : body.action;
     const db = getDb();
-    if (action === "start" || action === "voice") {
+    if (action === "start") {
+      return json(req, { error: "Missed-call verification is disabled. Use voice-call verification." }, 410);
+    }
+    if (action === "voice") {
       const phone = normalizePhone(body.phone);
       if (!phone) return json(req, { error: "Enter a valid 10-digit Indian mobile number." }, 400);
       const ipHash = await getClientIpHash(req);
