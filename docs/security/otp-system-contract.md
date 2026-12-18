@@ -28,9 +28,9 @@ Status: owner-confirmed target behavior; implementation audit and integration st
 ## 3. Existing code findings from the current branch review
 - The checked-in Expo app uses Supabase SMS OTP for sign-in through `requestOtp()` and `verifyOtp()`.
 - The NaCaller Edge Function is not wired into the app's first-time Customer/Driver/Hotel Owner verification screens.
-- The NaCaller Edge Function has an unresolved pre-authentication abuse-control and supported Supabase Auth session-handoff gate; it must not be enabled for live onboarding until those are addressed.
+- The NaCaller Edge Function has rate-limited provider requests and one-time consume protection, but its native app session handoff is not yet implemented. Do not replace the existing SMS login or enable NaCaller-only onboarding until a supported Supabase Auth session can be established and tested.
 - Parcel OTP now follows the intended in-app flow on the security branch: the verified Sender can view the Pickup OTP, the accepted verified Receiver can view the Delivery OTP, and only the assigned approved Driver can verify it. The backend generates a fresh code, stores only its hash, enforces expiry and attempt limits, and does not call an SMS provider. This change is not deployed to Production yet.
-- Taxi Ride Start and Hotel Check-in already use backend-generated in-app OTPs. Their independent storage tables and verification RPCs still require a consolidated security audit; do not replace them with a static/shared OTP value.
+- Taxi Ride Start, Hotel Check-in and Parcel now import the same server-only `supabase/functions/_shared/otp.ts` generator and scoped hash helper. Each booking/action still gets a distinct code and database challenge; the code value is never shared across bookings or purposes. Taxi and Hotel retain their own ownership checks, expiry, attempt limits and atomic verification RPCs.
 - The existing operational OTP functions and NaCaller phone-verification function must remain separate.
 
 ## 4. Required end-to-end acceptance tests
