@@ -84,3 +84,20 @@ export function isValidConsumeCandidate(
   if (row.method === "missed_call") return true;
   return row.method === "voice" && row.status === "verified";
 }
+
+
+export async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 8_000,
+  fetcher: typeof fetch = fetch,
+): Promise<Response> {
+  try {
+    return await fetcher(input, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch {
+    throw Object.assign(new Error("NaCaller provider is temporarily unavailable."), { status: 503 });
+  }
+}
