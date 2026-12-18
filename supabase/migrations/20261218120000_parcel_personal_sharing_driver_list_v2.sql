@@ -56,40 +56,54 @@ DECLARE
   v_driver uuid:=auth.uid();
   v_row public.parcel_bookings%ROWTYPE;
   v_route_driver uuid;
-  v_vehicle uuid;
+  v_route_vehicle uuid;
 BEGIN
   IF v_driver IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
   SELECT * INTO v_row FROM public.parcel_bookings
    WHERE id=p_booking_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Assigned parcel not found'; END IF;
 
+  -- Resolve and validate the actual route first. Assignment columns must never
+  -- substitute for a missing, inactive, or differently-owned route.
   IF v_row.assigned_route_type='personal' AND v_row.assigned_route_id IS NOT NULL THEN
-    SELECT driver_id,vehicle_id INTO v_route_driver,v_vehicle
+    SELECT driver_id,vehicle_id INTO v_route_driver,v_route_vehicle
       FROM public.driver_personal_outstation_routes
      WHERE id=v_row.assigned_route_id AND active=true
        AND departure_at>=now()-interval '12 hours';
   ELSIF v_row.assigned_route_type='sharing' AND v_row.assigned_route_id IS NOT NULL THEN
-    SELECT driver_id,vehicle_id INTO v_route_driver,v_vehicle
+    SELECT driver_id,vehicle_id INTO v_route_driver,v_route_vehicle
       FROM public.shared_taxi_trips
-     WHERE id=v_row.assigned_route_id AND status IN ('scheduled','started')
+     WHERE id=v_row.assigned_route_id
+       AND status IN ('scheduled','started','active','published')
        AND departure_at>=now()-interval '12 hours';
-  ELSIF v_row.shared_trip_id IS NOT NULL THEN
-    SELECT driver_id,vehicle_id INTO v_route_driver,v_vehicle
+  ELSIF v_row.assigned_route_type IS NULL AND v_row.shared_trip_id IS NOT NULL THEN
+    SELECT driver_id,vehicle_id INTO v_route_driver,v_route_vehicle
       FROM public.shared_taxi_trips
      WHERE id=v_row.shared_trip_id
-       AND status IN ('scheduled','started','active','published');
+       AND status IN ('scheduled','started','active','published')
+       AND departure_at>=now()-interval '12 hours';
+  ELSE
+    RAISE EXCEPTION 'Active assigned Personal or Sharing route required';
   END IF;
 
-  v_route_driver:=coalesce(v_row.assigned_driver_id,v_route_driver);
-  v_vehicle:=coalesce(v_row.assigned_vehicle_id,v_vehicle);
-  IF v_route_driver IS DISTINCT FROM v_driver THEN
+  IF v_route_driver IS NULL OR v_route_vehicle IS NULL THEN
+    RAISE EXCEPTION 'Active assigned parcel route not found';
+  END IF;
+  IF v_route_driver IS DISTINCT FROM v_driver
+     OR (v_row.assigned_driver_id IS NOT NULL
+         AND v_row.assigned_driver_id IS DISTINCT FROM v_route_driver) THEN
     RAISE EXCEPTION 'Only the assigned route driver can update this parcel';
   END IF;
+  IF v_row.assigned_vehicle_id IS NOT NULL
+     AND v_row.assigned_vehicle_id IS DISTINCT FROM v_route_vehicle THEN
+    RAISE EXCEPTION 'Assigned vehicle does not match the route vehicle';
+  END IF;
+
   IF NOT EXISTS(SELECT 1 FROM public.driver_profiles
     WHERE user_id=v_driver AND verification_status='approved')
      OR NOT EXISTS(SELECT 1 FROM public.vehicles
-       WHERE id=v_vehicle AND active=true AND verification_status='approved') THEN
-    RAISE EXCEPTION 'Approved active Driver and vehicle required';
+       WHERE id=v_route_vehicle AND active=true AND verification_status='approved') THEN
+    RAISE EXCEPTION 'Approved active Driver and route vehicle required';
   END IF;
   IF v_row.status<>'picked_up' THEN
     RAISE EXCEPTION 'Parcel must be picked up before transit';
