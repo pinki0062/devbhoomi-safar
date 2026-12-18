@@ -13,6 +13,10 @@ const migration = await readFile(
   new URL("../supabase/migrations/20261218000100_nacaller_atomic_consume.sql", import.meta.url),
   "utf8",
 );
+const sessionMigration = await readFile(
+  new URL("../supabase/migrations/20261218140000_nacaller_auth_session_lookup.sql", import.meta.url),
+  "utf8",
+);
 const backend = await readFile(new URL("../src/services/backend.js", import.meta.url), "utf8");
 
 const checks = [
@@ -36,6 +40,13 @@ const checks = [
   ["SQL execute privilege is limited to service_role", /revoke all on function public\.nacaller_consume_verification[\s\S]*from public, anon, authenticated/i.test(migration) && /grant execute[\s\S]*to service_role/i.test(migration)],
   ["existing SMS login request remains intact", /supabase\.auth\.signInWithOtp\(\{ phone \}\)/.test(backend)],
   ["existing SMS login verification remains intact", /supabase\.auth\.verifyOtp\(\{ phone, token, type: 'sms' \}\)/.test(backend)],
+  ["NaCaller consumes the verified challenge before session issuance", functionSource.indexOf('db.rpc("nacaller_consume_verification"') < functionSource.indexOf("issueVerifiedPhoneLoginLink(db, phone)")],
+  ["session bridge uses Supabase one-time magic link", functionSource.includes('type: "magiclink"') && functionSource.includes("auth.admin.generateLink")],
+  ["session bridge returns only the hashed one-time token", functionSource.includes("token_hash: tokenHash") && !functionSource.includes("access_token") && !functionSource.includes("refresh_token")],
+  ["Admin accounts are excluded from phone onboarding", functionSource.includes("account.is_admin") && sessionMigration.includes("aa.active = true")],
+  ["phone lookup is restricted to service_role", /revoke all on function public\\.nacaller_lookup_auth_user[\\s\\S]*from public, anon, authenticated/i.test(sessionMigration) && /grant execute[\\s\\S]*to service_role/i.test(sessionMigration)],
+  ["ambiguous phone-to-account matches are rejected", functionSource.includes("rows.length > 1")],
+
 ];
 
 let failed = 0;
