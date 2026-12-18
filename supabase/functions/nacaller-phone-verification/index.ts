@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, isExpired, isProviderObject, isValidRequestId, normalizePhone, parseAllowedOrigins } from "./security.ts";
+import { isAllowedOrigin, isExpired, isProviderObject, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins } from "./security.ts";
 
 const BASE = "https://api.nacaller.com/api/verify";
 function responseHeaders(req: Request): Headers {
@@ -34,42 +34,10 @@ async function api(path: string, method: string, body?: unknown) {
     throw Object.assign(new Error("NaCaller provider is temporarily unavailable."), { status: 503 });
   }
 
-  if (!response.body) throw Object.assign(new Error("NaCaller returned an empty response."), { status: 502 });
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > 16_384) {
-        await reader.cancel();
-        throw Object.assign(new Error("NaCaller response exceeded the allowed size."), { status: 502 });
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const raw = new TextDecoder().decode(
-    chunks.reduce((all, part) => {
-      const merged = new Uint8Array(all.length + part.length);
-      merged.set(all);
-      merged.set(part, all.length);
-      return merged;
-    }, new Uint8Array()),
-  );
-  let data: any;
-  try { data = JSON.parse(raw); } catch {
-    throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
-  }
+  const data = await readProviderJson(response);
   if (!response.ok) {
     const status = [400, 401, 402, 404, 410, 429].includes(response.status) ? response.status : 502;
     throw Object.assign(new Error("NaCaller verification failed."), { status });
-  }
-  if (!isProviderObject(data)) {
-    throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
   }
   return data;
 }
