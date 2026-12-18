@@ -18,6 +18,7 @@ const sessionMigration = await readFile(
   "utf8",
 );
 const backend = await readFile(new URL("../src/services/backend.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../App.js", import.meta.url), "utf8");
 
 const checks = [
   ["provider timeout is bounded", /AbortSignal\.timeout\(timeoutMs\)/.test(security) && /fetchWithTimeout\(BASE/.test(functionSource)],
@@ -46,6 +47,11 @@ const checks = [
   ["Admin accounts are excluded from phone onboarding", functionSource.includes("account.is_admin") && sessionMigration.includes("aa.active = true")],
   ["phone lookup is restricted to service_role", /revoke all on function public\\.nacaller_lookup_auth_user[\\s\\S]*from public, anon, authenticated/i.test(sessionMigration) && /grant execute[\\s\\S]*to service_role/i.test(sessionMigration)],
   ["ambiguous phone-to-account matches are rejected", functionSource.includes("rows.length > 1")],
+
+  ["mobile app starts NaCaller missed-call verification", app.includes("startNaCallerMissedCall") && backend.includes("startNaCallerVerification(phone, 'missed_call')")],
+  ["mobile app supports NaCaller voice fallback", app.includes("startNaCallerVoice") && backend.includes("action: 'voice'")],
+  ["mobile app completes a real Supabase magic-link session", backend.includes("verifyOtp({ token_hash: tokenHash, type: 'magiclink' })")],
+  ["legacy SMS login remains available as backup", app.includes("SMS Login (Backup)") && backend.includes("supabase.auth.signInWithOtp({ phone })")],
 
 ];
 
