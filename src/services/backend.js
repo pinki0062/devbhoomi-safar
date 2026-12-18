@@ -2023,3 +2023,57 @@ export async function requestSupportAiAnswer(threadId) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+
+
+// Integrated Admin SMS consent/campaign and Parcel dispatch RPC helpers.
+export async function getMyParcelDriverRequests() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_parcel_requests'));
+}
+
+export async function respondToParcelDriverRequest(requestId, decision) {
+  await currentUser();
+  if (!requestId || !['accept','reject'].includes(decision)) throw new Error('Valid Parcel request and decision are required.');
+  return result(await supabase.rpc('driver_respond_parcel_request', { p_request_id: requestId, p_decision: decision }));
+}
+
+export async function getAvailableParcelRoutes({ pickupLatitude, pickupLongitude, dropLatitude, dropLongitude, scheduledAt }) {
+  await currentUser();
+  if (![pickupLatitude,pickupLongitude,dropLatitude,dropLongitude].every(Number.isFinite) || !scheduledAt) {
+    throw new Error('Parcel route खोजने के लिए सही Pickup, Drop और तारीख जरूरी है।');
+  }
+  return result(await supabase.rpc('customer_list_available_parcel_routes', {
+    p_pickup_latitude: pickupLatitude, p_pickup_longitude: pickupLongitude,
+    p_drop_latitude: dropLatitude, p_drop_longitude: dropLongitude,
+    p_scheduled_at: scheduledAt
+  }));
+}
+
+// Returns only Admin-approved physical seats from the immutable trip inventory snapshot.
+// The RPC is intentionally required; the app never invents seat positions from passenger capacity.
+
+export async function setMySmsMarketingConsent(audience, consented) {
+  await currentUser();
+  return result(await supabase.rpc('set_my_sms_marketing_consent', {
+    p_audience: audience, p_consented: !!consented
+  }));
+}
+
+export async function getAdminSmsCampaigns() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sms_campaigns')) || [];
+}
+
+export async function saveAdminSmsCampaign({ title, message, audience }) {
+  await currentUser();
+  return result(await supabase.rpc('admin_save_sms_campaign', {
+    p_title: String(title || '').trim(),
+    p_message: String(message || '').trim(),
+    p_audience: audience
+  }));
+}
+
+export async function submitAdminSmsCampaign(campaignId) {
+  await currentUser();
+  return result(await supabase.rpc('admin_submit_sms_campaign', { p_campaign_id: campaignId }));
+}
