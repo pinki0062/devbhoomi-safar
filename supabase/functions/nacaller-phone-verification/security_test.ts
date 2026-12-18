@@ -53,3 +53,46 @@ Deno.test("provider payload must be a non-null non-array object", () => {
     assert(!isProviderObject(value), `must reject ${String(value)}`);
   }
 });
+
+Deno.test("parses a valid bounded provider JSON response", async () => {
+  const data = await readProviderJson(new Response(JSON.stringify({ verified: true, phone: "9876543210" })));
+  assert(data.verified === true, "verified flag preserved");
+});
+Deno.test("rejects malformed provider JSON with a safe status", async () => {
+  let caught = false;
+  try {
+    await readProviderJson(new Response("{not-json"));
+  } catch (error) {
+    caught = (error as { status?: number }).status === 502;
+  }
+  assert(caught, "malformed JSON rejected as 502");
+});
+Deno.test("rejects oversized provider response before parsing", async () => {
+  let caught = false;
+  try {
+    await readProviderJson(new Response("x".repeat(1025)), 1024);
+  } catch (error) {
+    caught = (error as { status?: number }).status === 502;
+  }
+  assert(caught, "oversized body rejected as 502");
+});
+Deno.test("rejects provider arrays and primitive JSON values", async () => {
+  for (const payload of ["[]", "null", "42", '"text"']) {
+    let caught = false;
+    try {
+      await readProviderJson(new Response(payload));
+    } catch (error) {
+      caught = (error as { status?: number }).status === 502;
+    }
+    assert(caught, `must reject ${payload}`);
+  }
+});
+Deno.test("rejects empty provider response bodies", async () => {
+  let caught = false;
+  try {
+    await readProviderJson(new Response(null));
+  } catch (error) {
+    caught = (error as { status?: number }).status === 502;
+  }
+  assert(caught, "empty response rejected as 502");
+});
