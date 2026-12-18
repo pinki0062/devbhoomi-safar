@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate, fetchWithTimeout } from "./security.ts";
+import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate, fetchWithTimeout, getStatusRequestId } from "./security.ts";
 
 const BASE = "https://api.nacaller.com/api/verify";
 function responseHeaders(req: Request): Headers {
@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
       return json(req, { requestId, phone, callNumber: data.callNumber, status: data.status ?? "pending", expiresAt, expiresIn: data.expiresIn, instruction: data.instruction });
     }
     if (action === "status") {
-      const requestId = req.method === "GET" ? url.searchParams.get("requestId") : body.requestId;
+      const requestId = getStatusRequestId(req.method, url, body);
       if (!isValidRequestId(requestId)) {
         return json(req, { error: "A valid requestId is required." }, 400);
       }
