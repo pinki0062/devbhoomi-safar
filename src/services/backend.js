@@ -84,8 +84,8 @@ export async function verifyOtp(phone, token) {
 }
 
 export async function startNaCallerVerification(phone, method = 'missed_call') {
-  const normalized = String(phone || '').replace(/\\D/g, '').slice(-10);
-  if (!/^[6-9]\\d{9}$/.test(normalized)) throw new Error('Valid 10-digit Indian mobile number required.');
+  const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9]\d{9}$/.test(normalized)) throw new Error('Valid 10-digit Indian mobile number required.');
   const action = method === 'voice' ? 'voice' : 'start';
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action, phone: normalized, language: 'hi' }
@@ -107,7 +107,7 @@ export async function getNaCallerVerificationStatus(requestId) {
 }
 
 export async function verifyNaCallerVoiceCode(requestId, code) {
-  if (!requestId || !/^\\d{6}$/.test(String(code || '').trim())) throw new Error('Enter the 6-digit voice verification code.');
+  if (!requestId || !/^\d{6}$/.test(String(code || '').trim())) throw new Error('Enter the 6-digit voice verification code.');
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action: 'check', id: requestId, code: String(code).trim() }
   });
@@ -118,8 +118,8 @@ export async function verifyNaCallerVoiceCode(requestId, code) {
 }
 
 export async function completeNaCallerLogin(phone, requestId) {
-  const normalized = String(phone || '').replace(/\\D/g, '').slice(-10);
-  if (!/^[6-9]\\d{9}$/.test(normalized) || !requestId) throw new Error('Verified phone and request ID required.');
+  const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9]\d{9}$/.test(normalized) || !requestId) throw new Error('Verified phone and request ID required.');
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action: 'consume', phone: normalized, requestId }
   });
@@ -461,7 +461,7 @@ export async function cancelHotelBooking(groupId) {
 }
 export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id }) {
   const user = await currentUser();
-  const digits = value => String(value || '').replace(/\\D/g, '').slice(-10);
+  const digits = value => String(value || '').replace(/\D/g, '').slice(-10);
   if (!user.phone || !user.phone_confirmed_at || digits(user.phone) !== digits(parcel_details?.sender_phone)) {
     throw new Error('Sender का मोबाइल आपके verified Login नंबर से मिलना चाहिए।');
   }
@@ -706,7 +706,7 @@ export async function sendMyParcelOtp(bookingId, challengeType) {
   const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'issue', booking_id: bookingId, challenge_type: challengeType } });
   if (response.error) throw response.error;
   if (response.data?.error) throw new Error(response.data.error);
-  if (response.data?.issued !== true || !/^\\d{6}$/.test(String(response.data?.otp || ''))) throw new Error('Server से सुरक्षित OTP प्राप्त नहीं हुआ।');
+  if (response.data?.issued !== true || !/^\d{6}$/.test(String(response.data?.otp || ''))) throw new Error('Server से सुरक्षित OTP प्राप्त नहीं हुआ।');
   return response.data;
 }
 async function uploadParcelDriverProof(userId, bookingId, uri, label) {
@@ -1153,7 +1153,7 @@ export async function generateHotelCheckinOtp(bookingGroupId) {
 }
 export async function verifyHotelCheckinOtp(bookingGroupId, otp) {
   await currentUser();
-  if (!bookingGroupId || !/^\\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
+  if (!bookingGroupId || !/^\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
   const { data, error } = await supabase.functions.invoke('hotel-checkin-otp', { body: { action: 'verify', booking_group_id: bookingGroupId, otp: String(otp).trim() } });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
