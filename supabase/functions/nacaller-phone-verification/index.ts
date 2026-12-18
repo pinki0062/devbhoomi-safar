@@ -20,10 +20,10 @@ const json = (req: Request, body: unknown, status = 200) =>
 
 
 async function getClientIpHash(req: Request): Promise<string | null> {
-  // Prefer the edge gateway's client-IP header; fall back to the first forwarded IP.
-  const forwarded = req.headers.get("cf-connecting-ip")
-    || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || "";
+  // Trust only the platform-provided Cloudflare client-IP header.
+  // The first X-Forwarded-For value can be supplied by a caller on some proxy paths.
+  // If the trusted header is unavailable, retain phone-based limits and skip IP limits.
+  const forwarded = req.headers.get("cf-connecting-ip")?.trim() || "";
   if (!forwarded || forwarded.length > 64) return null;
   const secret = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!secret) return null;
