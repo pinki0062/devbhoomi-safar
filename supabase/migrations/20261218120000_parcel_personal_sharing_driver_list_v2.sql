@@ -1,3 +1,27 @@
+-- Add explicit route assignment metadata. Legacy shared_trip_id rows remain valid.
+ALTER TABLE public.parcel_bookings
+  ADD COLUMN IF NOT EXISTS assigned_route_type text,
+  ADD COLUMN IF NOT EXISTS assigned_route_id uuid,
+  ADD COLUMN IF NOT EXISTS assigned_driver_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS assigned_vehicle_id uuid REFERENCES public.vehicles(id) ON DELETE SET NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname='parcel_bookings_assigned_route_type_check'
+      AND conrelid='public.parcel_bookings'::regclass
+  ) THEN
+    ALTER TABLE public.parcel_bookings
+      ADD CONSTRAINT parcel_bookings_assigned_route_type_check
+      CHECK (assigned_route_type IS NULL OR assigned_route_type IN ('personal','sharing'));
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS parcel_bookings_assigned_route_driver_status_idx
+  ON public.parcel_bookings (assigned_driver_id, status)
+  WHERE assigned_route_id IS NOT NULL;
+
 -- Driver parcel worklist and transit transition support both Personal and Sharing routes.
 -- Legacy shared_trip_id rows remain supported for existing bookings.
 CREATE OR REPLACE FUNCTION public.driver_list_trip_parcels()
