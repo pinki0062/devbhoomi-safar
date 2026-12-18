@@ -646,14 +646,18 @@ export async function acceptMyParcelRecipientInvitation(bookingId) {
   if (!bookingId) throw new Error('Parcel booking ID जरूरी है।');
   return result(await supabase.rpc('parcel_accept_recipient_invitation', { p_booking_id: bookingId }));
 }
+export async function getMyParcelRecipientInvitations() {
+  await currentUser();
+  return result(await supabase.rpc('parcel_list_my_recipient_invitations'));
+}
 export async function getMyTripParcels() { await currentUser(); return result(await supabase.rpc('driver_list_trip_parcels')); }
 export async function setMyParcelInTransit(bookingId) { await currentUser(); return result(await supabase.rpc('driver_set_parcel_in_transit', { p_booking_id: bookingId })); }
 export async function sendMyParcelOtp(bookingId, challengeType) {
   await currentUser();
-  const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'send', booking_id: bookingId, challenge_type: challengeType } });
+  const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'issue', booking_id: bookingId, challenge_type: challengeType } });
   if (response.error) throw response.error;
   if (response.data?.error) throw new Error(response.data.error);
-  if (response.data?.sent !== true) throw new Error('OTP भेजे जाने की पुष्टि नहीं मिली।');
+  if (response.data?.issued !== true || !/^\\d{6}$/.test(String(response.data?.otp || ''))) throw new Error('Server से सुरक्षित OTP प्राप्त नहीं हुआ।');
   return response.data;
 }
 async function uploadParcelDriverProof(userId, bookingId, uri, label) {
