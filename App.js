@@ -1230,7 +1230,14 @@ export default function App() {
       hotelBooking: 'hotel',
       tourBooking: 'tour_packages'
     };
-    const requiredServiceKey = requiredServiceByPage[page];
+    const customerBookingPages = ['local','personal','sharing','parcel','tourBooking','hotelBooking'];
+  if (customerBookingPages.includes(page) && role === 'customer') {
+    const verifiedBookingPhone = String(sessionUser?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(verifiedBookingPhone)) {
+      throw new Error('Booking से पहले अपने सत्यापित मोबाइल नंबर से Login करें।');
+    }
+  }
+  const requiredServiceKey = requiredServiceByPage[page];
     if (requiredServiceKey && role === 'customer') {
       const liveSettings = await getPlatformServiceSettings();
       if (Array.isArray(liveSettings) && liveSettings.length) setPlatformServices(liveSettings);
