@@ -930,42 +930,6 @@ export default function App() {
     Alert.alert('लॉगिन सफल', 'NaCaller से मोबाइल सत्यापन पूरा हुआ और सुरक्षित Login Session बन गया।');
   };
 
-  const startNaCallerMissedCall = () => runBusy(async () => {
-    const phone = validateLoginPhone();
-    const data = await startNaCallerVerification(phone, 'missed_call');
-    setNacallerMode('missed_call');
-    setNacallerRequestId(data.requestId);
-    setNacallerCallNumber(data.callNumber || '');
-    setNacallerInstruction(data.instruction || '');
-    setNacallerVoiceCode('');
-    setOtpSent(false);
-    if (data.callNumber) {
-      const dialNumber = String(data.callNumber).trim().replace(/[^+\\d]/g, '');
-      Alert.alert(
-        'Missed Call Verification',
-        `इस नंबर पर Missed Call देने के लिए OK दबाएँ: ${data.callNumber}`,
-        [{
-          text: 'OK',
-          onPress: () => {
-            Linking.openURL(`tel:${dialNumber}`).catch(showError);
-          }
-        }],
-        { cancelable: false }
-      );
-    } else {
-      Alert.alert('Missed Call Verification', 'NaCaller के निर्देश के अनुसार Missed Call दें।');
-    }
-  });
-
-  const checkNaCallerMissedCall = () => runBusy(async () => {
-    const status = await getNaCallerVerificationStatus(nacallerRequestId);
-    if (status?.verified === true || status?.status === 'verified') {
-      await finishNaCallerLogin();
-    } else {
-      Alert.alert('Verification pending', 'NaCaller ने अभी मोबाइल नंबर Verified नहीं बताया है। Missed Call के बाद फिर जाँचें।');
-    }
-  });
-
   const startNaCallerVoice = () => runBusy(async () => {
     const phone = validateLoginPhone();
     const data = await startNaCallerVerification(phone, 'voice');
@@ -4598,21 +4562,13 @@ export default function App() {
                   </View>
                   <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
                 </View>
-                <Text style={styles.cardSub}>पहली बार मोबाइल सत्यापन NaCaller Missed Call से होगा। सफल होने पर सुरक्षित Login Session अपने-आप बनेगा।</Text>
-                <Button title="NaCaller Missed Call से Verify करें" onPress={startNaCallerMissedCall} disabled={authPhone.length !== 10 || busy} />
-                {nacallerMode === 'missed_call' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
-                  <Text style={styles.cardTitle}>Missed Call Verification</Text>
-                  {nacallerCallNumber ? <Text style={styles.cardSub}>इस नंबर पर Missed Call दें: {nacallerCallNumber}</Text> : null}
-                  {nacallerInstruction ? <Text style={styles.cardSub}>{nacallerInstruction}</Text> : null}
-                  <Button title="मैंने Missed Call कर दी — Verify करें" onPress={checkNaCallerMissedCall} disabled={busy || !nacallerRequestId} />
-                  <Button title="Voice Call OTP से Verify करें" color="#64748B" onPress={startNaCallerVoice} disabled={busy} />
-                </View> : null}
+                <Text style={styles.cardSub}>पहली बार मोबाइल सत्यापन NaCaller Voice Call पर आए 6 अंकों के code से होगा। सफल होने पर सुरक्षित Login Session अपने-आप बनेगा।</Text>
+                <Button title="NaCaller Voice Call से Verify करें" onPress={startNaCallerVoice} disabled={authPhone.length !== 10 || busy} />
                 {nacallerMode === 'voice' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
                   <Text style={styles.cardTitle}>NaCaller Voice OTP</Text>
                   <Text style={styles.cardSub}>{nacallerInstruction}</Text>
                   <TextInput style={styles.input} placeholder="6 अंकों का Voice OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
                   <Button title="Voice OTP सत्यापित करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
-                  <Button title="Missed Call पर वापस जाएँ" color="#64748B" onPress={startNaCallerMissedCall} disabled={busy} />
                 </View> : null}
                 <Button title={smsLoginVisible ? 'SMS Login Backup छिपाएँ' : 'पुराना SMS Login (Backup)'} color="#777" onPress={() => setSmsLoginVisible(value => !value)} />
                 {smsLoginVisible ? <>
