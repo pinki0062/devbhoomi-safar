@@ -81,3 +81,32 @@ COMMENT ON COLUMN public.parcel_bookings.sender_user_id IS
   'Verified authenticated Sender account; set by insert trigger from auth.uid().';
 COMMENT ON COLUMN public.parcel_bookings.receiver_user_id IS
   'Verified Receiver account; set only after matching phone accepts invitation.';
+
+
+CREATE OR REPLACE FUNCTION public.parcel_list_my_recipient_invitations()
+RETURNS TABLE(
+  booking_id uuid, pickup text, drop_location text, booking_status text,
+  sender_name text, receiver_name text, created_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=public,private,pg_temp AS $$
+DECLARE v_user uuid:=auth.uid(); v_phone text;
+BEGIN
+  IF v_user IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
+  SELECT phone INTO v_phone FROM auth.users
+   WHERE id=v_user AND phone_confirmed_at IS NOT NULL;
+  IF v_phone IS NULL THEN RAISE EXCEPTION 'Verified mobile login required'; END IF;
+  RETURN QUERY
+   SELECT pb.id,pb.pickup,pb.drop_location,pb.status,
+     pb.parcel_details->>'sender_name',pb.parcel_details->>'receiver_name',pb.created_at
+   FROM public.parcel_bookings pb
+   WHERE private.parcel_phone_last10(pb.parcel_details->>'receiver_phone')
+       = private.parcel_phone_last10(v_phone)
+     AND pb.sender_user_id IS NOT NULL
+     AND pb.sender_user_id<>v_user
+     AND (pb.receiver_user_id IS NULL OR pb.receiver_user_id=v_user)
+     AND pb.status IN ('pending','quoted','accepted','picked_up','in_transit')
+   ORDER BY pb.created_at DESC LIMIT 50;
+END; $$;
+REVOKE ALL ON FUNCTION public.parcel_list_my_recipient_invitations() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.parcel_list_my_recipient_invitations() TO authenticated;
