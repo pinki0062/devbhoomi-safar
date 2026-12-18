@@ -1,5 +1,6 @@
 import {
   isAllowedOrigin,
+  isValidConsumeCandidate,
   isExpired,
   isProviderObject,
   isValidRequestId,
@@ -96,4 +97,23 @@ Deno.test("rejects empty provider response bodies", async () => {
     caught = (error as { status?: number }).status === 502;
   }
   assert(caught, "empty response rejected as 502");
+});
+
+
+Deno.test("consume candidate rejects phone mismatch, replay, expiry, and unverified voice", () => {
+  const now = 1_800_000_000_000;
+  const base = {
+    phone: "9876543210",
+    method: "missed_call",
+    status: "pending",
+    used_at: null,
+    expires_at: new Date(now + 60_000).toISOString(),
+  };
+  assert(isValidConsumeCandidate(base, "9876543210", now), "valid pending missed-call candidate");
+  assert(!isValidConsumeCandidate(base, "9123456789", now), "phone mismatch");
+  assert(!isValidConsumeCandidate({ ...base, used_at: new Date(now).toISOString() }, base.phone, now), "replayed challenge");
+  assert(!isValidConsumeCandidate({ ...base, expires_at: new Date(now).toISOString() }, base.phone, now), "expired boundary");
+  assert(!isValidConsumeCandidate({ ...base, method: "voice", status: "pending" }, base.phone, now), "unverified voice challenge");
+  assert(isValidConsumeCandidate({ ...base, method: "voice", status: "verified" }, base.phone, now), "verified voice challenge");
+  assert(!isValidConsumeCandidate({ ...base, method: "unknown" }, base.phone, now), "unknown method");
 });
