@@ -17,7 +17,7 @@ import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
-  getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
+  getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyParcelRecipientInvitations, acceptMyParcelRecipientInvitation, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
@@ -973,10 +973,14 @@ export default function App() {
   });
 
   const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+    const [taxi, sharing, parcels, invitations] = await Promise.all([
+      getMyTaxiBookings(), getMySharingBookings(), getMyParcelBookings(), getMyParcelRecipientInvitations()
+    ]);
     const merged = [
       ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
-      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
+      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' })),
+      ...(parcels || []).map(x => ({ ...x, _kind: 'Parcel' })),
+      ...(invitations || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Parcel Invitation' }))
     ].sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     setRemoteItems(merged);
     go('history');
@@ -3731,6 +3735,35 @@ export default function App() {
             remoteItems.map((r, i) => <View key={`${r._kind}-${r.id || i}`} style={styles.record}>
               <Text style={styles.cardTitle}>{r._kind} · {r.status || r.booking_status || '—'}</Text>
               <Text style={styles.cardSub}>{r.pickup || r.package_title || r.hotel_name || r.hotel_id || ''} {r.drop_location || ''}</Text>
+              {r._kind === 'Parcel Invitation' ? <>
+                <Text style={styles.cardSub}>यह पार्सल आपके verified मोबाइल नंबर पर भेजा गया है। OTP पाने के लिए पहले Receiver के रूप में स्वीकार करें।</Text>
+                {r.receiver_user_id ? <Text style={styles.cardSub}>Receiver account पहले से लिंक है।</Text> : <Button title="मैं Receiver हूँ — Parcel स्वीकार करें" color={ORANGE} onPress={() => runBusy(async () => {
+                  await acceptMyParcelRecipientInvitation(r.id);
+                  const invitations = await getMyParcelRecipientInvitations();
+                  setRemoteItems(old => old.filter(x => !(x._kind === 'Parcel Invitation' && x.id === r.id)).concat((invitations || []).map(x => ({...x,id:x.booking_id,_kind:'Parcel Invitation'}))));
+                  Alert.alert('स्वीकृति दर्ज', 'अब Delivery के समय इसी Login में Delivery OTP उपलब्ध होगा।');
+                })}/>}
+              </> : null}
+              {r._kind === 'Parcel' ? <>
+                <Text style={styles.cardSub}>Sender: {r.parcel_details?.sender_name || '—'} · Receiver: {r.parcel_details?.receiver_name || '—'}</Text>
+                <Text style={styles.cardSub}>स्थिति: {r.status || '—'}</Text>
+                {r.status === 'accepted' ? <>
+                  <Text style={styles.cardSub}>Pickup के समय Sender ऐप में OTP लें और केवल assigned Driver को बताएँ।</Text>
+                  {form[`parcel_sender_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`parcel_sender_otp_${r.id}`]}</Text> : null}
+                  <Button title="Pickup OTP दिखाएँ" color={ORANGE} onPress={() => runBusy(async () => {
+                    const issued = await sendMyParcelOtp(r.id,'pickup');
+                    setForm(old => ({...old,[`parcel_sender_otp_${r.id}`]:issued.otp}));
+                  })}/>
+                </> : null}
+                {r.status === 'in_transit' && r.receiver_user_id ? <>
+                  <Text style={styles.cardSub}>Delivery के समय Receiver ऐप में OTP लें और केवल assigned Driver को बताएँ।</Text>
+                  {form[`parcel_receiver_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`parcel_receiver_otp_${r.id}`]}</Text> : null}
+                  <Button title="Delivery OTP दिखाएँ" color={ORANGE} onPress={() => runBusy(async () => {
+                    const issued = await sendMyParcelOtp(r.id,'delivery');
+                    setForm(old => ({...old,[`parcel_receiver_otp_${r.id}`]:issued.otp}));
+                  })}/>
+                </> : null}
+              </> : null}
               {r._kind === 'Taxi' ? <>
                 <Text style={styles.cardSub}>{r.pickup || '—'} → {r.drop_location || '—'}</Text>
                 <Text style={styles.cardSub}>समय: {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'}</Text>
@@ -4055,13 +4088,13 @@ export default function App() {
           <Text style={styles.cardSub}>Status: {item.status} · {item.parcel_details?.description || 'Parcel'}</Text>
           <Text style={styles.cardSub}>Sender: {item.parcel_details?.sender_name || '—'} · Receiver: {item.parcel_details?.receiver_name || '—'}</Text>
           {item.status === 'accepted' ? <>
-            <Button title={parcelOtpSent[`${item.id}:pickup`] ? 'Pickup OTP दोबारा भेजें' : 'Sender को Pickup OTP भेजें'} color={ORANGE} onPress={() => runBusy(async () => { await sendMyParcelOtp(item.id,'pickup'); setParcelOtpSent(old => ({...old,[`${item.id}:pickup`]:true})); Alert.alert('OTP भेजा गया','Sender के मोबाइल पर Pickup OTP भेजा गया।'); })} />
-            {parcelOtpSent[`${item.id}:pickup`] ? <><TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Sender का 6 अंकों का OTP" value={form[`parcel_pickup_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_pickup_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/><Button title="Pickup OTP सत्यापित करें" onPress={() => runBusy(async () => { await verifyMyParcelOtp(item.id,'pickup',form[`parcel_pickup_otp_${item.id}`]); await refreshParcels(); Alert.alert('Pickup सत्यापित','Parcel अब picked up है।'); })}/></> : null}
+            <Text style={styles.cardSub}>Sender अपने ऐप में Pickup OTP दिखाएगा। Driver OTP नहीं भेज सकता; Sender से OTP लेकर दर्ज करें।</Text>
+            <><TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Sender का 6 अंकों का OTP" value={form[`parcel_pickup_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_pickup_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/><Button title="Pickup OTP सत्यापित करें" onPress={() => runBusy(async () => { await verifyMyParcelOtp(item.id,'pickup',form[`parcel_pickup_otp_${item.id}`]); await refreshParcels(); Alert.alert('Pickup सत्यापित','Parcel अब picked up है।'); })}/></> : null}
           </> : null}
           {item.status === 'picked_up' ? <Button title="Parcel को Transit में डालें" onPress={() => runBusy(async () => { await setMyParcelInTransit(item.id); await refreshParcels(); })}/> : null}
           {item.status === 'in_transit' ? <>
-            <Button title={parcelOtpSent[`${item.id}:delivery`] ? 'Delivery OTP दोबारा भेजें' : 'Receiver को Delivery OTP भेजें'} color={ORANGE} onPress={() => runBusy(async () => { await sendMyParcelOtp(item.id,'delivery'); setParcelOtpSent(old => ({...old,[`${item.id}:delivery`]:true})); Alert.alert('OTP भेजा गया','Receiver के मोबाइल पर Delivery OTP भेजा गया।'); })}/>
-            {parcelOtpSent[`${item.id}:delivery`] ? <>
+            <Text style={styles.cardSub}>Receiver अपने ऐप में Delivery OTP दिखाएगा। Driver OTP नहीं भेज सकता; Receiver से OTP लेकर दर्ज करें।</Text>
+            <>
               <TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Receiver का 6 अंकों का OTP" value={form[`parcel_delivery_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_delivery_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/>
               <Button title={parcelProofPhotos[item.id] ? 'Delivery Photo चुनी गई ✓' : 'Delivery Photo लें / चुनें'} onPress={()=>chooseParcelProofImage(item.id,'delivery')}/>
               <Button title={parcelSignaturePhotos[item.id] ? 'Receiver Signature Photo चुनी गई ✓' : 'Receiver Signature फोटो लें / चुनें'} onPress={()=>chooseParcelProofImage(item.id,'signature')}/>
