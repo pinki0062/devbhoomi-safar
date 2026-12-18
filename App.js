@@ -1494,12 +1494,14 @@ export default function App() {
       if (!String(form.name || '').trim() || !String(form.address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
       if (!form.hotel_category) throw new Error('होटल की Category चुनें।');
       if (!String(form.owner_name || '').trim()) throw new Error('होटल मालिक का पूरा नाम जरूरी है।');
-      if (!/^\d{10}$/.test(String(form.owner_phone || '').replace(/\D/g, ''))) throw new Error('होटल मालिक का 10 अंकों का मोबाइल नंबर भरें।');
+      const verifiedOwnerPhone = String(sessionUser?.phone || '').replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(verifiedOwnerPhone)) throw new Error('पहले अपने सत्यापित मोबाइल नंबर से Login करें।');
+      if (form.owner_phone && String(form.owner_phone).replace(/\D/g, '').slice(-10) !== verifiedOwnerPhone) throw new Error('Hotel Registration में वही मोबाइल नंबर इस्तेमाल करें जो OTP से सत्यापित Login में है।');
       const hasLatitude = form.address_latitude !== undefined && String(form.address_latitude).trim() !== '';
       const hasLongitude = form.address_longitude !== undefined && String(form.address_longitude).trim() !== '';
       if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
       if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
-      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: form.owner_phone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
+      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: verifiedOwnerPhone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
       Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
       setOwnedHotels(old => [result, ...old]);
     } else if (page === 'hotelLocation' && role === 'hotel') {
