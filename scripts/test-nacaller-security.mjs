@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const functionSource = await readFile(
+  new URL("../supabase/functions/nacaller-phone-verification/index.ts", import.meta.url),
+  "utf8",
+);
+const security = await readFile(
+  new URL("../supabase/functions/nacaller-phone-verification/security.ts", import.meta.url),
+  "utf8",
+);
+const migration = await readFile(
+  new URL("../supabase/migrations/20261218000100_nacaller_atomic_consume.sql", import.meta.url),
+  "utf8",
+);
+const sessionMigration = await readFile(
+  new URL("../supabase/migrations/20261218140000_nacaller_auth_session_lookup.sql", import.meta.url),
+  "utf8",
+);
+const ipLimitMigration = await readFile(
+  new URL("../supabase/migrations/20261218150000_nacaller_ip_rate_limit.sql", import.meta.url),
+  "utf8",
+);
+const backend = await readFile(new URL("../src/services/backend.js", import.meta.url), "utf8");
+const app = await readFile(new URL("../App.js", import.meta.url), "utf8");
+
+const checks = [
+  ["provider timeout is bounded", /AbortSignal\.timeout\(timeoutMs\)/.test(security) && /fetchWithTimeout\(BASE/.test(functionSource)],
+  ["caller JSON body is byte-capped before parsing", /readRequestJson\(req, 8_192\)/.test(functionSource) && /total > maxBytes/.test(security)],
+  ["unsupported HTTP methods are rejected", /req\.method !== "GET" && req\.method !== "POST"/.test(functionSource)],
+  ["provider response is byte-capped", /total > maxBytes/.test(security) && /readProviderJson\(response\)/.test(functionSource)],
+  ["provider JSON must be an object", /if \(!isProviderObject\(parsed\)\)/.test(security) && /readProviderJson\(response\)/.test(functionSource)],
+  ["wildcard CORS is absent", !/Access-Control-Allow-Origin["']?\s*:\s*["']\*["']/.test(functionSource)],
+  ["browser origin allowlist is required", /NACALLER_ALLOWED_ORIGINS/.test(functionSource)],
+  ["unknown browser origins are rejected", /!isAllowedOrigin\(origin, allowlist\)/.test(functionSource) && /export function isAllowedOrigin/.test(security)],
+  ["native no-Origin requests are deliberately handled", /Native app requests normally have no Origin header/.test(functionSource)],
+  ["POST status uses JSON requestId", /getStatusRequestId\(req\.method, url, body\)/.test(functionSource) && /method !== "POST"/.test(security)],
+  ["request IDs are format and length checked", /\^\[A-Za-z0-9_-\]\{1,200\}\$/.test(security)],
+  ["provider request IDs are validated before storage", security.includes("export function isValidRequestId") && functionSource.includes("isValidRequestId(requestId)")],
+  ["voice check request IDs are validated", functionSource.includes("isValidRequestId(id)")],
+  ["consume uses atomic RPC", /db\.rpc\("nacaller_consume_verification"/.test(functionSource)],
+  ["raw exception message is not logged", !/console\.error\([^\n]*\.message/.test(functionSource)],
+  ["SQL consume function locks challenge row", /for update/i.test(migration)],
+  ["SQL consume function rejects used and expired rows", /v_row\.used_at is not null/i.test(migration) && /v_row\.expires_at <= now\(\)/i.test(migration)],
+  ["SQL execute privilege is limited to service_role", /revoke all on function public\.nacaller_consume_verification[\s\S]*from public, anon, authenticated/i.test(migration) && /grant execute[\s\S]*to service_role/i.test(migration)],
+  ["existing SMS login request remains intact", /supabase\.auth\.signInWithOtp\(\{ phone \}\)/.test(backend)],
+  ["existing SMS login verification remains intact", /supabase\.auth\.verifyOtp\(\{ phone, token, type: 'sms' \}\)/.test(backend)],
+  ["NaCaller consumes the verified challenge before session issuance", functionSource.indexOf('db.rpc("nacaller_consume_verification"') < functionSource.indexOf("issueVerifiedPhoneLoginLink(db, phone)")],
+  ["session bridge uses Supabase one-time magic link", functionSource.includes('type: "magiclink"') && functionSource.includes("auth.admin.generateLink")],
+  ["session bridge returns only the hashed one-time token", functionSource.includes("token_hash: tokenHash") && !functionSource.includes("access_token") && !functionSource.includes("refresh_token")],
+  ["Admin accounts are excluded from phone onboarding", functionSource.includes("account.is_admin") && sessionMigration.includes("aa.active = true")],
+  ["phone lookup is restricted to service_role", /revoke all on function public\.nacaller_lookup_auth_user[\s\S]*from public, anon, authenticated/i.test(sessionMigration) && /grant execute[\s\S]*to service_role/i.test(sessionMigration)],
+  ["ambiguous phone-to-account matches are rejected", functionSource.includes("rows.length > 1")],
+
+  ["missed-call login is disabled in the app and Edge Function", !app.includes("startNaCallerMissedCall") && !app.includes("startNaCallerVerification(phone, 'missed_call')") && functionSource.includes("Missed-call verification is disabled")],
+  ["mobile app supports NaCaller voice fallback", app.includes("startNaCallerVoice") && app.includes("startNaCallerVerification(phone, 'voice')")],
+  ["mobile app completes a real Supabase magic-link session", backend.includes("verifyOtp({ token_hash: tokenHash, type: 'magiclink' })")],
+  ["NaCaller login preserves existing profile fields", backend.includes("ensureNaCallerProfile") && app.includes("ensureNaCallerProfile(phone, lang)")],
+  ["SMS OTP request and verification helpers remain implemented", backend.includes("supabase.auth.signInWithOtp({ phone })") && backend.includes("supabase.auth.verifyOtp({ phone, token, type: 'sms' })")],
+
+  ["NaCaller start uses the versioned phone/IP limiter", functionSource.includes('nacaller_allow_start_v2') && functionSource.includes('getClientIpHash(req)')],
+  ["client IP is stored only as a keyed HMAC", functionSource.includes('cf-connecting-ip') && functionSource.includes('name: "HMAC"') && ipLimitMigration.includes('ip_hash text') && !ipLimitMigration.includes('client_ip text')],
+  ["IP rate limit trusts only the platform client-IP header", functionSource.includes('cf-connecting-ip') && !functionSource.includes('x-forwarded-for')],
+  ["IP rate limit is bounded to 10 starts per 15 minutes", /v_ip_count >= 10/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
+  ["phone rate limit remains 3 starts per 15 minutes", /v_phone_count >= 3/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
+  ["IP rate-limit table is server-only", /revoke all on table public\.nacaller_start_ip_limits[\s\S]*from public, anon, authenticated/i.test(ipLimitMigration)],
+
+];
+
+let failed = 0;
+for (const [name, passed] of checks) {
+  console.log(`${passed ? "PASS" : "FAIL"} - ${name}`);
+  if (!passed) failed++;
+}
+console.log(`\n${checks.length - failed}/${checks.length} source-contract checks passed.`);
+if (failed) process.exitCode = 1;

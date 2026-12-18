@@ -14,14 +14,14 @@ import {
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import {
-  requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  requestOtp, verifyOtp, startNaCallerVerification, getNaCallerVerificationStatus, verifyNaCallerVoiceCode, completeNaCallerLogin, ensureNaCallerProfile, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
-  getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
+  getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyParcelRecipientInvitations, acceptMyParcelRecipientInvitation, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminOtpVerificationReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -342,6 +342,12 @@ export default function App() {
   const [sessionUser, setSessionUser] = useState(null);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const [nacallerMode, setNacallerMode] = useState('idle');
+  const [nacallerRequestId, setNacallerRequestId] = useState('');
+  const [nacallerCallNumber, setNacallerCallNumber] = useState('');
+  const [nacallerInstruction, setNacallerInstruction] = useState('');
+  const [nacallerVoiceCode, setNacallerVoiceCode] = useState('');
+  const [smsLoginVisible, setSmsLoginVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
   const [charDhamRates, setCharDhamRates] = useState([]);
@@ -507,6 +513,7 @@ export default function App() {
   const [parcelSignaturePhotos, setParcelSignaturePhotos] = useState({});
   const [ownedHotels, setOwnedHotels] = useState([]);
   const [roleItems, setRoleItems] = useState([]);
+  const [adminOtpReportRows, setAdminOtpReportRows] = useState([]);
   const [partnerFinancialHistory, setPartnerFinancialHistory] = useState({ ledger: [], payments: [] });
   const [hotelPhotoRows, setHotelPhotoRows] = useState([]);
   const [selectedHotelPhoto, setSelectedHotelPhoto] = useState(null);
@@ -911,6 +918,42 @@ export default function App() {
     return `+91${digits}`;
   };
 
+  const finishNaCallerLogin = async () => {
+    const phone = validateLoginPhone();
+    const user = await completeNaCallerLogin(phone, nacallerRequestId);
+    await ensureNaCallerProfile(phone, lang);
+    setSessionUser(user);
+    setNacallerMode('idle');
+    setNacallerRequestId('');
+    setNacallerVoiceCode('');
+    setAuthCode('');
+    setOtpSent(false);
+    if (role === 'driver') {
+      // Continue directly into the Driver panel after successful OTP login.
+      // Hotel Owner and Customer login/navigation flows remain unchanged.
+      await openPartnerPanel('driver');
+      Alert.alert('लॉगिन सफल', 'मोबाइल सत्यापन पूरा हुआ। अब Driver Registration / Panel खुल रहा है।');
+      return;
+    }
+    Alert.alert('लॉगिन सफल', 'NaCaller से मोबाइल सत्यापन पूरा हुआ और सुरक्षित Login Session बन गया।');
+  };
+
+  const startNaCallerVoice = () => runBusy(async () => {
+    const phone = validateLoginPhone();
+    const data = await startNaCallerVerification(phone, 'voice');
+    setNacallerMode('voice');
+    setNacallerRequestId(data.id);
+    setNacallerCallNumber('');
+    setNacallerInstruction('NaCaller की Voice Call पर मिला 6 अंकों का code यहाँ दर्ज करें।');
+    setNacallerVoiceCode('');
+    Alert.alert('Voice OTP', 'NaCaller की कॉल उठाएँ और आवाज़ में मिला code दर्ज करें।');
+  });
+
+  const confirmNaCallerVoice = () => runBusy(async () => {
+    await verifyNaCallerVoiceCode(nacallerRequestId, nacallerVoiceCode);
+    await finishNaCallerLogin();
+  });
+
   const sendLoginOtp = () => runBusy(async () => {
     const phone = validateLoginPhone();
     await requestOtp(phone);
@@ -934,6 +977,11 @@ export default function App() {
     setOtpSent(false);
     setAuthCode('');
     setOtpCooldown(0);
+    setNacallerMode('idle');
+    setNacallerRequestId('');
+    setNacallerCallNumber('');
+    setNacallerInstruction('');
+    setNacallerVoiceCode('');
   };
 
   const confirmLoginOtp = () => runBusy(async () => {
@@ -973,10 +1021,14 @@ export default function App() {
   });
 
   const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+    const [taxi, sharing, parcels, invitations] = await Promise.all([
+      getMyTaxiBookings(), getMySharingBookings(), getMyParcelBookings(), getMyParcelRecipientInvitations()
+    ]);
     const merged = [
       ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
-      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
+      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' })),
+      ...(parcels || []).map(x => ({ ...x, _kind: 'Parcel' })),
+      ...(invitations || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Parcel Invitation' }))
     ].sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
     setRemoteItems(merged);
     go('history');
@@ -1116,11 +1168,22 @@ export default function App() {
     if (authError) throw authError;
     const activeUser = authData?.session?.user || sessionUser;
     if (!activeUser) {
+      // Keep the selected partner role while the user completes the Voice OTP
+      // shown on the home screen. The customer panel flow remains unchanged.
+      setRole(partnerRole);
+      const partnerLabel = partnerRole === 'driver'
+        ? (lang === 'hi' ? 'ड्राइवर रजिस्ट्रेशन' : 'Driver registration')
+        : (lang === 'hi' ? 'होटल मालिक रजिस्ट्रेशन' : 'Hotel owner registration');
+      const isDriver = partnerRole === 'driver';
       Alert.alert(
-        lang === 'hi' ? 'मोबाइल OTP लॉगिन जरूरी है' : 'Mobile OTP login required',
-        lang === 'hi'
-          ? 'होटल मालिक रजिस्ट्रेशन शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर OTP सत्यापित करें।'
-          : 'Please enter your mobile number and verify the OTP below before starting partner registration.'
+        lang === 'hi' ? 'मोबाइल Voice OTP लॉगिन जरूरी है' : 'Mobile Voice OTP login required',
+        isDriver
+          ? (lang === 'hi'
+              ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
+              : 'Verify your mobile number with the Voice Call OTP below. The Driver Panel will open automatically after successful verification.')
+          : (lang === 'hi'
+              ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
+              : `Verify your mobile number with the Voice Call OTP below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
       );
       return;
     }
@@ -1186,7 +1249,14 @@ export default function App() {
       hotelBooking: 'hotel',
       tourBooking: 'tour_packages'
     };
-    const requiredServiceKey = requiredServiceByPage[page];
+    const customerBookingPages = ['local','personal','sharing','parcel','tourBooking','hotelBooking'];
+  if (customerBookingPages.includes(page) && role === 'customer') {
+    const verifiedBookingPhone = String(sessionUser?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(verifiedBookingPhone)) {
+      throw new Error('Booking से पहले अपने सत्यापित मोबाइल नंबर से Login करें।');
+    }
+  }
+  const requiredServiceKey = requiredServiceByPage[page];
     if (requiredServiceKey && role === 'customer') {
       const liveSettings = await getPlatformServiceSettings();
       if (Array.isArray(liveSettings) && liveSettings.length) setPlatformServices(liveSettings);
@@ -1450,12 +1520,14 @@ export default function App() {
       if (!String(form.name || '').trim() || !String(form.address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
       if (!form.hotel_category) throw new Error('होटल की Category चुनें।');
       if (!String(form.owner_name || '').trim()) throw new Error('होटल मालिक का पूरा नाम जरूरी है।');
-      if (!/^\d{10}$/.test(String(form.owner_phone || '').replace(/\D/g, ''))) throw new Error('होटल मालिक का 10 अंकों का मोबाइल नंबर भरें।');
+      const verifiedOwnerPhone = String(sessionUser?.phone || '').replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(verifiedOwnerPhone)) throw new Error('पहले अपने सत्यापित मोबाइल नंबर से Login करें।');
+      if (form.owner_phone && String(form.owner_phone).replace(/\D/g, '').slice(-10) !== verifiedOwnerPhone) throw new Error('Hotel Registration में वही मोबाइल नंबर इस्तेमाल करें जो OTP से सत्यापित Login में है।');
       const hasLatitude = form.address_latitude !== undefined && String(form.address_latitude).trim() !== '';
       const hasLongitude = form.address_longitude !== undefined && String(form.address_longitude).trim() !== '';
       if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
       if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
-      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: form.owner_phone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
+      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: verifiedOwnerPhone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
       Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
       setOwnedHotels(old => [result, ...old]);
     } else if (page === 'hotelLocation' && role === 'hotel') {
@@ -3731,6 +3803,44 @@ export default function App() {
             remoteItems.map((r, i) => <View key={`${r._kind}-${r.id || i}`} style={styles.record}>
               <Text style={styles.cardTitle}>{r._kind} · {r.status || r.booking_status || '—'}</Text>
               <Text style={styles.cardSub}>{r.pickup || r.package_title || r.hotel_name || r.hotel_id || ''} {r.drop_location || ''}</Text>
+              {r._kind === 'Parcel Invitation' ? <>
+                <Text style={styles.cardSub}>यह पार्सल आपके verified मोबाइल नंबर पर भेजा गया है। OTP पाने के लिए पहले Receiver के रूप में स्वीकार करें।</Text>
+                {r.receiver_accepted ? <>
+                  <Text style={styles.cardSub}>आप Receiver के रूप में इस Parcel से जुड़े हैं।</Text>
+                  {r.booking_status === 'in_transit' ? <>
+                    {form[`parcel_receiver_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`parcel_receiver_otp_${r.id}`]}</Text> : null}
+                    <Button title="Delivery OTP दिखाएँ" color={ORANGE} onPress={() => runBusy(async () => {
+                      const issued = await sendMyParcelOtp(r.id,'delivery');
+                      setForm(old => ({...old,[`parcel_receiver_otp_${r.id}`]:issued.otp}));
+                    })}/>
+                  </> : <Text style={styles.cardSub}>Delivery OTP Parcel के Transit में आने पर उपलब्ध होगा।</Text>}
+                </> : <Button title="मैं Receiver हूँ — Parcel स्वीकार करें" color={ORANGE} onPress={() => runBusy(async () => {
+                  await acceptMyParcelRecipientInvitation(r.id);
+                  const invitations = await getMyParcelRecipientInvitations();
+                  setRemoteItems(old => old.filter(x => !(x._kind === 'Parcel Invitation' && x.id === r.id)).concat((invitations || []).map(x => ({...x,id:x.booking_id,_kind:'Parcel Invitation'}))));
+                  Alert.alert('स्वीकृति दर्ज', 'अब Delivery के समय इसी Login में Delivery OTP उपलब्ध होगा।');
+                })}/>}
+              </> : null}
+              {r._kind === 'Parcel' ? <>
+                <Text style={styles.cardSub}>Sender: {r.parcel_details?.sender_name || '—'} · Receiver: {r.parcel_details?.receiver_name || '—'}</Text>
+                <Text style={styles.cardSub}>स्थिति: {r.status || '—'}</Text>
+                {r.status === 'accepted' ? <>
+                  <Text style={styles.cardSub}>Pickup के समय Sender ऐप में OTP लें और केवल assigned Driver को बताएँ।</Text>
+                  {form[`parcel_sender_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`parcel_sender_otp_${r.id}`]}</Text> : null}
+                  <Button title="Pickup OTP दिखाएँ" color={ORANGE} onPress={() => runBusy(async () => {
+                    const issued = await sendMyParcelOtp(r.id,'pickup');
+                    setForm(old => ({...old,[`parcel_sender_otp_${r.id}`]:issued.otp}));
+                  })}/>
+                </> : null}
+                {r.status === 'in_transit' && r.receiver_user_id ? <>
+                  <Text style={styles.cardSub}>Delivery के समय Receiver ऐप में OTP लें और केवल assigned Driver को बताएँ।</Text>
+                  {form[`parcel_receiver_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`parcel_receiver_otp_${r.id}`]}</Text> : null}
+                  <Button title="Delivery OTP दिखाएँ" color={ORANGE} onPress={() => runBusy(async () => {
+                    const issued = await sendMyParcelOtp(r.id,'delivery');
+                    setForm(old => ({...old,[`parcel_receiver_otp_${r.id}`]:issued.otp}));
+                  })}/>
+                </> : null}
+              </> : null}
               {r._kind === 'Taxi' ? <>
                 <Text style={styles.cardSub}>{r.pickup || '—'} → {r.drop_location || '—'}</Text>
                 <Text style={styles.cardSub}>समय: {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'}</Text>
@@ -4055,13 +4165,13 @@ export default function App() {
           <Text style={styles.cardSub}>Status: {item.status} · {item.parcel_details?.description || 'Parcel'}</Text>
           <Text style={styles.cardSub}>Sender: {item.parcel_details?.sender_name || '—'} · Receiver: {item.parcel_details?.receiver_name || '—'}</Text>
           {item.status === 'accepted' ? <>
-            <Button title={parcelOtpSent[`${item.id}:pickup`] ? 'Pickup OTP दोबारा भेजें' : 'Sender को Pickup OTP भेजें'} color={ORANGE} onPress={() => runBusy(async () => { await sendMyParcelOtp(item.id,'pickup'); setParcelOtpSent(old => ({...old,[`${item.id}:pickup`]:true})); Alert.alert('OTP भेजा गया','Sender के मोबाइल पर Pickup OTP भेजा गया।'); })} />
-            {parcelOtpSent[`${item.id}:pickup`] ? <><TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Sender का 6 अंकों का OTP" value={form[`parcel_pickup_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_pickup_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/><Button title="Pickup OTP सत्यापित करें" onPress={() => runBusy(async () => { await verifyMyParcelOtp(item.id,'pickup',form[`parcel_pickup_otp_${item.id}`]); await refreshParcels(); Alert.alert('Pickup सत्यापित','Parcel अब picked up है।'); })}/></> : null}
+            <Text style={styles.cardSub}>Sender अपने ऐप में Pickup OTP दिखाएगा। Driver OTP नहीं भेज सकता; Sender से OTP लेकर दर्ज करें।</Text>
+            <><TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Sender का 6 अंकों का OTP" value={form[`parcel_pickup_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_pickup_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/><Button title="Pickup OTP सत्यापित करें" onPress={() => runBusy(async () => { await verifyMyParcelOtp(item.id,'pickup',form[`parcel_pickup_otp_${item.id}`]); await refreshParcels(); Alert.alert('Pickup सत्यापित','Parcel अब picked up है।'); })}/></> : null}
           </> : null}
           {item.status === 'picked_up' ? <Button title="Parcel को Transit में डालें" onPress={() => runBusy(async () => { await setMyParcelInTransit(item.id); await refreshParcels(); })}/> : null}
           {item.status === 'in_transit' ? <>
-            <Button title={parcelOtpSent[`${item.id}:delivery`] ? 'Delivery OTP दोबारा भेजें' : 'Receiver को Delivery OTP भेजें'} color={ORANGE} onPress={() => runBusy(async () => { await sendMyParcelOtp(item.id,'delivery'); setParcelOtpSent(old => ({...old,[`${item.id}:delivery`]:true})); Alert.alert('OTP भेजा गया','Receiver के मोबाइल पर Delivery OTP भेजा गया।'); })}/>
-            {parcelOtpSent[`${item.id}:delivery`] ? <>
+            <Text style={styles.cardSub}>Receiver अपने ऐप में Delivery OTP दिखाएगा। Driver OTP नहीं भेज सकता; Receiver से OTP लेकर दर्ज करें।</Text>
+            <>
               <TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Receiver का 6 अंकों का OTP" value={form[`parcel_delivery_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_delivery_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/>
               <Button title={parcelProofPhotos[item.id] ? 'Delivery Photo चुनी गई ✓' : 'Delivery Photo लें / चुनें'} onPress={()=>chooseParcelProofImage(item.id,'delivery')}/>
               <Button title={parcelSignaturePhotos[item.id] ? 'Receiver Signature Photo चुनी गई ✓' : 'Receiver Signature फोटो लें / चुनें'} onPress={()=>chooseParcelProofImage(item.id,'signature')}/>
@@ -4350,18 +4460,25 @@ export default function App() {
 
     if (page === 'reports' && role === 'admin') {
       const loadFinance = () => runBusy(async () => {
-        const rows = await getAdminTaxiFinanceReport();
+        const [rows, otpRows] = await Promise.all([
+          getAdminTaxiFinanceReport(),
+          getAdminOtpVerificationReport({ limit: 200, offset: 0 })
+        ]);
         setRoleItems(rows || []);
+        setAdminOtpReportRows(otpRows || []);
       });
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
+      const otpVerified = adminOtpReportRows.filter(row => row.verification_status === 'verified').length;
+      const otpPending = adminOtpReportRows.filter(row => row.verification_status === 'pending').length;
+      const otpExpired = adminOtpReportRows.filter(row => row.verification_status === 'expired').length;
       return <>
         <Text style={styles.sectionTitle}>Taxi Finance Reports / टैक्सी वित्त रिपोर्ट</Text>
-        <Button title="Finance Report Refresh करें" onPress={loadFinance} />
+        <Button title="Finance और OTP Report Refresh करें" onPress={loadFinance} />
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Completed Taxi Rides: {completed.length}</Text>
           <Text style={styles.cardSub}>Completed Gross Fare: ₹{gross.toFixed(2)}</Text>
-          <Text style={styles.cardSub}>यह रिपोर्ट booking/payment records का सार है; इसे Driver Bank Settlement या Company Net Revenue न मानें।</Text>
+          <Text style={styles.cardSub}>यह gross fare है; इसे Driver Bank Settlement या Company Net Profit न मानें।</Text>
         </View>
         {(roleItems || []).map(row => <View key={row.booking_id} style={styles.record}>
           <Text style={styles.cardTitle}>{row.pickup || '—'} → {row.drop_location || '—'}</Text>
@@ -4370,7 +4487,18 @@ export default function App() {
           <Text style={styles.cardSub}>Latest Payment: {row.latest_payment_status || 'No payment record'} · Amount: {row.latest_payment_amount == null ? '—' : `₹${row.latest_payment_amount}`}</Text>
           <Text style={styles.cardSub}>{row.booking_created_at ? new Date(row.booking_created_at).toLocaleString() : ''}</Text>
         </View>)}
-        {!roleItems.length ? <Text style={styles.empty}>Report देखने के लिए Refresh दबाएँ।</Text> : null}
+        <Text style={styles.sectionTitle}>OTP Verification Report / OTP सत्यापन रिपोर्ट</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>कुल रिकॉर्ड: {adminOtpReportRows.length} · Verified: {otpVerified} · Pending: {otpPending} · Expired: {otpExpired}</Text>
+          <Text style={styles.cardSub}>सुरक्षा के लिए OTP कोड और hash इस रिपोर्ट में नहीं दिखाए जाते। अधिकतम 200 हालिया रिकॉर्ड।</Text>
+        </View>
+        {adminOtpReportRows.map((row, index) => <View key={`${row.otp_type}-${row.reference_id}-${row.generated_at}-${index}`} style={styles.record}>
+          <Text style={styles.cardTitle}>{row.otp_type === 'taxi_ride_start' ? 'Taxi Ride Start' : row.otp_type === 'hotel_checkin' ? 'Hotel Check-in' : `Parcel ${row.challenge_type || ''}`}</Text>
+          <Text style={styles.cardSub}>Reference: {row.reference_id || '—'} · Status: {row.verification_status}</Text>
+          <Text style={styles.cardSub}>Attempts: {row.attempts ?? 0} · Generated: {row.generated_at ? new Date(row.generated_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Expires: {row.expires_at ? new Date(row.expires_at).toLocaleString() : '—'} · Verified: {row.verified_at ? new Date(row.verified_at).toLocaleString() : 'Not verified'}</Text>
+        </View>)}
+        {!roleItems.length && !adminOtpReportRows.length ? <Text style={styles.empty}>Report देखने के लिए Refresh दबाएँ।</Text> : null}
       </>;
     }
 
@@ -4472,7 +4600,7 @@ export default function App() {
             {!['local_taxi','outstation_taxi','sharing_taxi','hotel','parcel'].some(key=>platformServices.find(row=>row.service_key===key)?.enabled===true) ? <Text style={styles.empty}>{lang==='hi'?'अभी Admin ने सभी ग्राहक सेवाएँ अस्थायी रूप से बंद रखी हैं।':'All customer services are temporarily disabled by Admin.'}</Text> : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'लॉगिन और अपने पैनल में जाएँ' : 'Login and choose your panel'}</Text>
             <View style={styles.infoBox}>
-              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'मोबाइल OTP लॉगिन' : 'Mobile OTP Login')}</Text>
+              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'मोबाइल नंबर से Login' : 'NaCaller Mobile Verification')}</Text>
               {!sessionUser ? <>
                 <View style={{ flexDirection:'row', alignItems:'center', borderWidth:1, borderColor:'#D6DEE8', borderRadius:10, backgroundColor:'#FFFFFF', marginBottom:10, minHeight:50 }}>
                   <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
@@ -4480,14 +4608,14 @@ export default function App() {
                   </View>
                   <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
                 </View>
-                {otpSent && <>
-                  <Text style={styles.cardSub}>OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
-                  <TextInput style={styles.input} placeholder="OTP" keyboardType="number-pad" value={authCode} onChangeText={setAuthCode} />
-                  <Button title="मोबाइल नंबर बदलें" onPress={() => changeLoginPhone(authPhone)} color="#777" />
-                  <Text style={styles.cardSub}>{otpCooldown > 0 ? `OTP दोबारा भेज सकते हैं: ${otpCooldown} सेकंड बाद` : 'OTP नहीं मिला? अब दोबारा भेज सकते हैं।'}</Text>
-                </>}
-                <Button title={otpSent ? 'OTP सत्यापित करें' : 'OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
-                {otpSent && <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : 'OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
+                <Text style={styles.cardSub}>पहली बार इस मोबाइल नंबर का सत्यापन केवल NaCaller Voice Call पर मिले 6 अंकों के OTP से होगा।</Text>
+                <Button title="Voice Call OTP भेजें" onPress={startNaCallerVoice} disabled={authPhone.length !== 10 || busy} />
+                {nacallerMode === 'voice' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
+                  <Text style={styles.cardTitle}>Voice Call OTP</Text>
+                  <Text style={styles.cardSub}>{nacallerInstruction}</Text>
+                  <TextInput style={styles.input} placeholder="6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
+                  <Button title="Verify करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
+                </View> : null}
               </> : <Button title="Logout" onPress={() => runBusy(async () => { await signOut(); setSessionUser(null); })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}
             </View>

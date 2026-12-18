@@ -1,0 +1,56 @@
+name: NaCaller Security Source Checks
+on:
+  push:
+    branches:
+      - fix/nacaller-edge-security-audit
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/nacaller-phone-verification/**"
+      - "supabase/migrations/*nacaller*"
+      - "supabase/migrations/*parcel_personal_sharing*"
+      - "supabase/functions/parcel-otp/**"
+      - "supabase/functions/taxi-ride-otp/**"
+      - "supabase/functions/hotel-checkin-otp/**"
+      - "supabase/functions/_shared/**"
+      - "scripts/test-transaction-otp-contract.mjs"
+      - "scripts/test-parcel-route-security.mjs"
+      - "scripts/test-nacaller-security.mjs"
+      - "App.js"
+      - "src/services/backend.js"
+      - ".github/workflows/nacaller-security-check.yml"
+jobs:
+  source-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install repository npm dependencies for Deno npm resolution
+        run: npm ci --ignore-scripts
+      - name: Validate app and backend JavaScript syntax
+        run: |
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});p.parse(fs.readFileSync('src/services/backend.js','utf8'),{sourceType:'unambiguous'});console.log('App.js and backend.js syntax PASS')"
+      - name: Type-check NaCaller Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/nacaller-phone-verification/index.ts
+      - name: Type-check Parcel OTP Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/parcel-otp/index.ts
+      - name: Type-check Taxi Ride OTP Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/taxi-ride-otp/index.ts
+      - name: Type-check Hotel Check-in OTP Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/hotel-checkin-otp/index.ts
+      - name: Test shared transaction OTP primitives
+        run: deno test supabase/functions/_shared/otp_test.ts
+      - name: Run transaction OTP source-contract checks
+        run: node scripts/test-transaction-otp-contract.mjs
+      - name: Run NaCaller helper unit tests
+        run: deno test supabase/functions/nacaller-phone-verification/security_test.ts
+      - name: Run NaCaller source-contract security tests
+        run: node scripts/test-nacaller-security.mjs
+      - name: Run Parcel route security source-contract tests
+        run: node scripts/test-parcel-route-security.mjs

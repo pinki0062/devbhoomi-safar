@@ -82,6 +82,56 @@ export async function requestOtp(phone) {
 export async function verifyOtp(phone, token) {
   return result(await supabase.auth.verifyOtp({ phone, token, type: 'sms' }));
 }
+
+export async function startNaCallerVerification(phone, method = 'voice') {
+  const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9]\d{9}$/.test(normalized)) throw new Error('Valid 10-digit Indian mobile number required.');
+  if (method !== 'voice') throw new Error('केवल NaCaller Voice Call verification उपलब्ध है।');
+  const action = 'voice';
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action, phone: normalized, language: 'hi' }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  if (method === 'voice' ? !data?.id : !data?.requestId) throw new Error('NaCaller verification request was not created.');
+  return data;
+}
+
+export async function getNaCallerVerificationStatus(requestId) {
+  if (!requestId) throw new Error('NaCaller request ID required.');
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action: 'status', requestId }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function verifyNaCallerVoiceCode(requestId, code) {
+  if (!requestId || !/^\d{6}$/.test(String(code || '').trim())) throw new Error('Enter the 6-digit voice verification code.');
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action: 'check', id: requestId, code: String(code).trim() }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  if (data?.verified !== true) throw new Error('Voice verification was not completed.');
+  return data;
+}
+
+export async function completeNaCallerLogin(phone, requestId) {
+  const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9]\d{9}$/.test(normalized) || !requestId) throw new Error('Verified phone and request ID required.');
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action: 'consume', phone: normalized, requestId }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  const tokenHash = data?.auth?.token_hash;
+  if (data?.verified !== true || typeof tokenHash !== 'string') throw new Error('NaCaller did not return a secure login handoff.');
+  const session = result(await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' }));
+  if (!session?.user) throw new Error('Supabase login session could not be established.');
+  return session.user;
+}
 export async function signOut() { return result(await supabase.auth.signOut()); }
 
 export async function upsertMyProfile(profile) {
@@ -91,6 +141,24 @@ export async function upsertMyProfile(profile) {
     full_name: profile.full_name || null,
     preferred_language: profile.preferred_language || 'hi'
   }, { onConflict: 'id' }).select().single());
+}
+
+export async function ensureNaCallerProfile(phone, language = 'hi') {
+  const user = await currentUser();
+  const normalizedPhone = user.phone || String(phone || '').replace(/\D/g, '').slice(-10);
+  const { data: existing, error: lookupError } = await supabase.from('profiles')
+    .select('id,phone').eq('id', user.id).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (!existing) {
+    return result(await supabase.from('profiles').insert({
+      id: user.id, phone: normalizedPhone, preferred_language: language || 'hi'
+    }).select().single());
+  }
+  if (!existing.phone && normalizedPhone) {
+    return result(await supabase.from('profiles').update({ phone: normalizedPhone })
+      .eq('id', user.id).select().single());
+  }
+  return existing;
 }
 
 export async function createTaxiBooking(input) {
@@ -412,6 +480,11 @@ export async function cancelHotelBooking(groupId) {
 }
 export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id }) {
   const user = await currentUser();
+  const digits = value => String(value || '').replace(/\D/g, '').slice(-10);
+  if (!user.phone || !user.phone_confirmed_at || digits(user.phone) !== digits(parcel_details?.sender_phone)) {
+    throw new Error('Sender का मोबाइल आपके verified Login नंबर से मिलना चाहिए।');
+  }
+  if (!digits(parcel_details?.receiver_phone)) throw new Error('Receiver का सही मोबाइल नंबर जरूरी है।');
   let photoPath = null;
   if (parcel_photo_uri) {
     const cleanName = (parcel_photo_name || `parcel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -636,14 +709,23 @@ export async function getMyParcelBookings() {
     return { ...row, delivery_proof_url:proof.data?.signedUrl || null, delivery_signature_url:signature.data?.signedUrl || null };
   }));
 }
+export async function acceptMyParcelRecipientInvitation(bookingId) {
+  await currentUser();
+  if (!bookingId) throw new Error('Parcel booking ID जरूरी है।');
+  return result(await supabase.rpc('parcel_accept_recipient_invitation', { p_booking_id: bookingId }));
+}
+export async function getMyParcelRecipientInvitations() {
+  await currentUser();
+  return result(await supabase.rpc('parcel_list_my_recipient_invitations'));
+}
 export async function getMyTripParcels() { await currentUser(); return result(await supabase.rpc('driver_list_trip_parcels')); }
 export async function setMyParcelInTransit(bookingId) { await currentUser(); return result(await supabase.rpc('driver_set_parcel_in_transit', { p_booking_id: bookingId })); }
 export async function sendMyParcelOtp(bookingId, challengeType) {
   await currentUser();
-  const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'send', booking_id: bookingId, challenge_type: challengeType } });
+  const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'issue', booking_id: bookingId, challenge_type: challengeType } });
   if (response.error) throw response.error;
   if (response.data?.error) throw new Error(response.data.error);
-  if (response.data?.sent !== true) throw new Error('OTP भेजे जाने की पुष्टि नहीं मिली।');
+  if (response.data?.issued !== true || !/^\d{6}$/.test(String(response.data?.otp || ''))) throw new Error('Server से सुरक्षित OTP प्राप्त नहीं हुआ।');
   return response.data;
 }
 async function uploadParcelDriverProof(userId, bookingId, uri, label) {
@@ -902,6 +984,13 @@ export async function getAdminTaxiFinanceReport() {
   return result(await supabase.rpc('admin_list_taxi_finance_report'));
 }
 
+export async function getAdminOtpVerificationReport({ limit = 200, offset = 0 } = {}) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_otp_verification_report', {
+    p_limit: limit, p_offset: offset
+  }));
+}
+
 export async function getAdminTaxiDriverLiveLocation(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Booking ID जरूरी है।');
@@ -916,11 +1005,14 @@ export async function registerMyHotel({ name, category, owner_name, owner_phone,
   if (!String(name || '').trim() || !String(address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
   if (!allowedCategories.includes(category)) throw new Error('होटल की सही Category चुनें।');
   if (!String(owner_name || '').trim()) throw new Error('मालिक का नाम जरूरी है।');
-  if (!/^\d{10}$/.test(String(owner_phone || '').replace(/\D/g,''))) throw new Error('मालिक का 10 अंकों का मोबाइल नंबर भरें।');
+  const verifiedPhone = String(user.phone || '').replace(/\D/g, '').slice(-10);
+  const submittedPhone = String(owner_phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9]\d{9}$/.test(verifiedPhone)) throw new Error('पहले अपने सत्यापित मोबाइल नंबर से Login करें।');
+  if (submittedPhone !== verifiedPhone) throw new Error('Hotel Owner का मोबाइल नंबर OTP से सत्यापित Login नंबर से मेल खाना चाहिए।');
   const cleanFacilities = Array.isArray(facilities) ? facilities.map(x => String(x).trim()).filter(Boolean) : String(facilities || '').split(',').map(x => x.trim()).filter(Boolean);
   return result(await supabase.from('hotels').insert({
     owner_id: user.id, name: name.trim(), category, owner_name: owner_name.trim(),
-    owner_phone: String(owner_phone).replace(/\D/g,''), registration_number: String(registration_number || '').trim() || null,
+    owner_phone: verifiedPhone, registration_number: String(registration_number || '').trim() || null,
     facilities: cleanFacilities, amenities: cleanFacilities, address: address.trim(), description,
     latitude, longitude, place_id, approval_status: 'pending'
   }).select().single());
@@ -1090,7 +1182,7 @@ export async function generateHotelCheckinOtp(bookingGroupId) {
 }
 export async function verifyHotelCheckinOtp(bookingGroupId, otp) {
   await currentUser();
-  if (!bookingGroupId || !/^\\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
+  if (!bookingGroupId || !/^\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
   const { data, error } = await supabase.functions.invoke('hotel-checkin-otp', { body: { action: 'verify', booking_group_id: bookingGroupId, otp: String(otp).trim() } });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
