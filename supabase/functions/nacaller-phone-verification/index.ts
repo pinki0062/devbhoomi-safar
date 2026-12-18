@@ -151,7 +151,7 @@ Deno.serve(async (req: Request) => {
       const { data: saved, error: lookupError } = await db.from("nacaller_verifications")
         .select("phone,method,status,used_at,expires_at")
         .eq("request_id", requestId).maybeSingle();
-      if (lookupError || !isValidConsumeCandidate(saved, phone)) {
+      if (lookupError || !saved || !isValidConsumeCandidate(saved, phone)) {
         return json(req, { error: "This verification does not match the phone number or has expired." }, 400);
       }
 
