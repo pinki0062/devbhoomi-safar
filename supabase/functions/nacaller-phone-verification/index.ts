@@ -70,8 +70,13 @@ async function issueVerifiedPhoneLoginLink(db: ReturnType<typeof getDb>, phone: 
     if (account.is_admin) throw Object.assign(new Error("Admin accounts must use the separate Admin sign-in."), { status: 403 });
 
     // Keep a real, already-confirmed contact email. An unconfirmed or missing email
-    // is replaced with a non-deliverable phone alias; the profile contact field stays intact.
+    // is replaced with a non-deliverable phone alias; preserve any previous contact email in profiles.
     loginEmail = account.email && account.email_confirmed_at ? account.email : alias;
+    if (account.email && !account.email_confirmed_at) {
+      const { error: profileEmailError } = await db.from("profiles")
+        .upsert({ id: account.user_id, email: account.email }, { onConflict: "id" });
+      if (profileEmailError) throw Object.assign(new Error("Could not preserve the existing contact email."), { status: 503 });
+    }
     const attributes: Record<string, unknown> = {};
     if (account.user_phone !== e164) {
       attributes.phone = e164;
