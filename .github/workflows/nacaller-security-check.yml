@@ -9,6 +9,9 @@ on:
     paths:
       - "supabase/functions/nacaller-phone-verification/**"
       - "supabase/migrations/*nacaller*"
+      - "supabase/migrations/*parcel_personal_sharing*"
+      - "supabase/functions/parcel-otp/**"
+      - "scripts/test-parcel-route-security.mjs"
       - "scripts/test-nacaller-security.mjs"
       - ".github/workflows/nacaller-security-check.yml"
 jobs:
@@ -30,3 +33,5 @@ jobs:
         run: deno test supabase/functions/nacaller-phone-verification/security_test.ts
       - name: Run NaCaller source-contract security tests
         run: node scripts/test-nacaller-security.mjs
+      - name: Run Parcel route security source-contract tests
+        run: node scripts/test-parcel-route-security.mjs
