@@ -36,7 +36,8 @@ Deno.serve(async(req:Request)=>{
   if(!route)return json({error:"Only the assigned active Personal or Sharing route driver can manage this parcel"},403);
   const assignedDriver=booking.assigned_driver_id||route.driver_id;
   const assignedVehicle=booking.assigned_vehicle_id||route.vehicle_id;
-  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);\n  if(assignedVehicle!==route.vehicle_id)return json({error:"Assigned vehicle does not match the route vehicle"},403);
+  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);
+  if(assignedVehicle!==route.vehicle_id)return json({error:"Assigned vehicle does not match the route vehicle"},403);
   const {data:vehicle}=await admin.from("vehicles").select("active,verification_status").eq("id",assignedVehicle).maybeSingle();
   if(!vehicle?.active||vehicle.verification_status!=="approved")return json({error:"Admin-approved active vehicle required"},403);
   const expected=type==="pickup"?"accepted":"in_transit";
