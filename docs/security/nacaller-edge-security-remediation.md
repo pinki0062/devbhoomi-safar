@@ -29,7 +29,7 @@ Branch: `fix/nacaller-edge-security-audit`
 - Review cleanup/retention and rate-limit table growth; add scheduled cleanup only after confirming available scheduler and retention requirements.
 - Add mock-only tests for timeout, oversized/malformed provider body, 4th start request, 6th voice attempt, provider phone mismatch, expiry, replay, and concurrency.
 
-## Release safety
+## Client compatibility review\n\nThe checked-in Expo app `App.js` calls `requestOtp()` and `verifyOtp()` through `src/services/backend.js`, and those functions currently use Supabase SMS `signInWithOtp` / `verifyOtp`. No NaCaller client invocation or NaCaller UI flow was found in the checked-in `App.js` or `src/services/backend.js`. Therefore the recovered NaCaller endpoint contract is not currently wired into the checked-in app, and there is no app-side caller to validate against yet. Do not switch or replace the existing SMS login. Native requests without an `Origin` header are supported by the new CORS behavior; if a browser client is added, set `NACALLER_ALLOWED_ORIGINS` to its exact trusted origins before using it.\n\n## Release safety
 
 - No Production SQL, Auth settings, secrets, Edge Function deployment, or provider calls in this branch.
 - Do not enable/disable Supabase Phone Provider or alter existing SMS login.
