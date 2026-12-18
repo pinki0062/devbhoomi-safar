@@ -1,0 +1,55 @@
+import {
+  isAllowedOrigin,
+  isExpired,
+  isProviderObject,
+  isValidRequestId,
+  normalizePhone,
+  parseAllowedOrigins,
+} from "./security.ts";
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+Deno.test("normalizes valid Indian mobile numbers", () => {
+  assert(normalizePhone("9876543210") === "9876543210", "10-digit number");
+  assert(normalizePhone("+91 98765-43210") === "9876543210", "country prefix and separators");
+});
+Deno.test("rejects invalid mobile numbers", () => {
+  for (const value of ["1234567890", "5876543210", "987654321", "", null, 9876543210]) {
+    assert(normalizePhone(value) === null, `must reject ${String(value)}`);
+  }
+});
+Deno.test("accepts bounded safe request IDs", () => {
+  assert(isValidRequestId("abc_123-XYZ"), "safe id");
+  assert(isValidRequestId("a".repeat(200)), "200 characters");
+});
+Deno.test("rejects malformed or oversized request IDs", () => {
+  for (const value of ["", "a".repeat(201), "bad/id", "space id", null, 123]) {
+    assert(!isValidRequestId(value), `must reject ${String(value)}`);
+  }
+});
+Deno.test("parses origin allowlist with whitespace and empty entries", () => {
+  const origins = parseAllowedOrigins(" https://app.example, ,https://admin.example ");
+  assert(origins.length === 2, "only two non-empty origins");
+  assert(origins[0] === "https://app.example", "first origin trimmed");
+});
+Deno.test("allows native requests without Origin but rejects unknown browser origins", () => {
+  const allowed = ["https://app.example"];
+  assert(isAllowedOrigin(null, allowed), "native no-Origin request");
+  assert(isAllowedOrigin("https://app.example", allowed), "configured browser origin");
+  assert(!isAllowedOrigin("https://evil.example", allowed), "unlisted browser origin");
+});
+Deno.test("treats expiry boundary and invalid timestamps as expired", () => {
+  const now = 1_800_000_000_000;
+  assert(isExpired(now - 1, now), "past expiry");
+  assert(isExpired(now, now), "exact expiry boundary");
+  assert(!isExpired(now + 1, now), "future expiry");
+  assert(isExpired("not-a-date", now), "invalid expiry fails closed");
+});
+Deno.test("provider payload must be a non-null non-array object", () => {
+  assert(isProviderObject({ verified: true }), "plain object");
+  for (const value of [null, [], "{}", 1, true]) {
+    assert(!isProviderObject(value), `must reject ${String(value)}`);
+  }
+});
