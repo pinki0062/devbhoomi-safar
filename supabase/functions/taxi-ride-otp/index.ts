@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
       if(existing?.verified_at) return json({error:"Ride OTP has already been used."},409);
       if(existing?.last_sent_at && Date.now()-new Date(existing.last_sent_at).getTime()<60000) return json({error:"OTP नया बनाने से पहले 60 सेकंड प्रतीक्षा करें।"},429);
       const otp=generateTransactionOtp(),now=new Date();
-      const {error:saveError}=await admin.from("taxi_ride_start_otps").upsert({booking_id:bookingId,customer_id:booking.customer_id,driver_id:booking.driver_id,otp_hash:await hashTransactionOtp(bookingId,otp),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()});
+      const {error:saveError}=await admin.from("taxi_ride_start_otps").upsert({booking_id:bookingId,customer_id:booking.customer_id,driver_id:booking.driver_id,otp_hash:await hashTransactionOtp(bookingId,otp,service),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()});
       if(saveError) return json({error:"Could not create ride OTP."},500);
       return json({generated:true,otp,expires_in_seconds:300});
     }
@@ -38,7 +38,7 @@ Deno.serve(async (req: Request) => {
       if (booking.driver_id !== userData.user.id) return json({error:"Only the assigned driver can verify this ride OTP."},403);
       const otp=String(body?.otp||"").trim();
       if(!/^\d{6}$/.test(otp)) return json({error:"Enter the 6-digit OTP."},400);
-      const {data,error}=await userClient.rpc("driver_verify_taxi_ride_start_otp_atomic",{p_booking_id:bookingId,p_otp_hash:await hashTransactionOtp(bookingId,otp)});
+      const {data,error}=await userClient.rpc("driver_verify_taxi_ride_start_otp_atomic",{p_booking_id:bookingId,p_otp_hash:await hashTransactionOtp(bookingId,otp,service)});
       if(error) return json({error:error.message||"Could not verify ride OTP."},409);
       const result=data as {ok?:boolean;code?:string;attempts_remaining?:number;ride_status?:string};
       if(!result?.ok) {
