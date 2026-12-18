@@ -1,13 +1,12 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { generateTransactionOtp, hashTransactionOtp } from "../_shared/otp.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-async function hash(value:string){
  const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
  return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
-function makeOtp(){
  const a=new Uint32Array(1);
  crypto.getRandomValues(a);
  return String(a[0]%1_000_000).padStart(6,"0");
@@ -76,10 +75,10 @@ Deno.serve(async(req:Request)=>{
    if(old?.last_sent_at&&Date.now()-new Date(old.last_sent_at).getTime()<60000)
     return json({error:"Wait 60 seconds before generating a new OTP"},429);
 
-   const otp=makeOtp(),now=new Date();
+   const otp=generateTransactionOtp(),now=new Date();
    const {error:saveError}=await admin.from("parcel_otp_challenges").upsert({
     parcel_booking_id:bookingId,challenge_type:type,driver_id:assignedDriver,
-    otp_hash:await hash(bookingId+":"+type+":"+otp),
+    otp_hash:await hashTransactionOtp(bookingId+":"+type,otp),
     expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,
     last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()
    },{onConflict:"parcel_booking_id,challenge_type"});
@@ -92,7 +91,7 @@ Deno.serve(async(req:Request)=>{
   const otp=String(body?.otp||"").trim();
   if(!/^\d{6}$/.test(otp))return json({error:"Enter the 6-digit OTP"},400);
   const {data,error:rpcError}=await user.rpc("driver_verify_parcel_otp",{
-   p_booking_id:bookingId,p_challenge_type:type,p_otp_hash:await hash(bookingId+":"+type+":"+otp),
+   p_booking_id:bookingId,p_challenge_type:type,p_otp_hash:await hashTransactionOtp(bookingId+":"+type,otp),
    p_delivery_proof_path:body?.delivery_proof_path||null,p_signature_path:body?.signature_path||null
   });
   if(rpcError)return json({error:rpcError.message||"Parcel OTP verification failed"},409);
