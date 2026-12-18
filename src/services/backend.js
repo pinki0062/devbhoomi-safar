@@ -412,6 +412,11 @@ export async function cancelHotelBooking(groupId) {
 }
 export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id }) {
   const user = await currentUser();
+  const digits = value => String(value || '').replace(/\\D/g, '').slice(-10);
+  if (!user.phone || !user.phone_confirmed_at || digits(user.phone) !== digits(parcel_details?.sender_phone)) {
+    throw new Error('Sender का मोबाइल आपके verified Login नंबर से मिलना चाहिए।');
+  }
+  if (!digits(parcel_details?.receiver_phone)) throw new Error('Receiver का सही मोबाइल नंबर जरूरी है।');
   let photoPath = null;
   if (parcel_photo_uri) {
     const cleanName = (parcel_photo_name || `parcel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -635,6 +640,11 @@ export async function getMyParcelBookings() {
     ]);
     return { ...row, delivery_proof_url:proof.data?.signedUrl || null, delivery_signature_url:signature.data?.signedUrl || null };
   }));
+}
+export async function acceptMyParcelRecipientInvitation(bookingId) {
+  await currentUser();
+  if (!bookingId) throw new Error('Parcel booking ID जरूरी है।');
+  return result(await supabase.rpc('parcel_accept_recipient_invitation', { p_booking_id: bookingId }));
 }
 export async function getMyTripParcels() { await currentUser(); return result(await supabase.rpc('driver_list_trip_parcels')); }
 export async function setMyParcelInTransit(bookingId) { await currentUser(); return result(await supabase.rpc('driver_set_parcel_in_transit', { p_booking_id: bookingId })); }
