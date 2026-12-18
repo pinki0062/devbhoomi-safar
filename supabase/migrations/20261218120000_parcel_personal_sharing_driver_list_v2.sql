@@ -45,6 +45,7 @@ BEGIN
     ON v.id=coalesce(pb.assigned_vehicle_id,pr.vehicle_id)
   WHERE pb.assigned_route_type='personal'
     AND coalesce(pb.assigned_driver_id,pr.driver_id)=v_driver
+    AND (pb.assigned_vehicle_id IS NULL OR pb.assigned_vehicle_id=pr.vehicle_id)
     AND pr.driver_id=v_driver AND pr.active=true
     AND pr.departure_at>=now()-interval '12 hours'
     AND v.active=true AND v.verification_status='approved'
@@ -62,6 +63,7 @@ BEGIN
   JOIN public.vehicles v
     ON v.id=coalesce(pb.assigned_vehicle_id,st.vehicle_id)
   WHERE coalesce(pb.assigned_driver_id,st.driver_id)=v_driver
+    AND (pb.assigned_vehicle_id IS NULL OR pb.assigned_vehicle_id=st.vehicle_id)
     AND st.driver_id=v_driver
     AND st.status IN ('scheduled','started','active','published')
     AND st.departure_at>=now()-interval '12 hours'
