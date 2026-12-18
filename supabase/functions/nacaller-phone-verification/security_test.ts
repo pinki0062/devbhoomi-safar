@@ -8,6 +8,7 @@ import {
   readProviderJson,
   parseAllowedOrigins,
   fetchWithTimeout,
+  getStatusRequestId,
 } from "./security.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -155,4 +156,15 @@ Deno.test("provider fetch converts an abort timeout into a safe 503", async () =
       (error as Error).message === "NaCaller provider is temporarily unavailable.";
   }
   assert(caught, "timeout must fail closed with a generic 503");
+});
+
+
+Deno.test("status action accepts requestId from GET query and POST JSON only", () => {
+  const url = new URL("https://edge.example/status?requestId=get_123");
+  assert(getStatusRequestId("GET", url, {}) === "get_123", "GET query requestId");
+  assert(getStatusRequestId("POST", new URL("https://edge.example/status"), { requestId: "post_456" }) === "post_456", "POST body requestId");
+  assert(getStatusRequestId("POST", url, {}) === undefined, "POST does not trust query parameter");
+  assert(getStatusRequestId("GET", new URL("https://edge.example/status"), { requestId: "body_123" }) === null, "GET does not trust body");
+  assert(getStatusRequestId("PUT", url, { requestId: "put_123" }) === null, "unsupported method");
+  assert(getStatusRequestId("POST", url, null) === null, "non-object body");
 });
