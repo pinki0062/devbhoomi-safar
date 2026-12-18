@@ -1,4 +1,5 @@
 name: Devbhoomi Safar Current Source Testing APK
+# Builds the checked-out application source; legacy ZIP workflows are intentionally not used.
 
 on:
   push:
