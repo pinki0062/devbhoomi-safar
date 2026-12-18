@@ -1,7 +1,7 @@
 -- Resolve an already-registered Auth user for a phone number that NaCaller
 -- has verified. This function is server-only; it never exposes auth.users.
 CREATE OR REPLACE FUNCTION public.nacaller_lookup_auth_user(p_phone text)
-RETURNS TABLE(user_id uuid, email text, is_admin boolean)
+RETURNS TABLE(user_id uuid, email text, user_phone text, email_confirmed_at timestamptz, is_admin boolean)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public, auth, pg_temp
@@ -18,6 +18,8 @@ BEGIN
   SELECT
     u.id,
     u.email::text,
+    u.phone::text,
+    u.email_confirmed_at,
     (
       EXISTS (
         SELECT 1 FROM public.admin_accounts aa
