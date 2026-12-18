@@ -998,11 +998,14 @@ export async function registerMyHotel({ name, category, owner_name, owner_phone,
   if (!String(name || '').trim() || !String(address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
   if (!allowedCategories.includes(category)) throw new Error('होटल की सही Category चुनें।');
   if (!String(owner_name || '').trim()) throw new Error('मालिक का नाम जरूरी है।');
-  if (!/^\d{10}$/.test(String(owner_phone || '').replace(/\D/g,''))) throw new Error('मालिक का 10 अंकों का मोबाइल नंबर भरें।');
+  const verifiedPhone = String(user.phone || '').replace(/\D/g, '').slice(-10);
+  const submittedPhone = String(owner_phone || '').replace(/\D/g, '').slice(-10);
+  if (!/^[6-9]\d{9}$/.test(verifiedPhone)) throw new Error('पहले अपने सत्यापित मोबाइल नंबर से Login करें।');
+  if (submittedPhone !== verifiedPhone) throw new Error('Hotel Owner का मोबाइल नंबर OTP से सत्यापित Login नंबर से मेल खाना चाहिए।');
   const cleanFacilities = Array.isArray(facilities) ? facilities.map(x => String(x).trim()).filter(Boolean) : String(facilities || '').split(',').map(x => x.trim()).filter(Boolean);
   return result(await supabase.from('hotels').insert({
     owner_id: user.id, name: name.trim(), category, owner_name: owner_name.trim(),
-    owner_phone: String(owner_phone).replace(/\D/g,''), registration_number: String(registration_number || '').trim() || null,
+    owner_phone: verifiedPhone, registration_number: String(registration_number || '').trim() || null,
     facilities: cleanFacilities, amenities: cleanFacilities, address: address.trim(), description,
     latitude, longitude, place_id, approval_status: 'pending'
   }).select().single());
