@@ -28,15 +28,15 @@ Deno.serve(async(req:Request)=>{
    if(data&&data.driver_id===authData.user.id&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }else if(booking.assigned_route_type==="sharing"&&booking.assigned_route_id){
    const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+   if(data&&data.driver_id===authData.user.id&&["scheduled","started","active","published"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }else if(booking.shared_trip_id){
    const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.shared_trip_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status))route=data;
+   if(data&&data.driver_id===authData.user.id&&["scheduled","started","active","published"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }
   if(!route)return json({error:"Only the assigned active Personal or Sharing route driver can manage this parcel"},403);
   const assignedDriver=booking.assigned_driver_id||route.driver_id;
   const assignedVehicle=booking.assigned_vehicle_id||route.vehicle_id;
-  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);
+  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);\n  if(assignedVehicle!==route.vehicle_id)return json({error:"Assigned vehicle does not match the route vehicle"},403);
   const {data:vehicle}=await admin.from("vehicles").select("active,verification_status").eq("id",assignedVehicle).maybeSingle();
   if(!vehicle?.active||vehicle.verification_status!=="approved")return json({error:"Admin-approved active vehicle required"},403);
   const expected=type==="pickup"?"accepted":"in_transit";
