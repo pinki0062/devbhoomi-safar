@@ -939,7 +939,22 @@ export default function App() {
     setNacallerInstruction(data.instruction || '');
     setNacallerVoiceCode('');
     setOtpSent(false);
-    Alert.alert('Missed Call Verification', data.callNumber ? `इस नंबर पर Missed Call दें: ${data.callNumber}` : 'NaCaller के निर्देश के अनुसार Missed Call दें।');
+    if (data.callNumber) {
+      const dialNumber = String(data.callNumber).trim().replace(/[^+\\d]/g, '');
+      Alert.alert(
+        'Missed Call Verification',
+        `इस नंबर पर Missed Call देने के लिए OK दबाएँ: ${data.callNumber}`,
+        [{
+          text: 'OK',
+          onPress: () => {
+            Linking.openURL(`tel:${dialNumber}`).catch(showError);
+          }
+        }],
+        { cancelable: false }
+      );
+    } else {
+      Alert.alert('Missed Call Verification', 'NaCaller के निर्देश के अनुसार Missed Call दें।');
+    }
   });
 
   const checkNaCallerMissedCall = () => runBusy(async () => {
