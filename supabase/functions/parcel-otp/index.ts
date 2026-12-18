@@ -23,13 +23,13 @@ Deno.serve(async(req:Request)=>{
   let route:any=null;
   if(booking.assigned_route_type==="personal"&&booking.assigned_route_id){
    const {data}=await admin.from("driver_personal_outstation_routes").select("id,driver_id,vehicle_id,active,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+   if(data&&(!booking.assigned_driver_id||data.driver_id===booking.assigned_driver_id)&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }else if(booking.assigned_route_type==="sharing"&&booking.assigned_route_id){
    const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
+   if(data&&(!booking.assigned_driver_id||data.driver_id===booking.assigned_driver_id)&&["scheduled","started"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
   }else if(booking.shared_trip_id){
    const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.shared_trip_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status))route=data;
+   if(data&&(!booking.assigned_driver_id||data.driver_id===booking.assigned_driver_id)&&["scheduled","started"].includes(data.status))route=data;
   }
   if(!route)return json({error:"Assigned active Personal or Sharing route not found"},403);
   const assignedDriver=booking.assigned_driver_id||route.driver_id;
