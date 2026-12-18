@@ -1,0 +1,145 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const BASE = "https://api.nacaller.com/api/verify";
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  "Content-Type": "application/json",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: cors });
+
+function normalizePhone(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const digits = value.replace(/\D/g, "");
+  const ten = digits.slice(-10);
+  return /^[6-9]\d{9}$/.test(ten) ? ten : null;
+}
+async function api(path: string, method: string, body?: unknown) {
+  const key = Deno.env.get("NACALLER_API_KEY");
+  if (!key) throw new Error("NaCaller is not configured on the server.");
+  const response = await fetch(BASE + path, {
+    method,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const raw = await response.text();
+  let data: any;
+  try { data = JSON.parse(raw); } catch { throw new Error("NaCaller returned an unreadable response. Please try again."); }
+  if (!response.ok) {
+    const message = typeof data?.error === "string" ? data.error : "NaCaller verification failed.";
+    throw Object.assign(new Error(message), { status: response.status, data });
+  }
+  return data;
+}
+function getDb() {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) throw new Error("Verification storage is not configured.");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const db = getDb();
+    const url = new URL(req.url);
+    const action = req.method === "GET"
+      ? "status"
+      : (await req.clone().json().catch(() => ({})))?.action;
+    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    if (action === "start" || action === "voice") {
+      const phone = normalizePhone(body.phone);
+      if (!phone) return json({ error: "Enter a valid 10-digit Indian mobile number." }, 400);
+      const { data: allowed, error: limitError } = await db.rpc("nacaller_allow_start", { p_phone: phone });
+      if (limitError) throw new Error("Could not verify request limits. Please try again.");
+      if (allowed !== true) return json({ error: "इस मोबाइल नंबर से 15 मिनट में अधिकतम 3 verification requests की अनुमति है। कृपया बाद में कोशिश करें।" }, 429);
+      const isVoice = action === "voice";
+      const data = await api("/start", "POST", {
+        phone, reference: phone, ...(isVoice ? { method: "voice", language: body.language === "hi" || body.language === "te" ? body.language : "en" } : {}),
+      });
+      const requestId = isVoice ? data.id : data.requestId;
+      if (typeof requestId !== "string" || !requestId) return json({ error: "NaCaller returned an invalid verification request." }, 502);
+      const expiresAt = data.expiresAt ?? new Date(Date.now() + (isVoice ? 600 : 300) * 1000).toISOString();
+      const { error } = await db.from("nacaller_verifications").insert({
+        request_id: requestId, phone, method: isVoice ? "voice" : "missed_call",
+        expires_at: expiresAt, status: "pending",
+      });
+      if (error) throw new Error("Could not save verification request. Please retry.");
+      if (isVoice) return json({ id: requestId, method: "voice", status: data.status ?? "calling", expiresAt,  });
+      return json({ requestId, phone, callNumber: data.callNumber, status: data.status ?? "pending", expiresAt, expiresIn: data.expiresIn, instruction: data.instruction });
+    }
+    if (action === "status") {
+      const requestId = url.pathname.split("/").filter(Boolean).pop() || body.requestId;
+      if (!requestId) return json({ error: "requestId is required." }, 400);
+      const { data: saved, error } = await db.from("nacaller_verifications").select("phone,method,expires_at,used_at").eq("request_id", requestId).maybeSingle();
+      if (error || !saved || saved.used_at) return json({ error: "Verification request not found or already used." }, 404);
+      const upstream = await api(`/status/${encodeURIComponent(requestId)}`, "GET");
+      const verified = upstream.verified === true && upstream.phone === saved.phone;
+      if (upstream.status === "expired") {
+        await db.from("nacaller_verifications").update({ status: "expired" }).eq("request_id", requestId).is("used_at", null);
+      }
+      if (verified) await db.from("nacaller_verifications").update({ status: "verified" }).eq("request_id", requestId).is("used_at", null);
+      return json({ status: verified ? "verified" : (upstream.status === "expired" ? "expired" : "pending"), verified });
+    }
+    if (action === "check") {
+      const { id, code } = body;
+      if (typeof id !== "string" || typeof code !== "string" || !/^\d{6}$/.test(code)) return json({ error: "Enter the 6-digit code." }, 400);
+      const { data: saved } = await db.from("nacaller_verifications").select("phone,method,used_at").eq("request_id", id).maybeSingle();
+      if (!saved || saved.method !== "voice" || saved.used_at) return json({ error: "Voice verification request not found or already used." }, 404);
+      const { data: attempts, error: attemptError } = await db.rpc("nacaller_record_voice_attempt", { p_request_id: id });
+      if (attemptError) throw new Error("Could not safely record the verification attempt.");
+      if (attempts === -1) return json({ error: "Too many attempts. Please request another call.", attemptsLeft: 0 }, 429);
+      if (attempts === -2 || typeof attempts !== "number") return json({ error: "Voice verification request expired or is no longer active." }, 410);
+      let result: any;
+      try {
+        result = await api("/check", "POST", { id, code });
+      } catch (checkError) {
+        const upstreamStatus = Number((checkError as any)?.status) || 500;
+        if (upstreamStatus === 400 || upstreamStatus === 401) {
+          return json({
+            verified: false,
+            error: (checkError as Error).message || "The code did not match.",
+            attemptsLeft: Math.max(0, 5 - attempts)
+          }, attempts >= 5 ? 429 : 400);
+        }
+        if (upstreamStatus === 410) {
+          await db.from("nacaller_verifications").update({ status: "expired" })
+            .eq("request_id", id).is("used_at", null);
+          return json({ verified: false, error: "Verification code expired. Please request another call.", attemptsLeft: Math.max(0, 5 - attempts) }, 410);
+        }
+        throw checkError;
+      }
+      if (result.verified === true && result.phone === saved.phone) {
+        await db.from("nacaller_verifications").update({ status: "verified" }).eq("request_id", id).is("used_at", null);
+        return json({ verified: true, id, attemptsLeft: Math.max(0, 5 - attempts) });
+      }
+      return json({ verified: false, error: result.error ?? "The code did not match.", attemptsLeft: Math.max(0, 5 - attempts) }, attempts >= 5 ? 429 : 400);
+    }
+    if (action === "consume") {
+      const phone = normalizePhone(body.phone);
+      const requestId = body.requestId ?? body.id;
+      if (!phone || typeof requestId !== "string") return json({ error: "A valid phone and verification request are required." }, 400);
+      const { data: saved } = await db.from("nacaller_verifications").select("phone,method,status,used_at,expires_at").eq("request_id", requestId).maybeSingle();
+      if (!saved || saved.phone !== phone || saved.used_at || new Date(saved.expires_at).getTime() <= Date.now()) return json({ error: "This verification does not match the phone number or has expired." }, 400);
+      if (saved.method === "missed_call") {
+        const upstream = await api(`/status/${encodeURIComponent(requestId)}`, "GET");
+        if (upstream.verified !== true || upstream.phone !== phone) return json({ error: "Phone verification is not complete." }, 400);
+      } else if (saved.status !== "verified") {
+        return json({ error: "Voice code has not been verified." }, 400);
+      }
+      const { data: consumed, error } = await db.from("nacaller_verifications")
+        .update({ used_at: new Date().toISOString() })
+        .eq("request_id", requestId).eq("phone", phone).is("used_at", null).select("request_id").maybeSingle();
+      if (error || !consumed) return json({ error: "This verification was already used." }, 409);
+      return json({ verified: true, phone, consumed: true });
+    }
+    return json({ error: "Unknown verification action." }, 400);
+  } catch (error) {
+    const status = Number((error as any)?.status) || 500;
+    if (status === 402) console.error("NaCaller credits exhausted (402).");
+    console.error("NaCaller verification error:", (error as Error).message);
+    return json({ error: (error as Error).message || "Verification service unavailable." }, status);
+  }
+});
