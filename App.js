@@ -3737,7 +3737,16 @@ export default function App() {
               <Text style={styles.cardSub}>{r.pickup || r.package_title || r.hotel_name || r.hotel_id || ''} {r.drop_location || ''}</Text>
               {r._kind === 'Parcel Invitation' ? <>
                 <Text style={styles.cardSub}>यह पार्सल आपके verified मोबाइल नंबर पर भेजा गया है। OTP पाने के लिए पहले Receiver के रूप में स्वीकार करें।</Text>
-                {r.receiver_user_id ? <Text style={styles.cardSub}>Receiver account पहले से लिंक है।</Text> : <Button title="मैं Receiver हूँ — Parcel स्वीकार करें" color={ORANGE} onPress={() => runBusy(async () => {
+                {r.receiver_accepted ? <>
+                  <Text style={styles.cardSub}>आप Receiver के रूप में इस Parcel से जुड़े हैं।</Text>
+                  {r.booking_status === 'in_transit' ? <>
+                    {form[`parcel_receiver_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`parcel_receiver_otp_${r.id}`]}</Text> : null}
+                    <Button title="Delivery OTP दिखाएँ" color={ORANGE} onPress={() => runBusy(async () => {
+                      const issued = await sendMyParcelOtp(r.id,'delivery');
+                      setForm(old => ({...old,[`parcel_receiver_otp_${r.id}`]:issued.otp}));
+                    })}/>
+                  </> : <Text style={styles.cardSub}>Delivery OTP Parcel के Transit में आने पर उपलब्ध होगा।</Text>}
+                </> : <Button title="मैं Receiver हूँ — Parcel स्वीकार करें" color={ORANGE} onPress={() => runBusy(async () => {
                   await acceptMyParcelRecipientInvitation(r.id);
                   const invitations = await getMyParcelRecipientInvitations();
                   setRemoteItems(old => old.filter(x => !(x._kind === 'Parcel Invitation' && x.id === r.id)).concat((invitations || []).map(x => ({...x,id:x.booking_id,_kind:'Parcel Invitation'}))));
