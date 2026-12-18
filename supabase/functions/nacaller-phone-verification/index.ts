@@ -20,17 +20,54 @@ function normalizePhone(value: unknown): string | null {
 async function api(path: string, method: string, body?: unknown) {
   const key = Deno.env.get("NACALLER_API_KEY");
   if (!key) throw new Error("NaCaller is not configured on the server.");
-  const response = await fetch(BASE + path, {
-    method,
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const raw = await response.text();
+  let response: Response;
+  try {
+    response = await fetch(BASE + path, {
+      method,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    throw Object.assign(new Error("NaCaller provider is temporarily unavailable."), { status: 503 });
+  }
+
+  if (!response.body) throw Object.assign(new Error("NaCaller returned an empty response."), { status: 502 });
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > 16_384) {
+        await reader.cancel();
+        throw Object.assign(new Error("NaCaller response exceeded the allowed size."), { status: 502 });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const raw = new TextDecoder().decode(
+    chunks.reduce((all, part) => {
+      const merged = new Uint8Array(all.length + part.length);
+      merged.set(all);
+      merged.set(part, all.length);
+      return merged;
+    }, new Uint8Array()),
+  );
   let data: any;
-  try { data = JSON.parse(raw); } catch { throw new Error("NaCaller returned an unreadable response. Please try again."); }
+  try { data = JSON.parse(raw); } catch {
+    throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
+  }
   if (!response.ok) {
-    const message = typeof data?.error === "string" ? data.error : "NaCaller verification failed.";
-    throw Object.assign(new Error(message), { status: response.status, data });
+    const status = [400, 401, 402, 404, 410, 429].includes(response.status) ? response.status : 502;
+    throw Object.assign(new Error("NaCaller verification failed."), { status });
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
   }
   return data;
 }
@@ -71,10 +108,16 @@ Deno.serve(async (req: Request) => {
       return json({ requestId, phone, callNumber: data.callNumber, status: data.status ?? "pending", expiresAt, expiresIn: data.expiresIn, instruction: data.instruction });
     }
     if (action === "status") {
-      const requestId = url.pathname.split("/").filter(Boolean).pop() || body.requestId;
-      if (!requestId) return json({ error: "requestId is required." }, 400);
+      const requestId = req.method === "GET" ? url.searchParams.get("requestId") : body.requestId;
+      if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(requestId)) {
+        return json({ error: "A valid requestId is required." }, 400);
+      }
       const { data: saved, error } = await db.from("nacaller_verifications").select("phone,method,expires_at,used_at").eq("request_id", requestId).maybeSingle();
       if (error || !saved || saved.used_at) return json({ error: "Verification request not found or already used." }, 404);
+      if (new Date(saved.expires_at).getTime() <= Date.now()) {
+        await db.from("nacaller_verifications").update({ status: "expired" }).eq("request_id", requestId).is("used_at", null);
+        return json({ error: "Verification request has expired." }, 410);
+      }
       const upstream = await api(`/status/${encodeURIComponent(requestId)}`, "GET");
       const verified = upstream.verified === true && upstream.phone === saved.phone;
       if (upstream.status === "expired") {
@@ -139,7 +182,9 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const status = Number((error as any)?.status) || 500;
     if (status === 402) console.error("NaCaller credits exhausted (402).");
-    console.error("NaCaller verification error:", (error as Error).message);
-    return json({ error: (error as Error).message || "Verification service unavailable." }, status);
+    // Never log provider payloads, phone numbers, verification codes, or raw errors.
+    console.error("NaCaller verification request failed.");
+    const safeStatus = [400, 401, 402, 404, 410, 429, 503].includes(status) ? status : 500;
+    return json({ error: "Verification service temporarily unavailable. Please try again." }, safeStatus);
   }
 });
