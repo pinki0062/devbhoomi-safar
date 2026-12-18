@@ -190,7 +190,7 @@ const words = {
     serviceControls: 'सेवा चालू / बंद करें', settings: 'सेटिंग', partnerSubscriptions: 'सदस्यता प्रबंधन', financialManagement: 'वित्तीय प्रबंधन', paymentGateway: 'पेमेंट गेटवे सेटिंग्स', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty राशि (₹)', finance_penalty_reason: 'Penalty का कारण',
     name: 'पूरा नाम', business_name:'व्यवसाय / एजेंसी का नाम', legal_name:'कानूनी नाम (यदि अलग हो)', business_address:'व्यवसाय का पूरा पता', district:'जिला', pincode:'PIN Code', contact_phone:'संपर्क मोबाइल', contact_email:'ईमेल', website:'वेबसाइट', tourism_certificate_number:'उत्तराखंड पर्यटन पंजीकरण प्रमाणपत्र नंबर',
     mobile: 'मोबाइल नंबर',
-    sender_name: 'भेजने वाले का नाम', sender_mobile: 'भेजने वाले का मोबाइल (10 अंक)', sender_address: 'भेजने वाले का पूरा पता', receiver_name: 'प्राप्तकर्ता का नाम', receiver_mobile: 'प्राप्तकर्ता का मोबाइल (10 अंक)', receiver_address: 'प्राप्तकर्ता का पूरा पता', parcel_description: 'पार्सल का विवरण / सामान क्या है', parcel_weight: 'वजन (KG)', parcel_length_cm: 'लंबाई (CM)', parcel_width_cm: 'चौड़ाई (CM)', parcel_height_cm: 'ऊँचाई (CM)', parcel_size: 'अतिरिक्त आकार / पैकिंग विवरण (वैकल्पिक)',
+    sender_name: 'भेजने वाले का नाम', sender_mobile: 'भेजने वाले का मोबाइल (10 अंक)', sender_address: 'भेजने वाले का पूरा पता', receiver_name: 'प्राप्तकर्ता का नाम', receiver_mobile: 'प्राप्तकर्ता का मोबाइल (10 अंक)', receiver_address: 'प्राप्तकर्ता का पूरा पता', parcel_description: 'पार्सल का विवरण / सामान क्या है', parcel_weight: 'वजन (KG)', parcel_size: 'अतिरिक्त आकार / पैकिंग विवरण (वैकल्पिक)',
     pickup: 'पिकअप स्थान',
     home_pickup_address: 'Home Pickup का पूरा पता',
     drop: 'ड्रॉप स्थान',
@@ -264,7 +264,7 @@ const words = {
     serviceControls: 'Service ON / OFF', settings: 'Settings', partnerSubscriptions: 'Subscription Management', financialManagement: 'Financial Management', paymentGateway: 'Payment Gateway Settings', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty Amount (₹)', finance_penalty_reason: 'Penalty Reason',
     name: 'Full Name', business_name:'Business / Agency Name', legal_name:'Legal Name (if different)', business_address:'Full Business Address', district:'District', pincode:'PIN Code', contact_phone:'Contact Mobile', contact_email:'Email', website:'Website', tourism_certificate_number:'Uttarakhand Tourism Registration Certificate No.',
     mobile: 'Mobile Number',
-    sender_name: 'Sender Name', sender_mobile: 'Sender Mobile (10 digits)', sender_address: 'Sender Full Address', receiver_name: 'Receiver Name', receiver_mobile: 'Receiver Mobile (10 digits)', receiver_address: 'Receiver Full Address', parcel_description: 'Parcel Description / Contents', parcel_weight: 'Weight (KG)', parcel_length_cm: 'Length (CM)', parcel_width_cm: 'Width (CM)', parcel_height_cm: 'Height (CM)', parcel_size: 'Additional size / packing details (optional)',
+    sender_name: 'Sender Name', sender_mobile: 'Sender Mobile (10 digits)', sender_address: 'Sender Full Address', receiver_name: 'Receiver Name', receiver_mobile: 'Receiver Mobile (10 digits)', receiver_address: 'Receiver Full Address', parcel_description: 'Parcel Description / Contents', parcel_weight: 'Weight (KG)', parcel_size: 'Additional size / packing details (optional)',
     pickup: 'Pickup Location',
     home_pickup_address: 'Full Home Pickup Address',
     drop: 'Drop Location',
@@ -1338,12 +1338,11 @@ export default function App() {
       if (!form.parcel_description || !String(form.parcel_description).trim()) throw new Error('पार्सल का विवरण भरें।');
       if (String(form.parcel_description).trim().length > 1000) throw new Error('पार्सल का विवरण 1000 अक्षरों से कम रखें।');
       if (!form.parcel_weight || !Number.isFinite(Number(form.parcel_weight)) || Number(form.parcel_weight) <= 0 || Number(form.parcel_weight) > 500) throw new Error('पार्सल का वजन 0 से अधिक और 500 KG तक भरें।');
-      for (const key of ['parcel_length_cm','parcel_width_cm','parcel_height_cm']) { if (!form[key] || !Number.isFinite(Number(form[key])) || Number(form[key]) <= 0 || Number(form[key]) > 500) throw new Error('पार्सल की लंबाई, चौड़ाई और ऊँचाई 0 से अधिक और 500 CM तक भरें।'); }
       if (form.parcel_size && String(form.parcel_size).trim().length > 120) throw new Error('पार्सल का आकार 120 अक्षरों से कम रखें।');
       if (form.date && !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) throw new Error('Pickup तारीख YYYY-MM-DD में भरें।');
       result = await createParcelBooking({
         pickup: form.pickup, drop_location: form.drop,
-        parcel_details: { description: form.parcel_description, sender_name: form.sender_name, sender_phone: form.sender_mobile, sender_address: form.sender_address, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, receiver_address: form.receiver_address, weight_kg: Number(form.parcel_weight), dimensions_cm: { length: Number(form.parcel_length_cm), width: Number(form.parcel_width_cm), height: Number(form.parcel_height_cm) }, size: form.parcel_size || '', pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
+        parcel_details: { description: form.parcel_description, sender_name: form.sender_name, sender_phone: form.sender_mobile, sender_address: form.sender_address, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, receiver_address: form.receiver_address, weight_kg: Number(form.parcel_weight), size: form.parcel_size || '', pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
         parcel_photo_uri: selectedParcelPhoto?.uri || null, parcel_photo_name: selectedParcelPhoto?.fileName || selectedParcelPhoto?.uri?.split('/').pop() || null,
         pickup_latitude: form.pickup_latitude ? Number(form.pickup_latitude) : null, pickup_longitude: form.pickup_longitude ? Number(form.pickup_longitude) : null,
         drop_latitude: form.drop_latitude ? Number(form.drop_latitude) : null, drop_longitude: form.drop_longitude ? Number(form.drop_longitude) : null,
@@ -2883,7 +2882,7 @@ export default function App() {
     } else if (page === 'tourEnquiry') {
       fields = ['name','mobile','date','adults','children','message'];
     } else if (page === 'parcel') {
-      fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight', 'parcel_length_cm', 'parcel_width_cm', 'parcel_height_cm', 'parcel_size'];
+      fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight', 'parcel_size'];
     } else if (page === 'register' && role === 'driver') {
       fields = ['name'];
     } else if (page === 'register' && role === 'vehicle_owner') {
