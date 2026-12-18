@@ -77,6 +77,33 @@ jobs:
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install --clean
 
+      - name: Ensure Gradle plugin portal is available
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('fs');
+          const p='android/settings.gradle';
+          let s=fs.readFileSync(p,'utf8');
+          const marker='pluginManagement {';
+          if (!s.includes(marker)) throw new Error('Generated settings.gradle has no pluginManagement block');
+          const start=s.indexOf(marker);
+          const open=s.indexOf('{',start);
+          let depth=0,end=-1;
+          for(let i=open;i<s.length;i++){if(s[i]==='{')depth++;else if(s[i]==='}'&&--depth===0){end=i;break;}}
+          if(end<0) throw new Error('Could not parse pluginManagement block');
+          const block=s.slice(start,end+1);
+          if(!block.includes('gradlePluginPortal()')){
+            const repoMarker='repositories {';
+            const at=block.indexOf(repoMarker);
+            if(at<0) throw new Error('pluginManagement.repositories block missing');
+            const insert=at+repoMarker.length;
+            const patched=block.slice(0,insert)+'\\n        gradlePluginPortal()'+block.slice(insert);
+            s=s.slice(0,start)+patched+s.slice(end+1);
+            fs.writeFileSync(p,s);
+          }
+          console.log('Gradle plugin portal configured');
+          NODE
+
       - name: Assemble testing APK
         working-directory: android
         run: |
