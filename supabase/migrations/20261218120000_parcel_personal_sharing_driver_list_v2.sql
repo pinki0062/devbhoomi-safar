@@ -1,0 +1,119 @@
+-- Driver parcel worklist and transit transition support both Personal and Sharing routes.
+-- Legacy shared_trip_id rows remain supported for existing bookings.
+CREATE OR REPLACE FUNCTION public.driver_list_trip_parcels()
+RETURNS SETOF public.parcel_bookings
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=public,private,pg_temp AS $$
+DECLARE v_driver uuid:=auth.uid();
+BEGIN
+  IF v_driver IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.driver_profiles dp
+    WHERE dp.user_id=v_driver AND dp.verification_status='approved'
+  ) THEN RAISE EXCEPTION 'Approved driver profile required'; END IF;
+
+  -- New Personal route assignments.
+  RETURN QUERY
+  SELECT pb.* FROM public.parcel_bookings pb
+  JOIN public.driver_personal_outstation_routes pr
+    ON pr.id=pb.assigned_route_id
+  JOIN public.vehicles v
+    ON v.id=coalesce(pb.assigned_vehicle_id,pr.vehicle_id)
+  WHERE pb.assigned_route_type='personal'
+    AND coalesce(pb.assigned_driver_id,pr.driver_id)=v_driver
+    AND pr.driver_id=v_driver AND pr.active=true
+    AND pr.departure_at>=now()-interval '12 hours'
+    AND v.active=true AND v.verification_status='approved'
+    AND pb.status IN ('accepted','picked_up','in_transit');
+
+  -- New Sharing route assignments and legacy shared_trip_id assignments.
+  RETURN QUERY
+  SELECT pb.* FROM public.parcel_bookings pb
+  JOIN public.shared_taxi_trips st
+    ON st.id=CASE
+      WHEN pb.assigned_route_type='sharing' THEN pb.assigned_route_id
+      WHEN pb.assigned_route_type IS NULL THEN pb.shared_trip_id
+      ELSE NULL
+    END
+  JOIN public.vehicles v
+    ON v.id=coalesce(pb.assigned_vehicle_id,st.vehicle_id)
+  WHERE coalesce(pb.assigned_driver_id,st.driver_id)=v_driver
+    AND st.driver_id=v_driver
+    AND st.status IN ('scheduled','started','active','published')
+    AND st.departure_at>=now()-interval '12 hours'
+    AND v.active=true AND v.verification_status='approved'
+    AND pb.status IN ('accepted','picked_up','in_transit')
+  ORDER BY pb.created_at;
+END; $$;
+REVOKE ALL ON FUNCTION public.driver_list_trip_parcels() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.driver_list_trip_parcels() TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.driver_set_parcel_in_transit(p_booking_id uuid)
+RETURNS public.parcel_bookings
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=public,private,pg_temp AS $$
+DECLARE
+  v_driver uuid:=auth.uid();
+  v_row public.parcel_bookings%ROWTYPE;
+  v_route_driver uuid;
+  v_route_vehicle uuid;
+BEGIN
+  IF v_driver IS NULL THEN RAISE EXCEPTION 'Login required'; END IF;
+  SELECT * INTO v_row FROM public.parcel_bookings
+   WHERE id=p_booking_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Assigned parcel not found'; END IF;
+
+  -- Resolve and validate the actual route first. Assignment columns must never
+  -- substitute for a missing, inactive, or differently-owned route.
+  IF v_row.assigned_route_type='personal' AND v_row.assigned_route_id IS NOT NULL THEN
+    SELECT driver_id,vehicle_id INTO v_route_driver,v_route_vehicle
+      FROM public.driver_personal_outstation_routes
+     WHERE id=v_row.assigned_route_id AND active=true
+       AND departure_at>=now()-interval '12 hours';
+  ELSIF v_row.assigned_route_type='sharing' AND v_row.assigned_route_id IS NOT NULL THEN
+    SELECT driver_id,vehicle_id INTO v_route_driver,v_route_vehicle
+      FROM public.shared_taxi_trips
+     WHERE id=v_row.assigned_route_id
+       AND status IN ('scheduled','started','active','published')
+       AND departure_at>=now()-interval '12 hours';
+  ELSIF v_row.assigned_route_type IS NULL AND v_row.shared_trip_id IS NOT NULL THEN
+    SELECT driver_id,vehicle_id INTO v_route_driver,v_route_vehicle
+      FROM public.shared_taxi_trips
+     WHERE id=v_row.shared_trip_id
+       AND status IN ('scheduled','started','active','published')
+       AND departure_at>=now()-interval '12 hours';
+  ELSE
+    RAISE EXCEPTION 'Active assigned Personal or Sharing route required';
+  END IF;
+
+  IF v_route_driver IS NULL OR v_route_vehicle IS NULL THEN
+    RAISE EXCEPTION 'Active assigned parcel route not found';
+  END IF;
+  IF v_route_driver IS DISTINCT FROM v_driver
+     OR (v_row.assigned_driver_id IS NOT NULL
+         AND v_row.assigned_driver_id IS DISTINCT FROM v_route_driver) THEN
+    RAISE EXCEPTION 'Only the assigned route driver can update this parcel';
+  END IF;
+  IF v_row.assigned_vehicle_id IS NOT NULL
+     AND v_row.assigned_vehicle_id IS DISTINCT FROM v_route_vehicle THEN
+    RAISE EXCEPTION 'Assigned vehicle does not match the route vehicle';
+  END IF;
+
+  IF NOT EXISTS(SELECT 1 FROM public.driver_profiles
+    WHERE user_id=v_driver AND verification_status='approved')
+     OR NOT EXISTS(SELECT 1 FROM public.vehicles
+       WHERE id=v_route_vehicle AND active=true AND verification_status='approved') THEN
+    RAISE EXCEPTION 'Approved active Driver and route vehicle required';
+  END IF;
+  IF v_row.status<>'picked_up' THEN
+    RAISE EXCEPTION 'Parcel must be picked up before transit';
+  END IF;
+  UPDATE public.parcel_bookings SET status='in_transit'
+   WHERE id=p_booking_id RETURNING * INTO v_row;
+  INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
+   VALUES(v_driver,'driver_parcel_in_transit','parcel_booking',p_booking_id,
+     jsonb_build_object('status','in_transit','route_type',v_row.assigned_route_type));
+  RETURN v_row;
+END; $$;
+REVOKE ALL ON FUNCTION public.driver_set_parcel_in_transit(uuid) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.driver_set_parcel_in_transit(uuid) TO authenticated;
