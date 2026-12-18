@@ -9,6 +9,7 @@ import {
   parseAllowedOrigins,
   fetchWithTimeout,
   getStatusRequestId,
+  readRequestJson,
 } from "./security.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -167,4 +168,54 @@ Deno.test("status action accepts requestId from GET query and POST JSON only", (
   assert(getStatusRequestId("GET", new URL("https://edge.example/status"), { requestId: "body_123" }) === null, "GET does not trust body");
   assert(getStatusRequestId("PUT", url, { requestId: "put_123" }) === null, "unsupported method");
   assert(getStatusRequestId("POST", url, null) === null, "non-object body");
+});
+
+
+Deno.test("reads a bounded JSON request object", async () => {
+  const body = await readRequestJson(new Request("https://edge.example", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action: "start", phone: "9876543210" }),
+  }));
+  assert(body.action === "start", "action parsed");
+  assert(body.phone === "9876543210", "phone parsed");
+});
+
+Deno.test("rejects a request body exceeding the byte limit", async () => {
+  let caught = false;
+  try {
+    await readRequestJson(new Request("https://edge.example", {
+      method: "POST",
+      body: JSON.stringify({ data: "x".repeat(2_000) }),
+    }), 1_024);
+  } catch (error) {
+    caught = (error as { status?: number }).status === 413;
+  }
+  assert(caught, "oversized body rejected with 413");
+});
+
+Deno.test("rejects oversized declared content length before reading", async () => {
+  let caught = false;
+  try {
+    await readRequestJson(new Request("https://edge.example", {
+      method: "POST",
+      headers: { "content-length": "2048" },
+      body: "{}",
+    }), 1_024);
+  } catch (error) {
+    caught = (error as { status?: number }).status === 413;
+  }
+  assert(caught, "declared oversize rejected");
+});
+
+Deno.test("rejects malformed and non-object request JSON", async () => {
+  for (const payload of ["{bad", "[]", "null", "42", '"text"']) {
+    let caught = false;
+    try {
+      await readRequestJson(new Request("https://edge.example", { method: "POST", body: payload }));
+    } catch (error) {
+      caught = (error as { status?: number }).status === 400;
+    }
+    assert(caught, `invalid request rejected: ${payload}`);
+  }
 });
