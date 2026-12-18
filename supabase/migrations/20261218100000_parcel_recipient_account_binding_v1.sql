@@ -86,7 +86,8 @@ COMMENT ON COLUMN public.parcel_bookings.receiver_user_id IS
 CREATE OR REPLACE FUNCTION public.parcel_list_my_recipient_invitations()
 RETURNS TABLE(
   booking_id uuid, pickup text, drop_location text, booking_status text,
-  sender_name text, receiver_name text, created_at timestamptz
+  sender_name text, receiver_name text, created_at timestamptz,
+  receiver_accepted boolean, parcel_details jsonb
 )
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=public,private,pg_temp AS $$
@@ -98,7 +99,8 @@ BEGIN
   IF v_phone IS NULL THEN RAISE EXCEPTION 'Verified mobile login required'; END IF;
   RETURN QUERY
    SELECT pb.id,pb.pickup,pb.drop_location,pb.status,
-     pb.parcel_details->>'sender_name',pb.parcel_details->>'receiver_name',pb.created_at
+     pb.parcel_details->>'sender_name',pb.parcel_details->>'receiver_name',pb.created_at,
+     pb.receiver_user_id=v_user,pb.parcel_details
    FROM public.parcel_bookings pb
    WHERE private.parcel_phone_last10(pb.parcel_details->>'receiver_phone')
        = private.parcel_phone_last10(v_phone)
