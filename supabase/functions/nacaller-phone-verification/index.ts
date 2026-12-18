@@ -163,19 +163,38 @@ Deno.serve(async (req: Request) => {
     if (action === "consume") {
       const phone = normalizePhone(body.phone);
       const requestId = body.requestId ?? body.id;
-      if (!phone || typeof requestId !== "string") return json({ error: "A valid phone and verification request are required." }, 400);
-      const { data: saved } = await db.from("nacaller_verifications").select("phone,method,status,used_at,expires_at").eq("request_id", requestId).maybeSingle();
-      if (!saved || saved.phone !== phone || saved.used_at || new Date(saved.expires_at).getTime() <= Date.now()) return json({ error: "This verification does not match the phone number or has expired." }, 400);
+      if (!phone || typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(requestId)) {
+        return json({ error: "A valid phone and verification request are required." }, 400);
+      }
+      const { data: saved, error: lookupError } = await db.from("nacaller_verifications")
+        .select("phone,method,status,used_at,expires_at")
+        .eq("request_id", requestId).maybeSingle();
+      if (lookupError || !saved || saved.phone !== phone || saved.used_at ||
+          new Date(saved.expires_at).getTime() <= Date.now()) {
+        return json({ error: "This verification does not match the phone number or has expired." }, 400);
+      }
+
+      let allowPendingMissedCall = false;
       if (saved.method === "missed_call") {
         const upstream = await api(`/status/${encodeURIComponent(requestId)}`, "GET");
-        if (upstream.verified !== true || upstream.phone !== phone) return json({ error: "Phone verification is not complete." }, 400);
-      } else if (saved.status !== "verified") {
+        if (upstream.verified !== true || upstream.phone !== phone) {
+          return json({ error: "Phone verification is not complete." }, 400);
+        }
+        allowPendingMissedCall = saved.status !== "verified";
+      } else if (saved.method !== "voice" || saved.status !== "verified") {
         return json({ error: "Voice code has not been verified." }, 400);
       }
-      const { data: consumed, error } = await db.from("nacaller_verifications")
-        .update({ used_at: new Date().toISOString() })
-        .eq("request_id", requestId).eq("phone", phone).is("used_at", null).select("request_id").maybeSingle();
-      if (error || !consumed) return json({ error: "This verification was already used." }, 409);
+
+      const { data: consumed, error: consumeError } = await db.rpc("nacaller_consume_verification", {
+        p_request_id: requestId,
+        p_phone: phone,
+        p_allow_pending_missed_call: allowPendingMissedCall,
+      });
+      if (consumeError) {
+        console.error("NaCaller atomic consume RPC failed.");
+        return json({ error: "Could not safely consume this verification. Please try again." }, 503);
+      }
+      if (consumed !== true) return json({ error: "This verification was already used, expired, or is not valid." }, 409);
       return json({ verified: true, phone, consumed: true });
     }
     return json({ error: "Unknown verification action." }, 400);
