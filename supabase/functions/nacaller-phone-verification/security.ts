@@ -70,3 +70,17 @@ export async function readProviderJson(response: Response, maxBytes = 16_384): P
   }
   return parsed;
 }
+
+
+export function isValidConsumeCandidate(
+  row: unknown,
+  phone: string,
+  now = Date.now(),
+): boolean {
+  if (!isProviderObject(row)) return false;
+  if (row.phone !== phone || row.used_at !== null || row.status === "expired") return false;
+  if (typeof row.expires_at !== "string" && typeof row.expires_at !== "number" && !(row.expires_at instanceof Date)) return false;
+  if (isExpired(row.expires_at, now)) return false;
+  if (row.method === "missed_call") return true;
+  return row.method === "voice" && row.status === "verified";
+}
