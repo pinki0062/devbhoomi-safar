@@ -1161,11 +1161,17 @@ export default function App() {
     if (authError) throw authError;
     const activeUser = authData?.session?.user || sessionUser;
     if (!activeUser) {
+      // Keep the selected partner role while the user completes the Voice OTP
+      // shown on the home screen. The customer panel flow remains unchanged.
+      setRole(partnerRole);
+      const partnerLabel = partnerRole === 'driver'
+        ? (lang === 'hi' ? 'ड्राइवर रजिस्ट्रेशन' : 'Driver registration')
+        : (lang === 'hi' ? 'होटल मालिक रजिस्ट्रेशन' : 'Hotel owner registration');
       Alert.alert(
-        lang === 'hi' ? 'मोबाइल OTP लॉगिन जरूरी है' : 'Mobile OTP login required',
+        lang === 'hi' ? 'मोबाइल Voice OTP लॉगिन जरूरी है' : 'Mobile Voice OTP login required',
         lang === 'hi'
-          ? 'होटल मालिक रजिस्ट्रेशन शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर OTP सत्यापित करें।'
-          : 'Please enter your mobile number and verify the OTP below before starting partner registration.'
+          ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सत्यापन के बाद संबंधित पैनल फिर से चुनें।`
+          : `Verify your mobile number with the Voice Call OTP below before starting ${partnerLabel.toLowerCase()}. After verification, select the same panel again.`
       );
       return;
     }
