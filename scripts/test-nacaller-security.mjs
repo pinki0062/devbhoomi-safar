@@ -52,11 +52,11 @@ const checks = [
   ["phone lookup is restricted to service_role", /revoke all on function public\.nacaller_lookup_auth_user[\s\S]*from public, anon, authenticated/i.test(sessionMigration) && /grant execute[\s\S]*to service_role/i.test(sessionMigration)],
   ["ambiguous phone-to-account matches are rejected", functionSource.includes("rows.length > 1")],
 
-  ["mobile app starts NaCaller missed-call verification", app.includes("startNaCallerMissedCall") && app.includes("startNaCallerVerification(phone, 'missed_call')")],
+  ["missed-call login is disabled in the app and Edge Function", !app.includes("startNaCallerMissedCall") && !app.includes("startNaCallerVerification(phone, 'missed_call')") && functionSource.includes("Missed-call verification is disabled")],
   ["mobile app supports NaCaller voice fallback", app.includes("startNaCallerVoice") && app.includes("startNaCallerVerification(phone, 'voice')")],
   ["mobile app completes a real Supabase magic-link session", backend.includes("verifyOtp({ token_hash: tokenHash, type: 'magiclink' })")],
   ["NaCaller login preserves existing profile fields", backend.includes("ensureNaCallerProfile") && app.includes("ensureNaCallerProfile(phone, lang)")],
-  ["legacy SMS login remains available as backup", app.includes("SMS Login (Backup)") && backend.includes("supabase.auth.signInWithOtp({ phone })")],
+  ["SMS OTP request and verification helpers remain implemented", backend.includes("supabase.auth.signInWithOtp({ phone })") && backend.includes("supabase.auth.verifyOtp({ phone, token, type: 'sms' })")],
 
   ["NaCaller start uses the versioned phone/IP limiter", functionSource.includes('nacaller_allow_start_v2') && functionSource.includes('getClientIpHash(req)')],
   ["client IP is stored only as a keyed HMAC", functionSource.includes('cf-connecting-ip') && functionSource.includes('name: "HMAC"') && ipLimitMigration.includes('ip_hash text') && !ipLimitMigration.includes('client_ip text')],
