@@ -1,6 +1,6 @@
 # NaCaller Edge Function Security Remediation
 
-Status: isolated GitHub work branch; planning and recovery only. No Production deployment or database changes.
+Status: isolated GitHub work branch; recovered source and partial hardening committed. No Production deployment or database changes.
 
 Target: `supabase/functions/nacaller-phone-verification/index.ts`
 Production source reviewed: deployed function v6, SHA-256 `b45df9b60b4b9e5f8bd1947dea873ba8553f59ac1a06bad0170830c1b9e71658`.
@@ -8,12 +8,12 @@ Branch: `fix/nacaller-edge-security-audit`
 
 ## Verified findings
 
-1. The deployed v6 source exists in Supabase but is absent from GitHub `main/supabase/functions`. The function must be recovered into version control before source changes can be safely reviewed.
+1. The deployed v6 source existed in Supabase but was absent from GitHub `main/supabase/functions`. It has now been recovered into this branch as the baseline; the Production function remains unchanged.
 2. `Access-Control-Allow-Origin: *` is returned for every request. CORS is not authentication; browser origins should be explicitly allowlisted. Native requests with no Origin header need an intentional policy.
-3. Provider `fetch()` calls have no explicit AbortSignal timeout and the response body is read without a byte limit.
-4. Provider error text is forwarded to clients and raw error messages are logged. Normalize client errors and avoid logging phone numbers, verification codes, provider payloads, credentials, or tokens.
-5. Status request parsing mixes URL path tail and JSON body. POST should use a validated JSON `requestId`; GET should use one documented query/path contract.
-6. Consume performs read/check followed by update. The final update has a used_at guard, but the verification status and expiry conditions are not all part of one atomic conditional operation. Move the complete decision into a narrowly scoped SECURITY DEFINER RPC that checks request ID, phone, verified state, unused state, and unexpired state in one transaction and returns success for exactly one row.
+3. Provider requests now use an 8-second timeout and a 16 KiB response cap; malformed/non-object JSON is rejected. These changes are committed on the isolated branch, not deployed.
+4. Provider errors are now normalized for clients and raw error messages are no longer logged by the top-level handler. Verify every branch for sensitive logging before release.
+5. Status requests now use POST JSON `requestId` or GET query parameter `requestId`, with a 1–200 character allowlisted identifier. Client compatibility has not yet been verified.
+6. Consume now calls a new `nacaller_consume_verification` SECURITY DEFINER RPC. The migration locks the challenge row, checks phone, expiry, used state and method/status, and marks it consumed in one transaction. Pending missed-call challenges are accepted only after the Edge Function confirms the provider reports the same phone as verified. Migration is committed to this branch but NOT applied to Production; concurrency tests remain NOT RUN.
 7. The current cleanup/retention policy for `nacaller_verifications` and `nacaller_start_limits` was not found in the reviewed function. Verify existing scheduled cleanup before adding one; avoid deleting active, unexpired challenges.
 8. Both tables have RLS enabled and no policies. Current grants shown to `service_role` are limited to non-data privileges; service role is the intended server-only table access path. Keep service-role key out of client code.
 9. `nacaller_allow_start` serializes starts by phone with an advisory transaction lock and enforces 3 starts per 15 minutes. `nacaller_record_voice_attempt` serializes per request and enforces 5 attempts. Preserve these protections and test concurrency.
