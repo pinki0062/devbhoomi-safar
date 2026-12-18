@@ -73,9 +73,13 @@ async function issueVerifiedPhoneLoginLink(db: ReturnType<typeof getDb>, phone: 
     // is replaced with a non-deliverable phone alias; preserve any previous contact email in profiles.
     loginEmail = account.email && account.email_confirmed_at ? account.email : alias;
     if (account.email && !account.email_confirmed_at) {
-      const { error: profileEmailError } = await db.from("profiles")
-        .upsert({ id: account.user_id, email: account.email }, { onConflict: "id" });
-      if (profileEmailError) throw Object.assign(new Error("Could not preserve the existing contact email."), { status: 503 });
+      const { data: profile } = await db.from("profiles")
+        .select("email").eq("id", account.user_id).maybeSingle();
+      if (!profile?.email) {
+        const { error: profileEmailError } = await db.from("profiles")
+          .upsert({ id: account.user_id, email: account.email }, { onConflict: "id" });
+        if (profileEmailError) throw Object.assign(new Error("Could not preserve the existing contact email."), { status: 503 });
+      }
     }
     const attributes: Record<string, unknown> = {};
     if (account.user_phone !== e164) {
