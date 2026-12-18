@@ -17,6 +17,10 @@ const sessionMigration = await readFile(
   new URL("../supabase/migrations/20261218140000_nacaller_auth_session_lookup.sql", import.meta.url),
   "utf8",
 );
+const ipLimitMigration = await readFile(
+  new URL("../supabase/migrations/20261218150000_nacaller_ip_rate_limit.sql", import.meta.url),
+  "utf8",
+);
 const backend = await readFile(new URL("../src/services/backend.js", import.meta.url), "utf8");
 const app = await readFile(new URL("../App.js", import.meta.url), "utf8");
 
@@ -53,6 +57,12 @@ const checks = [
   ["mobile app completes a real Supabase magic-link session", backend.includes("verifyOtp({ token_hash: tokenHash, type: 'magiclink' })")],
   ["NaCaller login preserves existing profile fields", backend.includes("ensureNaCallerProfile") && app.includes("ensureNaCallerProfile(phone, lang)")],
   ["legacy SMS login remains available as backup", app.includes("SMS Login (Backup)") && backend.includes("supabase.auth.signInWithOtp({ phone })")],
+
+  ["NaCaller start uses the versioned phone/IP limiter", functionSource.includes('nacaller_allow_start_v2') && functionSource.includes('getClientIpHash(req)')],
+  ["only hashed client IPs are stored", functionSource.includes('cf-connecting-ip') && ipLimitMigration.includes('ip_hash text') && !ipLimitMigration.includes('client_ip text')],
+  ["IP rate limit is bounded to 10 starts per 15 minutes", /v_ip_count >= 10/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
+  ["phone rate limit remains 3 starts per 15 minutes", /v_phone_count >= 3/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
+  ["IP rate-limit table is server-only", /revoke all on table public\\.nacaller_start_ip_limits[\\s\\S]*from public, anon, authenticated/i.test(ipLimitMigration)],
 
 ];
 
