@@ -445,8 +445,8 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    getPlatformServiceSettings().then(rows => { if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows); })
-      .catch(error => console.warn('Platform service settings unavailable; safe defaults retained:', error?.message || error));
+    getPlatformServiceSettings().then(rows => { if (active && Array.isArray(rows)) setPlatformServices(rows); })
+      .catch(error => { console.warn('Platform service settings unavailable; customer services hidden until verified:', error?.message || error); if (active) setPlatformServices([]); });
     return () => { active = false; };
   }, []);
 
@@ -459,9 +459,9 @@ export default function App() {
       refreshInFlight = true;
       try {
         const rows = await getPlatformServiceSettings();
-        if (active && Array.isArray(rows) && rows.length) setPlatformServices(rows);
+        if (active && Array.isArray(rows)) setPlatformServices(rows);
       } catch (error) {
-        console.warn('Could not refresh customer service availability:', error?.message || error);
+        console.warn('Could not refresh customer service availability; hiding services until verified:', error?.message || error); if (active) setPlatformServices([]);
       } finally {
         refreshInFlight = false;
       }
@@ -3521,7 +3521,7 @@ export default function App() {
             <Button title={lang === 'hi' ? 'उपलब्ध Scheduled Trips लोड करें' : 'Load available scheduled trips'} color="#2458C6" onPress={() => runBusy(async () => { const trips = await getAvailableSharedTrips(); setRemoteItems(trips || []); })} />
             {(remoteItems || []).filter(trip => new Date(trip.departure_at).getTime() > Date.now()).map(trip => <Card key={`parcel-${trip.id}`} title={`${trip.pickup} → ${trip.drop_location}`} subtitle={`${new Date(trip.departure_at).toLocaleString()} · खाली सीट ${trip.available_seats}`} icon="🚐" onPress={() => { setForm(old => ({ ...old, shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: (() => { const d = new Date(trip.departure_at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() })); }} />)}
             {form.shared_trip_id ? <Text style={styles.cardSub}>चुनी गई Trip ID: {form.shared_trip_id}</Text> : <Text style={styles.cardSub}>पहले ऊपर से एक Scheduled Trip चुनें।</Text>}
-            <Text style={styles.cardSub}>पार्सल अभी Admin द्वारा Quote और मंजूरी के बाद ही आगे बढ़ेगा। Driver handover/delivery OTP और Sender/Receiver live tracking अभी सक्रिय नहीं हैं; इनका E2E परीक्षण बाकी है।</Text>
+            <Text style={styles.cardSub}>पार्सल अभी Admin द्वारा Quote और मंजूरी के बाद ही आगे बढ़ेगा। Assigned Admin-approved Driver के लिए Pickup और Delivery OTP का कोड लागू है; वास्तविक SMS delivery और पूरा end-to-end परीक्षण बाकी है। Sender/Receiver live tracking अभी सक्रिय नहीं है।</Text>
             <Text style={styles.cardTitle}>{lang === 'hi' ? 'पार्सल की फोटो (वैकल्पिक)' : 'Parcel photo (optional)'}</Text>
             <Text style={styles.cardSub}>{lang === 'hi' ? 'फोटो Private Storage में सुरक्षित रहेगी। JPG / PNG / WEBP · अधिकतम 5 MB।' : 'Stored securely in private storage. JPG / PNG / WEBP · max 5 MB.'}</Text>
             <Button title={selectedParcelPhoto ? (lang === 'hi' ? 'दूसरी फोटो चुनें' : 'Choose another photo') : (lang === 'hi' ? 'Gallery से पार्सल फोटो चुनें' : 'Choose parcel photo')} color="#4267A5" onPress={async () => {
