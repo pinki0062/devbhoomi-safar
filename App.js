@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import {
-  requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  requestOtp, verifyOtp, startNaCallerVerification, getNaCallerVerificationStatus, verifyNaCallerVoiceCode, completeNaCallerLogin, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyParcelRecipientInvitations, acceptMyParcelRecipientInvitation, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
@@ -342,6 +342,12 @@ export default function App() {
   const [sessionUser, setSessionUser] = useState(null);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const [nacallerMode, setNacallerMode] = useState('idle');
+  const [nacallerRequestId, setNacallerRequestId] = useState('');
+  const [nacallerCallNumber, setNacallerCallNumber] = useState('');
+  const [nacallerInstruction, setNacallerInstruction] = useState('');
+  const [nacallerVoiceCode, setNacallerVoiceCode] = useState('');
+  const [smsLoginVisible, setSmsLoginVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
   const [charDhamRates, setCharDhamRates] = useState([]);
@@ -911,6 +917,56 @@ export default function App() {
     return `+91${digits}`;
   };
 
+  const finishNaCallerLogin = async () => {
+    const phone = validateLoginPhone();
+    const user = await completeNaCallerLogin(phone, nacallerRequestId);
+    await upsertMyProfile({ phone, preferred_language: lang });
+    setSessionUser(user);
+    setNacallerMode('idle');
+    setNacallerRequestId('');
+    setNacallerVoiceCode('');
+    setAuthCode('');
+    setOtpSent(false);
+    Alert.alert('लॉगिन सफल', 'NaCaller से मोबाइल सत्यापन पूरा हुआ और सुरक्षित Login Session बन गया।');
+  };
+
+  const startNaCallerMissedCall = () => runBusy(async () => {
+    const phone = validateLoginPhone();
+    const data = await startNaCallerVerification(phone, 'missed_call');
+    setNacallerMode('missed_call');
+    setNacallerRequestId(data.requestId);
+    setNacallerCallNumber(data.callNumber || '');
+    setNacallerInstruction(data.instruction || '');
+    setNacallerVoiceCode('');
+    setOtpSent(false);
+    Alert.alert('Missed Call Verification', data.callNumber ? `इस नंबर पर Missed Call दें: ${data.callNumber}` : 'NaCaller के निर्देश के अनुसार Missed Call दें।');
+  });
+
+  const checkNaCallerMissedCall = () => runBusy(async () => {
+    const status = await getNaCallerVerificationStatus(nacallerRequestId);
+    if (status?.verified === true || status?.status === 'verified') {
+      await finishNaCallerLogin();
+    } else {
+      Alert.alert('Verification pending', 'NaCaller ने अभी मोबाइल नंबर Verified नहीं बताया है। Missed Call के बाद फिर जाँचें।');
+    }
+  });
+
+  const startNaCallerVoice = () => runBusy(async () => {
+    const phone = validateLoginPhone();
+    const data = await startNaCallerVerification(phone, 'voice');
+    setNacallerMode('voice');
+    setNacallerRequestId(data.id);
+    setNacallerCallNumber('');
+    setNacallerInstruction('NaCaller की Voice Call पर मिला 6 अंकों का code यहाँ दर्ज करें।');
+    setNacallerVoiceCode('');
+    Alert.alert('Voice OTP', 'NaCaller की कॉल उठाएँ और आवाज़ में मिला code दर्ज करें।');
+  });
+
+  const confirmNaCallerVoice = () => runBusy(async () => {
+    await verifyNaCallerVoiceCode(nacallerRequestId, nacallerVoiceCode);
+    await finishNaCallerLogin();
+  });
+
   const sendLoginOtp = () => runBusy(async () => {
     const phone = validateLoginPhone();
     await requestOtp(phone);
@@ -934,6 +990,11 @@ export default function App() {
     setOtpSent(false);
     setAuthCode('');
     setOtpCooldown(0);
+    setNacallerMode('idle');
+    setNacallerRequestId('');
+    setNacallerCallNumber('');
+    setNacallerInstruction('');
+    setNacallerVoiceCode('');
   };
 
   const confirmLoginOtp = () => runBusy(async () => {
