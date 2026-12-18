@@ -71,7 +71,7 @@ Deno.serve(async(req:Request)=>{
    const otp=generateTransactionOtp(),now=new Date();
    const {error:saveError}=await admin.from("parcel_otp_challenges").upsert({
     parcel_booking_id:bookingId,challenge_type:type,driver_id:assignedDriver,
-    otp_hash:await hashTransactionOtp(bookingId+":"+type,otp),
+    otp_hash:await hashTransactionOtp(bookingId+":"+type,otp,service),
     expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,
     last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()
    },{onConflict:"parcel_booking_id,challenge_type"});
@@ -85,7 +85,7 @@ Deno.serve(async(req:Request)=>{
   const otp=String(body?.otp||"").trim();
   if(!/^\d{6}$/.test(otp))return json({error:"Enter the 6-digit OTP"},400);
   const {data,error:rpcError}=await user.rpc("driver_verify_parcel_otp",{
-   p_booking_id:bookingId,p_challenge_type:type,p_otp_hash:await hashTransactionOtp(bookingId+":"+type,otp),
+   p_booking_id:bookingId,p_challenge_type:type,p_otp_hash:await hashTransactionOtp(bookingId+":"+type,otp,service),
    p_delivery_proof_path:body?.delivery_proof_path||null,p_signature_path:body?.signature_path||null
   });
   if(rpcError)return json({error:rpcError.message||"Parcel OTP verification failed"},409);
