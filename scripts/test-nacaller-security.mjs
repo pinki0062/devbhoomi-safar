@@ -5,6 +5,10 @@ const functionSource = await readFile(
   new URL("../supabase/functions/nacaller-phone-verification/index.ts", import.meta.url),
   "utf8",
 );
+const security = await readFile(
+  new URL("../supabase/functions/nacaller-phone-verification/security.ts", import.meta.url),
+  "utf8",
+);
 const migration = await readFile(
   new URL("../supabase/migrations/20261218000100_nacaller_atomic_consume.sql", import.meta.url),
   "utf8",
@@ -20,9 +24,9 @@ const checks = [
   ["unknown browser origins are rejected", /origin && !allowlist\.includes\(origin\)/.test(functionSource)],
   ["native no-Origin requests are deliberately handled", /Native app requests normally have no Origin header/.test(functionSource)],
   ["POST status uses JSON requestId", /req\.method === "GET" \? url\.searchParams\.get\("requestId"\) : body\.requestId/.test(functionSource)],
-  ["request IDs are format and length checked", /\^\[A-Za-z0-9_-\]\{1,200\}\$/.test(functionSource)],
-  ["provider request IDs are validated before storage", functionSource.includes('typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(requestId)')],
-  ["voice check request IDs are validated", functionSource.includes('typeof id !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(id)')],
+  ["request IDs are format and length checked", /\^\[A-Za-z0-9_-\]\{1,200\}\$/.test(security)],
+  ["provider request IDs are validated before storage", security.includes("export function isValidRequestId") && functionSource.includes("isValidRequestId(requestId)")],
+  ["voice check request IDs are validated", functionSource.includes("isValidRequestId(id)")],
   ["consume uses atomic RPC", /db\.rpc\("nacaller_consume_verification"/.test(functionSource)],
   ["raw exception message is not logged", !/console\.error\([^\n]*\.message/.test(functionSource)],
   ["SQL consume function locks challenge row", /for update/i.test(migration)],
