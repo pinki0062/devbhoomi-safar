@@ -98,3 +98,24 @@ The current checked-in functions are not yet fully aligned with this owner-confi
 - Ride OTP and other operational OTP paths must be inventoried and tested against the same per-booking, per-purpose, one-time rules before claiming the OTP system is complete.
 
 These are implementation requirements, not a claim that the changes have already been made. Keep the existing SMS login fallback intact until the supported NaCaller session handoff is implemented and tested. No Production deployment, Auth change, secret change, or live provider call is authorized by this design update.
+## Code audit — existing operational OTP behavior
+
+Audited the checked-in Expo app and Edge Functions on this branch:
+
+- **Taxi ride start:** the Customer app requests generation for its own accepted/driver-arriving booking; the Edge Function generates the code server-side, stores a booking-bound hash, returns the code to the customer, and permits only the assigned driver to verify through an atomic database RPC. Expiry, attempt limits, and replay error paths are present. Re-generation is throttled for 60 seconds and updates the active challenge row. Runtime/concurrency tests still need to prove the database RPC guarantees.
+- **Hotel check-in:** the Customer app requests generation only for today's confirmed booking; the server returns the code to the authenticated booking customer. Only the registered hotel owner can verify it through an RPC. Expiry, attempt limits, and already-used handling are present. Verify the RPC atomically consumes the code and ensure only the customer sees the code in the UI.
+- **Parcel pickup/delivery:** the current driver app initiates a send action; the Edge Function sends the code to the sender/receiver through Twilio SMS. The assigned approved driver verifies it. This is inconsistent with the owner's confirmed no-SMS operational OTP design and must be redesigned so the sender/receiver sees the code in their own authorized app context, while the driver only receives a verification input and never receives the generated code.
+- **Login:** current app login remains Supabase SMS OTP (`signInWithOtp` / `verifyOtp`). NaCaller is not yet integrated into the Customer, Driver, or Hotel Owner login path. A safe Auth session handoff is still a release blocker.
+
+## Required parcel OTP redesign boundaries
+
+Do not simply change the current `send` action to return the OTP to the driver. That would let the verifier know the secret and defeat the customer/receiver confirmation. The redesign must:
+
+1. Allow only the authenticated booking customer/sender to generate and view pickup OTP; allow only the authenticated booking customer/receiver to generate and view delivery OTP, after verifying how parcel sender/receiver identities map to app user IDs.
+2. Bind each challenge to booking ID, purpose (`pickup` or `delivery`), intended recipient user ID, assigned approved driver ID, expiry, and attempt count.
+3. Return the plaintext OTP only to the intended recipient's authenticated app request. Never return it to the driver verification endpoint or expose it through general booking list queries.
+4. Let only the assigned approved driver submit the OTP for verification. Consume it atomically once; wrong attempts are counted atomically; a successful challenge cannot be replayed.
+5. On a new booking, generate a completely new code. On regeneration for the same still-pending challenge, invalidate the previous code and enforce a cooldown. A completed challenge cannot be regenerated.
+6. Remove Twilio SMS delivery from operational parcel OTP once the recipient app flow is implemented and tested. Keep NaCaller solely for first-time mobile ownership verification.
+
+These audit notes reflect source review, not completed implementation or runtime test results.
