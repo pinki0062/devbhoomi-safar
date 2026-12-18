@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import {
-  requestOtp, verifyOtp, startNaCallerVerification, getNaCallerVerificationStatus, verifyNaCallerVoiceCode, completeNaCallerLogin, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  requestOtp, verifyOtp, startNaCallerVerification, getNaCallerVerificationStatus, verifyNaCallerVoiceCode, completeNaCallerLogin, ensureNaCallerProfile, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyParcelRecipientInvitations, acceptMyParcelRecipientInvitation, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
@@ -920,7 +920,7 @@ export default function App() {
   const finishNaCallerLogin = async () => {
     const phone = validateLoginPhone();
     const user = await completeNaCallerLogin(phone, nacallerRequestId);
-    await upsertMyProfile({ phone, preferred_language: lang });
+    await ensureNaCallerProfile(phone, lang);
     setSessionUser(user);
     setNacallerMode('idle');
     setNacallerRequestId('');
