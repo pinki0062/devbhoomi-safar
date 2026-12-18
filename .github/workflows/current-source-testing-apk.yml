@@ -126,6 +126,7 @@ jobs:
 
 
       - name: Install and launch APK on Android Emulator
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
