@@ -123,20 +123,20 @@ Deno.test("consume candidate rejects phone mismatch, replay, expiry, and unverif
 
 
 Deno.test("provider fetch attaches an abort timeout and preserves request options", async () => {
-  let observedSignal: AbortSignal | null = null;
+  const observedSignals: AbortSignal[] = [];
   const response = await fetchWithTimeout(
     "https://provider.invalid/test",
     { method: "POST", headers: { "x-test": "yes" } },
     1_000,
     async (_input, init) => {
-      observedSignal = init?.signal as AbortSignal;
+      if (init?.signal) observedSignals.push(init.signal as AbortSignal);
       assert(init?.method === "POST", "method preserved");
       assert((init?.headers as Record<string, string>)["x-test"] === "yes", "headers preserved");
       return new Response(JSON.stringify({ ok: true }));
     },
   );
   assert(response.ok, "mock response returned");
-  assert(observedSignal instanceof AbortSignal, "an abort signal is attached");
+  assert(observedSignals.length === 1 && observedSignals[0] instanceof AbortSignal, "an abort signal is attached");
 });
 
 Deno.test("provider fetch converts an abort timeout into a safe 503", async () => {
