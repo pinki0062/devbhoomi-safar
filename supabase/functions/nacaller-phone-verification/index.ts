@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate, fetchWithTimeout, getStatusRequestId } from "./security.ts";
+import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate, fetchWithTimeout, getStatusRequestId, readRequestJson } from "./security.ts";
 
 const BASE = "https://api.nacaller.com/api/verify";
 function responseHeaders(req: Request): Headers {
@@ -56,12 +56,13 @@ Deno.serve(async (req: Request) => {
     return new Response("ok", { headers: responseHeaders(req) });
   }
   try {
-    const db = getDb();
+    if (req.method !== "GET" && req.method !== "POST") {
+      return json(req, { error: "Method not allowed." }, 405);
+    }
     const url = new URL(req.url);
-    const action = req.method === "GET"
-      ? "status"
-      : (await req.clone().json().catch(() => ({})))?.action;
-    const body = req.method === "POST" ? await req.json().catch(() => ({})) : {};
+    const body = req.method === "POST" ? await readRequestJson(req, 8_192) : {};
+    const action = req.method === "GET" ? "status" : body.action;
+    const db = getDb();
     if (action === "start" || action === "voice") {
       const phone = normalizePhone(body.phone);
       if (!phone) return json(req, { error: "Enter a valid 10-digit Indian mobile number." }, 400);
@@ -178,7 +179,7 @@ Deno.serve(async (req: Request) => {
     if (status === 402) console.error("NaCaller credits exhausted (402).");
     // Never log provider payloads, phone numbers, verification codes, or raw errors.
     console.error("NaCaller verification request failed.");
-    const safeStatus = [400, 401, 402, 404, 410, 429, 503].includes(status) ? status : 500;
+    const safeStatus = [400, 401, 402, 404, 410, 413, 429, 503].includes(status) ? status : 500;
     return json(req, { error: "Verification service temporarily unavailable. Please try again." }, safeStatus);
   }
 });
