@@ -18,10 +18,10 @@ const backend = await readFile(new URL("../src/services/backend.js", import.meta
 const checks = [
   ["provider timeout is bounded", /AbortSignal\.timeout\(8000\)/.test(functionSource)],
   ["provider response is byte-capped", /total > 16_384/.test(functionSource)],
-  ["provider JSON must be an object", /typeof data !== "object" \|\| Array\.isArray\(data\)/.test(functionSource)],
+  ["provider JSON must be an object", /!isProviderObject\(data\)/.test(functionSource) && /isProviderObject/.test(security)],
   ["wildcard CORS is absent", !/Access-Control-Allow-Origin["']?\s*:\s*["']\*["']/.test(functionSource)],
   ["browser origin allowlist is required", /NACALLER_ALLOWED_ORIGINS/.test(functionSource)],
-  ["unknown browser origins are rejected", /origin && !allowlist\.includes\(origin\)/.test(functionSource)],
+  ["unknown browser origins are rejected", /!isAllowedOrigin\(origin, allowlist\)/.test(functionSource) && /export function isAllowedOrigin/.test(security)],
   ["native no-Origin requests are deliberately handled", /Native app requests normally have no Origin header/.test(functionSource)],
   ["POST status uses JSON requestId", /req\.method === "GET" \? url\.searchParams\.get\("requestId"\) : body\.requestId/.test(functionSource)],
   ["request IDs are format and length checked", /\^\[A-Za-z0-9_-\]\{1,200\}\$/.test(security)],
