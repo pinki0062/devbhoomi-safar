@@ -112,3 +112,52 @@ export function getStatusRequestId(
   if (method !== "POST" || !isProviderObject(body)) return null;
   return body.requestId;
 }
+
+/**
+ * Reads a small client request body without trusting Content-Length.
+ * The byte limit is enforced while streaming, before JSON parsing.
+ */
+export async function readRequestJson(
+  request: Request,
+  maxBytes = 8_192,
+): Promise<Record<string, unknown>> {
+  const declaredLength = request.headers.get("content-length");
+  if (declaredLength && /^\d+$/.test(declaredLength) && Number(declaredLength) > maxBytes) {
+    throw Object.assign(new Error("Request body is too large."), { status: 413 });
+  }
+  if (!request.body) return {};
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw Object.assign(new Error("Request body is too large."), { status: 413 });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (total === 0) return {};
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw Object.assign(new Error("Request body must be valid JSON."), { status: 400 });
+  }
+  if (!isProviderObject(parsed)) {
+    throw Object.assign(new Error("Request body must be a JSON object."), { status: 400 });
+  }
+  return parsed;
+}
