@@ -21,7 +21,7 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminOtpVerificationReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -513,6 +513,7 @@ export default function App() {
   const [parcelSignaturePhotos, setParcelSignaturePhotos] = useState({});
   const [ownedHotels, setOwnedHotels] = useState([]);
   const [roleItems, setRoleItems] = useState([]);
+  const [adminOtpReportRows, setAdminOtpReportRows] = useState([]);
   const [partnerFinancialHistory, setPartnerFinancialHistory] = useState({ ledger: [], payments: [] });
   const [hotelPhotoRows, setHotelPhotoRows] = useState([]);
   const [selectedHotelPhoto, setSelectedHotelPhoto] = useState(null);
@@ -4441,18 +4442,25 @@ export default function App() {
 
     if (page === 'reports' && role === 'admin') {
       const loadFinance = () => runBusy(async () => {
-        const rows = await getAdminTaxiFinanceReport();
+        const [rows, otpRows] = await Promise.all([
+          getAdminTaxiFinanceReport(),
+          getAdminOtpVerificationReport({ limit: 200, offset: 0 })
+        ]);
         setRoleItems(rows || []);
+        setAdminOtpReportRows(otpRows || []);
       });
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
+      const otpVerified = adminOtpReportRows.filter(row => row.verification_status === 'verified').length;
+      const otpPending = adminOtpReportRows.filter(row => row.verification_status === 'pending').length;
+      const otpExpired = adminOtpReportRows.filter(row => row.verification_status === 'expired').length;
       return <>
         <Text style={styles.sectionTitle}>Taxi Finance Reports / टैक्सी वित्त रिपोर्ट</Text>
-        <Button title="Finance Report Refresh करें" onPress={loadFinance} />
+        <Button title="Finance और OTP Report Refresh करें" onPress={loadFinance} />
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Completed Taxi Rides: {completed.length}</Text>
           <Text style={styles.cardSub}>Completed Gross Fare: ₹{gross.toFixed(2)}</Text>
-          <Text style={styles.cardSub}>यह रिपोर्ट booking/payment records का सार है; इसे Driver Bank Settlement या Company Net Revenue न मानें।</Text>
+          <Text style={styles.cardSub}>यह gross fare है; इसे Driver Bank Settlement या Company Net Profit न मानें।</Text>
         </View>
         {(roleItems || []).map(row => <View key={row.booking_id} style={styles.record}>
           <Text style={styles.cardTitle}>{row.pickup || '—'} → {row.drop_location || '—'}</Text>
@@ -4461,7 +4469,18 @@ export default function App() {
           <Text style={styles.cardSub}>Latest Payment: {row.latest_payment_status || 'No payment record'} · Amount: {row.latest_payment_amount == null ? '—' : `₹${row.latest_payment_amount}`}</Text>
           <Text style={styles.cardSub}>{row.booking_created_at ? new Date(row.booking_created_at).toLocaleString() : ''}</Text>
         </View>)}
-        {!roleItems.length ? <Text style={styles.empty}>Report देखने के लिए Refresh दबाएँ।</Text> : null}
+        <Text style={styles.sectionTitle}>OTP Verification Report / OTP सत्यापन रिपोर्ट</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>कुल रिकॉर्ड: {adminOtpReportRows.length} · Verified: {otpVerified} · Pending: {otpPending} · Expired: {otpExpired}</Text>
+          <Text style={styles.cardSub}>सुरक्षा के लिए OTP कोड और hash इस रिपोर्ट में नहीं दिखाए जाते। अधिकतम 200 हालिया रिकॉर्ड।</Text>
+        </View>
+        {adminOtpReportRows.map((row, index) => <View key={`${row.otp_type}-${row.reference_id}-${row.generated_at}-${index}`} style={styles.record}>
+          <Text style={styles.cardTitle}>{row.otp_type === 'taxi_ride_start' ? 'Taxi Ride Start' : row.otp_type === 'hotel_checkin' ? 'Hotel Check-in' : `Parcel ${row.challenge_type || ''}`}</Text>
+          <Text style={styles.cardSub}>Reference: {row.reference_id || '—'} · Status: {row.verification_status}</Text>
+          <Text style={styles.cardSub}>Attempts: {row.attempts ?? 0} · Generated: {row.generated_at ? new Date(row.generated_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Expires: {row.expires_at ? new Date(row.expires_at).toLocaleString() : '—'} · Verified: {row.verified_at ? new Date(row.verified_at).toLocaleString() : 'Not verified'}</Text>
+        </View>)}
+        {!roleItems.length && !adminOtpReportRows.length ? <Text style={styles.empty}>Report देखने के लिए Refresh दबाएँ।</Text> : null}
       </>;
     }
 
