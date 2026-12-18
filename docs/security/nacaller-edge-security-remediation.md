@@ -52,9 +52,14 @@ Therefore the current safe release gate remains: do not connect NaCaller verific
 A direct review of the current branch handler identified items that must be covered before runtime tests or release approval:
 
 - The handler intentionally accepts requests with no Origin for native clients, while the deployed function has JWT verification disabled. Therefore the public start, voice, status, check, and consume actions remain directly callable by arbitrary clients. Per-phone start limiting and voice attempt limiting do not provide global/device/IP abuse controls.
-- Incoming POST JSON is parsed with `req.json()` without an explicit request-body byte limit. Provider responses are capped, but caller request bodies should also be bounded before parsing.
+- Incoming POST JSON now uses a streaming 8 KiB byte cap before parsing; malformed/non-object JSON is rejected and unsupported methods return 405. Helper tests cover oversized, malformed, primitive, and valid payloads. Full handler-level tests remain outstanding.
 - Status polling and missed-call consume both make upstream status calls; they need abuse controls and request-level limits, not only a per-phone start counter.
 - The current tests exercise helper functions and source-text contracts. They do not execute the actual request handler against mocked database/provider dependencies. Add handler-level tests before treating the Edge Function behavior as verified.
 - CORS rejection is not a substitute for caller authentication, particularly for native requests and direct HTTP clients.
 
 These are review findings only. No Production function, database, Auth setting, or secret was changed. The safe release gate remains closed until the handler has bounded input, meaningful abuse protection appropriate for a pre-authentication flow, handler-level mock tests, and a proven supported Supabase Auth session handoff for both Customer and Hotel Owner.
+
+
+## Bounded client request bodies
+
+The current branch now reads POST bodies through `readRequestJson` with an 8 KiB streaming cap, rejects oversized declared or streamed bodies with HTTP 413, rejects malformed/non-object JSON with HTTP 400, and rejects methods other than GET/POST with HTTP 405. These checks are committed to the isolated branch only. Helper tests cover the parser; they are not a substitute for executing the full request handler with mocked dependencies.
