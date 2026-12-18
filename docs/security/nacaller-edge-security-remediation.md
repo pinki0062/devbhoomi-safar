@@ -46,3 +46,15 @@ NaCaller optional-login evaluation is intended for both Customer and Hotel Owner
 Supabase's current JavaScript admin.generateLink reference documents email-based signup, invite, magic-link, recovery, and email-change flows; it does not document a phone-based magic-link/session handoff for this use case. Supabase documents phone/password sign-in, but introducing a permanent password credential or temporary-password exchange would change the app's security model and is not approved as an implementation shortcut.
 
 Therefore the current safe release gate remains: do not connect NaCaller verification directly to a service-role user creation call and do not claim login succeeded until a supported, tested Supabase Auth session exchange is identified. This is a technical blocker, not a request for NaCaller OIDC metadata.
+
+## Follow-up handler review — additional blockers
+
+A direct review of the current branch handler identified items that must be covered before runtime tests or release approval:
+
+- The handler intentionally accepts requests with no Origin for native clients, while the deployed function has JWT verification disabled. Therefore the public start, voice, status, check, and consume actions remain directly callable by arbitrary clients. Per-phone start limiting and voice attempt limiting do not provide global/device/IP abuse controls.
+- Incoming POST JSON is parsed with `req.json()` without an explicit request-body byte limit. Provider responses are capped, but caller request bodies should also be bounded before parsing.
+- Status polling and missed-call consume both make upstream status calls; they need abuse controls and request-level limits, not only a per-phone start counter.
+- The current tests exercise helper functions and source-text contracts. They do not execute the actual request handler against mocked database/provider dependencies. Add handler-level tests before treating the Edge Function behavior as verified.
+- CORS rejection is not a substitute for caller authentication, particularly for native requests and direct HTTP clients.
+
+These are review findings only. No Production function, database, Auth setting, or secret was changed. The safe release gate remains closed until the handler has bounded input, meaningful abuse protection appropriate for a pre-authentication flow, handler-level mock tests, and a proven supported Supabase Auth session handoff for both Customer and Hotel Owner.
