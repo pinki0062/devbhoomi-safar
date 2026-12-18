@@ -30,14 +30,14 @@ Deno.serve(async(req:Request)=>{
    if(old?.last_generated_at&&Date.now()-new Date(old.last_generated_at).getTime()<60000)return json({error:"कृपया नया OTP बनाने से पहले 60 सेकंड प्रतीक्षा करें।"},429);
    if(!h?.owner_id)return json({error:"Hotel owner not found."},409);
    const otp=generateTransactionOtp(),now=new Date();
-   const {error:save}=await admin.from("hotel_checkin_otp_challenges").upsert({booking_group_id:id,customer_id:g.customer_id,hotel_owner_id:h.owner_id,otp_hash:await hashTransactionOtp(id,otp),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_generated_at:now.toISOString(),verified_at:null,created_at:now.toISOString()});
+   const {error:save}=await admin.from("hotel_checkin_otp_challenges").upsert({booking_group_id:id,customer_id:g.customer_id,hotel_owner_id:h.owner_id,otp_hash:await hashTransactionOtp(id,otp,service),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_generated_at:now.toISOString(),verified_at:null,created_at:now.toISOString()});
    if(save)return json({error:"Could not create check-in OTP."},500);
    return json({generated:true,otp,expires_in_seconds:300});
   }
   if(action==="verify"){
    if(h?.owner_id!==userData.user.id)return json({error:"Only the hotel owner can verify check-in OTP."},403);
    const otp=String(body?.otp||"").trim();if(!/^\d{6}$/.test(otp))return json({error:"Enter the 6-digit OTP."},400);
-   const {data,error}=await userClient.rpc("hotel_owner_verify_checkin_otp",{p_booking_group_id:id,p_otp_hash:await hashTransactionOtp(id,otp)});
+   const {data,error}=await userClient.rpc("hotel_owner_verify_checkin_otp",{p_booking_group_id:id,p_otp_hash:await hashTransactionOtp(id,otp,service)});
    if(error)return json({error:error.message||"OTP verification failed."},409);
    const v=data as {ok?:boolean;code?:string;attempts_remaining?:number};
    if(!v?.ok){
