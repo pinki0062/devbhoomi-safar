@@ -4,12 +4,7 @@ import { generateTransactionOtp, hashTransactionOtp } from "../_shared/otp.ts";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
- const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
- return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,"0")).join("");
 }
- const a=new Uint32Array(1);
- crypto.getRandomValues(a);
- return String(a[0]%1_000_000).padStart(6,"0");
 }
 
 Deno.serve(async(req:Request)=>{
