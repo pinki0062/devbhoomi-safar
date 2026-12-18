@@ -1,6 +1,6 @@
 # NaCaller Pre-Authentication Abuse-Control Design
 
-Status: design only; not wired into the Edge Function and not enabled in Production.
+Status: partially implemented on the isolated PR branch; not deployed to Production. Per-phone and hashed-IP start limits are now wired, but the trusted proxy chain has not been independently verified and no human challenge is implemented yet.
 
 ## Threat model
 
@@ -50,7 +50,7 @@ Per-phone limits reduce repeated requests against one number but do not stop an 
 2. User completes the human challenge in the approved app-controlled surface.
 3. App submits the challenge token, nonce, action, and phone to the Edge Function.
 4. Edge Function verifies the challenge server-side and checks replay/expiry.
-5. Edge Function atomically checks per-phone, per-device-signal, per-action, and global budgets.
+5. Edge Function atomically checks the per-phone and best-effort hashed-IP start budgets. Per-action/global budgets remain to be implemented.
 6. Only then may it call NaCaller.
 7. Status polling is throttled and served from a short-lived cache where possible.
 8. Verification consumption remains atomic and one-time.
@@ -66,7 +66,7 @@ The design must preserve role mapping and prevent duplicate or takeover accounts
 ## Release gates
 
 - Mock-only handler tests cover every action and failure branch.
-- Challenge verification tests cover success, invalid token, expired token, replay, action/hostname mismatch, and provider outage.
+- Challenge verification tests cover success, invalid token, expired token, replay, action/hostname mismatch, and provider outage (pending; Turnstile not yet wired).
 - Atomic concurrency tests cover rate counters, challenge replay, and consume races.
 - Cost controls are tested at the provider-call boundary.
 - Supported Supabase Auth session issuance is proven for both Customer and Hotel Owner roles.
