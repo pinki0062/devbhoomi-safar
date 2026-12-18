@@ -1,0 +1,102 @@
+name: Devbhoomi Safar Current Source Testing APK
+
+on:
+  push:
+    branches:
+      - fix/nacaller-edge-security-audit
+    paths:
+      - "App.js"
+      - "app.json"
+      - "package.json"
+      - "package-lock.json"
+      - "src/**"
+      - "supabase/**"
+      - ".github/workflows/current-source-testing-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devbhoomi-current-source-testing-apk
+  cancel-in-progress: true
+
+jobs:
+  build-testing-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout current branch source
+        uses: actions/checkout@v4
+
+      - name: Validate project identity and lockfile
+        run: |
+          set -euo pipefail
+          test -s package.json
+          test -s package-lock.json
+          test -s app.json
+          node - <<'NODE'
+          const fs=require('fs');
+          const app=JSON.parse(fs.readFileSync('app.json','utf8')).expo;
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          if (!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
+          if (app.android?.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package: '+app.android?.package);
+          if (app.android?.versionCode !== 373) throw new Error('Expected current versionCode 373');
+          console.log('Current source identity:',app.android.package,'versionCode',app.android.versionCode);
+          NODE
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo configuration and JavaScript syntax
+        run: |
+          npx expo config --type public
+          node - <<'NODE'
+          const fs=require('fs'),parser=require('@babel/parser');
+          parser.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});
+          parser.parse(fs.readFileSync('src/services/backend.js','utf8'),{sourceType:'unambiguous'});
+          console.log('App and backend syntax checks passed');
+          NODE
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Assemble testing APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify APK package and version
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='373'"
+          sha256sum "$APK" | tee apk-sha256.txt
+
+      - name: Upload testing APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-Current-Source-v373-Testing-APK
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
