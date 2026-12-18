@@ -4554,7 +4554,7 @@ export default function App() {
             {!['local_taxi','outstation_taxi','sharing_taxi','hotel','parcel'].some(key=>platformServices.find(row=>row.service_key===key)?.enabled===true) ? <Text style={styles.empty}>{lang==='hi'?'अभी Admin ने सभी ग्राहक सेवाएँ अस्थायी रूप से बंद रखी हैं।':'All customer services are temporarily disabled by Admin.'}</Text> : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'लॉगिन और अपने पैनल में जाएँ' : 'Login and choose your panel'}</Text>
             <View style={styles.infoBox}>
-              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'NaCaller मोबाइल सत्यापन' : 'NaCaller Mobile Verification')}</Text>
+              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'मोबाइल नंबर से Login' : 'NaCaller Mobile Verification')}</Text>
               {!sessionUser ? <>
                 <View style={{ flexDirection:'row', alignItems:'center', borderWidth:1, borderColor:'#D6DEE8', borderRadius:10, backgroundColor:'#FFFFFF', marginBottom:10, minHeight:50 }}>
                   <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
@@ -4562,26 +4562,14 @@ export default function App() {
                   </View>
                   <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
                 </View>
-                <Text style={styles.cardSub}>पहली बार मोबाइल सत्यापन NaCaller Voice Call पर आए 6 अंकों के code से होगा। सफल होने पर सुरक्षित Login Session अपने-आप बनेगा।</Text>
-                <Button title="NaCaller Voice Call से Verify करें" onPress={startNaCallerVoice} disabled={authPhone.length !== 10 || busy} />
+                <Text style={styles.cardSub}>पहली बार इस मोबाइल नंबर का सत्यापन केवल NaCaller Voice Call पर मिले 6 अंकों के OTP से होगा।</Text>
+                <Button title="Voice Call OTP भेजें" onPress={startNaCallerVoice} disabled={authPhone.length !== 10 || busy} />
                 {nacallerMode === 'voice' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
-                  <Text style={styles.cardTitle}>NaCaller Voice OTP</Text>
+                  <Text style={styles.cardTitle}>Voice Call OTP</Text>
                   <Text style={styles.cardSub}>{nacallerInstruction}</Text>
-                  <TextInput style={styles.input} placeholder="6 अंकों का Voice OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
-                  <Button title="Voice OTP सत्यापित करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
+                  <TextInput style={styles.input} placeholder="6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
+                  <Button title="Verify करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
                 </View> : null}
-                <Button title={smsLoginVisible ? 'SMS Login Backup छिपाएँ' : 'पुराना SMS Login (Backup)'} color="#777" onPress={() => setSmsLoginVisible(value => !value)} />
-                {smsLoginVisible ? <>
-                  <Text style={styles.cardSub}>यह पुराना SMS Login केवल Backup के लिए रखा गया है।</Text>
-                  {otpSent && <>
-                    <Text style={styles.cardSub}>SMS OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
-                    <TextInput style={styles.input} placeholder="SMS OTP" keyboardType="number-pad" value={authCode} onChangeText={setAuthCode} />
-                    <Button title="मोबाइल नंबर बदलें" onPress={() => changeLoginPhone(authPhone)} color="#777" />
-                    <Text style={styles.cardSub}>{otpCooldown > 0 ? `OTP दोबारा भेज सकते हैं: ${otpCooldown} सेकंड बाद` : 'OTP नहीं मिला? अब दोबारा भेज सकते हैं।'}</Text>
-                  </>}
-                  <Button title={otpSent ? 'SMS OTP सत्यापित करें' : 'SMS OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
-                  {otpSent && <Button title={otpCooldown > 0 ? `SMS OTP दोबारा भेजें (${otpCooldown}s)` : 'SMS OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
-                </> : null}
               </> : <Button title="Logout" onPress={() => runBusy(async () => { await signOut(); setSessionUser(null); })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}
             </View>
