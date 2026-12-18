@@ -198,3 +198,42 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.driver_verify_parcel_otp(uuid,text,text,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.driver_verify_parcel_otp(uuid,text,text,text,text) TO authenticated,service_role;
+
+
+-- Protect account bindings against direct client UPDATEs. A Receiver may only
+-- bind their own verified account once; this is equivalent to accepting the
+-- invitation and cannot be reassigned or cleared afterward.
+CREATE OR REPLACE FUNCTION public.parcel_guard_account_binding_update()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=public,private,pg_temp AS $$
+DECLARE v_phone text;
+BEGIN
+  IF NEW.sender_user_id IS DISTINCT FROM OLD.sender_user_id THEN
+    RAISE EXCEPTION 'Sender account binding is immutable';
+  END IF;
+
+  IF NEW.receiver_user_id IS DISTINCT FROM OLD.receiver_user_id THEN
+    IF OLD.receiver_user_id IS NOT NULL OR NEW.receiver_user_id IS NULL
+       OR auth.uid() IS NULL OR NEW.receiver_user_id IS DISTINCT FROM auth.uid() THEN
+      RAISE EXCEPTION 'Receiver account can only be bound once by its own account';
+    END IF;
+    SELECT phone INTO v_phone FROM auth.users
+     WHERE id=auth.uid() AND phone_confirmed_at IS NOT NULL;
+    IF v_phone IS NULL OR private.parcel_phone_last10(v_phone)
+         IS DISTINCT FROM private.parcel_phone_last10(NEW.parcel_details->>'receiver_phone') THEN
+      RAISE EXCEPTION 'Receiver mobile must match the verified login mobile';
+    END IF;
+    IF NEW.receiver_accepted_at IS NULL OR NEW.status NOT IN ('pending','quoted','accepted') THEN
+      RAISE EXCEPTION 'Valid active Receiver invitation acceptance required';
+    END IF;
+    NEW.receiver_accepted_at := coalesce(NEW.receiver_accepted_at, now());
+  ELSIF NEW.receiver_accepted_at IS DISTINCT FROM OLD.receiver_accepted_at THEN
+    RAISE EXCEPTION 'Receiver acceptance timestamp is immutable';
+  END IF;
+  RETURN NEW;
+END; $$;
+
+DROP TRIGGER IF EXISTS parcel_guard_account_binding_before_update ON public.parcel_bookings;
+CREATE TRIGGER parcel_guard_account_binding_before_update
+BEFORE UPDATE OF sender_user_id,receiver_user_id,receiver_accepted_at ON public.parcel_bookings
+FOR EACH ROW EXECUTE FUNCTION public.parcel_guard_account_binding_update();
