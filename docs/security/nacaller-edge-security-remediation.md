@@ -36,3 +36,13 @@ Branch: `fix/nacaller-edge-security-audit`
 - Do not alter Taxi Ride OTP, Hotel Check-in OTP, or Parcel OTP.
 - No real NaCaller API calls and no real OTP generation during tests.
 - Do not deploy until staging or an equivalent isolated test environment is available, tests pass, and the owner explicitly approves the exact deployment.
+
+## Scope confirmed by owner
+
+NaCaller optional-login evaluation is intended for both Customer and Hotel Owner panels. Existing Supabase SMS OTP remains enabled and unchanged as the fallback while a supported session-issuance design is validated.
+
+## Additional Auth documentation finding
+
+Supabase's current JavaScript admin.generateLink reference documents email-based signup, invite, magic-link, recovery, and email-change flows; it does not document a phone-based magic-link/session handoff for this use case. Supabase documents phone/password sign-in, but introducing a permanent password credential or temporary-password exchange would change the app's security model and is not approved as an implementation shortcut.
+
+Therefore the current safe release gate remains: do not connect NaCaller verification directly to a service-role user creation call and do not claim login succeeded until a supported, tested Supabase Auth session exchange is identified. This is a technical blocker, not a request for NaCaller OIDC metadata.
