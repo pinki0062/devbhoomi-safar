@@ -4583,14 +4583,34 @@ export default function App() {
                   </View>
                   <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
                 </View>
-                {otpSent && <>
-                  <Text style={styles.cardSub}>OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
-                  <TextInput style={styles.input} placeholder="OTP" keyboardType="number-pad" value={authCode} onChangeText={setAuthCode} />
-                  <Button title="मोबाइल नंबर बदलें" onPress={() => changeLoginPhone(authPhone)} color="#777" />
-                  <Text style={styles.cardSub}>{otpCooldown > 0 ? `OTP दोबारा भेज सकते हैं: ${otpCooldown} सेकंड बाद` : 'OTP नहीं मिला? अब दोबारा भेज सकते हैं।'}</Text>
-                </>}
-                <Button title={otpSent ? 'OTP सत्यापित करें' : 'OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
-                {otpSent && <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : 'OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
+                <Text style={styles.cardSub}>पहली बार मोबाइल सत्यापन NaCaller Missed Call से होगा। सफल होने पर सुरक्षित Login Session अपने-आप बनेगा।</Text>
+                <Button title="NaCaller Missed Call से Verify करें" onPress={startNaCallerMissedCall} disabled={authPhone.length !== 10 || busy} />
+                {nacallerMode === 'missed_call' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
+                  <Text style={styles.cardTitle}>Missed Call Verification</Text>
+                  {nacallerCallNumber ? <Text style={styles.cardSub}>इस नंबर पर Missed Call दें: {nacallerCallNumber}</Text> : null}
+                  {nacallerInstruction ? <Text style={styles.cardSub}>{nacallerInstruction}</Text> : null}
+                  <Button title="मैंने Missed Call कर दी — Verify करें" onPress={checkNaCallerMissedCall} disabled={busy || !nacallerRequestId} />
+                  <Button title="Voice Call OTP से Verify करें" color="#64748B" onPress={startNaCallerVoice} disabled={busy} />
+                </View> : null}
+                {nacallerMode === 'voice' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
+                  <Text style={styles.cardTitle}>NaCaller Voice OTP</Text>
+                  <Text style={styles.cardSub}>{nacallerInstruction}</Text>
+                  <TextInput style={styles.input} placeholder="6 अंकों का Voice OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
+                  <Button title="Voice OTP सत्यापित करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
+                  <Button title="Missed Call पर वापस जाएँ" color="#64748B" onPress={startNaCallerMissedCall} disabled={busy} />
+                </View> : null}
+                <Button title={smsLoginVisible ? 'SMS Login Backup छिपाएँ' : 'पुराना SMS Login (Backup)'} color="#777" onPress={() => setSmsLoginVisible(value => !value)} />
+                {smsLoginVisible ? <>
+                  <Text style={styles.cardSub}>यह पुराना SMS Login केवल Backup के लिए रखा गया है।</Text>
+                  {otpSent && <>
+                    <Text style={styles.cardSub}>SMS OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
+                    <TextInput style={styles.input} placeholder="SMS OTP" keyboardType="number-pad" value={authCode} onChangeText={setAuthCode} />
+                    <Button title="मोबाइल नंबर बदलें" onPress={() => changeLoginPhone(authPhone)} color="#777" />
+                    <Text style={styles.cardSub}>{otpCooldown > 0 ? `OTP दोबारा भेज सकते हैं: ${otpCooldown} सेकंड बाद` : 'OTP नहीं मिला? अब दोबारा भेज सकते हैं।'}</Text>
+                  </>}
+                  <Button title={otpSent ? 'SMS OTP सत्यापित करें' : 'SMS OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
+                  {otpSent && <Button title={otpCooldown > 0 ? `SMS OTP दोबारा भेजें (${otpCooldown}s)` : 'SMS OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
+                </> : null}
               </> : <Button title="Logout" onPress={() => runBusy(async () => { await signOut(); setSessionUser(null); })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}
             </View>
