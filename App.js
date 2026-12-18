@@ -4575,7 +4575,7 @@ export default function App() {
             {!['local_taxi','outstation_taxi','sharing_taxi','hotel','parcel'].some(key=>platformServices.find(row=>row.service_key===key)?.enabled===true) ? <Text style={styles.empty}>{lang==='hi'?'अभी Admin ने सभी ग्राहक सेवाएँ अस्थायी रूप से बंद रखी हैं।':'All customer services are temporarily disabled by Admin.'}</Text> : null}
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'लॉगिन और अपने पैनल में जाएँ' : 'Login and choose your panel'}</Text>
             <View style={styles.infoBox}>
-              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'मोबाइल OTP लॉगिन' : 'Mobile OTP Login')}</Text>
+              <Text style={styles.cardTitle}>{sessionUser ? (sessionUser.phone ? `लॉगिन: ${sessionUser.phone}` : (lang === 'hi' ? 'आप लॉगिन हैं' : 'You are logged in')) : (lang === 'hi' ? 'NaCaller मोबाइल सत्यापन' : 'NaCaller Mobile Verification')}</Text>
               {!sessionUser ? <>
                 <View style={{ flexDirection:'row', alignItems:'center', borderWidth:1, borderColor:'#D6DEE8', borderRadius:10, backgroundColor:'#FFFFFF', marginBottom:10, minHeight:50 }}>
                   <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
