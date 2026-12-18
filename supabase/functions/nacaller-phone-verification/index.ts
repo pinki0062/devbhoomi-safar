@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins } from "./security.ts";
+import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate } from "./security.ts";
 
 const BASE = "https://api.nacaller.com/api/verify";
 function responseHeaders(req: Request): Headers {
@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "status") {
       const requestId = req.method === "GET" ? url.searchParams.get("requestId") : body.requestId;
-      if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(requestId)) {
+      if (!isValidRequestId(requestId)) {
         return json(req, { error: "A valid requestId is required." }, 400);
       }
       const { data: saved, error } = await db.from("nacaller_verifications").select("phone,method,expires_at,used_at").eq("request_id", requestId).maybeSingle();
@@ -145,14 +145,13 @@ Deno.serve(async (req: Request) => {
     if (action === "consume") {
       const phone = normalizePhone(body.phone);
       const requestId = body.requestId ?? body.id;
-      if (!phone || typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(requestId)) {
+      if (!phone || !isValidRequestId(requestId)) {
         return json(req, { error: "A valid phone and verification request are required." }, 400);
       }
       const { data: saved, error: lookupError } = await db.from("nacaller_verifications")
         .select("phone,method,status,used_at,expires_at")
         .eq("request_id", requestId).maybeSingle();
-      if (lookupError || !saved || saved.phone !== phone || saved.used_at ||
-          new Date(saved.expires_at).getTime() <= Date.now()) {
+      if (lookupError || !isValidConsumeCandidate(saved, phone)) {
         return json(req, { error: "This verification does not match the phone number or has expired." }, 400);
       }
 
