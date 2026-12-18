@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate } from "./security.ts";
+import { isAllowedOrigin, isExpired, isValidRequestId, readProviderJson, normalizePhone, parseAllowedOrigins, isValidConsumeCandidate, fetchWithTimeout } from "./security.ts";
 
 const BASE = "https://api.nacaller.com/api/verify";
 function responseHeaders(req: Request): Headers {
@@ -22,17 +22,11 @@ const json = (req: Request, body: unknown, status = 200) =>
 async function api(path: string, method: string, body?: unknown) {
   const key = Deno.env.get("NACALLER_API_KEY");
   if (!key) throw new Error("NaCaller is not configured on the server.");
-  let response: Response;
-  try {
-    response = await fetch(BASE + path, {
-      method,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch {
-    throw Object.assign(new Error("NaCaller provider is temporarily unavailable."), { status: 503 });
-  }
+  const response = await fetchWithTimeout(BASE + path, {
+    method,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  }, 8000);
 
   const data = await readProviderJson(response);
   if (!response.ok) {
