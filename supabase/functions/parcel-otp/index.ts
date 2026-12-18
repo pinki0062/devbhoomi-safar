@@ -80,6 +80,7 @@ Deno.serve(async(req:Request)=>{
   }
 
   // Verification is restricted to the assigned approved Driver; OTP is never returned to the Driver.
+  if(action==="verify"){
   if(authData.user.id!==assignedDriver)return json({error:"Only the assigned Driver can verify this OTP"},403);
   const otp=String(body?.otp||"").trim();
   if(!/^\d{6}$/.test(otp))return json({error:"Enter the 6-digit OTP"},400);
@@ -105,6 +106,8 @@ Deno.serve(async(req:Request)=>{
    return json({error:messages[result.code||""]||"Parcel OTP verification failed",attempts_remaining:result.attempts_remaining},status);
   }
   return json({verified:true,parcel_status:result.parcel_status});
+  }
+  return json({error:"Unsupported action"},400);
  }catch(e){
   return json({error:e instanceof Error?e.message:"Unexpected parcel OTP error"},500);
  }
