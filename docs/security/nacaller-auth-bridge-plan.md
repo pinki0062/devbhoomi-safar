@@ -40,14 +40,16 @@ Status: design checkpoint only. No production Auth settings, existing OTP functi
 ## Supabase Auth bridge decision gate
 Do not invent or hand-sign Supabase access/refresh tokens. Do not assume `auth.admin.generateLink` supports a phone OTP session exchange. Before coding, verify the currently supported Supabase Auth Admin API path for a phone-confirmed user and a client-consumable session.
 
-Candidate to validate in an isolated test project/branch: server-side creation of a phone-confirmed Auth user with a cryptographically random one-time credential, followed by a tightly bound, one-time client sign-in exchange and immediate credential rotation/invalidating strategy. This is NOT approved for production until tests prove:
+**Documentation findings (18 Dec 2026):** Supabase's current passwordless Magic Link flow is documented for email only. Its documented phone sign-in alternatives are SMS OTP (which relies on a configured SMS provider) or phone + password. The docs do not describe a native phone OTP/session exchange that accepts a verification result from an external provider such as NaCaller. A phone+password bridge would require managing a password credential and does not meet the requirement to avoid giving the app a reusable password. References: [Passwordless email logins](https://supabase.com/docs/guides/auth/auth-email-passwordless) and [Password-based Auth](https://supabase.com/docs/guides/auth/passwords).
+
+Candidate to validate only in an isolated Supabase test project/branch: server-side creation of a phone-confirmed Auth user with a cryptographically random one-time credential, followed by a tightly bound, one-time client sign-in exchange and immediate credential rotation/invalidating strategy. This remains a hypothesis, not an approved design. The documented phone+password method is not by itself an acceptable production solution. This is NOT approved for production until tests prove:
 - the client receives only a short-lived one-time exchange capability (not a reusable account password);
 - replay and race attempts fail;
 - the created/located Auth user is the intended phone identity;
 - session issuance works with the installed supabase-js version;
 - existing email users and sessions remain unchanged.
 
-If Supabase has no supported safe exchange matching these constraints, stop and choose an officially supported custom-auth/JWT integration only if NaCaller or a trusted backend can provide the required issuer/JWKS contract. Do not weaken Supabase Auth or ship an unsupported token format.
+If isolated testing cannot demonstrate a supported, race-safe exchange without exposing or rotating a reusable account password, stop. Next investigate an officially supported custom-auth/JWT integration only if NaCaller or a trusted backend can provide the required issuer/JWKS contract. Do not weaken Supabase Auth or hand-sign project JWTs.
 
 ## Rollout
 - Implement and test only on this feature branch / isolated test environment.
