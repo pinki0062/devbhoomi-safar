@@ -18,7 +18,7 @@ const backend = await readFile(new URL("../src/services/backend.js", import.meta
 const checks = [
   ["provider timeout is bounded", /AbortSignal\.timeout\(8000\)/.test(functionSource)],
   ["provider response is byte-capped", /total > maxBytes/.test(security) && /readProviderJson\(response\)/.test(functionSource)],
-  ["provider JSON must be an object", /!isProviderObject\(data\)/.test(functionSource) && /isProviderObject/.test(security)],
+  ["provider JSON must be an object", /if \(!isProviderObject\(parsed\)\)/.test(security) && /readProviderJson\(response\)/.test(functionSource)],
   ["wildcard CORS is absent", !/Access-Control-Allow-Origin["']?\s*:\s*["']\*["']/.test(functionSource)],
   ["browser origin allowlist is required", /NACALLER_ALLOWED_ORIGINS/.test(functionSource)],
   ["unknown browser origins are rejected", /!isAllowedOrigin\(origin, allowlist\)/.test(functionSource) && /export function isAllowedOrigin/.test(security)],
