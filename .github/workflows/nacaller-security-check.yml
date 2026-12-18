@@ -17,6 +17,8 @@ on:
       - "scripts/test-transaction-otp-contract.mjs"
       - "scripts/test-parcel-route-security.mjs"
       - "scripts/test-nacaller-security.mjs"
+      - "App.js"
+      - "src/services/backend.js"
       - ".github/workflows/nacaller-security-check.yml"
 jobs:
   source-checks:
@@ -31,6 +33,9 @@ jobs:
           node-version: 22
       - name: Install repository npm dependencies for Deno npm resolution
         run: npm ci --ignore-scripts
+      - name: Validate app and backend JavaScript syntax
+        run: |
+          node -e "const fs=require('fs'),p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});p.parse(fs.readFileSync('src/services/backend.js','utf8'),{sourceType:'unambiguous'});console.log('App.js and backend.js syntax PASS')"
       - name: Type-check NaCaller Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/nacaller-phone-verification/index.ts
       - name: Type-check Parcel OTP Edge Function
