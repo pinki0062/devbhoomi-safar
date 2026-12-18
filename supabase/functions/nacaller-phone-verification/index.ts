@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
         phone, reference: phone, ...(isVoice ? { method: "voice", language: body.language === "hi" || body.language === "te" ? body.language : "en" } : {}),
       });
       const requestId = isVoice ? data.id : data.requestId;
-      if (typeof requestId !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(requestId)) return json(req, { error: "NaCaller returned an invalid verification request." }, 502);
+      if (!isValidRequestId(requestId)) return json(req, { error: "NaCaller returned an invalid verification request." }, 502);
       const expiresAt = data.expiresAt ?? new Date(Date.now() + (isVoice ? 600 : 300) * 1000).toISOString();
       const { error } = await db.from("nacaller_verifications").insert({
         request_id: requestId, phone, method: isVoice ? "voice" : "missed_call",
@@ -142,7 +142,7 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "check") {
       const { id, code } = body;
-      if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,200}$/.test(id) || typeof code !== "string" || !/^\d{6}$/.test(code)) return json(req, { error: "Enter the 6-digit code." }, 400);
+      if (!isValidRequestId(id) || typeof code !== "string" || !/^\d{6}$/.test(code)) return json(req, { error: "Enter the 6-digit code." }, 400);
       const { data: saved } = await db.from("nacaller_verifications").select("phone,method,used_at").eq("request_id", id).maybeSingle();
       if (!saved || saved.method !== "voice" || saved.used_at) return json(req, { error: "Voice verification request not found or already used." }, 404);
       const { data: attempts, error: attemptError } = await db.rpc("nacaller_record_voice_attempt", { p_request_id: id });
