@@ -31,3 +31,42 @@ export function isExpired(expiresAt: string | number | Date, now = Date.now()): 
 export function isProviderObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
+
+export async function readProviderJson(response: Response, maxBytes = 16_384): Promise<Record<string, unknown>> {
+  if (!response.body) {
+    throw Object.assign(new Error("NaCaller returned an empty response."), { status: 502 });
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw Object.assign(new Error("NaCaller response exceeded the allowed size."), { status: 502 });
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
+  }
+  if (!isProviderObject(parsed)) {
+    throw Object.assign(new Error("NaCaller returned an invalid response."), { status: 502 });
+  }
+  return parsed;
+}
