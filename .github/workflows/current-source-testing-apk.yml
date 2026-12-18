@@ -43,7 +43,7 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           if (!pkg.dependencies?.expo) throw new Error('Expo dependency missing');
           if (app.android?.package !== 'com.devbhoomisafar.app') throw new Error('Unexpected Android package: '+app.android?.package);
-          if (app.android?.versionCode !== 375) throw new Error('Expected current versionCode 375');
+          if (app.android?.versionCode !== 376) throw new Error('Expected current versionCode 376');
           console.log('Current source identity:',app.android.package,'versionCode',app.android.versionCode);
           NODE
 
@@ -90,13 +90,26 @@ jobs:
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='375'"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='376'"
           sha256sum "$APK" | tee apk-sha256.txt
+
+
+      - name: Install and launch APK on Android Emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
+            sleep 15
+            adb shell pidof com.devbhoomisafar.app
 
       - name: Upload testing APK
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-Final-Testing-v375-APK
+          name: Devbhoomi-Safar-Final-Testing-v376-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
