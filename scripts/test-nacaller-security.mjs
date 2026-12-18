@@ -16,7 +16,7 @@ const migration = await readFile(
 const backend = await readFile(new URL("../src/services/backend.js", import.meta.url), "utf8");
 
 const checks = [
-  ["provider timeout is bounded", /AbortSignal\.timeout\(8000\)/.test(functionSource)],
+  ["provider timeout is bounded", /AbortSignal\.timeout\(timeoutMs\)/.test(security) && /fetchWithTimeout\(BASE/.test(functionSource)],
   ["caller JSON body is byte-capped before parsing", /readRequestJson\(req, 8_192\)/.test(functionSource) && /total > maxBytes/.test(security)],
   ["unsupported HTTP methods are rejected", /req\.method !== "GET" && req\.method !== "POST"/.test(functionSource)],
   ["provider response is byte-capped", /total > maxBytes/.test(security) && /readProviderJson\(response\)/.test(functionSource)],
@@ -25,7 +25,7 @@ const checks = [
   ["browser origin allowlist is required", /NACALLER_ALLOWED_ORIGINS/.test(functionSource)],
   ["unknown browser origins are rejected", /!isAllowedOrigin\(origin, allowlist\)/.test(functionSource) && /export function isAllowedOrigin/.test(security)],
   ["native no-Origin requests are deliberately handled", /Native app requests normally have no Origin header/.test(functionSource)],
-  ["POST status uses JSON requestId", /req\.method === "GET" \? url\.searchParams\.get\("requestId"\) : body\.requestId/.test(functionSource)],
+  ["POST status uses JSON requestId", /getStatusRequestId\(req\.method, url, body\)/.test(functionSource) && /method !== "POST"/.test(security)],
   ["request IDs are format and length checked", /\^\[A-Za-z0-9_-\]\{1,200\}\$/.test(security)],
   ["provider request IDs are validated before storage", security.includes("export function isValidRequestId") && functionSource.includes("isValidRequestId(requestId)")],
   ["voice check request IDs are validated", functionSource.includes("isValidRequestId(id)")],
