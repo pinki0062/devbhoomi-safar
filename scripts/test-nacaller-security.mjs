@@ -62,7 +62,7 @@ const checks = [
   ["only hashed client IPs are stored", functionSource.includes('cf-connecting-ip') && ipLimitMigration.includes('ip_hash text') && !ipLimitMigration.includes('client_ip text')],
   ["IP rate limit is bounded to 10 starts per 15 minutes", /v_ip_count >= 10/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
   ["phone rate limit remains 3 starts per 15 minutes", /v_phone_count >= 3/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
-  ["IP rate-limit table is server-only", /revoke all on table public\\.nacaller_start_ip_limits[\\s\\S]*from public, anon, authenticated/i.test(ipLimitMigration)],
+  ["IP rate-limit table is server-only", /revoke all on table public\.nacaller_start_ip_limits[\s\S]*from public, anon, authenticated/i.test(ipLimitMigration)],
 
 ];
 
