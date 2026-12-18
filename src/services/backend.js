@@ -142,6 +142,24 @@ export async function upsertMyProfile(profile) {
   }, { onConflict: 'id' }).select().single());
 }
 
+export async function ensureNaCallerProfile(phone, language = 'hi') {
+  const user = await currentUser();
+  const normalizedPhone = user.phone || String(phone || '').replace(/\D/g, '').slice(-10);
+  const { data: existing, error: lookupError } = await supabase.from('profiles')
+    .select('id,phone').eq('id', user.id).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (!existing) {
+    return result(await supabase.from('profiles').insert({
+      id: user.id, phone: normalizedPhone, preferred_language: language || 'hi'
+    }).select().single());
+  }
+  if (!existing.phone && normalizedPhone) {
+    return result(await supabase.from('profiles').update({ phone: normalizedPhone })
+      .eq('id', user.id).select().single());
+  }
+  return existing;
+}
+
 export async function createTaxiBooking(input) {
   await currentUser();
   if (!input.pickup || !input.drop_location || !input.scheduled_at) throw new Error('Pickup, drop और समय जरूरी हैं।');
