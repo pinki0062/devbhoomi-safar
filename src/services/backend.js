@@ -2058,3 +2058,33 @@ export async function requestSupportAiAnswer(threadId) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+
+
+// REFUNDABLE SECURITY MONEY: Driver and Hotel Owner only.
+// Payment requests remain pending until a trusted server-side gateway verifier confirms payment.
+export async function getPartnerSecurityDepositSettings() {
+  await currentUser();
+  return result(await supabase.rpc('get_partner_security_deposit_settings'));
+}
+export async function saveAdminPartnerSecurityDepositSettings({ driverEnabled, driverAmount, hotelOwnerEnabled, hotelOwnerAmount, declarationText }) {
+  await currentUser();
+  return result(await supabase.rpc('admin_set_partner_security_deposit_settings', {
+    p_driver_enabled: !!driverEnabled,
+    p_driver_amount: Number(driverAmount),
+    p_hotel_owner_enabled: !!hotelOwnerEnabled,
+    p_hotel_owner_amount: Number(hotelOwnerAmount),
+    p_declaration_text: String(declarationText || '').trim()
+  }));
+}
+export async function createMyPartnerSecurityDepositRequest(partnerType, acceptDeclaration) {
+  await currentUser();
+  if (!['driver','hotel_owner'].includes(partnerType)) throw new Error('Invalid partner type');
+  return result(await supabase.rpc('create_my_partner_security_deposit_request', {
+    p_partner_type: partnerType,
+    p_accept_declaration: acceptDeclaration === true
+  }));
+}
+export async function getMyPartnerSecurityDepositPayments() {
+  await currentUser();
+  return result(await supabase.rpc('get_my_partner_security_deposit_payments'));
+}
