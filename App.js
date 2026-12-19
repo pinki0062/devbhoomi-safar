@@ -24,7 +24,7 @@ import {
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
   getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
@@ -568,6 +568,9 @@ export default function App() {
   const [hotelRoomCart, setHotelRoomCart] = useState([]);
   const [adminSummary, setAdminSummary] = useState(null);
   const [adminOtpReport, setAdminOtpReport] = useState(null);
+  const [adminAnalytics, setAdminAnalytics] = useState(null);
+  const [analyticsFrom, setAnalyticsFrom] = useState('2026-12-18');
+  const [analyticsTo, setAnalyticsTo] = useState('2026-12-19');
   const [operatorAccounts, setOperatorAccounts] = useState([]);
   const [adminAccess, setAdminAccess] = useState(null);
   const [platformServices, setPlatformServices] = useState([
@@ -4391,7 +4394,30 @@ export default function App() {
       });
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
+      const loadAnalytics = () => runBusy(async () => {
+        const from = new Date(`${analyticsFrom}T00:00:00+05:30`).toISOString();
+        const to = new Date(`${analyticsTo}T00:00:00+05:30`).toISOString();
+        const data = await getAdminCustomerBookingAnalytics(from, to);
+        setAdminAnalytics(data || null);
+      });
+      const analytics = adminAnalytics || {};
       return <>
+        <Text style={styles.sectionTitle}>Customer & Booking Analytics / ग्राहक और बुकिंग रिपोर्ट</Text>
+        <Text style={styles.cardSub}>तारीख के अनुसार नए ग्राहक और होटल/टैक्सी बुकिंग देखें। तारीख भारत के समय (IST) के अनुसार है।</Text>
+        <Text style={styles.fieldLabel}>From Date (YYYY-MM-DD)</Text>
+        <TextInput style={styles.input} value={analyticsFrom} onChangeText={setAnalyticsFrom} placeholder="2026-12-18" />
+        <Text style={styles.fieldLabel}>To Date (exclusive, YYYY-MM-DD)</Text>
+        <TextInput style={styles.input} value={analyticsTo} onChangeText={setAnalyticsTo} placeholder="2026-12-19" />
+        <Button title="ग्राहक और बुकिंग रिपोर्ट देखें / Refresh" onPress={loadAnalytics} />
+        {adminAnalytics ? <View style={styles.record}>
+          <Text style={styles.cardTitle}>New Customers: {analytics.new_customers ?? 0}</Text>
+          <Text style={styles.cardSub}>Unique customers who booked: {analytics.unique_booking_customers ?? 0}</Text>
+          <Text style={styles.cardTitle}>Hotel Bookings: {analytics.hotel_total ?? 0}</Text>
+          <Text style={styles.cardTitle}>Taxi Bookings: {analytics.taxi_total ?? 0}</Text>
+          <Text style={styles.cardSub}>Local: {analytics.taxi_local ?? 0} · Outstation: {analytics.taxi_outstation ?? 0} · Sharing: {analytics.taxi_sharing ?? 0} · Other: {analytics.taxi_other ?? 0}</Text>
+          <Text style={styles.cardSub}>Taxi Status: {JSON.stringify(analytics.taxi_status || {})}</Text>
+          <Text style={styles.cardSub}>Hotel Status: {JSON.stringify(analytics.hotel_status || {})}</Text>
+        </View> : <Text style={styles.empty}>रिपोर्ट देखने के लिए तारीख चुनकर Refresh दबाएँ।</Text>}
         <Text style={styles.sectionTitle}>Taxi Finance Reports / टैक्सी वित्त रिपोर्ट</Text>
         <Button title="Finance Report Refresh करें" onPress={loadFinance} />
         <View style={styles.record}>
