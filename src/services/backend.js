@@ -652,49 +652,6 @@ export async function getMyPartnerFinancialHistory(limit = 100) {
   await currentUser();
   return result(await supabase.rpc('get_my_partner_financial_history', { p_limit: limit }));
 }
-// REFUNDABLE SECURITY MONEY: separate from retired legacy deposit RPCs.
-export async function getPartnerSecurityDepositSettings() {
-  await currentUser();
-  const rows = result(await supabase.rpc('get_partner_security_deposit_settings'));
-  return Array.isArray(rows) ? rows[0] || null : rows;
-}
-export async function saveAdminPartnerSecurityDepositSettings(input = {}) {
-  await currentUser();
-  return result(await supabase.rpc('admin_save_partner_security_deposit_settings', {
-    p_driver_enabled: Boolean(input.driver_enabled),
-    p_driver_amount: Number(input.driver_amount || 0),
-    p_hotel_owner_enabled: Boolean(input.hotel_owner_enabled),
-    p_hotel_owner_amount: Number(input.hotel_owner_amount || 0),
-    p_terms_text: String(input.terms_text || ''),
-    p_terms_version: String(input.terms_version || '1')
-  }));
-}
-export async function createMyPartnerSecurityDepositApplication(partnerType, termsVersion) {
-  await currentUser();
-  if (!['driver','hotel_owner'].includes(partnerType)) throw new Error('Invalid partner type');
-  if (!termsVersion) throw new Error('Security declaration version is required');
-  return result(await supabase.rpc('create_my_partner_security_deposit_application', {
-    p_partner_type: partnerType, p_terms_version: String(termsVersion)
-  }));
-}
-export async function getMyPartnerSecurityDepositApplications() {
-  await currentUser();
-  return result(await supabase.rpc('get_my_partner_security_deposit_applications'));
-}
-export async function getAdminPartnerSecurityDepositApplications({ partnerType = null, status = null, limit = 100, offset = 0 } = {}) {
-  await currentUser();
-  return result(await supabase.rpc('admin_list_partner_security_deposit_applications', {
-    p_partner_type: partnerType, p_status: status, p_limit: limit, p_offset: offset
-  }));
-}
-export async function markAdminPartnerSecurityDepositRefunded(applicationId, refundReference) {
-  await currentUser();
-  if (!applicationId || String(refundReference || '').trim().length < 3) throw new Error('Application and refund reference are required');
-  return result(await supabase.rpc('admin_mark_partner_security_deposit_refunded', {
-    p_application_id: applicationId, p_refund_reference: String(refundReference).trim()
-  }));
-}
-
 export async function getMyPartnerDeclarationStatus() {
   await currentUser();
   return result(await supabase.rpc('get_my_partner_declaration_status'));
