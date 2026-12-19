@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import {
-  requestOtp, verifyOtp, startNaCallerVerification, getNaCallerVerificationStatus, verifyNaCallerVoiceCode, completeNaCallerLogin, ensureNaCallerProfile, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  requestOtp, verifyOtp, startNaCallerVerification, verifyNaCallerMissedCall, completeNaCallerLogin, ensureNaCallerProfile, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyParcelRecipientInvitations, acceptMyParcelRecipientInvitation, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
@@ -346,7 +346,6 @@ export default function App() {
   const [nacallerRequestId, setNacallerRequestId] = useState('');
   const [nacallerCallNumber, setNacallerCallNumber] = useState('');
   const [nacallerInstruction, setNacallerInstruction] = useState('');
-  const [nacallerVoiceCode, setNacallerVoiceCode] = useState('');
   const [smsLoginVisible, setSmsLoginVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
@@ -925,7 +924,6 @@ export default function App() {
     setSessionUser(user);
     setNacallerMode('idle');
     setNacallerRequestId('');
-    setNacallerVoiceCode('');
     setAuthCode('');
     setOtpSent(false);
     if (role === 'driver') {
@@ -1174,7 +1172,7 @@ export default function App() {
     if (authError) throw authError;
     const activeUser = authData?.session?.user || sessionUser;
     if (!activeUser) {
-      // Keep the selected partner role while the user completes either Voice OTP or SMS OTP
+      // Keep the selected partner role while the user completes Missed Call verification or SMS OTP
       // shown on the home screen. The customer panel flow remains unchanged.
       setRole(partnerRole);
       const partnerLabel = partnerRole === 'driver'
@@ -1188,8 +1186,8 @@ export default function App() {
               ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Missed Call Verification या SMS OTP Backup से सत्यापन करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
               : 'Verify your mobile number with Missed Call Verification or the SMS OTP Backup below. The Driver Panel will open automatically after successful verification.')
           : (lang === 'hi'
-              ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP या SMS OTP Backup से सत्यापन करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
-              : `Verify your mobile number with Voice Call OTP or SMS OTP Backup below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
+              ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Missed Call Verification या SMS OTP Backup से सत्यापन करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
+              : `Verify your mobile number with Missed Call Verification or SMS OTP Backup below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
       );
       return;
     }
