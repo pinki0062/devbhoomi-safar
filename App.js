@@ -1454,7 +1454,7 @@ export default function App() {
       result = await registerMyDriverProfile({ serviceAreas: [] });
       const existingVehicles = await getMyVehicles();
       const alreadyAdded = (existingVehicles || []).some(vehicle => String(vehicle.registration_number || '').toUpperCase().replace(/\s+/g, '') === registrationNumber);
-      if (!alreadyAdded) await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(value => value.trim()).filter(Boolean), ownerIsSelf: true });
+      if (!alreadyAdded) await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: [], ownerIsSelf: true });
       setOwnedVehicles(await getMyVehicles() || []);
       setDriverProfile(result);
       const availableAreas = await getDriverAvailableServiceAreas();
@@ -1559,7 +1559,7 @@ export default function App() {
       const hasLongitude = form.address_longitude !== undefined && String(form.address_longitude).trim() !== '';
       if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
       if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
-      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: verifiedOwnerPhone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
+      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: verifiedOwnerPhone, address: form.address, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
       Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
       setOwnedHotels(old => [result, ...old]);
     } else if (page === 'hotelLocation' && role === 'hotel') {
@@ -2936,11 +2936,11 @@ export default function App() {
     } else if (page === 'parcel') {
       fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight'];
     } else if (page === 'register' && role === 'driver') {
-      fields = ['name','vehicle_company','vehicle_model','registration_number','seats','facilities'];
+      fields = ['name','vehicle_company','vehicle_model','registration_number','seats'];
     } else if (page === 'register' && role === 'vehicle_owner') {
       fields = ['name'];
     } else if (page === 'register' && role === 'hotel') {
-      fields = ['name', 'owner_name', 'hotel_registration_number', 'address', 'hotel_facilities', 'message'];
+      fields = ['name', 'owner_name', 'address'];
     } else if (page === 'register' && role === 'tour_operator') {
       fields = ['business_name','legal_name','business_address','district','pincode','contact_phone','contact_email','website','tourism_certificate_number'];
     } else if (page === 'addVehicle') {
