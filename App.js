@@ -4091,7 +4091,7 @@ export default function App() {
       const refreshParcels = async () => setDriverParcelRows(await getMyTripParcels() || []);
       return <>
         <Text style={styles.sectionTitle}>मेरी Trip की Parcel Deliveries</Text>
-        <Text style={styles.cardSub}>केवल आपकी Admin-approved Sharing Trip से जुड़ी accepted Parcel bookings यहाँ दिखेंगी।</Text>
+        <Text style={styles.cardSub}>आपकी Admin-approved Personal Outstation Route या Sharing Trip से जुड़ी accepted Parcel bookings यहाँ दिखेंगी।</Text>
         <Button title="Refresh Parcel List" onPress={() => runBusy(refreshParcels)} />
         {driverParcelRows.map(item => <View key={item.id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.pickup} → {item.drop_location}</Text>
