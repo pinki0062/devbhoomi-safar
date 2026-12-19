@@ -938,19 +938,20 @@ export default function App() {
     Alert.alert('लॉगिन सफल', 'NaCaller से मोबाइल सत्यापन पूरा हुआ और सुरक्षित Login Session बन गया।');
   };
 
-  const startNaCallerVoice = () => runBusy(async () => {
+  const startNaCallerMissedCall = () => runBusy(async () => {
     const phone = validateLoginPhone();
-    const data = await startNaCallerVerification(phone, 'voice');
-    setNacallerMode('voice');
-    setNacallerRequestId(data.id);
-    setNacallerCallNumber('');
-    setNacallerInstruction('NaCaller की Voice Call पर मिला 6 अंकों का code यहाँ दर्ज करें।');
+    const data = await startNaCallerVerification(phone);
+    setNacallerMode('missed_call');
+    setNacallerRequestId(data.requestId);
+    setNacallerCallNumber(data.callNumber);
+    setNacallerInstruction(data.instruction || 'इसी मोबाइल नंबर से नीचे दिए NaCaller नंबर पर Missed Call करें। कॉल अपने-आप कट जाएगी; कोई Voice OTP नहीं आएगा।');
     setNacallerVoiceCode('');
-    Alert.alert('Voice OTP', 'NaCaller की कॉल उठाएँ और आवाज़ में मिला code दर्ज करें।');
+    Alert.alert('Missed Call Verification', 'नीचे दिखाए गए NaCaller नंबर पर इसी मोबाइल से Missed Call करें। फिर Verify बटन दबाएँ।');
   });
 
-  const confirmNaCallerVoice = () => runBusy(async () => {
-    await verifyNaCallerVoiceCode(nacallerRequestId, nacallerVoiceCode);
+  const confirmNaCallerMissedCall = () => runBusy(async () => {
+    const status = await verifyNaCallerMissedCall(nacallerRequestId);
+    if (status?.verified !== true) throw new Error('Missed Call अभी verify नहीं हुई है।');
     await finishNaCallerLogin();
   });
 
@@ -1184,8 +1185,8 @@ export default function App() {
         lang === 'hi' ? 'मोबाइल OTP लॉगिन जरूरी है' : 'Mobile OTP login required',
         isDriver
           ? (lang === 'hi'
-              ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Voice Call OTP या SMS OTP Backup से सत्यापन करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
-              : 'Verify your mobile number with Voice Call OTP or the SMS OTP Backup below. The Driver Panel will open automatically after successful verification.')
+              ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Missed Call Verification या SMS OTP Backup से सत्यापन करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
+              : 'Verify your mobile number with Missed Call Verification or the SMS OTP Backup below. The Driver Panel will open automatically after successful verification.')
           : (lang === 'hi'
               ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP या SMS OTP Backup से सत्यापन करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
               : `Verify your mobile number with Voice Call OTP or SMS OTP Backup below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
@@ -4613,13 +4614,13 @@ export default function App() {
                   </View>
                   <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
                 </View>
-                <Text style={styles.cardSub}>पहली बार इस मोबाइल नंबर का सत्यापन केवल NaCaller Voice Call पर मिले 6 अंकों के OTP से होगा।</Text>
-                <Button title="Voice Call OTP भेजें" onPress={startNaCallerVoice} disabled={authPhone.length !== 10 || busy} />
-                {nacallerMode === 'voice' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
-                  <Text style={styles.cardTitle}>Voice Call OTP</Text>
+                <Text style={styles.cardSub}>पहली बार मोबाइल नंबर का सत्यापन NaCaller Missed Call से होगा। कोई Voice OTP नहीं आएगा।</Text>
+                <Button title="NaCaller Missed Call Verification शुरू करें" onPress={startNaCallerMissedCall} disabled={authPhone.length !== 10 || busy} />
+                {nacallerMode === 'missed_call' ? <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:12, marginTop:10 }}>
+                  <Text style={styles.cardTitle}>NaCaller Missed Call Verification</Text>
                   <Text style={styles.cardSub}>{nacallerInstruction}</Text>
-                  <TextInput style={styles.input} placeholder="6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
-                  <Button title="Verify करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
+                  <Text style={[styles.cardTitle,{fontSize:20,letterSpacing:1}]}>{nacallerCallNumber || 'NaCaller नंबर प्राप्त नहीं हुआ'}</Text>
+                  <Button title="मैंने Missed Call कर दी — Verify करें और Login करें" onPress={confirmNaCallerMissedCall} disabled={!nacallerRequestId || !nacallerCallNumber || busy} />
                 </View> : null}
                 <TouchableOpacity onPress={() => { setSmsLoginVisible(v => !v); setOtpSent(false); setAuthCode(''); }} style={{paddingVertical:12,alignItems:'center'}}>
                   <Text style={{color:DARK,fontWeight:'800'}}>SMS OTP Backup विकल्प</Text>
