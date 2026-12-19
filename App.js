@@ -1123,8 +1123,12 @@ export default function App() {
       Alert.alert(
         lang === 'hi' ? 'मोबाइल OTP लॉगिन जरूरी है' : 'Mobile OTP login required',
         lang === 'hi'
-          ? 'होटल मालिक रजिस्ट्रेशन शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर OTP सत्यापित करें।'
-          : 'Please enter your mobile number and verify the OTP below before starting partner registration.'
+          ? (partnerRole === 'driver'
+              ? 'Driver Registration शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर OTP सत्यापित करें।'
+              : 'Hotel Owner Registration शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर OTP सत्यापित करें।')
+          : (partnerRole === 'driver'
+              ? 'Please verify your mobile number with OTP below before starting Driver Registration.'
+              : 'Please verify your mobile number with OTP below before starting Hotel Owner Registration.')
       );
       return;
     }
