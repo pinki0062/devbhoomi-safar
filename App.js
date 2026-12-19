@@ -24,7 +24,7 @@ import {
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
   getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
@@ -567,6 +567,7 @@ export default function App() {
   const [roomInventoryRows, setRoomInventoryRows] = useState([]);
   const [hotelRoomCart, setHotelRoomCart] = useState([]);
   const [adminSummary, setAdminSummary] = useState(null);
+  const [adminOtpReport, setAdminOtpReport] = useState(null);
   const [operatorAccounts, setOperatorAccounts] = useState([]);
   const [adminAccess, setAdminAccess] = useState(null);
   const [platformServices, setPlatformServices] = useState([
@@ -1625,6 +1626,12 @@ export default function App() {
       go('serviceControls');
       return;
     }
+    if (section === 'otpVerificationReport') {
+      const report = await getAdminOtpVerificationReport();
+      setAdminOtpReport(report || null);
+      go('otpVerificationReport');
+      return;
+    }
     if (section === 'dashboard') {
       const summary = await getAdminDashboardSummary();
       setAdminSummary(summary);
@@ -1731,6 +1738,7 @@ export default function App() {
       ads: ['advertisements'],
       aiAds: ['advertisements'],
       reports: ['reports'],
+      otpVerificationReport: ['reports'],
       financialManagement: ['finance'],
       paymentGateway: ['finance'],
       subscriptionPayments: ['finance'],
@@ -2037,12 +2045,40 @@ export default function App() {
         ['Pending Drivers', adminSummary?.pendingDrivers ?? '—', 'approvals'],
         ['Recent Bookings', adminSummary?.recentBookings ?? '—', 'bookings'],
         ['Open Complaints', adminSummary?.openComplaints ?? '—', 'complaints'],
+        ['OTP / Call Verification Report', 'देखें', 'otpVerificationReport'],
         ['Audit Logs · Owner Only', 'देखें', 'auditLogs']
       ];
       return <><Text style={styles.sectionTitle}>प्रशासन की वर्तमान स्थिति</Text>
         {tiles.filter(([, , section]) => adminMenuAllowed(section)).map(([title, value, section]) => <Card key={title} title={`${title} · ${value}`} subtitle="सूची खोलने के लिए चुनें" icon="📋" onPress={() => loadAdminSection(section)} />)}
         <Text style={styles.cardSub}>ये गिनतियाँ मौजूदा backend सूचियों पर आधारित हैं; ये वित्तीय ledger या lifetime totals नहीं हैं।</Text>
         <Button title="Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
+      </>;
+    }
+    if (page === 'otpVerificationReport') {
+      const requests = adminOtpReport?.requests || {};
+      const events = adminOtpReport?.events || {};
+      const recent = Array.isArray(events.recent) ? events.recent : [];
+      return <>
+        <Text style={styles.sectionTitle}>OTP / Call Verification Report</Text>
+        <Text style={styles.cardSub}>सुरक्षा के लिए OTP और पूरा मोबाइल नंबर यहाँ नहीं दिखाया जाता। Failed Attempts में गलत OTP, provider failure और rate limit शामिल हैं।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Verification Requests</Text>
+          <Text style={styles.cardSub}>Total: {requests.total ?? 0} · Pending: {requests.pending ?? 0}</Text>
+          <Text style={styles.cardSub}>Verified: {requests.verified ?? 0} · Expired: {requests.expired ?? 0}</Text>
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Verification Events</Text>
+          <Text style={styles.cardSub}>Total events: {events.total ?? 0}</Text>
+          <Text style={styles.cardSub}>Failed: {events.failed ?? 0} · Successful: {events.verified ?? 0} · Expired: {events.expired ?? 0}</Text>
+        </View>
+        <Text style={styles.sectionTitle}>Recent Attempts</Text>
+        {recent.map((row, index) => <View key={row.created_at + '-' + index} style={styles.record}>
+          <Text style={styles.cardTitle}>{String(row.event_type || 'event').replace(/_/g, ' ').toUpperCase()}</Text>
+          <Text style={styles.cardSub}>Method: {row.method || 'unknown'} · Provider status: {row.provider_status ?? '—'}</Text>
+          <Text style={styles.cardSub}>Time: {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</Text>
+        </View>)}
+        {!recent.length ? <Text style={styles.empty}>अभी कोई OTP audit event दर्ज नहीं हुआ है। नई verification activity के बाद यहाँ रिकॉर्ड दिखेगा।</Text> : null}
+        <Button title="Refresh OTP Report" onPress={() => loadAdminSection('otpVerificationReport')} />
       </>;
     }
     if (page === 'auditLogsList') {
