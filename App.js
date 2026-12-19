@@ -1441,19 +1441,29 @@ export default function App() {
       });
       setHotelRoomCart([]);
     } else if (page === 'register' && role === 'driver') {
-      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का नाम जरूरी है।');
+      const category = String(form.vehicle || '').trim().toLowerCase();
+      const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
+      const seats = Number(form.seats);
+      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का पूरा नाम जरूरी है।');
+      if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('Vehicle Category चुनें।');
+      if (!String(form.vehicle_company || '').trim() || !String(form.vehicle_model || '').trim()) throw new Error('Vehicle Company और Model भरें।');
+      if (!['petrol','diesel','electric'].includes(form.fuel_type)) throw new Error('Fuel Type चुनें।');
+      if (!/^[A-Z0-9]{6,12}$/.test(registrationNumber)) throw new Error('Vehicle Registration Number सही भरें, जैसे UK07AB1234।');
+      if (!Number.isInteger(seats) || seats < 1 || seats > 20) throw new Error('Seats की संख्या 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
       await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
       result = await registerMyDriverProfile({ serviceAreas: [] });
+      const existingVehicles = await getMyVehicles();
+      const alreadyAdded = (existingVehicles || []).some(vehicle => String(vehicle.registration_number || '').toUpperCase().replace(/\s+/g, '') === registrationNumber);
+      if (!alreadyAdded) await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(value => value.trim()).filter(Boolean), ownerIsSelf: true });
+      setOwnedVehicles(await getMyVehicles() || []);
       setDriverProfile(result);
       const availableAreas = await getDriverAvailableServiceAreas();
       setDriverAreaRows(availableAreas || []);
-      const existingAreas = result.service_areas?.length
-        ? result.service_areas
-        : (result.admin_service_areas || []);
+      const existingAreas = result.service_areas?.length ? result.service_areas : (result.admin_service_areas || []);
       setSelectedDriverAreaIds(existingAreas);
-      setForm({ owner_is_self: true });
-      go('addVehicle');
-      Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब इसी Registration प्रक्रिया में अपनी गाड़ी की जानकारी भरें। इसके बाद जरूरी दस्तावेज़ अपलोड करें और Service Area चुनें। Admin Approval के बाद ही आप Online होकर Ride स्वीकार कर पाएँगे।');
+      setForm({});
+      go('documents');
+      Alert.alert('ड्राइवर Registration जमा', 'आपका Driver और Vehicle विवरण सेव हो गया है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। Service Area चुनने के बाद Admin Approval होगा। Approval से पहले Ride स्वीकार नहीं कर पाएँगे।');
     } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
@@ -2926,7 +2936,7 @@ export default function App() {
     } else if (page === 'parcel') {
       fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight'];
     } else if (page === 'register' && role === 'driver') {
-      fields = ['name'];
+      fields = ['name','vehicle_company','vehicle_model','registration_number','seats','facilities'];
     } else if (page === 'register' && role === 'vehicle_owner') {
       fields = ['name'];
     } else if (page === 'register' && role === 'hotel') {
@@ -3713,8 +3723,16 @@ export default function App() {
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={styles.record}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Admin वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Admin will link the vehicle to your owner account.'}</Text></View> : null}
           {page === 'register' && role === 'driver' ? <View style={styles.record}>
-            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। Service Area बाद में चुन सकते हैं। Admin Approval के बाद ही Online होकर Ride स्वीकार कर पाएँगे।</Text>
-            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मोबाइल नंबर: {sessionUser.phone}</Text> : null}
+            <Text style={styles.sectionTitle}>Driver Registration · एक ही फॉर्म</Text>
+            <Text style={styles.cardSub}>नाम और वाहन की पूरी जानकारी यहीं भरें। मोबाइल नंबर OTP से सत्यापित है, इसलिए दोबारा भरने की जरूरत नहीं है।</Text>
+            {sessionUser?.phone ? <Text style={styles.cardSub}>सत्यापित मोबाइल: {sessionUser.phone}</Text> : null}
+            <Text style={styles.sectionTitle}>वाहन की Category *</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:8}}>
+              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['tempo_traveller','Tempo Traveller']].map(([value,title])=><TouchableOpacity key={value} activeOpacity={0.85} onPress={()=>update('vehicle',value)} style={{width:'48%',minHeight:44,padding:9,borderRadius:10,borderWidth:form.vehicle===value?2:1,borderColor:form.vehicle===value?GREEN:'#CBDCE8',backgroundColor:form.vehicle===value?'#EAF7FD':'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{color:DARK,fontSize:13,fontWeight:form.vehicle===value?'800':'600',textAlign:'center'}}>{form.vehicle===value?'✓ ':''}{title}</Text></TouchableOpacity>)}
+            </View>
+            <Text style={styles.sectionTitle}>Fuel Type *</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['petrol','Petrol'],['diesel','Diesel'],['electric','Electric']].map(([value,title])=><TouchableOpacity key={value} onPress={()=>update('fuel_type',value)} style={{paddingVertical:9,paddingHorizontal:13,borderRadius:10,borderWidth:form.fuel_type===value?2:1,borderColor:form.fuel_type===value?ORANGE:'#CBDCE8',backgroundColor:form.fuel_type===value?'#FFF3E8':'#FFFFFF'}}><Text style={{color:DARK,fontWeight:'700'}}>{form.fuel_type===value?'✓ ':''}{title}</Text></TouchableOpacity>)}</View>
+            <Text style={styles.cardSub}>RC में दर्ज वाहन की सही जानकारी भरें। Scooter/Bike/Auto की सेवा Admin के service-area नियमों के अनुसार तय होगी।</Text>
           </View> : null}
           {page === 'addVehicle' && role === 'driver' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>Vehicle Category चुनें</Text>
