@@ -869,8 +869,8 @@ export default function App() {
         security_driver_amount: String(settings.driver_amount ?? 0),
         security_hotel_enabled: Boolean(settings.hotel_owner_enabled),
         security_hotel_amount: String(settings.hotel_owner_amount ?? 0),
-        security_terms_text: settings.terms_text || '',
-        security_terms_version: settings.terms_version || '1'
+        security_terms_text: settings.declaration_text || settings.terms_text || '',
+        security_terms_version: String(settings.declaration_version || settings.terms_version || '1')
       }));
     }).catch(error => Alert.alert('Security Money', error?.message || 'Settings लोड नहीं हुईं।'));
     return () => { active = false; };
@@ -3281,6 +3281,65 @@ export default function App() {
           <Button title="Refresh Subscription Register" onPress={refreshPlans} />
         </View>
         <Button title="Driver Subscription Payment Review" onPress={() => setPage('subscriptionPayments')} />
+      </>;
+    }
+
+    if (page === 'securityDeposits' && role === 'admin') {
+      const choose = (field, value, label) => <Button title={(Boolean(form[field]) === value ? '✓ ' : '') + label} onPress={() => update(field, value)} />;
+      const refreshSecurityRegister = () => runBusy(async () => {
+        const [settings, applications] = await Promise.all([
+          getPartnerSecurityDepositSettings(),
+          getAdminPartnerSecurityDepositApplications({ limit:100 })
+        ]);
+        setSecurityDepositSettings(settings);
+        setSecurityDepositApplications(applications || []);
+        if (settings) setForm(old => ({ ...old,
+          security_driver_enabled: !!settings.driver_enabled,
+          security_driver_amount: String(settings.driver_amount ?? 0),
+          security_hotel_enabled: !!settings.hotel_owner_enabled,
+          security_hotel_amount: String(settings.hotel_owner_amount ?? 0),
+          security_terms_text: settings.declaration_text || '',
+          security_terms_version: String(settings.declaration_version || 1)
+        }));
+      });
+      return <>
+        <Text style={styles.sectionTitle}>Refundable Security Money / वापसी योग्य सिक्योरिटी मनी</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Driver Registration</Text>
+          <Text style={styles.cardSub}>Security Money लागू करें या बंद रखें।</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            {choose('security_driver_enabled',false,'🔴 OFF')}
+            {choose('security_driver_enabled',true,'🟢 ON')}
+          </View>
+          {renderField('security_driver_amount','numeric')}
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Hotel Owner Registration</Text>
+          <Text style={styles.cardSub}>Security Money लागू करें या बंद रखें।</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            {choose('security_hotel_enabled',false,'🔴 OFF')}
+            {choose('security_hotel_enabled',true,'🟢 ON')}
+          </View>
+          {renderField('security_hotel_amount','numeric')}
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Refund Declaration / वापसी की शर्तें</Text>
+          <Text style={styles.cardSub}>यह घोषणा Registration से पहले आवेदक को दिखाई जाएगी और उसकी सहमति रिकॉर्ड होगी। जमा राशि वापसी की शर्तें स्पष्ट लिखें।</Text>
+          <TextInput value={String(form.security_terms_text || '')} onChangeText={value => update('security_terms_text',value)} multiline numberOfLines={7} textAlignVertical="top" style={[styles.input,{minHeight:150}]} placeholder="Security Money की वापसी की पूरी शर्तें लिखें..." />
+          <Button title="Save Security Money Settings" onPress={() => runBusy(() => handleSubmit())} />
+          <Button title="Refresh Settings & Register" onPress={refreshSecurityRegister} />
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Security Money Register</Text>
+          <Text style={styles.cardSub}>Payment केवल verified server-side confirmation के बाद Paid होगा। Refund को यहाँ दर्ज करने से पहले वास्तविक refund transaction reference जरूरी है।</Text>
+          {(securityDepositApplications || []).map(item => <View key={item.id} style={styles.card}>
+            <Text style={styles.cardTitle}>{item.partner_type === 'driver' ? 'Driver' : 'Hotel Owner'} · ₹{item.amount} · {item.status}</Text>
+            <Text style={styles.cardSub}>Receipt: {item.receipt_number || 'Payment verified होने के बाद बनेगी'}</Text>
+            <Text style={styles.cardSub}>User ID: {item.user_id} · {item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text>
+            <Text style={styles.cardSub}>Refund: {item.refund_status || '—'} {item.refund_reference || ''}</Text>
+          </View>)}
+          {!securityDepositApplications?.length ? <Text style={styles.cardSub}>अभी कोई Security Money payment record नहीं है।</Text> : null}
+        </View>
       </>;
     }
 
