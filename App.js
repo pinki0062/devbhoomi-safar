@@ -856,6 +856,26 @@ export default function App() {
 
 
   useEffect(() => {
+    if (role !== 'admin' || page !== 'securityDeposits') return undefined;
+    let active = true;
+    getPartnerSecurityDepositSettings().then(settings => {
+      if (!active || !settings) return;
+      setSecurityDepositSettings(settings);
+      setForm(old => ({
+        ...old,
+        security_driver_enabled: Boolean(settings.driver_enabled),
+        security_driver_amount: String(settings.driver_amount ?? 0),
+        security_hotel_enabled: Boolean(settings.hotel_owner_enabled),
+        security_hotel_amount: String(settings.hotel_owner_amount ?? 0),
+        security_terms_text: settings.terms_text || '',
+        security_terms_version: settings.terms_version || '1'
+      }));
+    }).catch(error => Alert.alert('Security Money', error?.message || 'Settings लोड नहीं हुईं।'));
+    return () => { active = false; };
+  }, [role, page]);
+
+
+  useEffect(() => {
     if (!sessionUser?.id) {
       setNotificationUnreadCount(0);
       setNotificationRows([]);
