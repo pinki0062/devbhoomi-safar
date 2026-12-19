@@ -3915,7 +3915,7 @@ export default function App() {
           {page === 'register' && ['driver','hotel'].includes(role) ? <View style={[styles.record,{marginTop:12}]}>
             <Text style={styles.sectionTitle}>नियम एवं शर्तें / Rules & Declaration</Text>
             <Text style={styles.cardSub}>Registration से पहले अपनी भूमिका की नियमावली हिंदी और English में पढ़ें। / Read the Hindi and English manual for your role before registering.</Text>
-            <Button title="नियमावली PDF पढ़ें / Download Rules Manual" color="#2458C6" onPress={() => Linking.openURL('https://github.com/pinki0062/devbhoomi-safar/blob/main/docs/Devbhoomi-Safar-Partner-Rules-Manual-Bilingual.pdf').catch(() => Alert.alert('PDF', 'नियमावली लिंक अभी उपलब्ध नहीं है।'))} />
+            <Button title="नियमावली पढ़ें / View Rules Manual" color="#2458C6" onPress={() => Linking.openURL('https://github.com/pinki0062/devbhoomi-safar/blob/feature/refundable-partner-security-deposit/docs/Devbhoomi-Safar-Partner-Rules-Manual-Bilingual.md').catch(() => Alert.alert('PDF', 'नियमावली लिंक अभी उपलब्ध नहीं है।'))} />
             <TouchableOpacity activeOpacity={0.85} onPress={() => update('partner_declaration_accepted',!form.partner_declaration_accepted)} style={{flexDirection:'row',alignItems:'flex-start',gap:10,paddingVertical:12}}>
               <View style={{width:22,height:22,borderWidth:1.5,borderColor:form.partner_declaration_accepted?GREEN:'#667085',borderRadius:5,backgroundColor:form.partner_declaration_accepted?GREEN:'#FFFFFF',alignItems:'center',justifyContent:'center'}}>
                 {form.partner_declaration_accepted ? <Text style={{color:'#FFFFFF',fontWeight:'900'}}>✓</Text> : null}
