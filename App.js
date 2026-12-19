@@ -3326,7 +3326,7 @@ export default function App() {
           <Text style={styles.cardTitle}>Refund Declaration / वापसी की शर्तें</Text>
           <Text style={styles.cardSub}>यह घोषणा Registration से पहले आवेदक को दिखाई जाएगी और उसकी सहमति रिकॉर्ड होगी। जमा राशि वापसी की शर्तें स्पष्ट लिखें।</Text>
           <TextInput value={String(form.security_terms_text || '')} onChangeText={value => update('security_terms_text',value)} multiline numberOfLines={7} textAlignVertical="top" style={[styles.input,{minHeight:150}]} placeholder="Security Money की वापसी की पूरी शर्तें लिखें..." />
-          <Button title="Save Security Money Settings" onPress={() => runBusy(() => handleSubmit())} />
+          <Button title="Save Security Money Settings" onPress={() => submit()} />
           <Button title="Refresh Settings & Register" onPress={refreshSecurityRegister} />
         </View>
         <View style={styles.record}>
