@@ -991,6 +991,11 @@ export default function App() {
     if (data.user) await upsertMyProfile({ preferred_language: lang });
     setOtpSent(false);
     setAuthCode('');
+    if (role === 'driver') {
+      await openPartnerPanel('driver');
+      Alert.alert('लॉगिन सफल', 'SMS OTP सत्यापित हुआ। अब Driver Registration / Panel खुल रहा है।');
+      return;
+    }
     Alert.alert('लॉगिन सफल', 'आपका मोबाइल नंबर सत्यापित हो गया है।');
   });
 
@@ -1168,7 +1173,7 @@ export default function App() {
     if (authError) throw authError;
     const activeUser = authData?.session?.user || sessionUser;
     if (!activeUser) {
-      // Keep the selected partner role while the user completes the Voice OTP
+      // Keep the selected partner role while the user completes either Voice OTP or SMS OTP
       // shown on the home screen. The customer panel flow remains unchanged.
       setRole(partnerRole);
       const partnerLabel = partnerRole === 'driver'
@@ -1176,14 +1181,14 @@ export default function App() {
         : (lang === 'hi' ? 'होटल मालिक रजिस्ट्रेशन' : 'Hotel owner registration');
       const isDriver = partnerRole === 'driver';
       Alert.alert(
-        lang === 'hi' ? 'मोबाइल Voice OTP लॉगिन जरूरी है' : 'Mobile Voice OTP login required',
+        lang === 'hi' ? 'मोबाइल OTP लॉगिन जरूरी है' : 'Mobile OTP login required',
         isDriver
           ? (lang === 'hi'
-              ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
-              : 'Verify your mobile number with the Voice Call OTP below. The Driver Panel will open automatically after successful verification.')
+              ? 'Driver Registration शुरू करने के लिए नीचे अपना मोबाइल नंबर डालकर Voice Call OTP या SMS OTP Backup से सत्यापन करें। सफल सत्यापन के बाद Driver Panel अपने आप खुलेगा।'
+              : 'Verify your mobile number with Voice Call OTP or the SMS OTP Backup below. The Driver Panel will open automatically after successful verification.')
           : (lang === 'hi'
-              ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP सत्यापित करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
-              : `Verify your mobile number with the Voice Call OTP below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
+              ? `${partnerLabel} शुरू करने से पहले नीचे अपना मोबाइल नंबर डालकर Voice Call OTP या SMS OTP Backup से सत्यापन करें। सत्यापन के बाद होटल मालिक पैनल फिर से चुनें।`
+              : `Verify your mobile number with Voice Call OTP or SMS OTP Backup below before starting ${partnerLabel.toLowerCase()}. After verification, select the Hotel Owner panel again.`)
       );
       return;
     }
@@ -4622,7 +4627,7 @@ export default function App() {
                 {smsLoginVisible ? <View style={{backgroundColor:'#FFF8F0',borderRadius:10,padding:12,marginTop:4}}>
                   <Text style={styles.cardSub}>NaCaller उपलब्ध न होने पर Supabase SMS OTP Backup इस्तेमाल करें। SMS OTP केवल SMS में आए वास्तविक code से verify होगा।</Text>
                   {!otpSent ? <Button title="SMS OTP भेजें" onPress={sendLoginOtp} disabled={authPhone.length !== 10 || busy} /> : <>
-                    <TextInput style={styles.input} placeholder="SMS में आया 6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={authCode} onChangeText={v=>setAuthCode(String(v||'').replace(/\\D/g,'').slice(0,6))} />
+                    <TextInput style={styles.input} placeholder="SMS में आया 6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={authCode} onChangeText={v=>setAuthCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
                     <Button title="SMS OTP Verify और Login" onPress={confirmLoginOtp} disabled={authCode.length !== 6 || busy} />
                     <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : "OTP दोबारा भेजें"} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />
                   </>}
