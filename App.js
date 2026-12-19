@@ -20,7 +20,7 @@ import {
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyParcelRecipientInvitations, acceptMyParcelRecipientInvitation, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
-  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
+  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getPartnerSecurityDepositSettings, saveAdminPartnerSecurityDepositSettings, createMyPartnerSecurityDepositApplication, getMyPartnerSecurityDepositApplications, getAdminPartnerSecurityDepositApplications, markAdminPartnerSecurityDepositRefunded, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminOtpVerificationReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
@@ -302,7 +302,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
+  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'securityDeposits', 'subscriptionPayments', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -313,7 +313,7 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
   dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
-  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
+  paymentGateway: '💳', securityDeposits: '🔐', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
 };
 
 export default function App() {
@@ -544,6 +544,7 @@ export default function App() {
   const [adminMessageTitle, setAdminMessageTitle] = useState('');
   const [adminMessageBody, setAdminMessageBody] = useState('');
   const [securityDepositSettings, setSecurityDepositSettings] = useState(null);
+  const [securityDepositApplications, setSecurityDepositApplications] = useState([]);
   const [adminFinancialSummary, setAdminFinancialSummary] = useState([]);
   const [adminFinancialLedger, setAdminFinancialLedger] = useState([]);
   const [paymentGatewaySettings, setPaymentGatewaySettings] = useState(null);
@@ -851,6 +852,27 @@ export default function App() {
       setPaymentGatewaySettings(settings); setPaymentTransactions(transactions || []);
       if (settings) setForm(old => ({ ...old, gateway_provider: settings.provider || 'none', gateway_environment: settings.environment || 'test', gateway_status: settings.connection_status || 'not_connected', gateway_merchant_id: settings.merchant_id || '', gateway_key_id: settings.key_id || '', gateway_notes: settings.notes || '' }));
     }).catch(error => Alert.alert('Payment Gateway', error?.message || 'Settings लोड नहीं हुईं।'));
+    return () => { active = false; };
+  }, [role, page]);
+
+
+  useEffect(() => {
+    if (role !== 'admin' || page !== 'securityDeposits') return undefined;
+    let active = true;
+    Promise.all([getPartnerSecurityDepositSettings(), getAdminPartnerSecurityDepositApplications({ limit:100 })]).then(([settings, applications]) => {
+      if (!active || !settings) return;
+      setSecurityDepositApplications(applications || []);
+      setSecurityDepositSettings(settings);
+      setForm(old => ({
+        ...old,
+        security_driver_enabled: Boolean(settings.driver_enabled),
+        security_driver_amount: String(settings.driver_amount ?? 0),
+        security_hotel_enabled: Boolean(settings.hotel_owner_enabled),
+        security_hotel_amount: String(settings.hotel_owner_amount ?? 0),
+        security_terms_text: settings.declaration_text || settings.terms_text || '',
+        security_terms_version: String(settings.declaration_version || settings.terms_version || '1')
+      }));
+    }).catch(error => Alert.alert('Security Money', error?.message || 'Settings लोड नहीं हुईं।'));
     return () => { active = false; };
   }, [role, page]);
 
@@ -1419,19 +1441,30 @@ export default function App() {
       });
       setHotelRoomCart([]);
     } else if (page === 'register' && role === 'driver') {
-      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का नाम जरूरी है।');
+      const category = String(form.vehicle || '').trim().toLowerCase();
+      const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
+      const seats = Number(form.seats);
+      if (form.partner_declaration_accepted !== true) throw new Error('Registration जमा करने से पहले नियमावली पढ़कर Declaration स्वीकार करें।');
+      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का पूरा नाम जरूरी है।');
+      if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('Vehicle Category चुनें।');
+      if (!String(form.vehicle_company || '').trim() || !String(form.vehicle_model || '').trim()) throw new Error('Vehicle Company और Model भरें।');
+      if (!['petrol','diesel','electric'].includes(form.fuel_type)) throw new Error('Fuel Type चुनें।');
+      if (!/^[A-Z0-9]{6,12}$/.test(registrationNumber)) throw new Error('Vehicle Registration Number सही भरें, जैसे UK07AB1234।');
+      if (!Number.isInteger(seats) || seats < 1 || seats > 20) throw new Error('Seats की संख्या 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
       await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
       result = await registerMyDriverProfile({ serviceAreas: [] });
+      const existingVehicles = await getMyVehicles();
+      const alreadyAdded = (existingVehicles || []).some(vehicle => String(vehicle.registration_number || '').toUpperCase().replace(/\s+/g, '') === registrationNumber);
+      if (!alreadyAdded) await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: [], ownerIsSelf: true });
+      setOwnedVehicles(await getMyVehicles() || []);
       setDriverProfile(result);
       const availableAreas = await getDriverAvailableServiceAreas();
       setDriverAreaRows(availableAreas || []);
-      const existingAreas = result.service_areas?.length
-        ? result.service_areas
-        : (result.admin_service_areas || []);
+      const existingAreas = result.service_areas?.length ? result.service_areas : (result.admin_service_areas || []);
       setSelectedDriverAreaIds(existingAreas);
-      setForm({ owner_is_self: true });
-      go('addVehicle');
-      Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब इसी Registration प्रक्रिया में अपनी गाड़ी की जानकारी भरें। इसके बाद जरूरी दस्तावेज़ अपलोड करें और Service Area चुनें। Admin Approval के बाद ही आप Online होकर Ride स्वीकार कर पाएँगे।');
+      setForm({});
+      go('documents');
+      Alert.alert('ड्राइवर Registration जमा', 'आपका Driver और Vehicle विवरण सेव हो गया है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। Service Area चुनने के बाद Admin Approval होगा। Approval से पहले Ride स्वीकार नहीं कर पाएँगे।');
     } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
@@ -1517,6 +1550,7 @@ export default function App() {
       Alert.alert('आवेदन जमा हुआ', 'Tour Operator आवेदन Admin verification के लिए Pending में सेव हो गया है। अब आवश्यक दस्तावेज़ अपलोड करें।');
       go('tourOperatorDocuments');
     } else if (page === 'register' && role === 'hotel') {
+      if (form.partner_declaration_accepted !== true) throw new Error('Registration जमा करने से पहले नियमावली पढ़कर Declaration स्वीकार करें।');
       if (!String(form.name || '').trim() || !String(form.address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
       if (!form.hotel_category) throw new Error('होटल की Category चुनें।');
       if (!String(form.owner_name || '').trim()) throw new Error('होटल मालिक का पूरा नाम जरूरी है।');
@@ -1527,7 +1561,7 @@ export default function App() {
       const hasLongitude = form.address_longitude !== undefined && String(form.address_longitude).trim() !== '';
       if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
       if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
-      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: verifiedOwnerPhone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
+      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: verifiedOwnerPhone, address: form.address, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
       Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
       setOwnedHotels(old => [result, ...old]);
     } else if (page === 'hotelLocation' && role === 'hotel') {
@@ -1583,6 +1617,25 @@ export default function App() {
       Alert.alert('Account Settings सेव', 'Admin का नाम और भाषा Preference सुरक्षित हो गया।');
       setForm({});
       return result;
+    } else if (page === 'securityDeposits' && role === 'admin') {
+      if (adminAccess?.admin_level !== 'owner') throw new Error('Security Money Settings बदलने का अधिकार केवल Admin Owner को है।');
+      const driverAmount = Number(form.security_driver_amount || 0);
+      const hotelAmount = Number(form.security_hotel_amount || 0);
+      const termsText = String(form.security_terms_text || '').trim();
+      const termsVersion = String(form.security_terms_version || '1').trim();
+      if (!Number.isFinite(driverAmount) || driverAmount < 0 || !Number.isFinite(hotelAmount) || hotelAmount < 0) throw new Error('दोनों Security Money राशियाँ सही भरें।');
+      if (form.security_driver_enabled && driverAmount <= 0) throw new Error('Driver Security Money ON करने पर राशि शून्य से अधिक रखें।');
+      if (form.security_hotel_enabled && hotelAmount <= 0) throw new Error('Hotel Owner Security Money ON करने पर राशि शून्य से अधिक रखें।');
+      if (termsText.length < 80) throw new Error('Refund Declaration कम-से-कम 80 अक्षरों में लिखें।');
+      await saveAdminPartnerSecurityDepositSettings({
+        driver_enabled: Boolean(form.security_driver_enabled), driver_amount: driverAmount,
+        hotel_owner_enabled: Boolean(form.security_hotel_enabled), hotel_owner_amount: hotelAmount,
+        terms_text: termsText, terms_version: termsVersion
+      });
+      const latest = await getPartnerSecurityDepositSettings();
+      setSecurityDepositSettings(latest);
+      Alert.alert('Security Money Settings सेव', 'Admin की ON/OFF स्थिति और राशि सुरक्षित हो गई। भुगतान अभी verified gateway webhook जुड़ने तक बंद रहेगा।');
+      return;
     } else if (page === 'paymentGateway' && role === 'admin') {
       if (adminAccess?.admin_level !== 'owner') throw new Error('Payment Gateway Settings बदलने का अधिकार केवल Admin Owner को है।');
       const provider = form.gateway_provider || 'none';
@@ -2885,11 +2938,11 @@ export default function App() {
     } else if (page === 'parcel') {
       fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight'];
     } else if (page === 'register' && role === 'driver') {
-      fields = ['name'];
+      fields = ['name','vehicle_company','vehicle_model','registration_number','seats'];
     } else if (page === 'register' && role === 'vehicle_owner') {
       fields = ['name'];
     } else if (page === 'register' && role === 'hotel') {
-      fields = ['name', 'owner_name', 'owner_phone', 'hotel_registration_number', 'address', 'hotel_facilities', 'message'];
+      fields = ['name', 'owner_name', 'address'];
     } else if (page === 'register' && role === 'tour_operator') {
       fields = ['business_name','legal_name','business_address','district','pincode','contact_phone','contact_email','website','tourism_certificate_number'];
     } else if (page === 'addVehicle') {
@@ -3240,6 +3293,65 @@ export default function App() {
           <Button title="Refresh Subscription Register" onPress={refreshPlans} />
         </View>
         <Button title="Driver Subscription Payment Review" onPress={() => setPage('subscriptionPayments')} />
+      </>;
+    }
+
+    if (page === 'securityDeposits' && role === 'admin') {
+      const choose = (field, value, label) => <Button title={(Boolean(form[field]) === value ? '✓ ' : '') + label} onPress={() => update(field, value)} />;
+      const refreshSecurityRegister = () => runBusy(async () => {
+        const [settings, applications] = await Promise.all([
+          getPartnerSecurityDepositSettings(),
+          getAdminPartnerSecurityDepositApplications({ limit:100 })
+        ]);
+        setSecurityDepositSettings(settings);
+        setSecurityDepositApplications(applications || []);
+        if (settings) setForm(old => ({ ...old,
+          security_driver_enabled: !!settings.driver_enabled,
+          security_driver_amount: String(settings.driver_amount ?? 0),
+          security_hotel_enabled: !!settings.hotel_owner_enabled,
+          security_hotel_amount: String(settings.hotel_owner_amount ?? 0),
+          security_terms_text: settings.declaration_text || '',
+          security_terms_version: String(settings.declaration_version || 1)
+        }));
+      });
+      return <>
+        <Text style={styles.sectionTitle}>Refundable Security Money / वापसी योग्य सिक्योरिटी मनी</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Driver Registration</Text>
+          <Text style={styles.cardSub}>Security Money लागू करें या बंद रखें।</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            {choose('security_driver_enabled',false,'🔴 OFF')}
+            {choose('security_driver_enabled',true,'🟢 ON')}
+          </View>
+          {renderField('security_driver_amount','numeric')}
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Hotel Owner Registration</Text>
+          <Text style={styles.cardSub}>Security Money लागू करें या बंद रखें।</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            {choose('security_hotel_enabled',false,'🔴 OFF')}
+            {choose('security_hotel_enabled',true,'🟢 ON')}
+          </View>
+          {renderField('security_hotel_amount','numeric')}
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Refund Declaration / वापसी की शर्तें</Text>
+          <Text style={styles.cardSub}>यह घोषणा Registration से पहले आवेदक को दिखाई जाएगी और उसकी सहमति रिकॉर्ड होगी। जमा राशि वापसी की शर्तें स्पष्ट लिखें।</Text>
+          <TextInput value={String(form.security_terms_text || '')} onChangeText={value => update('security_terms_text',value)} multiline numberOfLines={7} textAlignVertical="top" style={[styles.input,{minHeight:150}]} placeholder="Security Money की वापसी की पूरी शर्तें लिखें..." />
+          <Button title="Save Security Money Settings" onPress={() => submit()} />
+          <Button title="Refresh Settings & Register" onPress={refreshSecurityRegister} />
+        </View>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Security Money Register</Text>
+          <Text style={styles.cardSub}>Payment केवल verified server-side confirmation के बाद Paid होगा। Refund को यहाँ दर्ज करने से पहले वास्तविक refund transaction reference जरूरी है।</Text>
+          {(securityDepositApplications || []).map(item => <View key={item.id} style={styles.card}>
+            <Text style={styles.cardTitle}>{item.partner_type === 'driver' ? 'Driver' : 'Hotel Owner'} · ₹{item.amount} · {item.status}</Text>
+            <Text style={styles.cardSub}>Receipt: {item.receipt_number || 'Payment verified होने के बाद बनेगी'}</Text>
+            <Text style={styles.cardSub}>User ID: {item.user_id} · {item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text>
+            <Text style={styles.cardSub}>Refund: {item.refund_status || '—'} {item.refund_reference || ''}</Text>
+          </View>)}
+          {!securityDepositApplications?.length ? <Text style={styles.cardSub}>अभी कोई Security Money payment record नहीं है।</Text> : null}
+        </View>
       </>;
     }
 
@@ -3605,16 +3717,27 @@ export default function App() {
             {selectedParcelPhoto ? <View><Image source={{uri:selectedParcelPhoto.uri}} style={{width:'100%',height:150,borderRadius:10}} resizeMode="cover" /><Button title={lang === 'hi' ? 'फोटो हटाएँ' : 'Remove photo'} color="#777" onPress={() => setSelectedParcelPhoto(null)} /></View> : null}
           </View> : null}
           {page === 'register' && role === 'hotel' ? <View style={styles.record}>
-            <Text style={styles.sectionTitle}>होटल की Category चुनें *</Text>
-            <View style={{flexDirection:'row', flexWrap:'wrap', gap:8}}>
-              {['Hotel','Homestay','Lodge','Guest House','Resort','Tent / Camp','Bed & Breakfast (B&B)'].map(category => <Button key={category} title={`${form.hotel_category === category ? '✓ ' : ''}${category}`} color={form.hotel_category === category ? GREEN : '#173B8F'} onPress={() => update('hotel_category',category)} />)}
+            <Text style={styles.sectionTitle}>Hotel Owner Registration · एक ही फॉर्म</Text>
+            <Text style={styles.cardSub}>होटल और मालिक की जानकारी इसी एक फॉर्म में भरें। मोबाइल नंबर OTP Login से लिया जाएगा; अलग से नंबर भरने की जरूरत नहीं है।</Text>
+            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मालिक का मोबाइल: {sessionUser.phone}</Text> : null}
+            <Text style={styles.sectionTitle}>होटल की Category *</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:8}}>
+              {['Hotel','Homestay','Lodge','Guest House','Resort','Tent / Camp','Bed & Breakfast (B&B)'].map(category=><TouchableOpacity key={category} activeOpacity={0.85} onPress={()=>update('hotel_category',category)} style={{width:'48%',minHeight:44,paddingHorizontal:8,paddingVertical:10,borderRadius:10,borderWidth:form.hotel_category===category?2:1,borderColor:form.hotel_category===category?GREEN:'#CBDCE8',backgroundColor:form.hotel_category===category?'#EAF7FD':'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:13,fontWeight:form.hotel_category===category?'800':'600',color:DARK,textAlign:'center'}}>{form.hotel_category===category?'✓ ':''}{category}</Text></TouchableOpacity>)}
             </View>
-            <Text style={styles.cardSub}>Owner की निजी Aadhaar और Live Photo होटल जमा होने के बाद Private Hotel Documents में अपलोड करें। ये Customer को नहीं दिखते। होटल Admin Approval के बाद ही सार्वजनिक होगा।</Text>
+            <Text style={styles.cardSub}>मालिक का Aadhaar और Live Photo आवेदन जमा करने के बाद Private Hotel Documents में अपलोड करें। ये Customer को नहीं दिखेंगे। होटल Admin Approval के बाद ही सार्वजनिक होगा।</Text>
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={styles.record}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Admin वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Admin will link the vehicle to your owner account.'}</Text></View> : null}
           {page === 'register' && role === 'driver' ? <View style={styles.record}>
-            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। Service Area बाद में चुन सकते हैं। Admin Approval के बाद ही Online होकर Ride स्वीकार कर पाएँगे।</Text>
-            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मोबाइल नंबर: {sessionUser.phone}</Text> : null}
+            <Text style={styles.sectionTitle}>Driver Registration · एक ही फॉर्म</Text>
+            <Text style={styles.cardSub}>नाम और वाहन की पूरी जानकारी यहीं भरें। मोबाइल नंबर OTP से सत्यापित है, इसलिए दोबारा भरने की जरूरत नहीं है।</Text>
+            {sessionUser?.phone ? <Text style={styles.cardSub}>सत्यापित मोबाइल: {sessionUser.phone}</Text> : null}
+            <Text style={styles.sectionTitle}>वाहन की Category *</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:8}}>
+              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['tempo_traveller','Tempo Traveller']].map(([value,title])=><TouchableOpacity key={value} activeOpacity={0.85} onPress={()=>update('vehicle',value)} style={{width:'48%',minHeight:44,padding:9,borderRadius:10,borderWidth:form.vehicle===value?2:1,borderColor:form.vehicle===value?GREEN:'#CBDCE8',backgroundColor:form.vehicle===value?'#EAF7FD':'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{color:DARK,fontSize:13,fontWeight:form.vehicle===value?'800':'600',textAlign:'center'}}>{form.vehicle===value?'✓ ':''}{title}</Text></TouchableOpacity>)}
+            </View>
+            <Text style={styles.sectionTitle}>Fuel Type *</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['petrol','Petrol'],['diesel','Diesel'],['electric','Electric']].map(([value,title])=><TouchableOpacity key={value} onPress={()=>update('fuel_type',value)} style={{paddingVertical:9,paddingHorizontal:13,borderRadius:10,borderWidth:form.fuel_type===value?2:1,borderColor:form.fuel_type===value?ORANGE:'#CBDCE8',backgroundColor:form.fuel_type===value?'#FFF3E8':'#FFFFFF'}}><Text style={{color:DARK,fontWeight:'700'}}>{form.fuel_type===value?'✓ ':''}{title}</Text></TouchableOpacity>)}</View>
+            <Text style={styles.cardSub}>RC में दर्ज वाहन की सही जानकारी भरें। Scooter/Bike/Auto की सेवा Admin के service-area नियमों के अनुसार तय होगी।</Text>
           </View> : null}
           {page === 'addVehicle' && role === 'driver' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>Vehicle Category चुनें</Text>
@@ -3788,6 +3911,20 @@ export default function App() {
             <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['home','Home'],['rented','Rented'],['owned','Owned'],['virtual','Virtual'],['other','Other']].map(([v,l]) => <Button key={v} title={(form.office_type || 'home')===v ? `✓ ${l}` : l} color={(form.office_type || 'home')===v ? GREEN : '#173B8F'} onPress={() => update('office_type',v)} />)}</View>
             <Button title={form.online_only ? '✓ केवल Online संचालन' : 'केवल Online संचालन'} color={form.online_only ? GREEN : '#173B8F'} onPress={() => update('online_only',!form.online_only)} />
             <Text style={styles.cardSub}>Registration submit करने से पहले जानकारी और दस्तावेज़ सही रखें। Tourism Department की वैधानिक पात्रता/पंजीकरण अलग से लागू हो सकता है; App approval सरकारी registration का विकल्प नहीं है।</Text>
+          </View> : null}
+          {page === 'register' && ['driver','hotel'].includes(role) ? <View style={[styles.record,{marginTop:12}]}>
+            <Text style={styles.sectionTitle}>नियम एवं शर्तें / Rules & Declaration</Text>
+            <Text style={styles.cardSub}>Registration से पहले अपनी भूमिका की नियमावली हिंदी और English में पढ़ें। / Read the Hindi and English manual for your role before registering.</Text>
+            <Button title="नियमावली पढ़ें / View Rules Manual" color="#2458C6" onPress={() => Linking.openURL('https://github.com/pinki0062/devbhoomi-safar/blob/feature/refundable-partner-security-deposit/docs/Devbhoomi-Safar-Partner-Rules-Manual-Bilingual.md').catch(() => Alert.alert('PDF', 'नियमावली लिंक अभी उपलब्ध नहीं है।'))} />
+            <TouchableOpacity activeOpacity={0.85} onPress={() => update('partner_declaration_accepted',!form.partner_declaration_accepted)} style={{flexDirection:'row',alignItems:'flex-start',gap:10,paddingVertical:12}}>
+              <View style={{width:22,height:22,borderWidth:1.5,borderColor:form.partner_declaration_accepted?GREEN:'#667085',borderRadius:5,backgroundColor:form.partner_declaration_accepted?GREEN:'#FFFFFF',alignItems:'center',justifyContent:'center'}}>
+                {form.partner_declaration_accepted ? <Text style={{color:'#FFFFFF',fontWeight:'900'}}>✓</Text> : null}
+              </View>
+              <View style={{flex:1}}>
+                <Text style={styles.cardSub}>मैंने नियमावली पढ़ ली है। मैं सही जानकारी देने और Devbhoomi Safar के सभी लागू नियमों, सुरक्षा मानकों तथा कानूनों का पालन करने के लिए सहमत हूँ। / I have read the manual, confirm my information is accurate, and agree to follow all applicable Devbhoomi Safar rules, safety standards and laws.</Text>
+                <Text style={[styles.cardSub,{fontWeight:'800',color:form.partner_declaration_accepted?GREEN:'#B3261E'}]}>{form.partner_declaration_accepted ? 'Declaration स्वीकार किया गया / Accepted' : 'Declaration स्वीकार करना अनिवार्य है / Acceptance required'}</Text>
+              </View>
+            </TouchableOpacity>
           </View> : null}
           <Button title={t.submit} onPress={submit} />
         </>
