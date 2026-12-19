@@ -57,6 +57,10 @@ const checks = [
   ["mobile app completes a real Supabase magic-link session", backend.includes("verifyOtp({ token_hash: tokenHash, type: 'magiclink' })")],
   ["NaCaller login preserves existing profile fields", backend.includes("ensureNaCallerProfile") && app.includes("ensureNaCallerProfile(phone, lang)")],
   ["SMS OTP request and verification helpers remain implemented", backend.includes("supabase.auth.signInWithOtp({ phone })") && backend.includes("supabase.auth.verifyOtp({ phone, token, type: 'sms' })")],
+  ["SMS OTP backup is visible on the mobile login screen", app.includes("SMS OTP Backup विकल्प") && app.includes("SMS OTP भेजें")],
+  ["SMS OTP backup input strips non-digits correctly", app.includes("replace(/\\D/g,'').slice(0,6)") && app.includes("SMS में आया 6 अंकों का OTP")],
+  ["successful SMS login continues directly to the selected Driver panel", /if \(role === 'driver'\)[\s\S]*?await openPartnerPanel\('driver'\)/.test(app)],
+  ["Driver login prompt explicitly offers Voice and SMS OTP", app.includes("Voice Call OTP या SMS OTP Backup") && app.includes("Voice Call OTP or the SMS OTP Backup")],
 
   ["NaCaller start uses the versioned phone/IP limiter", functionSource.includes('nacaller_allow_start_v2') && functionSource.includes('getClientIpHash(req)')],
   ["client IP is stored only as a keyed HMAC", functionSource.includes('cf-connecting-ip') && functionSource.includes('name: "HMAC"') && ipLimitMigration.includes('ip_hash text') && !ipLimitMigration.includes('client_ip text')],
