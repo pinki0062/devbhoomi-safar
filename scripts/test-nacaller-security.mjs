@@ -64,7 +64,7 @@ const checks = [
   ["SMS OTP backup is visible on the mobile login screen", app.includes("SMS OTP Backup विकल्प") && app.includes("SMS OTP भेजें")],
   ["SMS OTP backup input strips non-digits correctly", app.includes("replace(/\\D/g,'').slice(0,6)") && app.includes("SMS में आया 6 अंकों का OTP")],
   ["successful SMS login continues directly to the selected Driver panel", /if \(role === 'driver'\)[\s\S]*?await openPartnerPanel\('driver'\)/.test(app)],
-  ["Driver login prompt explicitly offers Voice and SMS OTP", app.includes("Voice Call OTP या SMS OTP Backup") && app.includes("Voice Call OTP or the SMS OTP Backup")],
+  ["Driver login prompt explicitly offers Missed Call and SMS backup", app.includes("Missed Call Verification या SMS OTP Backup") && app.includes("Missed Call Verification or the SMS OTP Backup")],
   ["Driver registration form is role-specific and collects only the driver name first", app.includes("page === 'register' && role === 'driver'") && app.includes("fields = ['name']")],
   ["Driver registration creates the authenticated user's driver profile", app.includes("registerMyDriverProfile({ serviceAreas: [] })") && app.includes("upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang })")],
   ["Driver registration continues to vehicle onboarding after profile creation", /registerMyDriverProfile\(\{ serviceAreas: \[\] \}\)[\s\S]*?go\('addVehicle'\)/.test(app)],
