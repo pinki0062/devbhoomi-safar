@@ -37,7 +37,7 @@ const checks = [
   ["POST status uses JSON requestId", /getStatusRequestId\(req\.method, url, body\)/.test(functionSource) && /method !== "POST"/.test(security)],
   ["request IDs are format and length checked", /\^\[A-Za-z0-9_-\]\{1,200\}\$/.test(security)],
   ["provider request IDs are validated before storage", security.includes("export function isValidRequestId") && functionSource.includes("isValidRequestId(requestId)")],
-  ["voice check request IDs are validated", functionSource.includes("isValidRequestId(id)")],
+  ["missed-call status request IDs are validated", functionSource.includes("isValidRequestId(requestId)")],
   ["consume uses atomic RPC", /db\.rpc\("nacaller_consume_verification"/.test(functionSource)],
   ["raw exception message is not logged", !/console\.error\([^\n]*\.message/.test(functionSource)],
   ["SQL consume function locks challenge row", /for update/i.test(migration)],
