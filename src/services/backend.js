@@ -684,6 +684,19 @@ export async function getMyPartnerRulesManualUrl(partnerType) {
   if (!data?.signedUrl) throw new Error('नियमावली PDF अभी Private Storage में अपलोड नहीं हुई है।');
   return data.signedUrl;
 }
+// Active Admins may open the same private manual from the Admin panel.
+export async function getAdminPartnerRulesManualUrl() {
+  await currentUser();
+  const access = await getMyAdminAccess();
+  if (!access || access.active !== true) throw new Error('इस नियमावली का access केवल सक्रिय Admin को है।');
+  const { data, error } = await supabase.storage
+    .from('partner-rules-private')
+    .createSignedUrl('manual/Devbhoomi_Safar_Partner_Rules_Manual_Final_Order_Corrected.pdf', 600);
+  if (error) throw error;
+  if (!data?.signedUrl) throw new Error('नियमावली PDF अभी Private Storage में अपलोड नहीं हुई है।');
+  return data.signedUrl;
+}
+
 export async function registerMyVehicleOwner(fullName) {
   const user = await currentUser();
   if (!String(fullName || '').trim()) throw new Error('वाहन मालिक का नाम जरूरी है।');
