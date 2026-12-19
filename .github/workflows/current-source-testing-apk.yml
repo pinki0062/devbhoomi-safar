@@ -92,6 +92,41 @@ jobs:
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='374'"
           sha256sum "$APK" | tee apk-sha256.txt
 
+      - name: Install and launch APK in Android Emulator
+        id: emulator_test
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          emulator-boot-timeout: 600
+          api-level: 35
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim'
+          script: |
+            set -eu
+            timeout 180s adb wait-for-device
+            timeout 180s adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done'
+            adb install -r "$GITHUB_WORKSPACE/android/app/build/outputs/apk/release/app-release.apk"
+            adb shell am force-stop com.devbhoomisafar.app || true
+            adb logcat -c
+            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb logcat -d -t 12000 > android-startup-logcat.txt
+            adb shell dumpsys activity activities > android-startup-activities.txt || true
+            PID="$(adb shell pidof com.devbhoomisafar.app | tr -d '\\r')"
+            if [ -z "$PID" ]; then
+              echo 'App process is not alive after launch'
+              grep -E 'FATAL EXCEPTION|Fatal signal|AndroidRuntime|ReactNativeJS|Process: com.devbhoomisafar.app' android-startup-logcat.txt | tail -n 160 || true
+              cat android-startup-activities.txt || true
+              exit 1
+            fi
+            if grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt; then
+              echo 'Fatal exception detected'
+              exit 1
+            fi
+            echo "App process remained alive after 20 seconds: $PID"
+
       - name: Upload testing APK
         uses: actions/upload-artifact@v4
         with:
