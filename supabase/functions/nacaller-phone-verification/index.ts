@@ -182,6 +182,9 @@ Deno.serve(async (req: Request) => {
         await db.from("nacaller_verifications").update({ status: "expired" }).eq("request_id", requestId).is("used_at", null);
         return json(req, { error: "Verification request has expired." }, 410);
       }
+      const { data: allowed, error: limitError } = await db.rpc("nacaller_allow_request_action", { p_request_id: requestId, p_action: "status" });
+      if (limitError) throw new Error("Could not verify status request limits.");
+      if (allowed !== true) return json(req, { error: "Too many status checks. Please wait before trying again." }, 429);
       const upstream = await api(`/status/${encodeURIComponent(requestId)}`, "GET");
       const verified = upstream.verified === true && upstream.phone === saved.phone;
       if (upstream.status === "expired") {
@@ -205,6 +208,9 @@ Deno.serve(async (req: Request) => {
 
       let allowPendingMissedCall = false;
       if (saved.method === "missed_call") {
+        const { data: allowed, error: limitError } = await db.rpc("nacaller_allow_request_action", { p_request_id: requestId, p_action: "consume" });
+        if (limitError) throw new Error("Could not verify consume request limits.");
+        if (allowed !== true) return json(req, { error: "Too many verification attempts. Please wait before trying again." }, 429);
         const upstream = await api(`/status/${encodeURIComponent(requestId)}`, "GET");
         if (upstream.verified !== true || upstream.phone !== phone) {
           return json(req, { error: "Phone verification is not complete." }, 400);
