@@ -1557,6 +1557,11 @@ export async function getHotelChatAttachmentUrl(path) {
 }
 
 // ADMIN DASHBOARD: compact live counts from existing secured/readable resources.
+export async function getAdminOtpVerificationReport() {
+  await currentUser();
+  return result(await supabase.rpc('admin_get_otp_verification_report'));
+}
+
 export async function getAdminDashboardSummary() {
   await currentUser();
   const safe = (promise) => promise.catch(() => null);
