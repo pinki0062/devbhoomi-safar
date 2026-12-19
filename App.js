@@ -3581,7 +3581,14 @@ export default function App() {
               setForm(old => ({ ...old, shared_trip_id: '' }));
               if (!matching.length) Alert.alert('गाड़ी उपलब्ध नहीं', 'इस रूट और तारीख पर अभी कोई Scheduled Sharing Trip उपलब्ध नहीं है।');
             })} />
-            {(remoteItems || []).filter(trip => new Date(trip.departure_at).getTime() > Date.now()).map(trip => <Card key={`parcel-${trip.id}`} title={`${trip.pickup} → ${trip.drop_location}`} subtitle={`${new Date(trip.departure_at).toLocaleString()} · खाली सीट ${trip.available_seats}`} icon="🚐" onPress={() => { setForm(old => ({ ...old, shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: (() => { const d = new Date(trip.departure_at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() })); }} />)}
+            {(remoteItems || []).filter(trip => {
+              const departure = new Date(trip.departure_at);
+              const tripDate = `${departure.getFullYear()}-${String(departure.getMonth()+1).padStart(2,'0')}-${String(departure.getDate()).padStart(2,'0')}`;
+              return departure.getTime() > Date.now() &&
+                String(trip.pickup || '').trim().toLowerCase() === String(form.pickup || '').trim().toLowerCase() &&
+                String(trip.drop_location || '').trim().toLowerCase() === String(form.drop || '').trim().toLowerCase() &&
+                tripDate === form.date;
+            }).map(trip => <Card key={`parcel-${trip.id}`} title={`${trip.pickup} → ${trip.drop_location}`} subtitle={`${new Date(trip.departure_at).toLocaleString()} · खाली सीट ${trip.available_seats}`} icon="🚐" onPress={() => { setForm(old => ({ ...old, shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: (() => { const d = new Date(trip.departure_at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() })); }} />)}
             {form.shared_trip_id ? <Text style={styles.cardSub}>चुनी गई Trip ID: {form.shared_trip_id}</Text> : <Text style={styles.cardSub}>पहले ऊपर से एक Scheduled Trip चुनें।</Text>}
             <Text style={styles.cardSub}>पार्सल अभी Admin द्वारा Quote और मंजूरी के बाद ही आगे बढ़ेगा। Assigned Admin-approved Driver के लिए Pickup और Delivery OTP का कोड लागू है; वास्तविक SMS delivery और पूरा end-to-end परीक्षण बाकी है। Sender/Receiver live tracking अभी सक्रिय नहीं है।</Text>
             <Text style={styles.cardTitle}>{lang === 'hi' ? 'पार्सल की फोटो (वैकल्पिक)' : 'Parcel photo (optional)'}</Text>
