@@ -1603,6 +1603,25 @@ export default function App() {
       Alert.alert('Account Settings सेव', 'Admin का नाम और भाषा Preference सुरक्षित हो गया।');
       setForm({});
       return result;
+    } else if (page === 'securityDeposits' && role === 'admin') {
+      if (adminAccess?.admin_level !== 'owner') throw new Error('Security Money Settings बदलने का अधिकार केवल Admin Owner को है।');
+      const driverAmount = Number(form.security_driver_amount || 0);
+      const hotelAmount = Number(form.security_hotel_amount || 0);
+      const termsText = String(form.security_terms_text || '').trim();
+      const termsVersion = String(form.security_terms_version || '1').trim();
+      if (!Number.isFinite(driverAmount) || driverAmount < 0 || !Number.isFinite(hotelAmount) || hotelAmount < 0) throw new Error('दोनों Security Money राशियाँ सही भरें।');
+      if (form.security_driver_enabled && driverAmount <= 0) throw new Error('Driver Security Money ON करने पर राशि शून्य से अधिक रखें।');
+      if (form.security_hotel_enabled && hotelAmount <= 0) throw new Error('Hotel Owner Security Money ON करने पर राशि शून्य से अधिक रखें।');
+      if (termsText.length < 80) throw new Error('Refund Declaration कम-से-कम 80 अक्षरों में लिखें।');
+      await saveAdminPartnerSecurityDepositSettings({
+        driver_enabled: Boolean(form.security_driver_enabled), driver_amount: driverAmount,
+        hotel_owner_enabled: Boolean(form.security_hotel_enabled), hotel_owner_amount: hotelAmount,
+        terms_text: termsText, terms_version: termsVersion
+      });
+      const latest = await getPartnerSecurityDepositSettings();
+      setSecurityDepositSettings(latest);
+      Alert.alert('Security Money Settings सेव', 'Admin की ON/OFF स्थिति और राशि सुरक्षित हो गई। भुगतान अभी verified gateway webhook जुड़ने तक बंद रहेगा।');
+      return;
     } else if (page === 'paymentGateway' && role === 'admin') {
       if (adminAccess?.admin_level !== 'owner') throw new Error('Payment Gateway Settings बदलने का अधिकार केवल Admin Owner को है।');
       const provider = form.gateway_provider || 'none';
