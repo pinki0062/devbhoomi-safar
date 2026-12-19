@@ -160,13 +160,15 @@ Deno.serve(async (req: Request) => {
       const data = await api("/start", "POST", { phone, reference: phone });
       const requestId = data.requestId;
       if (!isValidRequestId(requestId)) return json(req, { error: "NaCaller returned an invalid verification request." }, 502);
-      const expiresAt = data.expiresAt ?? new Date(Date.now() + (isVoice ? 600 : 300) * 1000).toISOString();
+      const expiresAt = data.expiresAt ?? new Date(Date.now() + 300 * 1000).toISOString();
+      if (typeof data.callNumber !== "string" || !data.callNumber.trim()) {
+        return json(req, { error: "NaCaller did not return a valid missed-call number." }, 502);
+      }
       const { error } = await db.from("nacaller_verifications").insert({
-        request_id: requestId, phone, method: isVoice ? "voice" : "missed_call",
+        request_id: requestId, phone, method: "missed_call",
         expires_at: expiresAt, status: "pending",
       });
       if (error) throw new Error("Could not save verification request. Please retry.");
-      if (isVoice) return json(req, { id: requestId, method: "voice", status: data.status ?? "calling", expiresAt,  });
       return json(req, { requestId, phone, callNumber: data.callNumber, status: data.status ?? "pending", expiresAt, expiresIn: data.expiresIn, instruction: data.instruction });
     }
     if (action === "status") {
@@ -188,40 +190,6 @@ Deno.serve(async (req: Request) => {
       if (verified) await db.from("nacaller_verifications").update({ status: "verified" }).eq("request_id", requestId).is("used_at", null);
       return json(req, { status: verified ? "verified" : (upstream.status === "expired" ? "expired" : "pending"), verified });
     }
-    if (action === "check") {
-      const { id, code } = body;
-      if (!isValidRequestId(id) || typeof code !== "string" || !/^\d{6}$/.test(code)) return json(req, { error: "Enter the 6-digit code." }, 400);
-      const { data: saved } = await db.from("nacaller_verifications").select("phone,method,used_at").eq("request_id", id).maybeSingle();
-      if (!saved || saved.method !== "voice" || saved.used_at) return json(req, { error: "Voice verification request not found or already used." }, 404);
-      const { data: attempts, error: attemptError } = await db.rpc("nacaller_record_voice_attempt", { p_request_id: id });
-      if (attemptError) throw new Error("Could not safely record the verification attempt.");
-      if (attempts === -1) return json(req, { error: "Too many attempts. Please request another call.", attemptsLeft: 0 }, 429);
-      if (attempts === -2 || typeof attempts !== "number") return json(req, { error: "Voice verification request expired or is no longer active." }, 410);
-      let result: any;
-      try {
-        result = await api("/check", "POST", { id, code });
-      } catch (checkError) {
-        const upstreamStatus = Number((checkError as any)?.status) || 500;
-        if (upstreamStatus === 400 || upstreamStatus === 401) {
-          return json(req, {
-            verified: false,
-            error: (checkError as Error).message || "The code did not match.",
-            attemptsLeft: Math.max(0, 5 - attempts)
-          }, attempts >= 5 ? 429 : 400);
-        }
-        if (upstreamStatus === 410) {
-          await db.from("nacaller_verifications").update({ status: "expired" })
-            .eq("request_id", id).is("used_at", null);
-          return json(req, { verified: false, error: "Verification code expired. Please request another call.", attemptsLeft: Math.max(0, 5 - attempts) }, 410);
-        }
-        throw checkError;
-      }
-      if (result.verified === true && result.phone === saved.phone) {
-        await db.from("nacaller_verifications").update({ status: "verified" }).eq("request_id", id).is("used_at", null);
-        return json(req, { verified: true, id, attemptsLeft: Math.max(0, 5 - attempts) });
-      }
-      return json(req, { verified: false, error: result.error ?? "The code did not match.", attemptsLeft: Math.max(0, 5 - attempts) }, attempts >= 5 ? 429 : 400);
-    }
     if (action === "consume") {
       const phone = normalizePhone(body.phone);
       const requestId = body.requestId ?? body.id;
@@ -242,8 +210,8 @@ Deno.serve(async (req: Request) => {
           return json(req, { error: "Phone verification is not complete." }, 400);
         }
         allowPendingMissedCall = saved.status !== "verified";
-      } else if (saved.method !== "voice" || saved.status !== "verified") {
-        return json(req, { error: "Voice code has not been verified." }, 400);
+      } else {
+        return json(req, { error: "Unsupported verification method." }, 400);
       }
 
       const { data: consumed, error: consumeError } = await db.rpc("nacaller_consume_verification", {
