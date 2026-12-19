@@ -297,7 +297,7 @@ const words = {
 };
 
 const menu = {
-  customer: ['taxi', 'parcel', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
+  customer: ['taxi', 'tour', 'parcel', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
   vehicle_owner: [],
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
@@ -4616,7 +4616,9 @@ export default function App() {
                 title={role === 'hotel' && k === 'register' ? (lang === 'hi' ? 'होटल / होमस्टे रजिस्ट्रेशन' : 'Hotel / Homestay Registration') : k === 'notifications' && notificationUnreadCount > 0 ? `${label(k)} (${notificationUnreadCount})` : label(k)}
                 icon={icons[k] || '📌'}
                 onPress={() => {
-                  if (k === 'tourismExplorer') {
+                  if (k === 'tour') {
+                    loadTours();
+                  } else if (k === 'tourismExplorer') {
                     loadTourismDestinations();
                   } else if (k === 'adminMessages') {
                     go('adminMessages');
