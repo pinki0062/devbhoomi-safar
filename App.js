@@ -2940,7 +2940,7 @@ export default function App() {
     } else if (page === 'register' && role === 'vehicle_owner') {
       fields = ['name'];
     } else if (page === 'register' && role === 'hotel') {
-      fields = ['name', 'owner_name', 'owner_phone', 'hotel_registration_number', 'address', 'hotel_facilities', 'message'];
+      fields = ['name', 'owner_name', 'hotel_registration_number', 'address', 'hotel_facilities', 'message'];
     } else if (page === 'register' && role === 'tour_operator') {
       fields = ['business_name','legal_name','business_address','district','pincode','contact_phone','contact_email','website','tourism_certificate_number'];
     } else if (page === 'addVehicle') {
@@ -3715,11 +3715,14 @@ export default function App() {
             {selectedParcelPhoto ? <View><Image source={{uri:selectedParcelPhoto.uri}} style={{width:'100%',height:150,borderRadius:10}} resizeMode="cover" /><Button title={lang === 'hi' ? 'फोटो हटाएँ' : 'Remove photo'} color="#777" onPress={() => setSelectedParcelPhoto(null)} /></View> : null}
           </View> : null}
           {page === 'register' && role === 'hotel' ? <View style={styles.record}>
-            <Text style={styles.sectionTitle}>होटल की Category चुनें *</Text>
-            <View style={{flexDirection:'row', flexWrap:'wrap', gap:8}}>
-              {['Hotel','Homestay','Lodge','Guest House','Resort','Tent / Camp','Bed & Breakfast (B&B)'].map(category => <Button key={category} title={`${form.hotel_category === category ? '✓ ' : ''}${category}`} color={form.hotel_category === category ? GREEN : '#173B8F'} onPress={() => update('hotel_category',category)} />)}
+            <Text style={styles.sectionTitle}>Hotel Owner Registration · एक ही फॉर्म</Text>
+            <Text style={styles.cardSub}>होटल और मालिक की जानकारी इसी एक फॉर्म में भरें। मोबाइल नंबर OTP Login से लिया जाएगा; अलग से नंबर भरने की जरूरत नहीं है।</Text>
+            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मालिक का मोबाइल: {sessionUser.phone}</Text> : null}
+            <Text style={styles.sectionTitle}>होटल की Category *</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',gap:8}}>
+              {['Hotel','Homestay','Lodge','Guest House','Resort','Tent / Camp','Bed & Breakfast (B&B)'].map(category=><TouchableOpacity key={category} activeOpacity={0.85} onPress={()=>update('hotel_category',category)} style={{width:'48%',minHeight:44,paddingHorizontal:8,paddingVertical:10,borderRadius:10,borderWidth:form.hotel_category===category?2:1,borderColor:form.hotel_category===category?GREEN:'#CBDCE8',backgroundColor:form.hotel_category===category?'#EAF7FD':'#FFFFFF',alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:13,fontWeight:form.hotel_category===category?'800':'600',color:DARK,textAlign:'center'}}>{form.hotel_category===category?'✓ ':''}{category}</Text></TouchableOpacity>)}
             </View>
-            <Text style={styles.cardSub}>Owner की निजी Aadhaar और Live Photo होटल जमा होने के बाद Private Hotel Documents में अपलोड करें। ये Customer को नहीं दिखते। होटल Admin Approval के बाद ही सार्वजनिक होगा।</Text>
+            <Text style={styles.cardSub}>मालिक का Aadhaar और Live Photo आवेदन जमा करने के बाद Private Hotel Documents में अपलोड करें। ये Customer को नहीं दिखेंगे। होटल Admin Approval के बाद ही सार्वजनिक होगा।</Text>
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={styles.record}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Admin वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Admin will link the vehicle to your owner account.'}</Text></View> : null}
           {page === 'register' && role === 'driver' ? <View style={styles.record}>
