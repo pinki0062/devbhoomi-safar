@@ -28,10 +28,11 @@ begin
     return false;
   end if;
 
-  if v_row.method = 'missed_call'
-     and v_row.status <> 'verified'
-     and not p_allow_pending_missed_call
-  then
+  if v_row.method <> 'missed_call' then
+    return false;
+  end if;
+
+  if v_row.status <> 'verified' and not p_allow_pending_missed_call then
     return false;
   end if;
 
