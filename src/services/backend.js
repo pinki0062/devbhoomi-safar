@@ -12,6 +12,15 @@ async function currentUser() {
 const result = ({ data, error }) => { if (error) throw error; return data; };
 
 
+
+export async function getAdminCustomerBookingAnalytics(from, to) {
+  await currentUser();
+  if (!from || !to || new Date(to) <= new Date(from)) throw new Error('रिपोर्ट की तारीख सही चुनें।');
+  return result(await supabase.rpc('admin_get_customer_booking_analytics', {
+    p_from: new Date(from).toISOString(), p_to: new Date(to).toISOString()
+  }));
+}
+
 export async function getPlatformServiceSettings() {
   return result(await supabase.rpc('get_platform_service_settings'));
 }
