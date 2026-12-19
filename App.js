@@ -2073,6 +2073,10 @@ export default function App() {
           <Text style={styles.cardTitle}>Verification Events</Text>
           <Text style={styles.cardSub}>Total events: {events.total ?? 0}</Text>
           <Text style={styles.cardSub}>Failed: {events.failed ?? 0} · Successful: {events.verified ?? 0} · Expired: {events.expired ?? 0}</Text>
+          <Text style={styles.cardSub}>Wrong OTP: {events.wrong_otp ?? 0}</Text>
+          <Text style={styles.cardSub}>NaCaller API Failures: {events.provider_failures ?? 0} · HTTP 402: {events.http_402 ?? 0}</Text>
+          <Text style={styles.cardSub}>Missed Call events: {events.missed_call ?? 0} · Voice OTP events: {events.voice ?? 0}</Text>
+          <Text style={styles.cardSub}>Method-wise records: {JSON.stringify(events.by_method || {})}</Text>
         </View>
         <Text style={styles.sectionTitle}>Recent Attempts</Text>
         {recent.map((row, index) => <View key={row.created_at + '-' + index} style={styles.record}>
