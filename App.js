@@ -1937,7 +1937,8 @@ export default function App() {
         <TextInput style={styles.input} placeholder={label(field)} placeholderTextColor="#888" value={form[field] || ''} keyboardType={keyboardType}
           onChangeText={(v) => locationFields.includes(field) ? onLocationTextChange(field,v) : update(field,v)}
           onFocus={() => {
-            setTimeout(() => mainScrollRef.current?.scrollToEnd({ animated: true }), 250);
+            // Let Android's native adjustResize/ScrollView keep the focused input visible.
+            // Forcing scrollToEnd here jumps the whole form when any field receives focus.
             if (locationFields.includes(field)) setActiveLocationField(field);
             if (page === 'local' && field === 'pickup' && !String(form.pickup || '').trim()) {
               runBusy(async () => {
@@ -3685,7 +3686,7 @@ export default function App() {
               {(form.stops || []).map((stop, index) => <View key={`stop-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.cardSub}>{index + 1}.</Text>
                 <View style={{ flex: 1 }}>
-                  <TextInput value={stop.address || ''} placeholder={lang === 'hi' ? `Stop ${index + 1} का नाम / पता` : `Stop ${index + 1} name / address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); setTimeout(() => mainScrollRef.current?.scrollToEnd({ animated: true }), 250); }} style={[styles.input, { minHeight: 44 }]} />
+                  <TextInput value={stop.address || ''} placeholder={lang === 'hi' ? `Stop ${index + 1} का नाम / पता` : `Stop ${index + 1} name / address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); }} style={[styles.input, { minHeight: 44 }]} />
                   {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>{locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}><Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text></TouchableOpacity>)}</View> : null}
                 </View>
                 <View style={{ gap: 3 }}>
