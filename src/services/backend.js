@@ -83,38 +83,30 @@ export async function verifyOtp(phone, token) {
   return result(await supabase.auth.verifyOtp({ phone, token, type: 'sms' }));
 }
 
-export async function startNaCallerVerification(phone, method = 'voice') {
+export async function startNaCallerVerification(phone) {
   const normalized = String(phone || '').replace(/\D/g, '').slice(-10);
   if (!/^[6-9]\d{9}$/.test(normalized)) throw new Error('Valid 10-digit Indian mobile number required.');
-  if (method !== 'voice') throw new Error('केवल NaCaller Voice Call verification उपलब्ध है।');
-  const action = 'voice';
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
-    body: { action, phone: normalized, language: 'hi' }
+    body: { action: 'start', phone: normalized }
   });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
-  if (method === 'voice' ? !data?.id : !data?.requestId) throw new Error('NaCaller verification request was not created.');
+  if (typeof data?.requestId !== 'string' || typeof data?.callNumber !== 'string' || !data.callNumber.trim()) {
+    throw new Error('NaCaller did not return a valid missed-call verification request.');
+  }
   return data;
 }
 
-export async function getNaCallerVerificationStatus(requestId) {
+export async function verifyNaCallerMissedCall(requestId) {
   if (!requestId) throw new Error('NaCaller request ID required.');
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action: 'status', requestId }
   });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
-  return data;
-}
-
-export async function verifyNaCallerVoiceCode(requestId, code) {
-  if (!requestId || !/^\d{6}$/.test(String(code || '').trim())) throw new Error('Enter the 6-digit voice verification code.');
-  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
-    body: { action: 'check', id: requestId, code: String(code).trim() }
-  });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
-  if (data?.verified !== true) throw new Error('Voice verification was not completed.');
+  if (data?.verified !== true || data?.status !== 'verified') {
+    throw new Error('Missed Call अभी verify नहीं हुई है। पहले दिए गए NaCaller नंबर पर उसी मोबाइल से Missed Call करें।');
+  }
   return data;
 }
 
