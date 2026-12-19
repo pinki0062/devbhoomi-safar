@@ -81,8 +81,7 @@ export function isValidConsumeCandidate(
   if (row.phone !== phone || row.used_at !== null || row.status === "expired") return false;
   if (typeof row.expires_at !== "string" && typeof row.expires_at !== "number" && !(row.expires_at instanceof Date)) return false;
   if (isExpired(row.expires_at, now)) return false;
-  if (row.method === "missed_call") return true;
-  return row.method === "voice" && row.status === "verified";
+  return row.method === "missed_call";
 }
 
 
