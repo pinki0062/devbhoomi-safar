@@ -78,6 +78,12 @@ const checks = [
   ["IP rate limit is bounded to 10 starts per 15 minutes", /v_ip_count >= 10/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
   ["phone rate limit remains 3 starts per 15 minutes", /v_phone_count >= 3/.test(ipLimitMigration) && /interval '15 minutes'/.test(ipLimitMigration)],
   ["IP rate-limit table is server-only", /revoke all on table public\.nacaller_start_ip_limits[\s\S]*from public, anon, authenticated/i.test(ipLimitMigration)],
+  ["status checks have a per-challenge rate limit", functionSource.includes('p_action: "status"') && /v_limit := 12/.test(migration) && /interval '5 minutes'/.test(migration)],
+  ["consume attempts have a per-challenge rate limit", functionSource.includes('p_action: "consume"') && /v_limit := 5/.test(migration) && /interval '15 minutes'/.test(migration)],
+  ["request action rate-limit RPC is service-role only", /revoke all on function public\.nacaller_allow_request_action[\s\S]*from public, anon, authenticated/i.test(migration) && /grant execute[\s\S]*to service_role/i.test(migration)],
+  ["NaCaller helper rejects every non-missed-call method", /return row\.method === "missed_call"/.test(await readFile(new URL("../supabase/functions/nacaller-phone-verification/security.ts", import.meta.url), "utf8"))],
+  ["atomic consume rejects every non-missed-call challenge", /v_row\.method <> 'missed_call'/.test(migration)],
+
 
 ];
 
