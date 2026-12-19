@@ -943,7 +943,6 @@ export default function App() {
     setNacallerRequestId(data.requestId);
     setNacallerCallNumber(data.callNumber);
     setNacallerInstruction(data.instruction || 'इसी मोबाइल नंबर से नीचे दिए NaCaller नंबर पर Missed Call करें। कॉल अपने-आप कट जाएगी; कोई Voice OTP नहीं आएगा।');
-    setNacallerVoiceCode('');
     Alert.alert('Missed Call Verification', 'नीचे दिखाए गए NaCaller नंबर पर इसी मोबाइल से Missed Call करें। फिर Verify बटन दबाएँ।');
   });
 
@@ -980,7 +979,6 @@ export default function App() {
     setNacallerRequestId('');
     setNacallerCallNumber('');
     setNacallerInstruction('');
-    setNacallerVoiceCode('');
   };
 
   const confirmLoginOtp = () => runBusy(async () => {
