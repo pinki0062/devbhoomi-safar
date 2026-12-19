@@ -4616,6 +4616,17 @@ export default function App() {
                   <TextInput style={styles.input} placeholder="6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={nacallerVoiceCode} onChangeText={v=>setNacallerVoiceCode(String(v||'').replace(/\D/g,'').slice(0,6))} />
                   <Button title="Verify करें और Login करें" onPress={confirmNaCallerVoice} disabled={nacallerVoiceCode.length !== 6 || busy} />
                 </View> : null}
+                <TouchableOpacity onPress={() => { setSmsLoginVisible(v => !v); setOtpSent(false); setAuthCode(''); }} style={{paddingVertical:12,alignItems:'center'}}>
+                  <Text style={{color:DARK,fontWeight:'800'}}>SMS OTP Backup विकल्प</Text>
+                </TouchableOpacity>
+                {smsLoginVisible ? <View style={{backgroundColor:'#FFF8F0',borderRadius:10,padding:12,marginTop:4}}>
+                  <Text style={styles.cardSub}>NaCaller उपलब्ध न होने पर Supabase SMS OTP Backup इस्तेमाल करें। SMS OTP केवल SMS में आए वास्तविक code से verify होगा।</Text>
+                  {!otpSent ? <Button title="SMS OTP भेजें" onPress={sendLoginOtp} disabled={authPhone.length !== 10 || busy} /> : <>
+                    <TextInput style={styles.input} placeholder="SMS में आया 6 अंकों का OTP" keyboardType="number-pad" maxLength={6} value={authCode} onChangeText={v=>setAuthCode(String(v||'').replace(/\\D/g,'').slice(0,6))} />
+                    <Button title="SMS OTP Verify और Login" onPress={confirmLoginOtp} disabled={authCode.length !== 6 || busy} />
+                    <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : "OTP दोबारा भेजें"} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />
+                  </>}
+                </View> : null}
               </> : <Button title="Logout" onPress={() => runBusy(async () => { await signOut(); setSessionUser(null); })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}
             </View>
