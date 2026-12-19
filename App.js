@@ -3564,7 +3564,23 @@ export default function App() {
           {page === 'parcel' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>Scheduled Outstation Trip चुनें</Text>
             <Text style={styles.cardSub}>पार्सल उसी तय Outstation Trip में जाएगा। अलग से nearest driver matching नहीं होगी।</Text>
-            <Button title={lang === 'hi' ? 'उपलब्ध Scheduled Trips लोड करें' : 'Load available scheduled trips'} color="#2458C6" onPress={() => runBusy(async () => { const trips = await getAvailableSharedTrips(); setRemoteItems(trips || []); })} />
+            <Button title={lang === 'hi' ? 'इस रूट की गाड़ियाँ खोजें' : 'Search trips for this route'} color="#2458C6" onPress={() => runBusy(async () => {
+              const from = String(form.pickup || '').trim().toLowerCase();
+              const to = String(form.drop || '').trim().toLowerCase();
+              if (!from || !to || !form.date) throw new Error('पहले Pickup, Drop और यात्रा की तारीख भरें।');
+              const trips = await getAvailableSharedTrips();
+              const matching = (trips || []).filter(trip => {
+                const departure = new Date(trip.departure_at);
+                const tripDate = `${departure.getFullYear()}-${String(departure.getMonth()+1).padStart(2,'0')}-${String(departure.getDate()).padStart(2,'0')}`;
+                return departure.getTime() > Date.now() &&
+                  String(trip.pickup || '').trim().toLowerCase() === from &&
+                  String(trip.drop_location || '').trim().toLowerCase() === to &&
+                  tripDate === form.date;
+              });
+              setRemoteItems(matching);
+              setForm(old => ({ ...old, shared_trip_id: '' }));
+              if (!matching.length) Alert.alert('गाड़ी उपलब्ध नहीं', 'इस रूट और तारीख पर अभी कोई Scheduled Sharing Trip उपलब्ध नहीं है।');
+            })} />
             {(remoteItems || []).filter(trip => new Date(trip.departure_at).getTime() > Date.now()).map(trip => <Card key={`parcel-${trip.id}`} title={`${trip.pickup} → ${trip.drop_location}`} subtitle={`${new Date(trip.departure_at).toLocaleString()} · खाली सीट ${trip.available_seats}`} icon="🚐" onPress={() => { setForm(old => ({ ...old, shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: (() => { const d = new Date(trip.departure_at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() })); }} />)}
             {form.shared_trip_id ? <Text style={styles.cardSub}>चुनी गई Trip ID: {form.shared_trip_id}</Text> : <Text style={styles.cardSub}>पहले ऊपर से एक Scheduled Trip चुनें।</Text>}
             <Text style={styles.cardSub}>पार्सल अभी Admin द्वारा Quote और मंजूरी के बाद ही आगे बढ़ेगा। Assigned Admin-approved Driver के लिए Pickup और Delivery OTP का कोड लागू है; वास्तविक SMS delivery और पूरा end-to-end परीक्षण बाकी है। Sender/Receiver live tracking अभी सक्रिय नहीं है।</Text>
