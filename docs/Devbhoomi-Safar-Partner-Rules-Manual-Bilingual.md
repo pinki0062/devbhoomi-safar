@@ -72,6 +72,22 @@
 - Follow traffic laws, speed limits, hill-road precautions and weather/road advisories.
 - Do not use a phone while driving. Inform the customer and Support about delays, route changes or accidents.
 
+### 9A. Devbhoomi Safar Taxi और Outstation संचालन नियम | Devbhoomi Safar taxi and outstation operating rules
+- Local Taxi में Pickup/Drop और चुनी हुई सेवा की शर्तें सही रखें। Admin द्वारा बंद की गई सेवा या क्षेत्र में बुकिंग स्वीकार/पूरी न करें।
+- Scooter/Bike केवल Admin द्वारा अनुमत Local सेवा में चलाएं; पहाड़ी क्षेत्रों में लागू 15–20 km सीमा या ऐप/Admin द्वारा निर्धारित छोटी सीमा का पालन करें। इन वाहनों से Outstation Personal/Sharing Trip न चलाएं।
+- पहाड़ी क्षेत्रों में रात की ड्राइविंग निषिद्ध है; Admin द्वारा निर्धारित hill-driving समय सीमा और route restriction का पालन करें। मौसम, भूस्खलन, बर्फ या सड़क बंद होने पर यात्रा रोकें/Support को सूचित करें।
+- Outstation Personal और Sharing के लिए केवल अनुमोदित Car/Taxi श्रेणी का वाहन इस्तेमाल करें। Sharing में केवल Admin-approved और RC-verified passenger capacity तक सीटें दें।
+- किराया Driver स्वयं तय या बदल नहीं सकता। लागू Admin fare rule और ऐप द्वारा दिखाए गए fare का पालन करें। Sharing fare/seat allocation ऐप/backend के अनुसार होगा; यात्रियों से अलग मनमाना किराया न लें।
+- Personal Route/Sharing Trip प्रकाशित करने से पहले Driver का approved और online होना तथा वाहन का approved/active होना आवश्यक है।
+- Parcel केवल ऐप में assigned और approved trip/driver के माध्यम से लें। Pickup/Delivery OTP केवल ऐप के अधिकृत flow से verify करें; OTP किसी अनधिकृत व्यक्ति से न लें/न साझा करें।
+- Local Taxi: Follow the selected service terms and correct pickup/drop details. Do not accept or complete bookings for a service/area disabled by Admin.
+- Scooter/Bike may be used only for Admin-permitted Local service. Follow the applicable 15–20 km hill-area limit or any smaller limit set in the app/Admin settings. Do not use these vehicles for Outstation Personal/Sharing trips.
+- Night driving in hill areas is prohibited. Follow the Admin-configured hill-driving window and route restrictions. Stop/notify Support during unsafe weather, landslides, snow or road closures.
+- Use only approved Car/Taxi categories for Outstation Personal and Sharing. Sharing seats must not exceed Admin-approved, RC-verified passenger capacity.
+- Drivers cannot set or change fares. Follow the applicable Admin fare rule and app-displayed fare. Sharing fare/seat allocation is determined by the app/backend; never demand an arbitrary amount.
+- A Driver must be approved and online, and the vehicle approved/active, before publishing Personal Routes or Sharing Trips.
+- Carry parcels only through an assigned and approved trip/driver flow. Verify Pickup/Delivery OTP only through the authorised in-app flow; never obtain/share OTPs with unauthorised people.
+
 ### 9. Driver की जवाबदेही | Driver responsibilities
 - बुकिंग स्वीकार करने के बाद समय पर Pickup पर पहुंचें या देरी/रद्दीकरण की सूचना दें।
 - यात्री का सामान सावधानी से रखें और मिला हुआ सामान Support को सूचित करें।
