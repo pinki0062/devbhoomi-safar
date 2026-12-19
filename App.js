@@ -3922,7 +3922,8 @@ export default function App() {
                 {form.partner_declaration_accepted ? <Text style={{color:'#FFFFFF',fontWeight:'900'}}>✓</Text> : null}
               </View>
               <View style={{flex:1}}>
-                <Text style={styles.cardSub}>मैंने देवभूमि सफर की नियमावली पढ़ ली है और उसमें दिए गए सभी नियमों एवं शर्तों का पालन करने के लिए सहमत हूँ।\nI have read the Devbhoomi Safar rules and agree to follow all applicable rules and regulations.</Text>
+                <Text style={styles.cardSub}>मैंने देवभूमि सफर की नियमावली पढ़ ली है और उसमें दिए गए सभी नियमों एवं शर्तों का पालन करने के लिए सहमत हूँ।
+                I have read the Devbhoomi Safar rules and agree to follow all applicable rules and regulations.</Text>
                 <Text style={[styles.cardSub,{fontWeight:'800',color:form.partner_declaration_accepted?GREEN:'#B3261E'}]}>{form.partner_declaration_accepted ? 'Declaration स्वीकार किया गया / Accepted' : 'Declaration स्वीकार करना अनिवार्य है / Acceptance required'}</Text>
               </View>
             </TouchableOpacity>
