@@ -61,6 +61,12 @@ const checks = [
   ["SMS OTP backup input strips non-digits correctly", app.includes("replace(/\\D/g,'').slice(0,6)") && app.includes("SMS में आया 6 अंकों का OTP")],
   ["successful SMS login continues directly to the selected Driver panel", /if \(role === 'driver'\)[\s\S]*?await openPartnerPanel\('driver'\)/.test(app)],
   ["Driver login prompt explicitly offers Voice and SMS OTP", app.includes("Voice Call OTP या SMS OTP Backup") && app.includes("Voice Call OTP or the SMS OTP Backup")],
+  ["Driver registration form is role-specific and collects only the driver name first", app.includes("page === 'register' && role === 'driver'") && app.includes("fields = ['name']")],
+  ["Driver registration creates the authenticated user's driver profile", app.includes("registerMyDriverProfile({ serviceAreas: [] })") && app.includes("upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang })")],
+  ["Driver registration continues to vehicle onboarding after profile creation", /registerMyDriverProfile\(\{ serviceAreas: \[\] \}\)[\s\S]*?go\('addVehicle'\)/.test(app)],
+  ["Hotel Owner registration has its own form and required category", app.includes("page === 'register' && role === 'hotel'") && app.includes("fields = ['name', 'owner_name', 'owner_phone'") && app.includes("if (!form.hotel_category)")],
+  ["Hotel Owner registration enforces the OTP-verified phone number", app.includes("const verifiedOwnerPhone = String(sessionUser?.phone || '')") && app.includes("does not match") === false && app.includes("!== verifiedOwnerPhone")],
+  ["partner declaration maps Driver and Hotel Owner to distinct roles", app.includes("if (declarationRole === 'driver') setRole('driver')") && app.includes("if (declarationRole === 'hotel_owner') setRole('hotel')")],
 
   ["NaCaller start uses the versioned phone/IP limiter", functionSource.includes('nacaller_allow_start_v2') && functionSource.includes('getClientIpHash(req)')],
   ["client IP is stored only as a keyed HMAC", functionSource.includes('cf-connecting-ip') && functionSource.includes('name: "HMAC"') && ipLimitMigration.includes('ip_hash text') && !ipLimitMigration.includes('client_ip text')],
