@@ -544,6 +544,7 @@ export default function App() {
   const [adminMessageTitle, setAdminMessageTitle] = useState('');
   const [adminMessageBody, setAdminMessageBody] = useState('');
   const [securityDepositSettings, setSecurityDepositSettings] = useState(null);
+  const [securityDepositApplications, setSecurityDepositApplications] = useState([]);
   const [adminFinancialSummary, setAdminFinancialSummary] = useState([]);
   const [adminFinancialLedger, setAdminFinancialLedger] = useState([]);
   const [paymentGatewaySettings, setPaymentGatewaySettings] = useState(null);
@@ -858,8 +859,9 @@ export default function App() {
   useEffect(() => {
     if (role !== 'admin' || page !== 'securityDeposits') return undefined;
     let active = true;
-    getPartnerSecurityDepositSettings().then(settings => {
+    Promise.all([getPartnerSecurityDepositSettings(), getAdminPartnerSecurityDepositApplications({ limit:100 })]).then(([settings, applications]) => {
       if (!active || !settings) return;
+      setSecurityDepositApplications(applications || []);
       setSecurityDepositSettings(settings);
       setForm(old => ({
         ...old,
