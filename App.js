@@ -1444,6 +1444,7 @@ export default function App() {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
       const seats = Number(form.seats);
+      if (form.partner_declaration_accepted !== true) throw new Error('Registration जमा करने से पहले नियमावली पढ़कर Declaration स्वीकार करें।');
       if (!String(form.name || '').trim()) throw new Error('ड्राइवर का पूरा नाम जरूरी है।');
       if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('Vehicle Category चुनें।');
       if (!String(form.vehicle_company || '').trim() || !String(form.vehicle_model || '').trim()) throw new Error('Vehicle Company और Model भरें।');
@@ -1549,6 +1550,7 @@ export default function App() {
       Alert.alert('आवेदन जमा हुआ', 'Tour Operator आवेदन Admin verification के लिए Pending में सेव हो गया है। अब आवश्यक दस्तावेज़ अपलोड करें।');
       go('tourOperatorDocuments');
     } else if (page === 'register' && role === 'hotel') {
+      if (form.partner_declaration_accepted !== true) throw new Error('Registration जमा करने से पहले नियमावली पढ़कर Declaration स्वीकार करें।');
       if (!String(form.name || '').trim() || !String(form.address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
       if (!form.hotel_category) throw new Error('होटल की Category चुनें।');
       if (!String(form.owner_name || '').trim()) throw new Error('होटल मालिक का पूरा नाम जरूरी है।');
@@ -3909,6 +3911,20 @@ export default function App() {
             <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['home','Home'],['rented','Rented'],['owned','Owned'],['virtual','Virtual'],['other','Other']].map(([v,l]) => <Button key={v} title={(form.office_type || 'home')===v ? `✓ ${l}` : l} color={(form.office_type || 'home')===v ? GREEN : '#173B8F'} onPress={() => update('office_type',v)} />)}</View>
             <Button title={form.online_only ? '✓ केवल Online संचालन' : 'केवल Online संचालन'} color={form.online_only ? GREEN : '#173B8F'} onPress={() => update('online_only',!form.online_only)} />
             <Text style={styles.cardSub}>Registration submit करने से पहले जानकारी और दस्तावेज़ सही रखें। Tourism Department की वैधानिक पात्रता/पंजीकरण अलग से लागू हो सकता है; App approval सरकारी registration का विकल्प नहीं है।</Text>
+          </View> : null}
+          {page === 'register' && ['driver','hotel'].includes(role) ? <View style={[styles.record,{marginTop:12}]}>
+            <Text style={styles.sectionTitle}>नियम एवं शर्तें / Rules & Declaration</Text>
+            <Text style={styles.cardSub}>Registration से पहले अपनी भूमिका की नियमावली हिंदी और English में पढ़ें। / Read the Hindi and English manual for your role before registering.</Text>
+            <Button title="नियमावली PDF पढ़ें / Download Rules Manual" color="#2458C6" onPress={() => Linking.openURL('https://github.com/pinki0062/devbhoomi-safar/blob/main/docs/Devbhoomi-Safar-Partner-Rules-Manual-Bilingual.pdf').catch(() => Alert.alert('PDF', 'नियमावली लिंक अभी उपलब्ध नहीं है।'))} />
+            <TouchableOpacity activeOpacity={0.85} onPress={() => update('partner_declaration_accepted',!form.partner_declaration_accepted)} style={{flexDirection:'row',alignItems:'flex-start',gap:10,paddingVertical:12}}>
+              <View style={{width:22,height:22,borderWidth:1.5,borderColor:form.partner_declaration_accepted?GREEN:'#667085',borderRadius:5,backgroundColor:form.partner_declaration_accepted?GREEN:'#FFFFFF',alignItems:'center',justifyContent:'center'}}>
+                {form.partner_declaration_accepted ? <Text style={{color:'#FFFFFF',fontWeight:'900'}}>✓</Text> : null}
+              </View>
+              <View style={{flex:1}}>
+                <Text style={styles.cardSub}>मैंने नियमावली पढ़ ली है। मैं सही जानकारी देने और Devbhoomi Safar के सभी लागू नियमों, सुरक्षा मानकों तथा कानूनों का पालन करने के लिए सहमत हूँ। / I have read the manual, confirm my information is accurate, and agree to follow all applicable Devbhoomi Safar rules, safety standards and laws.</Text>
+                <Text style={[styles.cardSub,{fontWeight:'800',color:form.partner_declaration_accepted?GREEN:'#B3261E'}]}>{form.partner_declaration_accepted ? 'Declaration स्वीकार किया गया / Accepted' : 'Declaration स्वीकार करना अनिवार्य है / Acceptance required'}</Text>
+              </View>
+            </TouchableOpacity>
           </View> : null}
           <Button title={t.submit} onPress={submit} />
         </>
