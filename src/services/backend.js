@@ -664,6 +664,39 @@ export async function getPartnerDeclarationDocument(partnerType) {
   await currentUser();
   return result(await supabase.from('partner_declaration_documents').select('*').eq('partner_type', partnerType).eq('active', true).single());
 }
+
+// The private PDF can be signed only after the authenticated user has accepted
+// the current Driver or Hotel Owner declaration version recorded by the server.
+export async function getMyPartnerRulesManualUrl(partnerType) {
+  const user = await currentUser();
+  if (!['driver','hotel_owner'].includes(partnerType)) throw new Error('इस नियमावली का access केवल Driver और Hotel Owner के लिए है।');
+  const statuses = await getMyPartnerDeclarationStatus();
+  const accepted = (statuses || []).some(row =>
+    row.partner_type === partnerType &&
+    row.accepted_version === row.current_version &&
+    row.current_version === '2026-12-19-v2'
+  );
+  if (!accepted) throw new Error('पहले अपनी भूमिका की नवीनतम स्व-घोषणा स्वीकार करें।');
+  const { data, error } = await supabase.storage
+    .from('partner-rules-private')
+    .createSignedUrl('manual/Devbhoomi_Safar_Partner_Rules_Manual_Final_Order_Corrected.pdf', 600);
+  if (error) throw error;
+  if (!data?.signedUrl) throw new Error('नियमावली PDF अभी Private Storage में अपलोड नहीं हुई है।');
+  return data.signedUrl;
+}
+// Active Admins may open the same private manual from the Admin panel.
+export async function getAdminPartnerRulesManualUrl() {
+  await currentUser();
+  const access = await getMyAdminAccess();
+  if (!access || access.active !== true) throw new Error('इस नियमावली का access केवल सक्रिय Admin को है।');
+  const { data, error } = await supabase.storage
+    .from('partner-rules-private')
+    .createSignedUrl('manual/Devbhoomi_Safar_Partner_Rules_Manual_Final_Order_Corrected.pdf', 600);
+  if (error) throw error;
+  if (!data?.signedUrl) throw new Error('नियमावली PDF अभी Private Storage में अपलोड नहीं हुई है।');
+  return data.signedUrl;
+}
+
 export async function registerMyVehicleOwner(fullName) {
   const user = await currentUser();
   if (!String(fullName || '').trim()) throw new Error('वाहन मालिक का नाम जरूरी है।');
