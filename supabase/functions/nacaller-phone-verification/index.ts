@@ -148,9 +148,6 @@ Deno.serve(async (req: Request) => {
     const action = req.method === "GET" ? "status" : body.action;
     const db = getDb();
     if (action === "start") {
-      return json(req, { error: "Missed-call verification is disabled. Use voice-call verification." }, 410);
-    }
-    if (action === "voice") {
       const phone = normalizePhone(body.phone);
       if (!phone) return json(req, { error: "Enter a valid 10-digit Indian mobile number." }, 400);
       const ipHash = await getClientIpHash(req);
@@ -160,11 +157,8 @@ Deno.serve(async (req: Request) => {
       });
       if (limitError) throw new Error("Could not verify request limits. Please try again.");
       if (allowed !== true) return json(req, { error: "इस मोबाइल नंबर से 15 मिनट में अधिकतम 3 verification requests की अनुमति है। कृपया बाद में कोशिश करें।" }, 429);
-      const isVoice = action === "voice";
-      const data = await api("/start", "POST", {
-        phone, reference: phone, ...(isVoice ? { method: "voice", language: body.language === "hi" || body.language === "te" ? body.language : "en" } : {}),
-      });
-      const requestId = isVoice ? data.id : data.requestId;
+      const data = await api("/start", "POST", { phone, reference: phone });
+      const requestId = data.requestId;
       if (!isValidRequestId(requestId)) return json(req, { error: "NaCaller returned an invalid verification request." }, 502);
       const expiresAt = data.expiresAt ?? new Date(Date.now() + (isVoice ? 600 : 300) * 1000).toISOString();
       const { error } = await db.from("nacaller_verifications").insert({
