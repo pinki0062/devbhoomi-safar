@@ -6,7 +6,7 @@ Status: owner-confirmed target behavior; implementation audit and integration st
 
 ### A. First-time partner/customer phone verification
 - Applies to first-time Customer, Driver, and Hotel Owner onboarding.
-- NaCaller missed-call verification is the primary phone-ownership check; voice verification is the fallback where supported.
+- NaCaller missed-call verification is the only NaCaller phone-ownership check. Voice Call OTP is not used.
 - A successful NaCaller verification is consumed once and bound to the exact normalized phone number and intended onboarding flow.
 - A verification for one phone, role, or onboarding attempt must not be reusable for another.
 - Do not claim a user is authenticated merely because NaCaller reports that the phone is verified. Complete the existing account/profile/role flow and establish a genuine supported Supabase Auth session before granting access.
