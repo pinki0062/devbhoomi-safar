@@ -2061,30 +2061,44 @@ export async function requestSupportAiAnswer(threadId) {
 
 
 // REFUNDABLE SECURITY MONEY: Driver and Hotel Owner only.
-// Payment requests remain pending until a trusted server-side gateway verifier confirms payment.
+// Requests stay pending until a trusted server-side gateway verifier confirms payment.
 export async function getPartnerSecurityDepositSettings() {
   await currentUser();
-  return result(await supabase.rpc('get_partner_security_deposit_settings'));
+  const rows = result(await supabase.rpc('get_partner_security_deposit_settings'));
+  return Array.isArray(rows) ? rows[0] || null : rows;
 }
-export async function saveAdminPartnerSecurityDepositSettings({ driverEnabled, driverAmount, hotelOwnerEnabled, hotelOwnerAmount, declarationText }) {
+export async function saveAdminPartnerSecurityDepositSettings(input = {}) {
   await currentUser();
   return result(await supabase.rpc('admin_set_partner_security_deposit_settings', {
-    p_driver_enabled: !!driverEnabled,
-    p_driver_amount: Number(driverAmount),
-    p_hotel_owner_enabled: !!hotelOwnerEnabled,
-    p_hotel_owner_amount: Number(hotelOwnerAmount),
-    p_declaration_text: String(declarationText || '').trim()
+    p_driver_enabled: !!(input.driverEnabled ?? input.driver_enabled),
+    p_driver_amount: Number(input.driverAmount ?? input.driver_amount),
+    p_hotel_owner_enabled: !!(input.hotelOwnerEnabled ?? input.hotel_owner_enabled),
+    p_hotel_owner_amount: Number(input.hotelOwnerAmount ?? input.hotel_owner_amount),
+    p_declaration_text: String(input.declarationText ?? input.terms_text ?? '').trim()
   }));
 }
 export async function createMyPartnerSecurityDepositRequest(partnerType, acceptDeclaration) {
   await currentUser();
   if (!['driver','hotel_owner'].includes(partnerType)) throw new Error('Invalid partner type');
   return result(await supabase.rpc('create_my_partner_security_deposit_request', {
-    p_partner_type: partnerType,
-    p_accept_declaration: acceptDeclaration === true
+    p_partner_type: partnerType, p_accept_declaration: acceptDeclaration === true
   }));
 }
 export async function getMyPartnerSecurityDepositPayments() {
   await currentUser();
   return result(await supabase.rpc('get_my_partner_security_deposit_payments'));
+}
+// Compatibility names used by the in-progress Admin UI.
+export const createMyPartnerSecurityDepositApplication = createMyPartnerSecurityDepositRequest;
+export const getMyPartnerSecurityDepositApplications = getMyPartnerSecurityDepositPayments;
+export async function getAdminPartnerSecurityDepositApplications({ limit = 100, offset = 0 } = {}) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_partner_security_deposit_payments', { p_limit: limit, p_offset: offset }));
+}
+export async function markAdminPartnerSecurityDepositRefunded(paymentId, refundReference) {
+  await currentUser();
+  if (!paymentId || !String(refundReference || '').trim()) throw new Error('Payment ID और refund transaction reference जरूरी है।');
+  return result(await supabase.rpc('admin_mark_partner_security_deposit_refunded', {
+    p_payment_id: paymentId, p_refund_reference: String(refundReference).trim()
+  }));
 }
