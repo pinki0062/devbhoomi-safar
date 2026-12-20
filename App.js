@@ -780,7 +780,7 @@ export default function App() {
     getMyProfile().then(profile => {
       if (!active) return;
       const phoneDigits = String(sessionUser.phone || profile?.phone || '')
-        .replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
+        .replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
       setForm(old => ({
         ...old,
         name: old.name || profile?.full_name || '',
@@ -1214,7 +1214,7 @@ export default function App() {
     try {
       const savedProfile = await getMyProfile();
       const phoneDigits = String(activeUser.phone || savedProfile?.phone || '')
-        .replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
+        .replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
       setForm(old => ({
         ...old,
         ...(partnerRole === 'driver' ? { name: old.name || savedProfile?.full_name || '' } : {}),
