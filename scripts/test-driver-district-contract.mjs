@@ -56,6 +56,27 @@ function block(source, start, end) {
   assert.ok(a >= 0 && b > a, 'Cannot locate source block: ' + start);
   return source.slice(a, b);
 }
+
+const hotelSubmitBlock = block(app, "else if (page === 'register' && role === 'hotel')", "else if (page === 'hotelLocation' && role === 'hotel')");
+for (const required of ["form.name", "form.address", "form.hotel_category", "form.owner_name", "form.owner_phone", "hasLatitude !== hasLongitude", "upsertMyProfile", "registerMyHotel"]) {
+  assert.ok(hotelSubmitBlock.includes(required), 'Hotel registration validation/reuse is missing: ' + required);
+}
+const hotelRegistrationBlock = block(backend, 'export async function registerMyHotel(', 'export async function updateMyHotelLocation(');
+for (const required of ["allowedCategories", "owner_name", "owner_phone", "approval_status: 'pending'"]) {
+  assert.ok(hotelRegistrationBlock.includes(required), 'Hotel backend registration guard is missing: ' + required);
+}
+const roomBlock = block(backend, 'export async function addHotelRoom(', 'export async function getMyHotels(');
+assert.ok(roomBlock.includes('inventory < 1') && roomBlock.includes('rate <= 0') && roomBlock.includes('active: false'), 'Hotel room inventory/rate must validate and start inactive');
+const imageBlock = block(backend, 'export async function uploadMyHotelImage(', 'export async function getMyHotelImages(');
+assert.ok(imageBlock.includes("from('hotel-images')") && imageBlock.includes("owner_id: user.id") && imageBlock.includes("approval_status: 'pending'"), 'Hotel images must remain private/pending and owner-scoped');
+const documentBlock = block(backend, 'export async function uploadMyHotelDocument(', 'export async function getMyHotelDocuments(');
+assert.ok(documentBlock.includes("from('hotel-documents')") && documentBlock.includes("owner_id: user.id") && documentBlock.includes("review_status: 'pending'"), 'Hotel documents must remain private/pending and owner-scoped');
+assert.ok(backend.includes('export async function getMyHotelOwnerBookings()') && backend.includes('export async function confirmHotelOwnerBooking'), 'Hotel Owner booking management is missing');
+assert.ok(backend.includes('export async function setAdminDriverStatus') && backend.includes('export async function setAdminHotelStatus'), 'Admin approval services are missing');
+assert.ok(backend.includes('export async function saveAdminOperator') && backend.includes('owner_upsert_operator'), 'Owner-only Operator management service is missing');
+assert.ok(backend.includes('export async function getAdminLocalTaxiDispatchStats') && backend.includes('admin_list_local_taxi_dispatch_stats'), 'Admin dispatch report RPC is missing');
+assert.ok(backend.includes('export async function getMyLocalTaxiDispatchStats') && backend.includes('driver_get_my_local_taxi_dispatch_stats'), 'Driver dispatch stats RPC is missing');
+assert.ok(!/parcel_(length|width|height)/i.test(app), 'Obsolete Parcel length/width/height fields must stay removed');
 const listFn = block(migration, 'create or replace function public.driver_list_available_districts()', 'create or replace function public.driver_set_my_districts(');
 const saveFn = block(migration, 'create or replace function public.driver_set_my_districts(', 'create or replace function public.driver_is_eligible_for_district(');
 const eligibilityFn = block(migration, 'create or replace function public.driver_is_eligible_for_district(', 'create or replace function public.driver_set_online(');
