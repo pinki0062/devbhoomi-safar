@@ -74,3 +74,20 @@ Audited source branch: `feat/driver-district-eligibility-v403`; latest audited s
 
 ### Release gate
 Do not mark any panel complete until its source, RPC/schema/RLS, Android build, emulator launch and applicable real-device workflows pass. Do not enable payment collection in the consolidated Testing APK.
+
+## 20 Dec 2026 — Live Driver District / Dispatch rollout (database applied; E2E pending)
+
+- User explicitly approved applying the Driver/Dispatch backend changes to Live Production Supabase and confirmed that `GOOGLE_MAPS_API_KEY` is configured in Edge Function Secrets.
+- Applied these four migrations successfully, in dependency order:
+  - `20261220094036` — `driver_live_gps_verified_district_v401`
+  - `20261220094041` — `local_taxi_sequential_30s_dispatch_v402`
+  - `20261220094050` — `local_taxi_dispatch_stats_v403`
+  - `20261220094056` — `driver_district_selection_eligibility_v403`
+- The v402 migration was updated in the feature branch before applying: removed the active subscription-row requirement from Local Taxi candidate selection and acceptance because launch subscriptions are disabled and Live `driver_subscriptions` has zero rows. The 30-second offer, Pass and Timeout records, nearest-GPS-first order and accepted-count tie-breaker remain in place.
+- Deployed Edge Function `driver-gps-district` ACTIVE v1 with JWT verification enabled. Function source authenticates the signed-in Driver, requires Approved + Online status, checks GPS accuracy, verifies the Google result is in Uttarakhand/India, maps the district against Service Areas, and stores verified district coordinates.
+- Post-deployment SQL verification PASS: `driver_profiles.selected_districts` exists; all four GPS district columns exist; both dispatch tables exist; all 9 expected Driver/Dispatch RPCs exist; the expiry cron job exists; 13 active districts remain available; Online and Sharing eligibility check selected districts; Local Taxi acceptance checks fresh verified GPS district; the subscription-row acceptance gate is absent.
+- RPC permission checks PASS: district list/save and Driver Pass are available to authenticated users but not anon; internal dispatch advance is not executable by anon or authenticated roles.
+- Supabase project critical issues query returned no critical findings. Existing warning-level advisor findings remain and are not represented as newly introduced or cleared by this rollout.
+- Important E2E limitation: Live database currently has 1 Driver profile and 0 Approved Drivers. Therefore a real signed-in Approved Driver GPS / Local Taxi offer / Pass / Timeout / Sharing publish test could not be performed. No test Driver, booking or dispatch records were created.
+- No NaCaller function was deployed or enabled; payment remains disabled; no APK was built.
+- Status: LIVE DB MIGRATIONS APPLIED; GPS EDGE FUNCTION DEPLOYED; STATIC/SCHEMA/ACL CHECKS PASS; REAL DRIVER END-TO-END AND ANDROID TESTING PENDING.
