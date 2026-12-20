@@ -1279,13 +1279,18 @@ export async function getAdminComplaints() {
   return result(await supabase.rpc('admin_list_complaints'));
 }
 
-export async function createCustomerSosIncident({ bookingId = null, note = null } = {}) {
+export async function createCustomerSosIncident({ bookingId = null, note = null, latitude = null, longitude = null, accuracyMeters = null } = {}) {
   await currentUser();
+  const hasLat = Number.isFinite(Number(latitude)) && latitude !== null;
+  const hasLng = Number.isFinite(Number(longitude)) && longitude !== null;
+  const safeLatitude = hasLat && Number(latitude) >= -90 && Number(latitude) <= 90 ? Number(latitude) : null;
+  const safeLongitude = hasLng && Number(longitude) >= -180 && Number(longitude) <= 180 ? Number(longitude) : null;
+  const safeAccuracy = Number.isFinite(Number(accuracyMeters)) && accuracyMeters !== null && Number(accuracyMeters) >= 0 ? Number(accuracyMeters) : null;
   return result(await supabase.rpc('create_customer_sos_incident', {
     p_booking_id: bookingId,
-    p_latitude: null,
-    p_longitude: null,
-    p_accuracy_meters: null,
+    p_latitude: safeLatitude !== null && safeLongitude !== null ? safeLatitude : null,
+    p_longitude: safeLatitude !== null && safeLongitude !== null ? safeLongitude : null,
+    p_accuracy_meters: safeLatitude !== null && safeLongitude !== null ? safeAccuracy : null,
     p_user_note: note
   }));
 }
