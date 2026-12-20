@@ -409,9 +409,12 @@ $$;
 
 -- Server scheduler advances timed-out offers and periodically rechecks bookings
 -- that previously had no eligible Driver, even if no Driver App is actively polling.
+-- pg_cron uses standard cron expressions (minute granularity). The Driver App
+-- polls every 15 seconds and advances 30-second offers promptly; this scheduled
+-- sweep is the server-side fallback for abandoned/no-driver sessions.
 select cron.schedule(
   'devbhoomi-local-taxi-dispatch-expiry',
-  '1 second',
+  '* * * * *',
   'select public.driver_advance_expired_local_taxi_dispatches();'
 );
 
