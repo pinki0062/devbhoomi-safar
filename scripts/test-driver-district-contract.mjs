@@ -8,6 +8,29 @@ const backend = fs.readFileSync('src/services/backend.js', 'utf8');
 const nacaller = fs.readFileSync('supabase/functions/nacaller-phone-verification/index.ts', 'utf8');
 const charDhamMigration = fs.readFileSync('supabase/migrations/20261220101000_enforce_char_dham_tour_service_switch.sql', 'utf8');
 assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
+
+const requiredDriverDocs = ['license','rc','pollution','insurance','live_photo'];
+assert.ok(app.includes("const requiredTypes = ['license','rc','pollution','insurance','live_photo']"), 'Driver registration must require all five verification documents');
+for (const [type, label] of [['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['live_photo','Live Photo']]) {
+  assert.ok(app.includes("['" + type + "','" + label + "']"), 'Driver document upload UI is missing: ' + label);
+}
+for (const field of ['vehicle_company','vehicle_model','registration_number','fuel_type','seats']) {
+  assert.ok(app.includes(field), 'Driver registration field is missing: ' + field);
+}
+assert.ok(backend.includes('export async function addMyVehicle'), 'Driver vehicle validation service is missing');
+assert.ok(backend.includes('export async function registerMyHotel'), 'Hotel Owner registration service is missing');
+assert.ok(backend.includes('export async function addHotelRoom'), 'Hotel room management service is missing');
+assert.ok(backend.includes('export async function uploadMyHotelImage'), 'Hotel photo upload service is missing');
+assert.ok(backend.includes('export async function uploadMyHotelDocument'), 'Hotel document upload service is missing');
+assert.ok(backend.includes('export async function getMyRoomInventory'), 'Hotel availability management service is missing');
+assert.ok(backend.includes('export async function setAdminDriverStatus'), 'Admin Driver approval service is missing');
+assert.ok(backend.includes('export async function setAdminHotelStatus'), 'Admin Hotel approval service is missing');
+assert.ok(backend.includes('export async function setAdminPlatformService'), 'Admin service ON/OFF service is missing');
+for (const feature of ['createTaxiBooking','createSharedTaxiTrip','createHotelBooking','createTourBooking','createParcelBooking','createCharDhamBooking','createComplaint']) {
+  assert.ok(app.includes(feature), 'Existing Customer feature wiring is missing: ' + feature);
+}
+assert.ok(app.includes('getAdminLocalTaxiDispatchStats') && app.includes('getMyLocalTaxiDispatchStats'), 'Admin and Driver dispatch statistics must remain wired');
+
 assert.ok(backend.includes('export async function getMyProfile()'), 'Saved profile reader is missing');
 assert.ok(app.includes('savedProfile?.full_name'), 'Driver/Hotel registration must reuse the saved profile name');
 assert.ok(app.includes('owner_phone: old.owner_phone || phoneDigits'), 'Hotel registration must reuse the signed-in mobile number');
