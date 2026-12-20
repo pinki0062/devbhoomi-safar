@@ -61,7 +61,7 @@ begin
 
   insert into public.audit_logs (actor_id, action, target_type, target_id, metadata)
   values (auth.uid(), 'partner_document_expiry_updated', v_partner_type || '_document', p_document_id,
-          jsonb_build_object('expires_on',p_expires_on));
+          jsonb_build_object('expiry_applicable',coalesce(p_expiry_applicable,false),'expires_on',case when coalesce(p_expiry_applicable,false) then p_expires_on else null end));
 end;
 $$;
 
@@ -127,5 +127,5 @@ $$;
 
 revoke all on function public.admin_set_partner_document_expiry(text,uuid,boolean,date) from public, anon;
 revoke all on function public.admin_list_partner_document_expiry_alerts(integer) from public, anon;
-grant execute on function public.admin_set_partner_document_expiry(text,uuid,date) to authenticated;
+grant execute on function public.admin_set_partner_document_expiry(text,uuid,boolean,date) to authenticated;
 grant execute on function public.admin_list_partner_document_expiry_alerts(integer) to authenticated;
