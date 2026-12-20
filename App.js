@@ -2178,6 +2178,13 @@ export default function App() {
           <Text style={styles.sectionTitle}>Parcel</Text>
           {metricCard('parcels-total','कुल Parcel Booking',parcels.total,'सभी दर्ज parcel records','📦','parcelBookings')}
         </> : null}
+        {adminSummary?.sharing_metrics ? <>
+          <Text style={styles.sectionTitle}>Outstation Sharing Taxi</Text>
+          {metricCard('sharing-bookings','कुल Sharing Bookings',adminSummary.sharing_metrics.total_bookings,'Shared taxi customer booking records','🪑','sharingBookings')}
+          {metricCard('sharing-pending','Pending Sharing Bookings',adminSummary.sharing_metrics.pending_bookings,'Driver decision / confirmation pending','⏳','sharingBookings')}
+          {metricCard('sharing-trips','Published Sharing Trips',adminSummary.sharing_metrics.total_trips,'Driver published trips','🚐','sharingBookings')}
+          {metricCard('sharing-seats','Available Sharing Seats',adminSummary.sharing_metrics.available_seats,'Current seat inventory on non-terminal trips','💺','sharingBookings')}
+        </> : null}
 
         {complaints ? <>
           <Text style={styles.sectionTitle}>शिकायत और सुरक्षा</Text>
