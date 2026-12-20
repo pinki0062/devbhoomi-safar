@@ -14,7 +14,9 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["location"]
+        "UIBackgroundModes": [
+          "location"
+        ]
       }
     },
     "android": {
@@ -33,25 +35,37 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devbhoomisafar.app",
-      "versionCode": 373,
+      "versionCode": 375,
       "softwareKeyboardLayoutMode": "resize"
     },
-    "web": {"favicon": "./assets/favicon.png"},
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
     "description": "DEV BHOOMI SAFAR (D-SAFAR) Uttarakhand travel, hotel and tourism platform.",
     "plugins": [
-      ["expo-location", {
-        "locationWhenInUsePermission": "Devbhoomi Safar pickup aur active taxi ride ke liye location access chahta hai.",
-        "locationAlwaysAndWhenInUsePermission": "Active taxi ride ke dauran customer ko driver ki location dikhane ke liye Devbhoomi Safar background location use karta hai.",
-        "isAndroidBackgroundLocationEnabled": true,
-        "isAndroidForegroundServiceEnabled": true,
-        "isIosBackgroundLocationEnabled": true
-      }],
-      ["expo-image-picker", {
-        "cameraPermission": "Devbhoomi Safar parcel delivery proof aur driver verification photo ke liye camera access chahta hai.",
-        "photosPermission": "Devbhoomi Safar parcel proof, receiver signature aur documents chunne ke liye photos access chahta hai.",
-        "microphonePermission": false
-      }]
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Devbhoomi Safar pickup aur active taxi ride ke liye location access chahta hai.",
+          "locationAlwaysAndWhenInUsePermission": "Active taxi ride ke dauran customer ko driver ki location dikhane ke liye Devbhoomi Safar background location use karta hai.",
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Devbhoomi Safar parcel delivery proof aur driver verification photo ke liye camera access chahta hai.",
+          "photosPermission": "Devbhoomi Safar parcel proof, receiver signature aur documents chunne ke liye photos access chahta hai.",
+          "microphonePermission": false
+        }
+      ]
     ],
-    "extra": {"eas": {"projectId": "0311583a-5978-4d5f-adcd-8f2b8b551bee"}}
+    "extra": {
+      "eas": {
+        "projectId": "0311583a-5978-4d5f-adcd-8f2b8b551bee"
+      }
+    }
   }
 }
