@@ -69,7 +69,12 @@ TaskManager.defineTask(TAXI_BACKGROUND_LOCATION_TASK, async ({ data, error }) =>
 const GREEN = '#149BD7'; // Sky Blue primary taxi action
 const SUCCESS = '#16834A'; // Semantic success status
 const DARK = '#102B43'; // Deep blue premium brand color
-const ORANGE = '#FF8A2A'; // Taxi accent
+const ORANGE = '#FF8A2A';
+
+// Admin-only visual theme. Other app panels keep their existing theme.
+const ADMIN_SKY = '#0EA5E9';
+const ADMIN_DEEP = '#075985';
+const ADMIN_ORANGE = '#F97316'; // Taxi accent
 
 const parseLocalTravelDateTime = (dateValue, timeValue) => {
   // Accept ISO (YYYY-MM-DD) and Indian display dates (DD/MM/YYYY or DD-MM-YYYY).
@@ -2064,14 +2069,18 @@ export default function App() {
     );
   };
 
-  const Card = ({ title, subtitle, onPress, icon, imageUri }) => (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
-      {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <Text style={styles.cardIcon}>{icon || '📌'}</Text>}
+  const Card = ({ title, subtitle, onPress, icon, imageUri, admin = false }) => (
+    <TouchableOpacity
+      style={[styles.card, admin && { backgroundColor:'#FFFFFF', borderRadius:20, borderColor:'#BAE6FD', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:8, shadowOffset:{width:0,height:3} }]}
+      onPress={onPress}
+      activeOpacity={0.82}
+    >
+      {imageUri ? <Image source={{ uri: imageUri }} style={styles.cardImage} /> : <Text style={[styles.cardIcon, admin && { fontSize:29, color:ADMIN_SKY }]}>{icon || '📌'}</Text>}
       <View style={{ flex: 1 }}>
-        <Text style={styles.cardTitle}>{title}</Text>
-        {!!subtitle && <Text style={styles.cardSub}>{subtitle}</Text>}
+        <Text style={[styles.cardTitle, admin && { color:ADMIN_DEEP, fontSize:16, fontWeight:'900' }]}>{title}</Text>
+        {!!subtitle && <Text style={[styles.cardSub, admin && { color:'#456579', fontSize:13, lineHeight:19 }]}>{subtitle}</Text>}
       </View>
-      <Text style={styles.arrow}>›</Text>
+      <Text style={[styles.arrow, admin && { color:ADMIN_ORANGE, fontWeight:'900' }]}>›</Text>
     </TouchableOpacity>
   );
 
@@ -2165,17 +2174,17 @@ export default function App() {
       const finance = adminSummary?.finance_metrics;
       const money = value => value == null ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
       const metricCard = (key, title, value, subtitle, icon, section) => (
-        <Card key={key} title={`${title}: ${value ?? '—'}`} subtitle={subtitle} icon={icon}
+        <Card key={key} admin title={`${title}: ${value ?? '—'}`} subtitle={subtitle} icon={icon}
           onPress={section ? () => loadAdminSection(section) : undefined} />
       );
       return <>
         <Text style={styles.sectionTitle}>प्रशासन की लाइव स्थिति / Live Operations</Text>
-        <View style={{ backgroundColor:'#EAF6FF', borderColor:'#9CCFEF', borderWidth:1, borderRadius:16, padding:14, marginBottom:14 }}>
-          <Text style={{ color:'#123B59', fontWeight:'900', fontSize:16 }}>DEV BHOOMI SAFAR (D-SAFAR)</Text>
-          <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>
-            {adminSummary?.generated_at ? `अंतिम अपडेट: ${new Date(adminSummary.generated_at).toLocaleString()}` : 'Live database summary'}
+        <View style={{ backgroundColor:ADMIN_SKY, borderColor:ADMIN_ORANGE, borderBottomWidth:6, borderWidth:1, borderRadius:20, padding:17, marginBottom:16, elevation:6, shadowColor:ADMIN_DEEP, shadowOpacity:0.18, shadowRadius:9, shadowOffset:{width:0,height:4} }}>
+          <Text style={{ color:'#FFFFFF', fontWeight:'900', fontSize:19 }}>🏔️ DEV BHOOMI SAFAR (D-SAFAR)</Text>
+          <Text style={{ color:'#E0F2FE', fontSize:13, marginTop:5, fontWeight:'700' }}>
+            {adminSummary?.generated_at ? `अंतिम अपडेट: ${new Date(adminSummary.generated_at).toLocaleString('en-IN')}` : 'Live database summary'}
           </Text>
-          <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>दिन की गणना: Asia/Kolkata · Refresh करके नवीनतम आँकड़े देखें।</Text>
+          <Text style={{ color:'#FFFFFF', fontSize:12, marginTop:5 }}>दिन की गणना: Asia/Kolkata · Refresh करके नवीनतम आँकड़े देखें।</Text>
         </View>
 
         {customers ? <>
