@@ -6,6 +6,7 @@ const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_dis
 const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
 const backend = fs.readFileSync('src/services/backend.js', 'utf8');
 const nacaller = fs.readFileSync('supabase/functions/nacaller-phone-verification/index.ts', 'utf8');
+const charDhamMigration = fs.readFileSync('supabase/migrations/20261220100000_enforce_char_dham_tour_service_switch.sql', 'utf8');
 assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
 assert.ok(backend.includes('export async function getMyProfile()'), 'Saved profile reader is missing');
 assert.ok(app.includes('savedProfile?.full_name'), 'Driver/Hotel registration must reuse the saved profile name');
@@ -58,4 +59,8 @@ assert.ok(nacaller.includes('const method = "missed_call"'), 'NaCaller start mus
 assert.ok(!nacaller.includes('action === "voice"'), 'NaCaller must not expose a voice-call start action');
 assert.ok(nacaller.includes('Voice OTP is disabled. Use missed-call verification.'), 'NaCaller must explicitly reject the legacy voice-code check action');
 assert.ok(nacaller.includes('Only missed-call verification is supported.'), 'NaCaller consume must reject non-missed-call methods');
-console.log('Driver District, Admin restriction, GPS accuracy, service-switch security, saved-profile reuse, global vehicle uniqueness, NaCaller missed-call-only and payment-off source contracts: PASS');
+
+assert.ok(charDhamMigration.includes("v_service_key := 'tour_packages'"), 'Char Dham must obey the Admin Tour Packages service switch');
+assert.ok(charDhamMigration.includes('enforce_char_dham_service_on_booking_insert'), 'Char Dham service-switch trigger is missing');
+assert.ok(charDhamMigration.includes('revoke all on function private.enforce_platform_service_before_insert() from public, anon, authenticated'), 'Private service-switch trigger function must not be callable by clients');
+console.log('Driver District, Admin restriction, GPS accuracy, service-switch security, Char Dham service gate, saved-profile reuse, global vehicle uniqueness, NaCaller missed-call-only and payment-off source contracts: PASS');
