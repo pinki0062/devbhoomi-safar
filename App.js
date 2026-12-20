@@ -2472,7 +2472,7 @@ export default function App() {
       </View>)}</>;
     }
     if (page === 'approvalsList') {
-      return <><Text style={styles.cardSub}>Driver को Approve करने से पहले उसके अपने Save किए हुए Active Service Areas, Admin की क्षेत्र-सीमा, Driving Licence, RC, Pollution, Insurance, Live Photo और कम-से-कम एक Approved Vehicle जाँचे जाएँगे। उत्तराखंड के सभी 13 जिले शामिल हैं। कमी होने पर सिस्टम Approval रोक देगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={styles.record}>
+      return <><Text style={styles.cardSub}>Driver Approval के लिए पाँचों latest Approved Documents (Licence, RC, Pollution, Insurance, Live Photo) और कम-से-कम एक Approved Vehicle जरूरी हैं। Service Area चयन अनिवार्य नहीं है। Driver पूरे उत्तराखंड में काम कर सकता है; Local Taxi dispatch verified GPS district और दूरी से तय होगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={styles.record}>
         <Text style={styles.cardTitle}>Driver · {item.name || item.user_id || item.id}</Text>
         <Text style={styles.cardSub}>{item.address || item.verification_status || item.approval_status || ''}</Text>
         {item._kind === 'driver' && item._approvalChecklist ? <View style={styles.record}>
@@ -2487,7 +2487,7 @@ export default function App() {
           <Text style={styles.cardSub}>Approval के लिए Licence, RC, Pollution, Insurance और Live Photo पाँचों के latest versions Approved और कम-से-कम एक Vehicle Approved होना जरूरी है। Service Area चयन Approval के लिए अनिवार्य नहीं है।</Text>
         </View> : item._kind === 'driver' && item._approvalChecklistError ? <Text style={styles.cardSub}>Approval checklist: {item._approvalChecklistError}</Text> : null}
         {item._kind === 'driver' && adminMenuAllowed('serviceAreas') ? <View style={styles.record}>
-          <Text style={styles.cardSub}>Admin द्वारा निर्धारित Service Areas (इनको Ride Matching में प्राथमिकता मिलेगी):</Text>
+          <Text style={styles.cardSub}>वैकल्पिक Service Area preference (Driver के जिले या काम करने की जगह पर कोई पाबंदी नहीं):</Text>
           {['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'].map(district => {
             const districtAreas = serviceAreaRows.filter(a => a.active && a.district === district);
             return <View key={district} style={styles.record}>
@@ -2766,7 +2766,7 @@ export default function App() {
           <Text style={styles.cardSub}>Profile: {driverProfile.verification_status || 'pending'} · {driverProfile.online ? 'Online' : 'Offline'}</Text>
           {driverProfile.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {driverProfile.review_note}</Text> : null}
           <Text style={styles.cardSub}>आपके चुने हुए Service Areas: {serviceAreaCount ? serviceAreaCount : 'अभी नहीं चुने'}</Text>
-          {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin द्वारा सुझाए गए Service Areas: {adminAreaLimit} · यह Driver के पूरे उत्तराखंड में काम करने के अधिकार को सीमित नहीं करता।</Text> : null}
+          {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin की वैकल्पिक Service Area preference: {adminAreaLimit} · Driver पूरे उत्तराखंड में काम कर सकता है।</Text> : null}
           <Text style={styles.cardSub}>Required Documents: {approvedDocs}/5 Approved</Text>
           <Text style={styles.cardSub}>Approved Vehicles: {approvedVehicles}</Text>
           <Text style={styles.cardSub}>Online होने के लिए Driver Approval और कम-से-कम एक Active Approved Vehicle जरूरी है। Local Taxi dispatch के लिए Service Area चयन जरूरी नहीं है; verified GPS district के आधार पर पूरे उत्तराखंड में matching होती है।</Text>
