@@ -1227,8 +1227,14 @@ export default function App() {
       if (declarationRole === 'driver') setRole('driver');
       if (declarationRole === 'hotel_owner') setRole('hotel');
       if (declarationRole === 'vehicle_owner') setRole('vehicle_owner');
-      setPage(declarationReturnPage);
+      const acceptedRole = declarationRole === 'hotel_owner' ? 'hotel' : declarationRole;
+      const returnToPanel = declarationReturnPage === 'panel' && ['driver','hotel','vehicle_owner'].includes(acceptedRole);
       Alert.alert(lang === 'hi' ? 'स्व-घोषणा स्वीकार हुई' : 'Self-declaration accepted', lang === 'hi' ? 'अब संबंधित Registration Form उपलब्ध है।' : 'The relevant registration form is now available.');
+      if (returnToPanel) {
+        await openPartnerPanel(acceptedRole);
+      } else {
+        setPage(declarationReturnPage);
+      }
       return;
     } else if (page === 'sharing') {
       const trips = await getAvailableSharedTrips();
@@ -4646,22 +4652,7 @@ export default function App() {
         ) : isPanel ? (
           <>
             <Header title={label(panelTitle[role])} />
-            {role === 'admin' ? (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={lang === 'hi' ? 'AI Ads ChatGPT खोलें' : 'Open AI Ads ChatGPT'}
-      activeOpacity={0.88}
-      onPress={() => loadAdminSection('aiAds')}
-      style={{ backgroundColor:'#173B8F', borderRadius:16, padding:15, marginBottom:14, borderWidth:1, borderColor:'#4267A5', flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:3 }}
-    >
-      <View style={{ flex:1, paddingRight:10 }}>
-        <Text style={{ color:'#FFFFFF', fontSize:16, fontWeight:'900' }}>✨ AI Ads – ChatGPT</Text>
-        <Text style={{ color:'#E6F0FF', fontSize:12, fontWeight:'700', marginTop:4 }}>{lang === 'hi' ? 'पोस्टर बनाएँ · विज्ञापन लिखें · विज्ञापन प्रबंधित करें' : 'Create posters · Write ad copy · Manage ads'}</Text>
-      </View>
-      <Text style={{ color:'#FFFFFF', fontSize:24, fontWeight:'900' }}>›</Text>
-    </TouchableOpacity>
-  ) : null}
-  <Text style={styles.sectionTitle}>{t.choose}</Text>
+            <Text style={styles.sectionTitle}>{t.choose}</Text>
             {(role === 'admin'
               ? menu[role].filter(adminMenuAllowed)
               : role === 'customer'
