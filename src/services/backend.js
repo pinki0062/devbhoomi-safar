@@ -1253,6 +1253,32 @@ export async function getAdminComplaints() {
   await currentUser();
   return result(await supabase.rpc('admin_list_complaints'));
 }
+
+export async function createCustomerSosIncident({ bookingId = null, note = null } = {}) {
+  await currentUser();
+  return result(await supabase.rpc('create_customer_sos_incident', {
+    p_booking_id: bookingId,
+    p_latitude: null,
+    p_longitude: null,
+    p_accuracy_meters: null,
+    p_user_note: note
+  }));
+}
+
+export async function getAdminSosIncidents(limit = 100) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sos_incidents', { p_limit: limit }));
+}
+
+export async function updateAdminSosIncident(incidentId, status, adminNote = '') {
+  await currentUser();
+  if (!incidentId || !['acknowledged','resolved','false_alarm'].includes(status)) throw new Error('सही SOS incident और status जरूरी है।');
+  return result(await supabase.rpc('admin_update_sos_incident', {
+    p_incident_id: incidentId,
+    p_status: status,
+    p_admin_note: String(adminNote || '').trim() || null
+  }));
+}
 export async function updateAdminComplaintStatus(complaintId, status) {
   await currentUser();
   if (!complaintId) throw new Error('शिकायत ID जरूरी है।');
