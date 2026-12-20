@@ -1,6 +1,9 @@
 name: Devbhoomi Safar Driver Registration - Source and Android Compile Check
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/driver-district-eligibility-v403
 permissions:
   contents: read
 concurrency:
