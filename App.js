@@ -377,6 +377,7 @@ export default function App() {
   const [ownedVehicles, setOwnedVehicles] = useState([]);
   const [driverProfile, setDriverProfile] = useState(null);
   const [driverOnline, setDriverOnline] = useState(false);
+  const [driverGpsStatus, setDriverGpsStatus] = useState({ status: 'offline', district: '', message: '' });
   const [autoRouteStatus, setAutoRouteStatus] = useState('');
 
   // Fill Pickup from GPS when a taxi booking screen opens; keep it editable.
@@ -771,7 +772,9 @@ export default function App() {
   // Share short-lived pre-booking GPS only while an approved driver is Online.
   // Server RPC rejects unapproved/offline drivers; stale presence expires from matching after 2 minutes.
   useEffect(() => {
-    if (role !== 'driver' || !driverOnline || !sessionUser?.id) return undefined;
+    if (role !== 'driver') return undefined;
+    if (!driverOnline || !sessionUser?.id) { setDriverGpsStatus({ status: 'offline', district: '', message: '' }); return undefined; }
+    setDriverGpsStatus({ status: 'checking', district: '', message: '' });
     let active = true;
     let watcher = null;
     let lastUpload = 0;
@@ -781,8 +784,9 @@ export default function App() {
         if (!permission.granted) throw new Error('Online रहने के लिए Location permission जरूरी है।');
         const first = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
         const c = first.coords;
-        await updateMyPrebookingPresence({ latitude: c.latitude, longitude: c.longitude, accuracyMeters: c.accuracy ?? null });
+        const verifiedPresence = await updateMyPrebookingPresence({ latitude: c.latitude, longitude: c.longitude, accuracyMeters: c.accuracy ?? null });
         if (!active) return;
+        setDriverGpsStatus({ status: 'verified', district: verifiedPresence?.district || '', message: '' });
         watcher = await Location.watchPositionAsync({
           accuracy: Location.Accuracy.Balanced, timeInterval: 15000, distanceInterval: 30
         }, async position => {
@@ -790,10 +794,12 @@ export default function App() {
           lastUpload = Date.now();
           const coords = position.coords || {};
           try { await updateMyPrebookingPresence({ latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy ?? null }); }
-          catch (error) { console.warn('Pre-booking driver GPS update failed:', error?.message || error); }
+          catch (error) { const message = error?.message || 'GPS district verification failed'; setDriverGpsStatus({ status: 'error', district: '', message }); console.warn('Pre-booking driver GPS update failed:', message); }
         });
       } catch (error) {
-        console.warn('Pre-booking driver GPS unavailable:', error?.message || error);
+        const message = error?.message || 'GPS district verification failed';
+        if (active) setDriverGpsStatus({ status: 'error', district: '', message });
+        console.warn('Pre-booking driver GPS unavailable:', message);
       }
     })();
     return () => {
@@ -4257,7 +4263,7 @@ export default function App() {
       const statusLabel = { accepted: 'Driver Arriving', ongoing: 'Complete Ride' };
       return <>
         <Text style={styles.sectionTitle}>Driver status: {driverOnline ? 'ONLINE' : 'OFFLINE'}</Text>
-        {driverOnline ? <><Text style={styles.cardSub}>नई Rides अपने-आप हर 15 सेकंड में Refresh होंगी{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}</> : <Text style={styles.cardSub}>Ride Requests देखने के लिए Online हों।</Text>}
+        {driverOnline ? <><Text style={styles.cardSub}>नई Rides अपने-आप हर 15 सेकंड में Refresh होंगी{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}{driverGpsStatus.status === 'verified' ? <Text style={styles.cardSub}>Local Taxi GPS जिला सत्यापित: {driverGpsStatus.district || 'Uttarakhand'}</Text> : driverGpsStatus.status === 'checking' ? <Text style={styles.cardSub}>Local Taxi के लिए GPS जिला सत्यापित हो रहा है…</Text> : driverGpsStatus.status === 'error' ? <Text style={styles.error}>Local Taxi Offer पाने के लिए GPS सत्यापन जरूरी है: {driverGpsStatus.message}</Text> : null}</> : <Text style={styles.cardSub}>Ride Requests देखने के लिए Online हों।</Text>}
         <Button title={driverOnline ? 'Go Offline' : 'Go Online'} color={driverOnline ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { const next = !driverOnline; await setMyDriverOnline(next); setDriverOnline(next); if (next) await refreshDriverRides(); else { setRoleItems([]); setActiveDriverRides([]); setDriverRideRefreshError(''); } })} />
         <Button title="Refresh ride requests" onPress={() => runBusy(refreshDriverRides)} disabled={!driverOnline} />
         <Text style={styles.sectionTitle}>Sharing Seat Requests / शेयरिंग सीट रिक्वेस्ट</Text>
