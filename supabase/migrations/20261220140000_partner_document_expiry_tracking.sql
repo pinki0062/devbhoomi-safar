@@ -97,6 +97,7 @@ begin
       from public.driver_documents d
       left join public.profiles p on p.id=d.driver_id
       where private.admin_has_permission('driver_verification')
+        and d.document_type <> 'live_photo'
         and (d.expires_on is null or d.expires_on <= current_date + v_days)
         and d.review_status <> 'rejected'
       union all
