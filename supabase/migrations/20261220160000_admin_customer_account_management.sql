@@ -17,7 +17,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public, private, pg_temp
-as $
+as $$
 begin
   if auth.uid() is null then
     raise exception 'Authentication required' using errcode = '42501';
@@ -30,7 +30,7 @@ begin
   on conflict (user_id, role) do nothing;
   return true;
 end;
-$;
+$$;
 
 create or replace function public.admin_list_customer_profiles(
   p_search text default null,
@@ -219,7 +219,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists bookings_require_active_customer on public.bookings;
 create trigger bookings_require_active_customer
