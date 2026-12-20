@@ -5150,7 +5150,26 @@ export default function App() {
                     ? 'यदि आप खतरे में हैं तो राष्ट्रीय आपातकालीन नंबर 112 पर कॉल करें।'
                     : 'If you are in danger, call the national emergency number 112.',
                   [
-                    { text: lang === 'hi' ? '112 पर कॉल करें' : 'Call 112', onPress: () => { createCustomerSosIncident().catch(() => Alert.alert(t.emergency, lang === 'hi' ? '112 कॉल शुरू की जा रही है, लेकिन SOS रिकॉर्ड सर्वर पर सेव नहीं हो सका।' : 'The 112 call is being started, but the SOS record could not be saved to the server.')); Linking.openURL('tel:112').catch(() => Alert.alert(t.emergency, lang === 'hi' ? 'फोन से कॉल शुरू नहीं हो सकी। कृपया स्वयं 112 डायल करें।' : 'Could not open the phone dialer. Please dial 112 manually.')); } },
+                    { text: lang === 'hi' ? '112 पर कॉल करें' : 'Call 112', onPress: () => {
+                      Linking.openURL('tel:112').catch(() => Alert.alert(t.emergency, lang === 'hi' ? 'फोन से कॉल शुरू नहीं हो सकी। कृपया स्वयं 112 डायल करें।' : 'Could not open the phone dialer. Please dial 112 manually.'));
+                      (async () => {
+                        let latitude = null, longitude = null, accuracyMeters = null;
+                        try {
+                          const permission = await Location.requestForegroundPermissionsAsync();
+                          if (permission.status === 'granted') {
+                            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+                            latitude = position.coords.latitude;
+                            longitude = position.coords.longitude;
+                            accuracyMeters = position.coords.accuracy;
+                          }
+                        } catch (_) {}
+                        try {
+                          await createCustomerSosIncident({ latitude, longitude, accuracyMeters });
+                        } catch (_) {
+                          Alert.alert(t.emergency, lang === 'hi' ? '112 डायलर खुल गया है, लेकिन SOS रिकॉर्ड सर्वर पर सेव नहीं हो सका।' : 'The 112 dialer was opened, but the SOS record could not be saved.');
+                        }
+                      })();
+                    } },
                     { text: lang === 'hi' ? 'रद्द करें' : 'Cancel', style: 'cancel' }
                   ]
                 )}
