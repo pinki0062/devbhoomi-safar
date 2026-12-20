@@ -771,7 +771,7 @@ export async function addMyVehicle({ category, company, model, make_model, regis
   const profile = result(await supabase.from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle());
   if (!profile) throw new Error('पहले Driver Registration पूरा करें, फिर Vehicle जोड़ें।');
   const normalizedCategory = String(category || '').trim().toLowerCase();
-  const normalizedRegistration = String(registration_number || '').toUpperCase().replace(/\s+/g, '');
+  const normalizedRegistration = String(registration_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const normalizedSeats = Number(seats);
   if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(normalizedCategory)) throw new Error('सही Vehicle Category चुनें।');
   if (!/^[A-Z0-9]{6,12}$/.test(normalizedRegistration)) throw new Error('Vehicle Registration Number सही भरें।');

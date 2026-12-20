@@ -4,6 +4,10 @@ import assert from 'node:assert/strict';
 const app = fs.readFileSync('App.js', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_district_selection_eligibility_v403.sql', 'utf8');
 const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
+assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
+const vehicleMigration = fs.readFileSync('supabase/migrations/20261220150000_vehicle_registration_normalization_guard.sql', 'utf8');
+assert.ok(vehicleMigration.includes('vehicles_registration_number_normalized_uidx'), 'Normalized global unique vehicle registration index is missing');
+assert.ok(vehicleMigration.includes('before insert or update of registration_number on public.vehicles'), 'Vehicle registration normalization trigger is missing');
 
 const districts = ['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'];
 for (const district of districts) {
