@@ -858,7 +858,7 @@ export default function App() {
       try {
         const rows = await getOpenTaxiBookings();
         if (!active) return;
-        setRoleItems(rows || []);
+        if (page === 'rides') setRoleItems(rows || []);
         const localOffer = (rows || []).find(item => item.booking_type === 'local' && item.offer_expires_at);
         if (page !== 'rides' && localOffer && lastNotifiedLocalOfferRef.current !== localOffer.id) {
           lastNotifiedLocalOfferRef.current = localOffer.id;
