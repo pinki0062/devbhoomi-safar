@@ -1573,21 +1573,7 @@ export async function getAdminOtpVerificationReport() {
 
 export async function getAdminDashboardSummary() {
   await currentUser();
-  const safe = (promise) => promise.catch(() => null);
-  const [drivers, hotels, images, documents, bookings, complaints, profiles] = await Promise.all([
-    safe(getAdminPendingDrivers()), safe(getAdminPendingHotels()),
-    safe(getAdminPendingHotelImages()), safe(getAdminPendingHotelDocuments()),
-    safe(getAdminBookings()), safe(getAdminComplaints()), safe(getAdminProfiles())
-  ]);
-  return {
-    pendingDrivers: drivers ? drivers.length : null,
-    pendingHotels: hotels ? hotels.length : null,
-    pendingHotelPhotos: images ? images.length : null,
-    pendingHotelDocuments: documents ? documents.length : null,
-    recentBookings: bookings ? bookings.length : null,
-    openComplaints: complaints ? complaints.filter(x => !['resolved','closed'].includes(String(x.status || '').toLowerCase())).length : null,
-    recentUsers: profiles ? profiles.length : null
-  };
+  return result(await supabase.rpc('admin_get_dashboard_summary'));
 }
 
 
