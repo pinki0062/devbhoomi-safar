@@ -1,4 +1,4 @@
--- v402: Sequential 30-second local Personal Taxi offers, ordered by verified GPS district then distance.
+-- v402: Sequential 30-second Local Taxi offers, ordered by verified GPS distance then accepted-ride count.
 -- Branch-only migration. Do not apply to production without explicit approval.
 
 create table if not exists public.taxi_local_dispatch_sessions (
@@ -94,7 +94,6 @@ begin
       from (
         select distinct on (dp.user_id)
           dp.user_id as driver_id,
-          (lower(trim(p.district))=lower(v_session.pickup_district)) as same_district,
           (6371*2*asin(sqrt(
             power(sin(radians(p.latitude-v_booking.pickup_latitude)/2),2)
             + cos(radians(v_booking.pickup_latitude))*cos(radians(p.latitude))
@@ -269,7 +268,6 @@ begin
   from (
     select distinct on (dp.user_id)
       dp.user_id as driver_id,
-      (lower(trim(p.district))=lower(v_district)) as same_district,
       (6371*2*asin(sqrt(
         power(sin(radians(p.latitude-new.pickup_latitude)/2),2)
         + cos(radians(new.pickup_latitude))*cos(radians(p.latitude))
