@@ -32,7 +32,7 @@ begin
     select 1 from public.service_areas sa
     where lower(trim(sa.district))=lower(v_district)
   ) then
-    raise exception 'GPS district does not match an active Uttarakhand service district';
+    raise exception 'GPS district does not match a known Uttarakhand district';
   end if;
   if not exists (
     select 1 from public.driver_profiles dp
