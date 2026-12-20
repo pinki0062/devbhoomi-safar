@@ -234,38 +234,9 @@ $new$;
 end;
 $$;
 
--- Approval may be completed before district selection; going Online is blocked until districts are saved.
-do $$
-declare v_def text; v_old text; v_new text;
-begin
-  select pg_get_functiondef('public.admin_set_driver_status(uuid,text,text)'::regprocedure) into v_def;
-  v_old := $old$  IF p_status='approved' THEN
-  IF NOT EXISTS(SELECT 1 FROM public.driver_profiles dp WHERE dp.user_id=p_driver_id AND cardinality(COALESCE(dp.service_areas,ARRAY[]::uuid[]))>0) THEN
-    v_missing:=array_append(v_missing,'driver_selected_service_area');
-  END IF;
-  IF EXISTS(
-    SELECT 1 FROM public.driver_profiles dp
-    CROSS JOIN LATERAL unnest(COALESCE(dp.service_areas,ARRAY[]::uuid[])) x(area_id)
-    LEFT JOIN public.service_areas sa ON sa.id=x.area_id AND sa.active=true
-    WHERE dp.user_id=p_driver_id AND sa.id IS NULL
-  ) THEN v_missing:=array_append(v_missing,'active_service_area'); END IF;
-  IF EXISTS(
-    SELECT 1 FROM public.driver_profiles dp WHERE dp.user_id=p_driver_id
-      AND cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))>0
-      AND NOT (COALESCE(dp.service_areas,ARRAY[]::uuid[]) <@ dp.admin_service_areas)
-  ) THEN v_missing:=array_append(v_missing,'admin_service_area_limit'); END IF;
-$old$;
-  v_new := $new$  IF p_status='approved' THEN
-  -- District selection is completed by the Driver before going Online, not an Admin approval prerequisite.
-$new$;
-  if position(v_old in v_def)=0 then
-    raise exception 'v403 safety stop: Admin approval service-area requirement anchor not found';
-  end if;
-  v_def:=replace(v_def,v_old,v_new);
-  execute v_def;
-end;
-$$;
-
+-- The current Admin approval function already validates documents and approved vehicles only.
+-- It intentionally does not require Driver-selected Service Areas; district selection is enforced
+-- by driver_set_online() and Local/Sharing dispatch/publish checks below.
 -- Repoint the Admin taxi-readiness count from obsolete Driver-selected localities to saved districts.
 do $$
 declare v_def text; v_old text; v_new text;
@@ -292,8 +263,8 @@ do $$
 declare v_def text; v_old text; v_new text;
 begin
   select pg_get_functiondef('public.admin_get_driver_approval_checklist(uuid)'::regprocedure) into v_def;
-  v_old := $old$  'assigned_service_areas',cardinality(COALESCE(dp.service_areas,ARRAY[]::uuid[])),
-  'admin_assigned_service_areas',cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))
+  v_old := $old$    'assigned_service_areas',cardinality(COALESCE(dp.service_areas,ARRAY[]::uuid[])),
+    'admin_assigned_service_areas',cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))
 $old$;
   v_new := $new$  'selected_districts',COALESCE(dp.selected_districts,ARRAY[]::text[]),
   'selected_district_count',cardinality(COALESCE(dp.selected_districts,ARRAY[]::text[])),
