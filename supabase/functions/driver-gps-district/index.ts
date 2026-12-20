@@ -69,11 +69,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const { data: activeAreas, error: areasError } = await adminClient
-      .from("service_areas").select("district").eq("active", true);
-    if (areasError) return json({ error: "Active Uttarakhand districts could not be verified" }, 503);
+      .from("service_areas").select("district");
+    if (areasError) return json({ error: "Uttarakhand district names could not be verified" }, 503);
     const district = (activeAreas || []).map((row: any) => String(row.district || "").trim())
       .find((name: string) => name && name.toLocaleLowerCase("en-IN") === String(districtComponent.long_name).trim().toLocaleLowerCase("en-IN"));
-    if (!district) return json({ error: "Google का जिला Active Service Areas में उपलब्ध नहीं है।", detected_district: districtComponent.long_name }, 422);
+    if (!district) return json({ error: "Google का जिला Uttarakhand service-area district list में उपलब्ध नहीं है।", detected_district: districtComponent.long_name }, 422);
     return json({ district, provider: "google_reverse_geocoding", verified: true });
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Unexpected district lookup error" }, 500);
