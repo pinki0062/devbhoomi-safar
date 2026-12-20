@@ -872,12 +872,28 @@ export async function findNearestTaxiDrivers({ latitude, longitude, vehicleCateg
 
 export async function getOpenTaxiBookings() {
   await currentUser();
-  return result(await supabase.rpc('driver_list_open_taxi_bookings'));
+  const [rides, offers] = await Promise.all([
+    supabase.rpc('driver_list_open_taxi_bookings'),
+    supabase.rpc('driver_get_my_local_taxi_offer_details')
+  ]);
+  if (rides.error) throw rides.error;
+  if (offers.error) throw offers.error;
+  const offerByBooking = new Map((offers.data || []).map(item => [item.booking_id, item]));
+  return (rides.data || []).map(ride => {
+    const offer = offerByBooking.get(ride.id);
+    return offer ? { ...ride, offer_started_at: offer.offer_started_at,
+      offer_expires_at: offer.offer_expires_at, pickup_district: offer.pickup_district } : ride;
+  });
 }
 export async function acceptTaxiBooking(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Ride booking ID जरूरी है।');
   return result(await supabase.rpc('driver_accept_taxi_booking', { p_booking_id: bookingId }));
+}
+export async function passTaxiBooking(bookingId) {
+  await currentUser();
+  if (!bookingId) throw new Error('Ride booking ID जरूरी है।');
+  return result(await supabase.rpc('driver_pass_taxi_booking', { p_booking_id: bookingId }));
 }
 export async function getMyActiveTaxiRides() {
   await currentUser();
