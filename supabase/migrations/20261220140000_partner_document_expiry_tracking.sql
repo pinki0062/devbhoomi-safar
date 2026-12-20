@@ -9,7 +9,7 @@ alter table public.tour_operator_documents add column if not exists expiry_appli
 
 -- Keep the database invariant even if an authorized Admin updates the table
 -- directly rather than calling the RPC.
-do $
+do $$
 begin
   if not exists (select 1 from pg_constraint where conrelid='public.driver_documents'::regclass and conname='driver_documents_expiry_date_required') then
     alter table public.driver_documents add constraint driver_documents_expiry_date_required
@@ -24,7 +24,7 @@ begin
       check (not expiry_applicable or expires_on is not null);
   end if;
 end;
-$;
+$$;
 
 create index if not exists driver_documents_expiry_idx
   on public.driver_documents (expires_on) where expiry_applicable = true;
