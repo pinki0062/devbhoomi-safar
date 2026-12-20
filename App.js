@@ -2675,6 +2675,27 @@ export default function App() {
         <Button title="पर्यटन स्थल सेव करें" onPress={submit} />
       </>;
     }
+    if (page === 'vehicleManagementList') {
+      const filters = [{id:'all',label:'All Vehicles'},{id:'scooter',label:'Scooter / Scooty'},{id:'bike',label:'Bike'},{id:'auto',label:'Auto'},{id:'car',label:'Car'}];
+      const visibleVehicles = (roleItems || []).filter(item => adminVehicleCategoryFilter === 'all' || String(item.category || '').toLowerCase().includes(adminVehicleCategoryFilter));
+      return <>
+        <Text style={styles.sectionTitle}>Vehicle / Scooter / Bike Management</Text>
+        <Text style={styles.cardSub}>सभी registered vehicles का inventory, RC passenger capacity, verification और active status। Approval और rejection के लिए मौजूदा RC/document verification workflow लागू रहेगा।</Text>
+        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginVertical:8 }}>
+          {filters.map(filter => <Button key={filter.id} title={adminVehicleCategoryFilter === filter.id ? '✓ '+filter.label : filter.label} color={adminVehicleCategoryFilter === filter.id ? GREEN : '#4267A5'} onPress={() => setAdminVehicleCategoryFilter(filter.id)} />)}
+        </View>
+        <Button title="Vehicle Inventory Refresh करें" color="#4267A5" onPress={() => loadAdminSection('vehicleManagement')} />
+        {visibleVehicles.map(item => <View key={item.vehicle_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.category || 'Vehicle'} · {item.make_model || 'Model not set'}</Text>
+          <Text style={styles.cardSub}>Registration: {item.registration_number || '—'} · Driver: {item.driver_name || '—'} · {item.driver_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Verification: {item.verification_status || '—'} · Active: {item.active ? 'Yes' : 'No'}</Text>
+          <Text style={styles.cardSub}>Seats entered: {item.seats ?? '—'} · RC passenger capacity: {item.rc_passenger_capacity ?? 'Not verified'} · Fuel: {item.fuel_type || '—'}</Text>
+          {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Review Note: {item.review_note}</Text> : null}
+          {item.verification_status === 'pending' ? <Button title="Open Pending RC / Vehicle Review" color={ORANGE} onPress={() => loadAdminSection('driverVehicleReview')} /> : null}
+        </View>)}
+        {!visibleVehicles.length ? <Text style={styles.empty}>इस Filter में कोई Vehicle record नहीं मिला।</Text> : null}
+      </>;
+    }
     if (page === 'driverManagementList') {
       return <>
         <Text style={styles.sectionTitle}>Driver Management / ड्राइवर प्रबंधन</Text>
