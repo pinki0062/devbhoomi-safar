@@ -204,7 +204,7 @@ language sql
 stable
 security definer
 set search_path=public,pg_temp
-as $
+as $subfee$
   select not public.get_partner_subscription_fee_enabled()
     or exists (
       select 1 from public.partner_subscriptions ps
@@ -214,9 +214,9 @@ as $
            or (ps.status='trialing' and ps.trial_ends_at>now())
            or (ps.status='active' and ps.current_period_end>now()))
     );
-$;
+$subfee$;
 
-do $
+do $patch$
 declare v_def text; v_old text; v_new text;
 begin
   select pg_get_functiondef('public.admin_start_partner_subscription_trial(uuid,text)'::regprocedure) into v_def;
@@ -247,7 +247,7 @@ $new$;
   v_def:=replace(v_def,v_old,v_new);
   execute v_def;
 end;
-$;
+$patch$;
 
 revoke all on function public.get_partner_subscription_fee_enabled() from public,anon;
 grant execute on function public.get_partner_subscription_fee_enabled() to authenticated;
