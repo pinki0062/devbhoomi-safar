@@ -100,8 +100,19 @@ Deno.serve(async (req: Request) => {
       const { data: knownAreas, error: areasError } = await adminClient
         .from("service_areas").select("district");
       if (areasError) return json({ error: "Uttarakhand district names could not be verified" }, 503);
+      const normalizeDistrict = (value: string) => value.toLocaleLowerCase("en-IN").replace(/[.\\s_-]+/g, "");
+      const googleDistrict = normalizeDistrict(String(districtComponent.long_name));
+      const englishToHindi: Record<string, string> = {
+        almora: "अल्मोड़ा", bageshwar: "बागेश्वर", chamoli: "चमोली", champawat: "चंपावत",
+        dehradun: "देहरादून", haridwar: "हरिद्वार", nainital: "नैनीताल",
+        pauri: "पौड़ी गढ़वाल", "paurigarhwal": "पौड़ी गढ़वाल",
+        pithoragarh: "पिथौरागढ़", rudraprayag: "रुद्रप्रयाग",
+        tehri: "टिहरी गढ़वाल", "tehrigarhwal": "टिहरी गढ़वाल",
+        "udhamsinghnagar": "ऊधम सिंह नगर", uttarkashi: "उत्तरकाशी",
+      };
+      const canonicalGoogleDistrict = englishToHindi[googleDistrict] || String(districtComponent.long_name).trim();
       district = (knownAreas || []).map((row: any) => String(row.district || "").trim())
-        .find((name: string) => name && name.toLocaleLowerCase("en-IN") === String(districtComponent.long_name).trim().toLocaleLowerCase("en-IN")) || "";
+        .find((name: string) => name && normalizeDistrict(name) === normalizeDistrict(canonicalGoogleDistrict)) || "";
       if (!district) return json({ error: "Google का जिला Uttarakhand service-area district list में उपलब्ध नहीं है।", detected_district: districtComponent.long_name }, 422);
       refreshedDistrict = true;
     }
