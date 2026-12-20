@@ -54,6 +54,15 @@ begin
     'parcel_metrics', case when v_booking_access then (
       select jsonb_build_object('total', count(*)) from public.parcel_bookings
     ) else null end,
+    'sharing_metrics', case when v_booking_access then (
+      select jsonb_build_object(
+        'total_bookings', (select count(*) from public.shared_taxi_bookings),
+        'pending_bookings', (select count(*) from public.shared_taxi_bookings where lower(coalesce(status,'')) = 'pending'),
+        'total_trips', (select count(*) from public.shared_taxi_trips),
+        'active_trips', (select count(*) from public.shared_taxi_trips where lower(coalesce(status,'')) not in ('completed','cancelled','rejected')),
+        'available_seats', (select coalesce(sum(available_seats),0) from public.shared_taxi_trips where lower(coalesce(status,'')) not in ('completed','cancelled','rejected'))
+      )
+    ) else null end,
     'complaint_metrics', case when v_complaint_access then (
       select jsonb_build_object(
         'open', count(*) filter (where lower(coalesce(c.status,'')) not in ('resolved','closed'))
