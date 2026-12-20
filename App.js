@@ -4778,8 +4778,12 @@ export default function App() {
                     runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
                   } else if (role === 'admin' && k === 'reports') {
                     runBusy(async () => {
-                      const rows = await getAdminTaxiFinanceReport();
+                      const [rows, dispatchStats] = await Promise.all([
+                        getAdminTaxiFinanceReport(),
+                        getAdminLocalTaxiDispatchStats()
+                      ]);
                       setRoleItems(rows || []);
+                      setAdminLocalTaxiDispatchStats(dispatchStats || []);
                       go('reports');
                     });
                   } else if (role === 'admin' && ['dashboard','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
