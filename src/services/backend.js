@@ -95,11 +95,13 @@ export async function signOut() { return result(await supabase.auth.signOut()); 
 
 export async function upsertMyProfile(profile) {
   const user = await currentUser();
-  return result(await supabase.from('profiles').upsert({
+  const saved = result(await supabase.from('profiles').upsert({
     id: user.id, phone: user.phone || profile.phone || null,
     full_name: profile.full_name || null,
     preferred_language: profile.preferred_language || 'hi'
   }, { onConflict: 'id' }).select().single());
+  await result(await supabase.rpc('ensure_my_customer_role'));
+  return saved;
 }
 
 export async function createTaxiBooking(input) {
