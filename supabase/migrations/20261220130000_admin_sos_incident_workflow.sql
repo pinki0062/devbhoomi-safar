@@ -168,6 +168,7 @@ set search_path = public, private, pg_temp
 as $$
 declare
   v_status text := lower(trim(coalesce(p_status,'')));
+  v_current_status text;
 begin
   if auth.uid() is null or not private.admin_has_permission('complaints') then
     raise exception 'Safety management permission required' using errcode = '42501';
@@ -176,17 +177,28 @@ begin
     raise exception 'Invalid SOS incident update' using errcode = '22023';
   end if;
 
-  update public.sos_incidents
-     set status = v_status,
-         admin_note = nullif(trim(coalesce(p_admin_note,'')),''),
-         assigned_to = auth.uid(),
-         acknowledged_at = case when v_status in ('acknowledged','resolved','false_alarm') then coalesce(acknowledged_at,now()) else acknowledged_at end,
-         resolved_at = case when v_status in ('resolved','false_alarm') then now() else null end
-   where id = p_incident_id;
+  select si.status into v_current_status
+    from public.sos_incidents si
+   where si.id = p_incident_id
+   for update;
 
   if not found then
     raise exception 'SOS incident not found' using errcode = 'P0002';
   end if;
+  if not (
+    (v_current_status = 'open' and v_status = 'acknowledged')
+    or (v_current_status = 'acknowledged' and v_status in ('resolved','false_alarm'))
+  ) then
+    raise exception 'Invalid SOS status transition' using errcode = '22023';
+  end if;
+
+  update public.sos_incidents
+     set status = v_status,
+         admin_note = nullif(trim(coalesce(p_admin_note,'')),''),
+         assigned_to = auth.uid(),
+         acknowledged_at = case when v_status = 'acknowledged' then now() else acknowledged_at end,
+         resolved_at = case when v_status in ('resolved','false_alarm') then now() else null end
+   where id = p_incident_id;
 
   insert into public.audit_logs (actor_id, action, target_type, target_id, metadata)
   values (auth.uid(), 'admin_sos_incident_' || v_status, 'sos_incident', p_incident_id,
