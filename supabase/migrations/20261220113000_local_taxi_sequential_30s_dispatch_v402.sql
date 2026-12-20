@@ -359,14 +359,15 @@ set search_path=public,private,pg_temp
 as $$
 declare v_driver_id uuid:=auth.uid();
 begin
-  perform public.expire_stale_unassigned_taxi_bookings();
-  perform public.driver_advance_expired_local_taxi_dispatches();
+  -- Authenticate and authorize the caller before triggering any global maintenance work.
   if v_driver_id is null or not exists (
     select 1 from public.driver_profiles dp
     where dp.user_id=v_driver_id and dp.verification_status='approved' and dp.online=true
   ) then
     raise exception 'केवल Approved और Online Driver ही Ride देख सकते हैं।';
   end if;
+  perform public.expire_stale_unassigned_taxi_bookings();
+  perform public.driver_advance_expired_local_taxi_dispatches();
   return query
   select b.* from public.bookings b
   where b.status='pending' and b.driver_id is null
