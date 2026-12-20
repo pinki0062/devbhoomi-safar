@@ -1,0 +1,73 @@
+name: Devbhoomi Safar Driver Registration - Source and Android Compile Check
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: devbhoomi-driver-registration-compile-check
+  cancel-in-progress: false
+jobs:
+  source-and-android-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout selected branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Verify project files and Android identity
+        run: |
+          set -euo pipefail
+          for file in App.js index.js package.json package-lock.json app.json; do test -s "$file"; done
+          node <<'NODE'
+          const fs=require('fs');
+          const app=JSON.parse(fs.readFileSync('app.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
+          if(app.expo?.android?.versionCode!==375) throw Error('Expected Android versionCode 375');
+          if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
+          console.log('Project identity PASS:',app.expo.android.package,'versionCode',app.expo.android.versionCode);
+          NODE
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo configuration and JavaScript syntax
+        run: |
+          set -euo pipefail
+          npx expo config --type public
+          node <<'NODE'
+          const fs=require('fs');
+          const parser=require('@babel/parser');
+          for(const file of ['App.js','index.js','src/services/backend.js']){
+            if(!fs.existsSync(file)) throw Error('Missing source file: '+file);
+            parser.parse(fs.readFileSync(file,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});
+            console.log(file+': syntax PASS');
+          }
+          NODE
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Compile Android application sources without packaging an APK
+        working-directory: android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 --console=plain :app:compileReleaseKotlin :app:compileReleaseJavaWithJavac
+      - name: Confirm no APK was produced
+        run: |
+          if find android/app/build/outputs/apk -type f -name '*.apk' -print -quit 2>/dev/null | grep -q .; then
+            echo 'Unexpected APK output found; this check must not package an APK.'
+            exit 1
+          fi
+          echo 'Compile-only check completed; no APK artifact was packaged.'
