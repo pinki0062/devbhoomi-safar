@@ -1579,10 +1579,23 @@ export async function setAdminAdStatus(adId, status, active = status === 'approv
   }));
 }
 
-export async function getAdminProfiles() {
+export async function getAdminProfiles(search = '') {
   await currentUser();
-  return result(await supabase.from('profiles').select('id,full_name,phone,account_status,created_at')
-    .order('created_at', { ascending: false }).limit(100));
+  return result(await supabase.rpc('admin_list_customer_profiles', {
+    p_search: String(search || '').trim() || null,
+    p_limit: 200
+  }));
+}
+
+export async function setAdminCustomerAccountStatus(userId, status) {
+  await currentUser();
+  if (!userId || !['active', 'blocked', 'suspended'].includes(status)) {
+    throw new Error('ग्राहक खाता स्थिति सही नहीं है।');
+  }
+  return result(await supabase.rpc('admin_set_customer_account_status', {
+    p_user_id: userId,
+    p_status: status
+  }));
 }
 
 // ADMIN: review private hotel media through server-side admin-checked RPCs.
