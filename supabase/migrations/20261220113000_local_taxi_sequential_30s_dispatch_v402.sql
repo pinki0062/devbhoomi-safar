@@ -145,7 +145,8 @@ begin
         return 'no_drivers';
       end if;
       update public.taxi_local_dispatch_sessions
-         set current_index=0,status='queued',updated_at=now()
+         set candidate_driver_ids=v_session.candidate_driver_ids,
+             current_index=0,status='queued',updated_at=now()
        where booking_id=p_booking_id
        returning * into v_session;
       v_driver := v_session.candidate_driver_ids[1];
