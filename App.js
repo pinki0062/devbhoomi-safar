@@ -21,7 +21,7 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -571,6 +571,7 @@ export default function App() {
   const [adminSummary, setAdminSummary] = useState(null);
   const [adminOtpReport, setAdminOtpReport] = useState(null);
   const [adminAnalytics, setAdminAnalytics] = useState(null);
+  const [adminLocalTaxiDispatchStats, setAdminLocalTaxiDispatchStats] = useState([]);
   const [analyticsFrom, setAnalyticsFrom] = useState('2026-12-18');
   const [analyticsTo, setAnalyticsTo] = useState('2026-12-19');
   const [operatorAccounts, setOperatorAccounts] = useState([]);
@@ -4534,8 +4535,12 @@ export default function App() {
 
     if (page === 'reports' && role === 'admin') {
       const loadFinance = () => runBusy(async () => {
-        const rows = await getAdminTaxiFinanceReport();
+        const [rows, dispatchStats] = await Promise.all([
+          getAdminTaxiFinanceReport(),
+          getAdminLocalTaxiDispatchStats()
+        ]);
         setRoleItems(rows || []);
+        setAdminLocalTaxiDispatchStats(dispatchStats || []);
       });
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
@@ -4563,8 +4568,19 @@ export default function App() {
           <Text style={styles.cardSub}>Taxi Status: {JSON.stringify(analytics.taxi_status || {})}</Text>
           <Text style={styles.cardSub}>Hotel Status: {JSON.stringify(analytics.hotel_status || {})}</Text>
         </View> : <Text style={styles.empty}>रिपोर्ट देखने के लिए तारीख चुनकर Refresh दबाएँ।</Text>}
+        <Text style={styles.sectionTitle}>Local Taxi Dispatch Performance / लोकल टैक्सी ऑफर रिपोर्ट</Text>
+        <Text style={styles.cardSub}>Admin report permission के अंतर्गत प्रत्येक Driver के accepted rides, pass और timeout offers। ये आँकड़े dispatch attempt records से आते हैं।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Driver-wise Dispatch Statistics</Text>
+          {(adminLocalTaxiDispatchStats || []).map(row => <View key={row.driver_id} style={{ paddingVertical:8, borderBottomWidth:1, borderBottomColor:'#E4EBF1' }}>
+            <Text style={styles.cardTitle}>{row.driver_name || 'Driver'} · {row.driver_id}</Text>
+            <Text style={styles.cardSub}>Accepted rides: {row.accepted_rides ?? 0} · Passed: {row.passed_offers ?? 0} · No response / Timeout: {row.timed_out_offers ?? 0} · Total offers: {row.total_offers ?? 0}</Text>
+            {row.driver_phone && row.driver_phone !== '—' ? <Text style={styles.cardSub}>Contact: {row.driver_phone}</Text> : null}
+          </View>)}
+          {!adminLocalTaxiDispatchStats?.length ? <Text style={styles.empty}>अभी Local Taxi dispatch offer records उपलब्ध नहीं हैं।</Text> : null}
+        </View>
         <Text style={styles.sectionTitle}>Taxi Finance Reports / टैक्सी वित्त रिपोर्ट</Text>
-        <Button title="Finance Report Refresh करें" onPress={loadFinance} />
+        <Button title="Finance और Dispatch Report Refresh करें" onPress={loadFinance} />
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Completed Taxi Rides: {completed.length}</Text>
           <Text style={styles.cardSub}>Completed Gross Fare: ₹{gross.toFixed(2)}</Text>
