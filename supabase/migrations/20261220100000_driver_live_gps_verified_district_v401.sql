@@ -30,7 +30,7 @@ begin
   end if;
   if not exists (
     select 1 from public.service_areas sa
-    where sa.active=true and lower(trim(sa.district))=lower(v_district)
+    where lower(trim(sa.district))=lower(v_district)
   ) then
     raise exception 'GPS district does not match an active Uttarakhand service district';
   end if;
