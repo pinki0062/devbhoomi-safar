@@ -409,7 +409,7 @@ language plpgsql
 stable
 security definer
 set search_path=public,pg_temp
-as $
+as $$
 begin
   if auth.uid() is null then raise exception 'Login required'; end if;
   return query
@@ -418,7 +418,7 @@ begin
   where d.current_driver_id=auth.uid() and d.status='offering'
     and d.offer_expires_at>now();
 end;
-$;
+$$;
 
 revoke all on function public.driver_advance_local_taxi_dispatch(uuid) from public,anon,authenticated;
 revoke all on function public.driver_advance_expired_local_taxi_dispatches() from public,anon,authenticated;
