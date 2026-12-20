@@ -1127,7 +1127,7 @@ export async function generateHotelCheckinOtp(bookingGroupId) {
 }
 export async function verifyHotelCheckinOtp(bookingGroupId, otp) {
   await currentUser();
-  if (!bookingGroupId || !/^\\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
+  if (!bookingGroupId || !/^\d{6}$/.test(String(otp || '').trim())) throw new Error('6 अंकों का Check-in OTP दर्ज करें।');
   const { data, error } = await supabase.functions.invoke('hotel-checkin-otp', { body: { action: 'verify', booking_group_id: bookingGroupId, otp: String(otp).trim() } });
   if (error) throw error;
   if (data?.error) throw new Error(data.error);
