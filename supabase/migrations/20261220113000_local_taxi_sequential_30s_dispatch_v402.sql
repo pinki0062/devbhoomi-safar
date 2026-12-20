@@ -48,14 +48,15 @@ declare
   v_subscription_ok boolean;
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_booking_id::text, 1));
+  -- Always lock the booking before its dispatch session; accept/pass/timeout share this order.
+  select * into v_booking from public.bookings where id=p_booking_id for update;
   select * into v_session
   from public.taxi_local_dispatch_sessions
   where booking_id=p_booking_id
   for update;
   if not found then return 'missing'; end if;
 
-  select * into v_booking from public.bookings where id=p_booking_id for update;
-  if not found or v_booking.status <> 'pending' or v_booking.driver_id is not null
+  if v_booking.id is null or v_booking.status <> 'pending' or v_booking.driver_id is not null
      or v_booking.scheduled_at < now()-interval '5 minutes' then
     update public.taxi_local_dispatch_sessions
        set status='cancelled',current_driver_id=null,offer_expires_at=null,updated_at=now()
@@ -95,6 +96,19 @@ begin
       where dp.user_id=v_driver and dp.verification_status='approved' and dp.online=true
         and p.updated_at > now()-interval '2 minutes'
         and p.district is not null
+        and not exists (
+          select 1 from public.taxi_local_dispatch_sessions other_offer
+          where other_offer.booking_id<>p_booking_id
+            and other_offer.current_driver_id=v_driver
+            and other_offer.status='offering' and other_offer.offer_expires_at>now()
+        )
+        and not exists (
+          select 1 from public.bookings busy
+          where busy.driver_id=v_driver and busy.id<>p_booking_id
+            and busy.status in ('accepted','driver_arriving','ongoing')
+            and tstzrange(busy.scheduled_at,busy.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(busy.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
+                && tstzrange(v_booking.scheduled_at,v_booking.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(v_booking.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
+        )
     ) into v_vehicle_ok;
     select exists (
       select 1 from public.vehicles v
@@ -188,6 +202,17 @@ begin
       and (s.exempt_by_admin=true
         or (s.status='trialing' and s.trial_ends_at>now())
         or (s.status='active' and s.current_period_end>now()))
+      and not exists (
+        select 1 from public.taxi_local_dispatch_sessions other_offer
+        where other_offer.current_driver_id=dp.user_id
+          and other_offer.status='offering' and other_offer.offer_expires_at>now()
+      )
+      and not exists (
+        select 1 from public.bookings busy
+        where busy.driver_id=dp.user_id and busy.status in ('accepted','driver_arriving','ongoing')
+          and tstzrange(busy.scheduled_at,busy.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(busy.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
+              && tstzrange(new.scheduled_at,new.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(new.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
+      )
     order by dp.user_id,
       (lower(trim(p.district))=lower(v_district)) desc,
       (6371*2*asin(sqrt(
@@ -219,6 +244,8 @@ as $$
 declare v_driver uuid:=auth.uid(); v_session public.taxi_local_dispatch_sessions%rowtype;
 begin
   if v_driver is null then raise exception 'Login required'; end if;
+  perform 1 from public.bookings where id=p_booking_id and status='pending' and driver_id is null for update;
+  if not found then raise exception 'Ride is no longer pending'; end if;
   select * into v_session from public.taxi_local_dispatch_sessions
   where booking_id=p_booking_id for update;
   if not found or v_session.status<>'offering' or v_session.current_driver_id is distinct from v_driver then
@@ -328,11 +355,11 @@ begin
 $old$;
   v_new := $new$
   ELSE
-    IF NOT EXISTS (
-      SELECT 1 FROM public.taxi_local_dispatch_sessions d
-      WHERE d.booking_id=p_booking_id AND d.status='offering'
-        AND d.current_driver_id=v_driver_id AND d.offer_expires_at>now()
-    ) THEN
+    PERFORM 1 FROM public.taxi_local_dispatch_sessions d
+    WHERE d.booking_id=p_booking_id AND d.status='offering'
+      AND d.current_driver_id=v_driver_id AND d.offer_expires_at>now()
+    FOR UPDATE;
+    IF NOT FOUND THEN
       RAISE EXCEPTION 'यह 30 सेकंड का Ride Offer अब सक्रिय नहीं है।';
     END IF;
     SELECT v.id INTO v_vehicle_id
