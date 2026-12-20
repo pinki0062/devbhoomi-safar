@@ -99,8 +99,8 @@ export async function activateAdminPartnerSubscription(userId, partnerType, plan
 }
 
 export async function startNaCallerMissedCall(phone) {
-  const normalized = String(phone || '').replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
-  if (!/^\\d{10}$/.test(normalized)) throw new Error('सही 10 अंकों का मोबाइल नंबर भरें।');
+  const normalized = String(phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+  if (!/^\d{10}$/.test(normalized)) throw new Error('सही 10 अंकों का मोबाइल नंबर भरें।');
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action: 'start', phone: normalized }
   });
@@ -121,8 +121,8 @@ export async function getNaCallerMissedCallStatus(requestId) {
 }
 
 export async function completeNaCallerMissedCall(phone, requestId) {
-  const normalized = String(phone || '').replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
-  if (!/^\\d{10}$/.test(normalized) || !requestId) throw new Error('Verified mobile और request दोनों जरूरी हैं।');
+  const normalized = String(phone || '').replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+  if (!/^\d{10}$/.test(normalized) || !requestId) throw new Error('Verified mobile और request दोनों जरूरी हैं।');
   const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
     body: { action: 'consume', phone: normalized, requestId }
   });
