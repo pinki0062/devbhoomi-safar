@@ -245,8 +245,7 @@ $old$;
       AND lower(trim(sa.district))=ANY(ARRAY(
         SELECT lower(trim(x)) FROM unnest(COALESCE(dp.selected_districts,ARRAY[]::text[])) x
       ))
-      AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0
-        OR sa.id=ANY(dp.admin_service_areas))
+
     ORDER BY length(sa.locality) DESC LIMIT 1;
   END IF;
 $new$;
