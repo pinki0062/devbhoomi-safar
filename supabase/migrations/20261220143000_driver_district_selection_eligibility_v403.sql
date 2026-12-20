@@ -69,6 +69,8 @@ begin
   update public.driver_profiles
     set selected_districts=v_requested,online=false
     where user_id=v_user;
+  -- Force a fresh GPS district verification after changing the Driver's operating districts.
+  delete from public.driver_live_presence where driver_id=v_user;
   insert into public.audit_logs(actor_id,action,target_type,target_id,metadata)
   values(v_user,'driver_selected_districts_updated','driver',v_user,
     jsonb_build_object('districts',v_requested));
