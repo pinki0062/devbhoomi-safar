@@ -757,7 +757,7 @@ export async function saveAdminVehicleSeatLayout(vehicleId, seats) {
 }
 
 
-// DRIVER: self-registration and vehicle records. Service-area IDs are intentionally left empty until the driver area-picker is implemented; never write free-text names into the UUID[] column.
+// DRIVER: self-registration and vehicle records. Driver district selection is saved separately through driver_set_my_districts; Admin service-area UUID restrictions remain independent.
 export async function registerMyDriverProfile({ serviceAreas = [] }) {
   const user = await currentUser();
   const existing = result(await supabase.from('driver_profiles').select('*').eq('user_id', user.id).maybeSingle());
