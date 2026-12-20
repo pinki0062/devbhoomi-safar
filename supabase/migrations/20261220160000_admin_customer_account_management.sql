@@ -1,6 +1,37 @@
 -- Customer account controls and server-side protection for new bookings.
 -- Source-only migration: do not apply to the live project without separate approval.
 
+-- A normal authenticated profile is also a customer account. Partner roles are
+-- additive, so a Driver/Hotel Owner can still use customer services. Admin
+-- accounts are deliberately excluded from the Customer count/list.
+insert into public.user_roles(user_id, role)
+select p.id, 'customer'
+from public.profiles p
+where not exists (
+  select 1 from public.admin_accounts aa where aa.user_id = p.id
+)
+on conflict (user_id, role) do nothing;
+
+create or replace function public.ensure_my_customer_role()
+returns boolean
+language plpgsql
+security definer
+set search_path = public, private, pg_temp
+as $
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.admin_accounts aa where aa.user_id = auth.uid()) then
+    return false;
+  end if;
+  insert into public.user_roles(user_id, role)
+  values (auth.uid(), 'customer')
+  on conflict (user_id, role) do nothing;
+  return true;
+end;
+$;
+
 create or replace function public.admin_list_customer_profiles(
   p_search text default null,
   p_limit integer default 100
@@ -174,6 +205,8 @@ create trigger shared_taxi_bookings_require_active_customer
 before insert on public.shared_taxi_bookings
 for each row execute function private.guard_active_customer_booking();
 
+revoke all on function public.ensure_my_customer_role() from public, anon;
+grant execute on function public.ensure_my_customer_role() to authenticated;
 revoke all on function public.admin_list_customer_profiles(text, integer) from public, anon;
 grant execute on function public.admin_list_customer_profiles(text, integer) to authenticated;
 revoke all on function public.admin_set_customer_account_status(uuid, text) from public, anon;
