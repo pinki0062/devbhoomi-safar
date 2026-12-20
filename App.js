@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import {
-  requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  requestOtp, verifyOtp, startNaCallerMissedCall, getNaCallerMissedCallStatus, completeNaCallerMissedCall, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
@@ -347,6 +347,9 @@ export default function App() {
   const [sessionUser, setSessionUser] = useState(null);
   const [otpSent, setOtpSent] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
+  const [loginMethod, setLoginMethod] = useState('missed_call');
+  const [missedCallRequestId, setMissedCallRequestId] = useState('');
+  const [missedCallNumber, setMissedCallNumber] = useState('');
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
   const [charDhamRates, setCharDhamRates] = useState([]);
@@ -979,46 +982,92 @@ export default function App() {
     return `+91${digits}`;
   };
 
+  const openNaCallerDialer = async (number) => {
+    const dialNumber = String(number || '').replace(/[^0-9+*#]/g, '');
+    if (!dialNumber) throw new Error('NaCaller ने valid call number नहीं लौटाया।');
+    try {
+      await Linking.openURL('tel:' + dialNumber);
+    } catch {
+      Alert.alert('Missed Call Number', 'कृपया इस नंबर पर फोन से Missed Call करें: ' + dialNumber);
+    }
+  };
+
   const sendLoginOtp = () => runBusy(async () => {
     const phone = validateLoginPhone();
-    await requestOtp(phone);
+    const started = await startNaCallerMissedCall(phone);
+    setLoginMethod('missed_call');
+    setMissedCallRequestId(started.requestId);
+    setMissedCallNumber(started.callNumber);
     setOtpSent(true);
     setAuthCode('');
     setOtpCooldown(60);
-    Alert.alert('OTP भेजा गया', 'SMS में आया OTP दर्ज करें।');
+    await openNaCallerDialer(started.callNumber);
+    Alert.alert('Missed Call Verification', 'खुले हुए Dialer से दिखाए गए NaCaller नंबर पर Missed Call करें। कॉल कटने के बाद “Missed Call सत्यापित करें” दबाएँ।');
+  });
+
+  const sendSmsBackup = () => runBusy(async () => {
+    const phone = validateLoginPhone();
+    await requestOtp(phone);
+    setLoginMethod('sms');
+    setMissedCallRequestId('');
+    setMissedCallNumber('');
+    setOtpSent(true);
+    setAuthCode('');
+    setOtpCooldown(60);
+    Alert.alert('SMS Backup OTP', 'SMS में आया OTP दर्ज करें।');
   });
 
   const resendLoginOtp = () => runBusy(async () => {
-    if (otpCooldown > 0) throw new Error(`कृपया ${otpCooldown} सेकंड बाद OTP दोबारा भेजें।`);
+    if (otpCooldown > 0) throw new Error(`कृपया ${otpCooldown} सेकंड बाद दोबारा कोशिश करें।`);
     const phone = validateLoginPhone();
-    await requestOtp(phone);
-    setAuthCode('');
+    if (loginMethod === 'sms') {
+      await requestOtp(phone);
+      setAuthCode('');
+      setOtpCooldown(60);
+      Alert.alert('SMS OTP दोबारा भेजा गया', 'नया SMS OTP दर्ज करें।');
+      return;
+    }
+    const started = await startNaCallerMissedCall(phone);
+    setMissedCallRequestId(started.requestId);
+    setMissedCallNumber(started.callNumber);
     setOtpCooldown(60);
-    Alert.alert('OTP दोबारा भेजा गया', 'नया SMS OTP दर्ज करें।');
+    await openNaCallerDialer(started.callNumber);
+    Alert.alert('नया Missed Call अनुरोध', 'Dialer से NaCaller नंबर पर Missed Call करें।');
   });
 
   const changeLoginPhone = (value) => {
-    setAuthPhone(String(value || '').replace(/\D/g, '').slice(0, 10));
+    setAuthPhone(String(value || '').replace(/\\D/g, '').slice(0, 10));
     setOtpSent(false);
     setAuthCode('');
     setOtpCooldown(0);
+    setLoginMethod('missed_call');
+    setMissedCallRequestId('');
+    setMissedCallNumber('');
   };
 
   const confirmLoginOtp = () => runBusy(async () => {
-    if (!authCode.trim()) throw new Error('OTP दर्ज करें।');
-    const verified = await verifyOtp(validateLoginPhone(), authCode.trim());
+    let verified;
+    if (loginMethod === 'sms') {
+      if (!authCode.trim()) throw new Error('OTP दर्ज करें।');
+      verified = await verifyOtp(validateLoginPhone(), authCode.trim());
+    } else {
+      if (!missedCallRequestId) throw new Error('पहले Missed Call verification शुरू करें।');
+      const status = await getNaCallerMissedCallStatus(missedCallRequestId);
+      if (status?.verified !== true) throw new Error('NaCaller पर अभी Missed Call सत्यापित नहीं हुई है। कॉल करने के बाद दोबारा जाँचें।');
+      verified = await completeNaCallerMissedCall(validateLoginPhone(), missedCallRequestId);
+    }
     const verifiedUser = verified?.user || null;
     const verifiedSession = verified?.session || null;
     if (!verifiedUser || !verifiedSession?.access_token) {
-      throw new Error('OTP सत्यापन के बाद सुरक्षित Login Session नहीं मिला। कृपया OTP दोबारा सत्यापित करें।');
+      throw new Error('Phone verification के बाद सुरक्षित Login Session नहीं मिला। कृपया दोबारा कोशिश करें।');
     }
-    // Update React state from the verified OTP response itself. Do not wait
-    // for the asynchronous auth-state listener before enabling authenticated actions.
     setSessionUser(verifiedUser);
     await upsertMyProfile({ preferred_language: lang });
     setOtpSent(false);
     setAuthCode('');
-    Alert.alert('लॉगिन सफल', 'आपका मोबाइल नंबर सत्यापित हो गया है।');
+    setMissedCallRequestId('');
+    setMissedCallNumber('');
+    Alert.alert('लॉगिन सफल', loginMethod === 'sms' ? 'आपका मोबाइल नंबर SMS OTP से सत्यापित हो गया है।' : 'आपका मोबाइल नंबर NaCaller Missed Call से सत्यापित हो गया है।');
   });
 
   const loadCharDham = () => runBusy(async () => {
@@ -4793,14 +4842,19 @@ export default function App() {
                   </View>
                   <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
                 </View>
-                {otpSent && <>
-                  <Text style={styles.cardSub}>OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
+                {otpSent && loginMethod === 'sms' && <>
+                  <Text style={styles.cardSub}>SMS OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
                   <TextInput style={styles.input} placeholder="OTP" keyboardType="number-pad" value={authCode} onChangeText={setAuthCode} />
                   <Button title="मोबाइल नंबर बदलें" onPress={() => changeLoginPhone(authPhone)} color="#777" />
-                  <Text style={styles.cardSub}>{otpCooldown > 0 ? `OTP दोबारा भेज सकते हैं: ${otpCooldown} सेकंड बाद` : 'OTP नहीं मिला? अब दोबारा भेज सकते हैं।'}</Text>
                 </>}
-                <Button title={otpSent ? 'OTP सत्यापित करें' : 'OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
-                {otpSent && <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : 'OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
+                {otpSent && loginMethod === 'missed_call' && <>
+                  <Text style={styles.cardSub}>NaCaller Missed Call Number: {missedCallNumber || '—'}</Text>
+                  <Text style={styles.cardSub}>Dialer से इस नंबर पर Missed Call करें। कॉल के बाद नीचे सत्यापन दबाएँ।</Text>
+                  <Button title="NaCaller नंबर डायल करें" onPress={() => openNaCallerDialer(missedCallNumber)} color="#777" />
+                </>}
+                <Button title={otpSent ? (loginMethod === 'missed_call' ? 'Missed Call सत्यापित करें' : 'SMS OTP सत्यापित करें') : 'Missed Call Verification शुरू करें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
+                {otpSent && <Button title={otpCooldown > 0 ? `दोबारा अनुरोध (${otpCooldown}s)` : (loginMethod === 'missed_call' ? 'नया Missed Call अनुरोध' : 'SMS OTP दोबारा भेजें')} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
+                <Button title="SMS OTP Backup" onPress={sendSmsBackup} disabled={busy} color="#777" />
               </> : <Button title="Logout" onPress={() => runBusy(async () => { await signOut(); setSessionUser(null); })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}
             </View>
