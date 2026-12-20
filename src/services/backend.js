@@ -934,6 +934,11 @@ export async function getAdminTaxiFinanceReport() {
   return result(await supabase.rpc('admin_list_taxi_finance_report'));
 }
 
+export async function getAdminLocalTaxiDispatchStats() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_local_taxi_dispatch_stats'));
+}
+
 export async function getAdminTaxiDriverLiveLocation(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Booking ID जरूरी है।');
@@ -1722,6 +1727,12 @@ export async function getMyDriverEarnings() {
   const completed = (rows || []).filter(row => row.status === 'completed');
   const total = completed.reduce((sum, row) => sum + Number(row.final_fare ?? row.fare_quote ?? 0), 0);
   return { completedRides: completed.length, grossCompletedFare: Number(total.toFixed(2)), rows: completed };
+}
+
+export async function getMyLocalTaxiDispatchStats() {
+  await currentUser();
+  const rows = result(await supabase.rpc('driver_get_my_local_taxi_dispatch_stats'));
+  return Array.isArray(rows) ? rows[0] || { accepted_rides:0,passed_offers:0,timed_out_offers:0,total_offers:0 } : rows;
 }
 
 export async function uploadMyDriverDocument({ uri, fileName, documentType, ocrData = null }) {
