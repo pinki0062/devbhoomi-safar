@@ -1,6 +1,9 @@
 -- Driver live GPS district resolution foundation. Branch-only migration; do not apply to production without approval.
 alter table public.driver_live_presence
-  add column if not exists district text;
+  add column if not exists district text,
+  add column if not exists district_verified_at timestamptz,
+  add column if not exists district_verified_latitude double precision,
+  add column if not exists district_verified_longitude double precision;
 
 create or replace function public.driver_upsert_prebooking_presence_with_district(
   p_latitude double precision,
@@ -43,13 +46,16 @@ begin
     where v.driver_id=v_driver and v.active=true and v.verification_status='approved'
   ) then raise exception 'An approved active vehicle is required'; end if;
 
-  insert into public.driver_live_presence(driver_id,latitude,longitude,accuracy_meters,district,updated_at)
-  values(v_driver,p_latitude,p_longitude,p_accuracy_meters,v_district,now())
+  insert into public.driver_live_presence(driver_id,latitude,longitude,accuracy_meters,district,district_verified_at,district_verified_latitude,district_verified_longitude,updated_at)
+  values(v_driver,p_latitude,p_longitude,p_accuracy_meters,v_district,now(),p_latitude,p_longitude,now())
   on conflict(driver_id) do update
     set latitude=excluded.latitude,
         longitude=excluded.longitude,
         accuracy_meters=excluded.accuracy_meters,
         district=excluded.district,
+        district_verified_at=excluded.district_verified_at,
+        district_verified_latitude=excluded.district_verified_latitude,
+        district_verified_longitude=excluded.district_verified_longitude,
         updated_at=now();
   return jsonb_build_object('saved',true,'district',v_district,'updated_at',now());
 end;
