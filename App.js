@@ -1139,6 +1139,24 @@ export default function App() {
       const accepted = await openPartnerDeclaration(partnerType, 'panel');
       if (!accepted) return;
     }
+    // Load the signed-in partner's existing registration before showing the
+    // dashboard. New partners see only the single registration action; existing
+    // partners go straight to their own tools without a duplicate Register card.
+    if (partnerRole === 'driver') {
+      const profile = await getMyDriverProfile();
+      setDriverProfile(profile || null);
+      if (profile) {
+        const [vehicles, documents] = await Promise.all([getMyVehicles(), getMyDriverDocuments()]);
+        setOwnedVehicles(vehicles || []);
+        setDriverDocumentRows(documents || []);
+      } else {
+        setOwnedVehicles([]);
+        setDriverDocumentRows([]);
+      }
+    } else if (partnerRole === 'hotel') {
+      const hotels = await getMyHotels();
+      setOwnedHotels(hotels || []);
+    }
     go('panel');
   };
 
@@ -4644,7 +4662,15 @@ export default function App() {
     </TouchableOpacity>
   ) : null}
   <Text style={styles.sectionTitle}>{t.choose}</Text>
-            {(role === 'admin' ? menu[role].filter(adminMenuAllowed) : role === 'customer' ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; }) : menu[role]).map(k => (
+            {(role === 'admin'
+              ? menu[role].filter(adminMenuAllowed)
+              : role === 'customer'
+                ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
+                : role === 'driver'
+                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k)) : ['register'])
+                  : role === 'hotel'
+                    ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
+                    : menu[role]).map(k => (
               <Card
                 key={k}
                 title={role === 'hotel' && k === 'register' ? (lang === 'hi' ? 'होटल / होमस्टे रजिस्ट्रेशन' : 'Hotel / Homestay Registration') : k === 'notifications' && notificationUnreadCount > 0 ? `${label(k)} (${notificationUnreadCount})` : label(k)}
