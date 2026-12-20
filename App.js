@@ -845,6 +845,28 @@ export default function App() {
     };
   }, [role, page, driverOnline, sessionUser?.id]);
 
+  // Poll only the small active-offer feed frequently so a Driver receives the full server-issued 30-second window.
+  useEffect(() => {
+    if (role !== 'driver' || page !== 'rides' || !driverOnline || !sessionUser?.id) return undefined;
+    let active = true;
+    let inFlight = false;
+    const refreshOffers = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const rows = await getOpenTaxiBookings();
+        if (active) setRoleItems(rows || []);
+      } catch (error) {
+        if (active) console.warn('Local taxi offer refresh failed:', error?.message || error);
+      } finally {
+        inFlight = false;
+      }
+    };
+    refreshOffers();
+    const timer = setInterval(refreshOffers, 3000);
+    return () => { active = false; clearInterval(timer); };
+  }, [role, page, driverOnline, sessionUser?.id]);
+
   useEffect(() => {
     if (role !== 'admin' || page !== 'paymentGateway') return undefined;
     let active = true;
