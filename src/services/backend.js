@@ -35,6 +35,10 @@ export async function getPartnerSubscriptionFeeEnabled() {
   await currentUser();
   return Boolean(result(await supabase.rpc('get_partner_subscription_fee_enabled')));
 }
+export async function getAdminSecurityDepositSettings() {
+  await currentUser();
+  return result(await supabase.rpc('admin_get_security_deposit_settings'));
+}
 export async function setAdminPartnerSubscriptionFeeEnabled(enabled) {
   await currentUser();
   return Boolean(result(await supabase.rpc('admin_set_partner_subscription_fee_enabled', { p_enabled: Boolean(enabled) })));
