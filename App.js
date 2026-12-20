@@ -942,9 +942,16 @@ export default function App() {
 
   const confirmLoginOtp = () => runBusy(async () => {
     if (!authCode.trim()) throw new Error('OTP दर्ज करें।');
-    await verifyOtp(validateLoginPhone(), authCode.trim());
-    const { data } = await supabase.auth.getUser();
-    if (data.user) await upsertMyProfile({ preferred_language: lang });
+    const verified = await verifyOtp(validateLoginPhone(), authCode.trim());
+    const verifiedUser = verified?.user || null;
+    const verifiedSession = verified?.session || null;
+    if (!verifiedUser || !verifiedSession?.access_token) {
+      throw new Error('OTP सत्यापन के बाद सुरक्षित Login Session नहीं मिला। कृपया OTP दोबारा सत्यापित करें।');
+    }
+    // Update React state from the verified OTP response itself. Do not wait
+    // for the asynchronous auth-state listener before enabling authenticated actions.
+    setSessionUser(verifiedUser);
+    await upsertMyProfile({ preferred_language: lang });
     setOtpSent(false);
     setAuthCode('');
     Alert.alert('लॉगिन सफल', 'आपका मोबाइल नंबर सत्यापित हो गया है।');
@@ -1200,7 +1207,13 @@ export default function App() {
   };
 
   const submit = (overrides = {}) => runBusy(async () => {
-    if (!sessionUser) throw new Error('पहले मोबाइल OTP से लॉगिन करें।');
+    // Resolve the persisted Supabase session at action time instead of relying
+    // only on possibly-not-yet-rendered React auth state after OTP verification.
+    const { data: authSnapshot, error: authSnapshotError } = await supabase.auth.getSession();
+    if (authSnapshotError) throw authSnapshotError;
+    const activeSessionUser = authSnapshot?.session?.user || sessionUser || null;
+    if (!activeSessionUser) throw new Error('पहले मोबाइल OTP से लॉगिन करें।');
+    if (!sessionUser) setSessionUser(activeSessionUser);
     if (page === 'personal' && Array.isArray(form.stops) && form.stops.filter(x => String(x.address || '').trim()).length > 2) throw new Error(lang === 'hi' ? 'Outstation में अधिकतम 2 बीच के Stops जोड़ सकते हैं।' : 'A maximum of 2 intermediate stops is allowed for outstation.');
     let result = null;
     let taxiFareEstimate = null;
