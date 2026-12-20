@@ -21,7 +21,7 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getMyLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -187,7 +187,7 @@ const words = {
     routeFares: 'Driver Route Monitor / ड्राइवर रूट निगरानी',
     users: 'यूजर प्रबंधन',
     ads: 'विज्ञापन प्रबंधन', aiAds: 'AI विज्ञापन स्टूडियो', tourismDestinations: 'पर्यटन स्थल प्रबंधन', serviceAreas: 'सेवा क्षेत्र प्रबंधन', district: 'जिला', locality: 'स्थानीय क्षेत्र', terrain: 'क्षेत्र प्रकार चुनें (Hilly/Plain)', area_type: 'क्षेत्र का प्रकार (hilly/plain)', vehicle_category: 'वाहन श्रेणी', base_fare: 'बेस किराया', minimum_fare: 'न्यूनतम किराया', per_km: 'प्रति किलोमीटर किराया', waiting_rate: 'प्रतीक्षा शुल्क', night_rate: 'रात्रि शुल्क', active_from: 'लागू होने की तारीख/समय', title: 'विज्ञापन शीर्षक', advertiser_type: 'विज्ञापनदाता प्रकार', image_path: 'इमेज स्टोरेज पाथ', start_at: 'शुरू होने की तारीख/समय', end_at: 'समाप्ति की तारीख/समय',
-    reports: 'रिपोर्ट और कमाई', complaints: 'शिकायतें',
+    reports: 'रिपोर्ट और कमाई', dispatchStats: 'ड्राइवर राइड ऑफर रिपोर्ट', complaints: 'शिकायतें',
     serviceControls: 'सेवा चालू / बंद करें', settings: 'सेटिंग', partnerSubscriptions: 'सदस्यता प्रबंधन', financialManagement: 'वित्तीय प्रबंधन', paymentGateway: 'पेमेंट गेटवे सेटिंग्स', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty राशि (₹)', finance_penalty_reason: 'Penalty का कारण',
     name: 'पूरा नाम', business_name:'व्यवसाय / एजेंसी का नाम', legal_name:'कानूनी नाम (यदि अलग हो)', business_address:'व्यवसाय का पूरा पता', district:'जिला', pincode:'PIN Code', contact_phone:'संपर्क मोबाइल', contact_email:'ईमेल', website:'वेबसाइट', tourism_certificate_number:'उत्तराखंड पर्यटन पंजीकरण प्रमाणपत्र नंबर',
     mobile: 'मोबाइल नंबर',
@@ -262,7 +262,7 @@ const words = {
     routeFares: 'Driver Route Monitor',
     users: 'User Management',
     ads: 'Advertisement Management', aiAds: 'AI Advertisement Studio', serviceAreas: 'Service Area Management', district: 'District', locality: 'Locality', terrain: 'Terrain (Hilly/Plain)', area_type: 'Area Type (hilly/plain)', vehicle_category: 'Vehicle Category', base_fare: 'Base Fare', minimum_fare: 'Minimum Fare', per_km: 'Per KM Rate', waiting_rate: 'Waiting Rate', night_rate: 'Night Rate', active_from: 'Effective Date/Time', title: 'Advertisement Title', advertiser_type: 'Advertiser Type', image_path: 'Image Storage Path', start_at: 'Start Date/Time', end_at: 'End Date/Time',
-    reports: 'Reports & Revenue', complaints: 'Complaints',
+    reports: 'Reports & Revenue', dispatchStats: 'Driver Ride Offer Report', complaints: 'Complaints',
     serviceControls: 'Service ON / OFF', settings: 'Settings', partnerSubscriptions: 'Subscription Management', financialManagement: 'Financial Management', paymentGateway: 'Payment Gateway Settings', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty Amount (₹)', finance_penalty_reason: 'Penalty Reason',
     name: 'Full Name', business_name:'Business / Agency Name', legal_name:'Legal Name (if different)', business_address:'Full Business Address', district:'District', pincode:'PIN Code', contact_phone:'Contact Mobile', contact_email:'Email', website:'Website', tourism_certificate_number:'Uttarakhand Tourism Registration Certificate No.',
     mobile: 'Mobile Number',
@@ -304,7 +304,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
+  admin: ['dashboard','partnerSubscriptions','serviceControls','dispatchStats', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -513,6 +513,7 @@ export default function App() {
   const [ownedHotels, setOwnedHotels] = useState([]);
   const [roleItems, setRoleItems] = useState([]);
   const [partnerFinancialHistory, setPartnerFinancialHistory] = useState({ ledger: [], payments: [] });
+  const [driverDispatchStats, setDriverDispatchStats] = useState(null);
   const [hotelPhotoRows, setHotelPhotoRows] = useState([]);
   const [selectedHotelPhoto, setSelectedHotelPhoto] = useState(null);
   const [selectedTourPackagePhoto, setSelectedTourPackagePhoto] = useState(null);
@@ -1705,6 +1706,9 @@ export default function App() {
       go('serviceControls');
       return;
     }
+    if (section === 'dispatchStats') {
+      rows = await getAdminLocalTaxiDispatchStats();
+    }
     if (section === 'otpVerificationReport') {
       const report = await getAdminOtpVerificationReport();
       setAdminOtpReport(report || null);
@@ -1784,7 +1788,7 @@ export default function App() {
     const pageBySection = {
       approvals: 'approvalsList', routeFares: 'routeFaresList', driverDocumentReview: 'driverDocumentReviewList', driverVehicleReview: 'driverVehicleReviewList', seatLayouts: 'seatLayoutsList', vehicleOwnerReview: 'vehicleOwnerReviewList', hotelPhotoReview: 'hotelPhotoReviewList',
       hotelDocumentReview: 'hotelDocumentReviewList', fares: 'faresList',
-      bookings: 'bookingsList', complaints: 'complaintsList', users: 'usersList', ads: 'adsList', adminUsers: 'adminUsersList', tourPackages: 'tourPackagesList', tourismDestinations: 'tourismDestinationsList', tourOperatorReview: 'tourOperatorReviewList', parcelBookings: 'parcelBookingsList', auditLogs: 'auditLogsList', financialManagement: 'financialManagement'
+      bookings: 'bookingsList', complaints: 'complaintsList', users: 'usersList', ads: 'adsList', adminUsers: 'adminUsersList', tourPackages: 'tourPackagesList', tourismDestinations: 'tourismDestinationsList', tourOperatorReview: 'tourOperatorReviewList', parcelBookings: 'parcelBookingsList', auditLogs: 'auditLogsList', financialManagement: 'financialManagement', dispatchStats: 'dispatchStatsList'
     };
     go(pageBySection[section] || (section + 'List'));
   });
@@ -1818,6 +1822,7 @@ export default function App() {
       aiAds: ['advertisements'],
       reports: ['reports'],
       otpVerificationReport: ['reports'],
+      dispatchStats: ['reports'],
       financialManagement: ['finance'],
       paymentGateway: ['finance'],
       subscriptionPayments: ['finance'],
@@ -4402,6 +4407,20 @@ export default function App() {
       const sharingMonthGross = completedSharingRows.filter(row => row.departure_at && new Date(row.departure_at) >= monthStart).reduce((sum,row) => sum + sharingGross(row),0);
       return <>
         <Text style={styles.sectionTitle}>मेरी कमाई / My Earnings</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Local Taxi Dispatch Performance / लोकल टैक्सी ऑफर रिकॉर्ड</Text>
+          <Button title="Dispatch Stats Refresh करें" onPress={() => runBusy(async () => {
+            const stats = await getMyLocalTaxiDispatchStats();
+            setDriverDispatchStats(stats || null);
+          })} />
+          {driverDispatchStats ? <>
+            <Text style={styles.cardSub}>Accepted Rides: {driverDispatchStats.accepted_rides || 0}</Text>
+            <Text style={styles.cardSub}>Passed Offers: {driverDispatchStats.passed_offers || 0}</Text>
+            <Text style={styles.cardSub}>Timed Out Offers: {driverDispatchStats.timed_out_offers || 0}</Text>
+            <Text style={styles.cardSub}>Total Offers: {driverDispatchStats.total_offers || 0}</Text>
+          </> : <Text style={styles.cardSub}>अपना Local Taxi offer record देखने के लिए Refresh दबाएँ।</Text>}
+          <Text style={styles.cardSub}>यह आँकड़े Local Taxi dispatch offers के हैं; Outstation और Sharing rides इसमें शामिल नहीं हैं।</Text>
+        </View>
         <Button title="कमाई का हिसाब देखें / Refresh earnings" onPress={() => runBusy(async () => {
           const [summary, sharingRows] = await Promise.all([getMyDriverEarnings(), getMySharingTrips()]); setRoleItems(summary.rows || []); setSharingDriverTrips(sharingRows || []);
           const completedShared = (sharingRows || []).filter(row => row.trip_status === 'completed');
@@ -4503,6 +4522,25 @@ export default function App() {
     }
     if (page === 'availability') {
       return <View style={styles.infoBox}><Text style={styles.infoText}>{t.coming}</Text></View>;
+    }
+
+    if (page === 'dispatchStatsList' && role === 'admin') {
+      return <>
+        <Text style={styles.sectionTitle}>Driver Local Taxi Dispatch Performance / ड्राइवर ऑफर प्रदर्शन</Text>
+        <Text style={styles.cardSub}>पहले Accepted Rides, फिर कुल Offers के आधार पर सूची। Dispatch में Pickup district और GPS दूरी की प्राथमिकता इससे पहले लागू होती है।</Text>
+        <Button title="रिपोर्ट Refresh करें" onPress={() => runBusy(async () => {
+          const rows = await getAdminLocalTaxiDispatchStats();
+          setRoleItems(rows || []);
+        })} />
+        {(roleItems || []).map((row,index) => <View key={row.driver_id} style={styles.record}>
+          <Text style={styles.cardTitle}>#{index+1} · {row.driver_name || 'Driver'}</Text>
+          <Text style={styles.cardSub}>Mobile: {row.driver_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Accepted Rides: {row.accepted_rides || 0} · Passed: {row.passed_offers || 0}</Text>
+          <Text style={styles.cardSub}>Timeout: {row.timed_out_offers || 0} · Total Offers: {row.total_offers || 0}</Text>
+          <Text style={styles.cardSub}>Driver ID: {row.driver_id}</Text>
+        </View>)}
+        {!roleItems.length ? <Text style={styles.empty}>अभी Local Taxi offer record उपलब्ध नहीं है।</Text> : null}
+      </>;
     }
 
     if (page === 'reports' && role === 'admin') {
@@ -4739,7 +4777,7 @@ export default function App() {
                       setRoleItems(rows || []);
                       go('reports');
                     });
-                  } else if (role === 'admin' && ['dashboard','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
+                  } else if (role === 'admin' && ['dashboard','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments','dispatchStats'].includes(k)) {
                     loadAdminSection(k);
                   } else if (role === 'hotel' && k === 'bookings') {
                     runBusy(async () => { const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); go('hotelOwnerBookings'); });
