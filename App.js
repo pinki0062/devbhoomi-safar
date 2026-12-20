@@ -2792,7 +2792,18 @@ export default function App() {
           {['accepted','driver_arriving','ongoing'].includes(item.booking_status) && item.driver_id ? <Button title={adminLiveLocationBookingId === item.booking_id ? 'Live Location Refreshing (15 sec)' : 'Driver Live Location देखें'} onPress={() => { setAdminLiveLocationBookingId(item.booking_id); setAdminLiveLocation(null); setAdminLiveLocationError(''); }} /> : null}
           {adminLiveLocationBookingId === item.booking_id ? <View style={styles.record}>
             <Text style={styles.cardTitle}>Admin Live Monitoring · {adminLiveLocation?.booking_status || item.booking_status}</Text>
-            {adminLiveLocationError ? <Text style={styles.cardSub}>{adminLiveLocationError}</Text> : adminLiveLocation?.latitude != null ? <><Text style={styles.cardSub}>Driver: {adminLiveLocation.driver_name || item.driver_name || '—'}</Text><Text style={styles.cardSub}>Latitude: {adminLiveLocation.latitude} · Longitude: {adminLiveLocation.longitude}</Text><Text style={styles.cardSub}>Accuracy: {adminLiveLocation.accuracy_meters == null ? '—' : `${Math.round(adminLiveLocation.accuracy_meters)} m`} · Updated: {adminLiveLocation.updated_at ? new Date(adminLiveLocation.updated_at).toLocaleString() : '—'}</Text><Text style={styles.cardSub}>{adminLiveLocation.is_stale ? '⚠️ Location 2 मिनट से पुरानी है' : 'Location ताज़ा है'}</Text><Button title="Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${adminLiveLocation.latitude},${adminLiveLocation.longitude}`)} /></> : <Text style={styles.cardSub}>Driver ने अभी Location Share नहीं की है या Location उपलब्ध नहीं है।</Text>}
+            {adminLiveLocationError ? <Text style={styles.cardSub}>{adminLiveLocationError}</Text> : adminLiveLocation?.latitude != null ? <><Text style={styles.cardSub}>Driver: {adminLiveLocation.driver_name || item.driver_name || '—'}</Text><Text style={styles.cardSub}>Latitude: {adminLiveLocation.latitude} · Longitude: {adminLiveLocation.longitude}</Text><Text style={styles.cardSub}>Accuracy: {adminLiveLocation.accuracy_meters == null ? '—' : `${Math.round(adminLiveLocation.accuracy_meters)} m`} · Updated: {adminLiveLocation.updated_at ? new Date(adminLiveLocation.updated_at).toLocaleString() : '—'}</Text>
+              <MapView
+                provider={PROVIDER_GOOGLE}
+                style={{ width:'100%', height:220, borderRadius:12, marginTop:10, marginBottom:8 }}
+                region={{ latitude:Number(adminLiveLocation.latitude), longitude:Number(adminLiveLocation.longitude), latitudeDelta:0.012, longitudeDelta:0.012 }}
+                loadingEnabled
+                showsUserLocation={false}
+                showsMyLocationButton={false}
+              >
+                <Marker coordinate={{ latitude:Number(adminLiveLocation.latitude), longitude:Number(adminLiveLocation.longitude) }} title={adminLiveLocation.driver_name || item.driver_name || 'Driver'} description={item.booking_id} />
+              </MapView>
+              <Text style={styles.cardSub}>{adminLiveLocation.is_stale ? '⚠️ Location 2 मिनट से पुरानी है' : 'Location ताज़ा है'}</Text><Button title="Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${adminLiveLocation.latitude},${adminLiveLocation.longitude}`)} /></> : <Text style={styles.cardSub}>Driver ने अभी Location Share नहीं की है या Location उपलब्ध नहीं है।</Text>}
             <Button title="Monitoring बंद" color="#777" onPress={() => { setAdminLiveLocationBookingId(null); setAdminLiveLocation(null); setAdminLiveLocationError(''); }} />
           </View> : null}
         </> : null}
