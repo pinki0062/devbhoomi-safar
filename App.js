@@ -2824,7 +2824,7 @@ export default function App() {
           <Text style={styles.cardSub}>{v.company || ''} {v.model || v.make_model || ''} · {v.seats} seats · {v.fuel_type || 'Fuel not set'} · {(v.facilities || []).join(', ')} · Vehicle Review: {v.verification_status || 'pending'} · {v.active ? 'Active' : 'Inactive'}</Text>
           {v.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {v.review_note}</Text> : null}
         </View>)}
-        <Button title="Add vehicle" onPress={() => go('addVehicle')} />
+        <Button title="नया वाहन जोड़ें / Registration अपडेट करें" onPress={() => { setSelectedDriverDocuments({}); go('register'); }} />
       </>;
     }
 
