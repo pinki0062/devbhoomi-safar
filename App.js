@@ -2729,7 +2729,7 @@ export default function App() {
             <Button title="Monitoring बंद" color="#777" onPress={() => { setAdminLiveLocationBookingId(null); setAdminLiveLocation(null); setAdminLiveLocationError(''); }} />
           </View> : null}
         </> : null}
-        {page === 'hotelOwnerBookings' ? <><Text style={styles.cardSub}>Booking: {item.booking_status || '—'} · Payment: {item.payment_status || '—'} · Method: {item.payment_method || '—'}</Text>
+        {page === 'hotelOwnerBookings' ? <><Text style={styles.cardSub}>Booking: {item.booking_status || '—'}</Text>{PAYMENT_FEATURES_ENABLED ? <Text style={styles.cardSub}>Payment: {item.payment_status || '—'} · Method: {item.payment_method || '—'}</Text> : null}
         {item.booking_status === 'confirmed' && item.check_in === new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}) ? <>
           <Text style={styles.cardSub}>Customer से 6 अंकों का Check-in OTP लें और यहाँ दर्ज करके सत्यापित करें। OTP केवल आज की Check-in तारीख पर मान्य है।</Text>
           <TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Customer का Check-in OTP" value={form[`hotel_checkin_owner_otp_${item.id}`]||''} onChangeText={v=>update(`hotel_checkin_owner_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/>
@@ -3974,7 +3974,7 @@ export default function App() {
                   <Button title={form[`hotel_checkin_customer_otp_${r.id}`] ? 'नया Check-in OTP बनाएँ' : 'Check-in OTP बनाएँ'} color={ORANGE} onPress={()=>runBusy(async()=>{const generated=await generateHotelCheckinOtp(r.id);setForm(old=>({...old,[`hotel_checkin_customer_otp_${r.id}`]:generated.otp}));Alert.alert('Check-in OTP तैयार है','इसे केवल Hotel Owner को बताएँ। यह 5 मिनट तक मान्य है।');})}/>
                 </> : null}
                 {(r.hotel_booking_items || []).map((item, itemIndex) => <Text key={item.id || itemIndex} style={styles.cardSub}>• {item.room_type || item.room_id} × {item.quantity || 1}</Text>)}
-                <Text style={styles.cardSub}>{lang === 'hi' ? 'बुकिंग स्थिति' : 'Booking status'}: {r.booking_status || '—'} · {lang === 'hi' ? 'भुगतान स्थिति' : 'Payment status'}: {r.payment_status || '—'} · {lang === 'hi' ? 'भुगतान तरीका' : 'Payment method'}: {r.payment_method || '—'}</Text>
+                <Text style={styles.cardSub}>{lang === 'hi' ? 'बुकिंग स्थिति' : 'Booking status'}: {r.booking_status || '—'}</Text>{PAYMENT_FEATURES_ENABLED ? <Text style={styles.cardSub}>{lang === 'hi' ? 'भुगतान स्थिति' : 'Payment status'}: {r.payment_status || '—'} · {lang === 'hi' ? 'भुगतान तरीका' : 'Payment method'}: {r.payment_method || '—'}</Text> : null}
                 {r.booking_status === 'pending' && r.payment_status === 'pending' ?
                   <Button title={lang === 'hi' ? 'होटल बुकिंग रद्द करें' : 'Cancel hotel booking'} color="#B42318" onPress={() => requestHotelCancellation(r)} /> : null}
                 {['pending','confirmed'].includes(r.booking_status) ? <Button title="Hotel Owner से In-App Chat" onPress={() => runBusy(async () => {
@@ -4465,7 +4465,7 @@ export default function App() {
           const sharedGross = completedShared.reduce((sum,row) => sum + Number(row.booked_seats || 0) * Number(row.fare_per_seat || 0), 0);
           Alert.alert('Completed rides', `${summary.completedRides} Taxi rides\nTaxi gross: ₹${summary.grossCompletedFare}\nSharing gross: ₹${sharedGross.toFixed(2)}`);
         })} />
-        <Button title="Payment History / Penalty Ledger देखें" onPress={() => runBusy(async () => { const history = await getMyPartnerFinancialHistory(); setPartnerFinancialHistory(history || { ledger: [], payments: [] }); })} />
+        {PAYMENT_FEATURES_ENABLED ? <Button title="Payment History / Penalty Ledger देखें" onPress={() => runBusy(async () => { const history = await getMyPartnerFinancialHistory(); setPartnerFinancialHistory(history || { ledger: [], payments: [] }); })} /> : null}
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Taxi Gross · आज: ₹{todayGross.toFixed(2)} · 7 दिन: ₹{weekGross.toFixed(2)} · महीना: ₹{monthGross.toFixed(2)}</Text>
           <Text style={styles.cardSub}>Sharing Taxi Gross · आज: ₹{sharingTodayGross.toFixed(2)} · 7 दिन: ₹{sharingWeekGross.toFixed(2)} · महीना: ₹{sharingMonthGross.toFixed(2)}</Text>
@@ -4496,22 +4496,22 @@ export default function App() {
       return <>
         <Text style={styles.sectionTitle}>होटल बुकिंग आय का हिसाब / Hotel Booking Summary</Text>
         <Button title="कमाई का हिसाब Refresh करें" onPress={refreshHotelEarnings} />
-        <Button title="Payment History / Penalty Ledger देखें" onPress={() => runBusy(async () => { const history = await getMyPartnerFinancialHistory(); setPartnerFinancialHistory(history || { ledger: [], payments: [] }); })} />
+        {PAYMENT_FEATURES_ENABLED ? <Button title="Payment History / Penalty Ledger देखें" onPress={() => runBusy(async () => { const history = await getMyPartnerFinancialHistory(); setPartnerFinancialHistory(history || { ledger: [], payments: [] }); })} /> : null}
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Active Bookings का कुल Gross Amount: ₹{grossBooked.toFixed(2)}</Text>
           <Text style={styles.cardSub}>आज की Booking Gross राशि: ₹{todayHotelGross.toFixed(2)}</Text>
           <Text style={styles.cardSub}>इस महीने की Booking Gross राशि: ₹{monthHotelGross.toFixed(2)}</Text>
-          <Text style={styles.cardSub}>Online Paid Amount: ₹{paidOnline.toFixed(2)}</Text>
+          {PAYMENT_FEATURES_ENABLED ? <Text style={styles.cardSub}>Online Paid Amount: ₹{paidOnline.toFixed(2)}</Text> : null}
           <Text style={styles.cardSub}>कुल Active Bookings: {activeHotelBookings.length} · कुल Booking Records: {(roleItems || []).length}</Text>
-          <Text style={styles.cardSub}>यह लोड हुए Booking Records के आधार पर Gross Booking Summary है, Bank Payout / Settlement या आपकी अंतिम शुद्ध कमाई नहीं। आज/महीने का हिसाब Booking Created Date से है। Pay-at-hotel रकम को Online Paid में नहीं जोड़ा गया है। Cancelled, Rejected और Expired bookings को Active Gross से हटाया गया है।</Text>
+          <Text style={styles.cardSub}>यह लोड हुए Booking Records के आधार पर Gross Booking Summary है, Bank Payout / Settlement या आपकी अंतिम शुद्ध कमाई नहीं। आज/महीने का हिसाब Booking Created Date से है। Cancelled, Rejected और Expired bookings को Active Gross से हटाया गया है।</Text>
         </View>
-        <View style={styles.record}>
+        {PAYMENT_FEATURES_ENABLED ?         <View style={styles.record}>
           <Text style={styles.cardTitle}>Payment Transactions ({partnerFinancialHistory.payments?.length || 0})</Text>
           {(partnerFinancialHistory.payments || []).map(item => <Text key={item.id} style={styles.cardSub}>{item.purpose} · ₹{Number(item.amount || 0).toFixed(2)} · {item.status} · {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text>)}
           <Text style={styles.cardTitle}>Penalty / Payout Ledger ({partnerFinancialHistory.ledger?.length || 0})</Text>
           {(partnerFinancialHistory.ledger || []).filter(item => !String(item.entry_type || '').includes('security_deposit')).map(item => <Text key={item.id} style={styles.cardSub}>{item.description} · ₹{Number(item.amount || 0).toFixed(2)} · {item.entry_type} · {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text>)}
           {!(partnerFinancialHistory.payments || []).length && !(partnerFinancialHistory.ledger || []).length ? <Text style={styles.cardSub}>अभी कोई Payment Transaction या Penalty Ledger Entry उपलब्ध नहीं है। यह Bank Settlement का प्रमाण नहीं है।</Text> : null}
-        </View>
+        </View> : null}
         {(roleItems || []).map(row => <View key={row.id} style={styles.record}>
           <Text style={styles.cardTitle}>Booking · {row.booking_status || '—'} · ₹{Number(row.total_amount || 0).toFixed(2)}</Text>
           <Text style={styles.cardSub}>Check-in: {row.check_in || '—'} · Check-out: {row.check_out || '—'} · Rooms: {row.total_rooms ?? '—'}</Text>
