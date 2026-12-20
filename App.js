@@ -2197,6 +2197,35 @@ export default function App() {
         <Button title="↻ Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
       </>;
     }
+    if (page === 'safetyList') {
+      return <>
+        <Text style={styles.sectionTitle}>SOS / Safety Incident Center</Text>
+        <Text style={styles.cardSub}>यह सूची Customer द्वारा SOS बटन दबाने पर बने वास्तविक incident records दिखाती है। SOS फोन कॉल 112 पर अलग से जाती है। ऐप location अपने-आप collect नहीं करता; यदि booking के दौरान location sharing सक्रिय है तो Booking Monitor से अलग जाँचें।</Text>
+        <Button title="SOS Incidents Refresh करें" color="#4267A5" onPress={() => loadAdminSection('safety')} />
+        {(roleItems || []).map(item => <View key={item.incident_id} style={styles.record}>
+          <Text style={[styles.cardTitle,{color:item.status === 'open' ? '#B3261E' : item.status === 'acknowledged' ? '#A15C00' : SUCCESS}]}>🆘 {String(item.status || 'open').toUpperCase()} · {item.incident_id}</Text>
+          <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · ID: {item.customer_id || '—'}</Text>
+          <Text style={styles.cardSub}>Mobile: {item.customer_phone || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Booking: {item.booking_id || 'No booking linked'} · Source: {item.source || 'customer_sos'}</Text>
+          {item.user_note ? <Text style={styles.cardSub}>Customer note: {item.user_note}</Text> : null}
+          {item.location_latitude != null && item.location_longitude != null ? <Text style={styles.cardSub}>Location: {item.location_latitude}, {item.location_longitude} · Accuracy: {item.location_accuracy_meters ?? '—'} m</Text> : <Text style={styles.cardSub}>SOS tap पर location capture नहीं की गई।</Text>}
+          {item.admin_note ? <Text style={styles.cardSub}>Admin note: {item.admin_note}</Text> : null}
+          {item.customer_phone ? <Button title="Customer को Call करें" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
+          {['open','acknowledged'].includes(item.status) ? <>
+            <Text style={styles.fieldLabel}>Admin Action Note (optional)</Text>
+            <TextInput style={styles.input} value={form[`sos_note_${item.incident_id}`] || ''} onChangeText={value => update(`sos_note_${item.incident_id}`,value)} placeholder="स्थिति / कार्रवाई का विवरण" multiline />
+            <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+              {item.status === 'open' ? <Button title="Acknowledge" color="#A15C00" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'acknowledged',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} /> : null}
+              <Button title="Resolved" color={GREEN} onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'resolved',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+              <Button title="False Alarm" color="#777" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'false_alarm',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+            </View>
+          </> : null}
+          {item.acknowledged_at ? <Text style={styles.cardSub}>Acknowledged: {new Date(item.acknowledged_at).toLocaleString()}</Text> : null}
+          {item.resolved_at ? <Text style={styles.cardSub}>Closed: {new Date(item.resolved_at).toLocaleString()}</Text> : null}
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई SOS incident record उपलब्ध नहीं है।</Text> : null}
+      </>;
+    }
     if (page === 'partnerRulesList') {
       const partnerLabels = { driver:'Driver', hotel_owner:'Hotel / Homestay Owner', vehicle_owner:'Vehicle Owner' };
       return <>
