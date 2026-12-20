@@ -33,7 +33,7 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devbhoomisafar.app",
-      "versionCode": 373,
+      "versionCode": 375,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {"favicon": "./assets/favicon.png"},
