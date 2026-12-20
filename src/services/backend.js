@@ -1229,6 +1229,16 @@ export async function getAdminPendingDrivers() {
   await currentUser();
   return result(await supabase.from('driver_profiles').select('*').eq('verification_status', 'pending'));
 }
+
+export async function getAdminDriverManagementList() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_driver_management'));
+}
+
+export async function getAdminHotelManagementList() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_hotel_management'));
+}
 export async function getAdminDriverApprovalChecklist(driverId) {
   await currentUser();
   if (!driverId) throw new Error('Driver ID जरूरी है।');
