@@ -338,6 +338,11 @@ export async function getAdminParcelBookings() {
 export async function updateAdminParcelBooking(id, status, price) {
   await currentUser(); return result(await supabase.rpc('admin_update_parcel_booking', { p_booking_id:id, p_status:status, p_quoted_price:price === '' || price == null ? null : Number(price) }));
 }
+
+export async function getAdminParcelOtpStatus() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_parcel_otp_status'));
+}
 // Char Dham uses whole-vehicle pricing, separate from legacy per-person tour packages.
 export async function getCharDhamRates() {
   await currentUser();
