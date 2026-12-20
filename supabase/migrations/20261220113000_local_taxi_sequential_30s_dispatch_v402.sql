@@ -29,6 +29,10 @@ create index if not exists taxi_local_dispatch_attempts_booking_idx
 create index if not exists taxi_local_dispatch_sessions_expiry_idx
   on public.taxi_local_dispatch_sessions(offer_expires_at)
   where status='offering';
+-- Database-enforced guard: a Driver can never hold two active Local Taxi offers.
+create unique index if not exists taxi_local_dispatch_one_active_offer_per_driver_idx
+  on public.taxi_local_dispatch_sessions(current_driver_id)
+  where status='offering' and current_driver_id is not null;
 alter table public.taxi_local_dispatch_sessions enable row level security;
 alter table public.taxi_local_dispatch_attempts enable row level security;
 revoke all on public.taxi_local_dispatch_sessions from anon, authenticated;
@@ -89,8 +93,6 @@ begin
       return 'no_drivers';
     end if;
 
-    -- Serialize offers per Driver; the accept RPC takes the same driver lock.
-    perform pg_advisory_xact_lock(hashtextextended(v_driver::text, 0));
     select exists (
       select 1 from public.driver_profiles dp
       join public.driver_live_presence p on p.driver_id=dp.user_id
@@ -123,14 +125,25 @@ begin
           or (s.status='trialing' and s.trial_ends_at>now())
           or (s.status='active' and s.current_period_end>now()))
     ) then
-      update public.taxi_local_dispatch_sessions
-         set current_driver_id=v_driver,offer_started_at=now(),
-             offer_expires_at=now()+interval '30 seconds',
-             status='offering',updated_at=now()
-       where booking_id=p_booking_id;
-      insert into public.taxi_local_dispatch_attempts(booking_id,driver_id,offer_expires_at)
-      values(p_booking_id,v_driver,now()+interval '30 seconds');
-      return 'offering';
+      begin
+        update public.taxi_local_dispatch_sessions
+           set current_driver_id=v_driver,offer_started_at=now(),
+               offer_expires_at=now()+interval '30 seconds',
+               status='offering',updated_at=now()
+         where booking_id=p_booking_id;
+        insert into public.taxi_local_dispatch_attempts(booking_id,driver_id,offer_expires_at)
+        values(p_booking_id,v_driver,now()+interval '30 seconds');
+        return 'offering';
+      exception when unique_violation then
+        -- Another booking won this Driver concurrently; record the skip and advance.
+        insert into public.taxi_local_dispatch_attempts(
+          booking_id,driver_id,offer_expires_at,response,responded_at
+        ) values(p_booking_id,v_driver,now(),'skipped',now());
+        update public.taxi_local_dispatch_sessions
+           set current_index=current_index+1,updated_at=now()
+         where booking_id=p_booking_id
+         returning * into v_session;
+      end;
     end if;
 
     update public.taxi_local_dispatch_sessions
