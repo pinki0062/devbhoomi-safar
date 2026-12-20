@@ -872,11 +872,9 @@ export async function findNearestTaxiDrivers({ latitude, longitude, vehicleCateg
 
 export async function getOpenTaxiBookings() {
   await currentUser();
-  const [rides, offers] = await Promise.all([
-    supabase.rpc('driver_list_open_taxi_bookings'),
-    supabase.rpc('driver_get_my_local_taxi_offer_details')
-  ]);
+  const rides = await supabase.rpc('driver_list_open_taxi_bookings');
   if (rides.error) throw rides.error;
+  const offers = await supabase.rpc('driver_get_my_local_taxi_offer_details');
   if (offers.error) throw offers.error;
   const offerByBooking = new Map((offers.data || []).map(item => [item.booking_id, item]));
   return (rides.data || []).map(ride => {
