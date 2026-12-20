@@ -20,7 +20,7 @@ begin
     count(*) filter(where a.response='accepted'),
     count(*) filter(where a.response='passed'),
     count(*) filter(where a.response='timed_out'),
-    count(*)
+    count(*) filter(where a.response in ('offered','passed','timed_out','accepted'))
   from public.taxi_local_dispatch_attempts a
   where a.driver_id=auth.uid();
 end;
@@ -42,7 +42,7 @@ begin
     count(a.id) filter(where a.response='accepted'),
     count(a.id) filter(where a.response='passed'),
     count(a.id) filter(where a.response='timed_out'),
-    count(a.id)
+    count(a.id) filter(where a.response in ('offered','passed','timed_out','accepted'))
   from public.driver_profiles dp
   left join public.profiles p on p.id=dp.user_id
   left join public.taxi_local_dispatch_attempts a on a.driver_id=dp.user_id
