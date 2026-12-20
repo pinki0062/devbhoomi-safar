@@ -69,7 +69,7 @@ Deno.serve(async (req: Request) => {
     const cacheFresh = Number.isFinite(verifiedAt) && Date.now() - verifiedAt < 120000;
     const cacheClose = previousPresence?.district_verified_latitude != null
       && previousPresence?.district_verified_longitude != null
-      && distanceMeters(Number(previousPresence.district_verified_latitude), Number(previousPresence.district_verified_longitude), latitude, longitude) < 1500;
+      && distanceMeters(Number(previousPresence.district_verified_latitude), Number(previousPresence.district_verified_longitude), latitude, longitude) < 250;
     let district = cacheFresh && cacheClose ? String(previousPresence?.district || "").trim() : "";
     let refreshedDistrict = false;
 
