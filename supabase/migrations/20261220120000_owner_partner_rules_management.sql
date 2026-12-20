@@ -64,16 +64,17 @@ begin
      where partner_type = v_partner_type and active = true and version <> v_version;
   end if;
 
+  if exists (
+    select 1 from public.partner_declaration_documents d
+    where d.partner_type = v_partner_type and d.version = v_version
+  ) then
+    raise exception 'Rule versions are immutable; create a new version instead' using errcode = '23505';
+  end if;
+
   insert into public.partner_declaration_documents
     (partner_type, version, title_hi, body_hi, title_en, body_en, active)
   values
-    (v_partner_type, v_version, trim(p_title_hi), p_body_hi, trim(p_title_en), p_body_en, coalesce(p_active,false))
-  on conflict (partner_type, version) do update
-    set title_hi = excluded.title_hi,
-        body_hi = excluded.body_hi,
-        title_en = excluded.title_en,
-        body_en = excluded.body_en,
-        active = excluded.active;
+    (v_partner_type, v_version, trim(p_title_hi), p_body_hi, trim(p_title_en), p_body_en, coalesce(p_active,false));
 
   insert into public.audit_logs (actor_id, action, target_type, metadata)
   values (
