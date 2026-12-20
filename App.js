@@ -4810,7 +4810,7 @@ export default function App() {
             <Header title={label(panelTitle[role])} />
             <Text style={styles.sectionTitle}>{t.choose}</Text>
             {(role === 'admin'
-              ? menu[role].filter(adminMenuAllowed).filter(k => PAYMENT_FEATURES_ENABLED || !['reports','financialManagement','paymentGateway','subscriptionPayments'].includes(k))
+              ? menu[role].filter(adminMenuAllowed).filter(k => PAYMENT_FEATURES_ENABLED || !['financialManagement','paymentGateway','subscriptionPayments'].includes(k))
               : role === 'customer'
                 ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
                 : role === 'driver'

@@ -12,6 +12,7 @@ for (const district of districts) {
 }
 assert.ok(app.includes('पूरा उत्तराखंड चुनें (13 जिले)'), 'All-Uttarakhand selector is missing');
 assert.ok(app.includes('const PAYMENT_FEATURES_ENABLED = false'), 'Payment features must remain disabled in the testing APK');
+assert.ok(app.includes("!['financialManagement','paymentGateway','subscriptionPayments'].includes(k)"), 'Non-payment Admin reports must remain available in the testing APK');
 assert.ok(!app.includes('assignAdminDriverServiceAreas('), 'Admin must not assign per-driver service-area restrictions');
 assert.ok(!app.includes('adminAreaLimit'), 'Driver UI must not show per-driver Admin district restrictions');
 
