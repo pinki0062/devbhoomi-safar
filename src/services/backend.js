@@ -825,38 +825,21 @@ export async function setMyDriverOnline(online) {
   return result(await supabase.rpc('driver_set_online', { p_online: Boolean(online) }));
 }
 
-let prebookingDistrictCache = { userId: null, district: null, resolvedAt: 0, latitude: null, longitude: null };
-function gpsMovedEnoughForDistrictRefresh(latitude, longitude) {
-  if (!Number.isFinite(prebookingDistrictCache.latitude) || !Number.isFinite(prebookingDistrictCache.longitude)) return true;
-  const radians = value => value * Math.PI / 180;
-  const dLat = radians(latitude - prebookingDistrictCache.latitude);
-  const dLon = radians(longitude - prebookingDistrictCache.longitude);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(prebookingDistrictCache.latitude)) * Math.cos(radians(latitude)) * Math.sin(dLon / 2) ** 2;
-  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) >= 1500;
-}
 export async function updateMyPrebookingPresence({ latitude, longitude, accuracyMeters = null }) {
-  const user = await currentUser();
+  await currentUser();
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error('Valid GPS coordinates जरूरी हैं।');
   if (accuracyMeters !== null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 250)) {
     throw new Error('GPS accuracy सत्यापन के लिए पर्याप्त नहीं है।');
   }
-  const now = Date.now();
-  const cacheExpired = now - prebookingDistrictCache.resolvedAt >= 120000;
-  const userChanged = prebookingDistrictCache.userId !== user.id;
-  if (userChanged || !prebookingDistrictCache.district || cacheExpired || gpsMovedEnoughForDistrictRefresh(latitude, longitude)) {
-    const { data: districtData, error: districtError } = await supabase.functions.invoke('driver-gps-district', {
-      body: { latitude, longitude }
-    });
-    if (districtError) throw new Error(districtError.message || 'Driver का GPS जिला सत्यापित नहीं हो सका।');
-    if (districtData?.error) throw new Error(districtData.error);
-    const district = String(districtData?.district || '').trim();
-    if (!district || districtData?.verified !== true) throw new Error('Google से Driver का जिला सत्यापित नहीं हुआ।');
-    prebookingDistrictCache = { userId: user.id, district, resolvedAt: now, latitude, longitude };
+  const { data, error } = await supabase.functions.invoke('driver-gps-district', {
+    body: { latitude, longitude, accuracyMeters }
+  });
+  if (error) throw new Error(error.message || 'Driver का GPS जिला सत्यापित नहीं हो सका।');
+  if (data?.error) throw new Error(data.error);
+  if (!data?.district || data?.verified !== true || data?.saved !== true) {
+    throw new Error('Google से Driver का जिला सत्यापित और GPS सेव नहीं हुआ।');
   }
-  return result(await supabase.rpc('driver_upsert_prebooking_presence_with_district', {
-    p_latitude: latitude, p_longitude: longitude, p_accuracy_meters: accuracyMeters,
-    p_district: prebookingDistrictCache.district
-  }));
+  return data;
 }
 export async function clearMyPrebookingPresence() {
   await currentUser();
