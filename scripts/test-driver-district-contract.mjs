@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 const app = fs.readFileSync('App.js', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_district_selection_eligibility_v403.sql', 'utf8');
 const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
+const backend = fs.readFileSync('src/services/backend.js', 'utf8');
 assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
 const vehicleMigration = fs.readFileSync('supabase/migrations/20261220150000_vehicle_registration_normalization_guard.sql', 'utf8');
 assert.ok(vehicleMigration.includes('vehicles_registration_number_normalized_uidx'), 'Normalized global unique vehicle registration index is missing');
