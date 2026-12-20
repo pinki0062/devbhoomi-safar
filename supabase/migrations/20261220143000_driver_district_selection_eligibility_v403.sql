@@ -187,37 +187,47 @@ $new$;
 end;
 $$;
 
--- Sharing pickup still must resolve to an Admin-active service area (for terrain/fare policy),
--- but the Driver no longer has to preselect individual localities. District selection controls eligibility.
+-- Sharing pickup must resolve to an Admin-active service area in one of the Driver's saved districts.
+-- Preserve the Admin service-area boundary and the existing terrain/fare lookup.
 do $$
 declare v_def text; v_old text; v_new text;
 begin
   select pg_get_functiondef('public.create_sharing_trip(uuid,text,text,timestamptz,integer,numeric,double precision,double precision,double precision,double precision,text,text,uuid)'::regprocedure) into v_def;
-  v_old := $old$ IF NOT EXISTS(SELECT 1 FROM public.driver_profiles d WHERE d.user_id=auth.uid() AND d.verification_status='approved' AND d.online=true
-   AND cardinality(COALESCE(d.service_areas,ARRAY[]::uuid[]))>0
-   AND (cardinality(COALESCE(d.admin_service_areas,ARRAY[]::uuid[]))=0 OR COALESCE(d.service_areas,ARRAY[]::uuid[]) <@ d.admin_service_areas)) THEN
-  RAISE EXCEPTION 'Only approved online drivers with saved Admin-authorized service areas can publish sharing trips';
- END IF;
- SELECT sa.* INTO v_area
- FROM public.service_areas sa
- JOIN public.driver_profiles dp ON dp.user_id=auth.uid()
- WHERE sa.id=p_pickup_service_area_id AND sa.active=true
-  AND sa.id=ANY(COALESCE(dp.service_areas,ARRAY[]::uuid[]))
-  AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0 OR sa.id=ANY(dp.admin_service_areas));
+  v_old := $old$  IF p_pickup_service_area_id IS NOT NULL THEN
+    SELECT * INTO v_area FROM public.service_areas
+    WHERE id = p_pickup_service_area_id AND active = true;
+  ELSE
+    SELECT * INTO v_area FROM public.service_areas sa
+    WHERE sa.active = true AND lower(p_pickup) LIKE '%' || lower(sa.locality) || '%'
+    ORDER BY length(sa.locality) DESC LIMIT 1;
+  END IF;
 $old$;
-  v_new := $new$ IF NOT EXISTS(SELECT 1 FROM public.driver_profiles d WHERE d.user_id=auth.uid() AND d.verification_status='approved' AND d.online=true
-   AND public.driver_is_eligible_for_district(d.user_id,(SELECT sa.district FROM public.service_areas sa WHERE sa.id=p_pickup_service_area_id AND sa.active=true))) THEN
-  RAISE EXCEPTION 'केवल Approved/Online Driver अपने चुने हुए District में Sharing Trip प्रकाशित कर सकता है।';
- END IF;
- SELECT sa.* INTO v_area
- FROM public.service_areas sa
- JOIN public.driver_profiles dp ON dp.user_id=auth.uid()
- WHERE sa.id=p_pickup_service_area_id AND sa.active=true
-  AND lower(trim(sa.district))=ANY(ARRAY(SELECT lower(trim(x)) FROM unnest(COALESCE(dp.selected_districts,ARRAY[]::text[])) x))
-  AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0 OR sa.id=ANY(dp.admin_service_areas));
+  v_new := $new$  IF p_pickup_service_area_id IS NOT NULL THEN
+    SELECT sa.* INTO v_area
+    FROM public.service_areas sa
+    JOIN public.driver_profiles dp ON dp.user_id=auth.uid()
+    WHERE sa.id=p_pickup_service_area_id AND sa.active=true
+      AND lower(trim(sa.district))=ANY(ARRAY(
+        SELECT lower(trim(x)) FROM unnest(COALESCE(dp.selected_districts,ARRAY[]::text[])) x
+      ))
+      AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0
+        OR sa.id=ANY(dp.admin_service_areas));
+  ELSE
+    SELECT sa.* INTO v_area
+    FROM public.service_areas sa
+    JOIN public.driver_profiles dp ON dp.user_id=auth.uid()
+    WHERE sa.active=true
+      AND lower(p_pickup) LIKE '%' || lower(sa.locality) || '%'
+      AND lower(trim(sa.district))=ANY(ARRAY(
+        SELECT lower(trim(x)) FROM unnest(COALESCE(dp.selected_districts,ARRAY[]::text[])) x
+      ))
+      AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0
+        OR sa.id=ANY(dp.admin_service_areas))
+    ORDER BY length(sa.locality) DESC LIMIT 1;
+  END IF;
 $new$;
   if position(v_old in v_def)=0 then
-    raise exception 'v403 safety stop: Sharing trip district authorization anchor not found';
+    raise exception 'v403 safety stop: Sharing Trip pickup-area block not found in current function';
   end if;
   v_def:=replace(v_def,v_old,v_new);
   execute v_def;
