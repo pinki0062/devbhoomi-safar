@@ -316,6 +316,14 @@ begin
 end;
 $$;
 
+-- Server scheduler advances timed-out offers even when no Driver App is actively polling.
+-- Supabase pg_cron supports sub-minute schedules on the project's PostgreSQL 17 runtime.
+select cron.schedule(
+  'devbhoomi-local-taxi-dispatch-expiry',
+  '30 seconds',
+  'select public.driver_advance_expired_local_taxi_dispatches();'
+);
+
 -- Patch the existing acceptance routine rather than replacing its outstation fare lock,
 -- overlap protection, subscription validation, audit trail, and vehicle checks.
 do $$
