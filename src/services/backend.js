@@ -793,6 +793,18 @@ export async function setMyDriverServiceAreas(areaIds = []) {
   await currentUser();
   return result(await supabase.rpc('driver_set_my_service_areas', { p_area_ids: areaIds }));
 }
+export async function getDriverAvailableDistricts() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_available_districts'));
+}
+export async function setMyDriverDistricts(districts = []) {
+  await currentUser();
+  const normalized = Array.isArray(districts) ? districts.map(value => String(value || '').trim()).filter(Boolean) : [];
+  if (new Set(normalized.map(value => value.toLocaleLowerCase('hi'))).size !== normalized.length) {
+    throw new Error('एक ही जिला दो बार चुना गया है।');
+  }
+  return result(await supabase.rpc('driver_set_my_districts', { p_districts: normalized }));
+}
 export async function assignAdminDriverServiceAreas(driverId, areaIds = []) {
   await currentUser();
   if (!driverId) throw new Error('Driver ID जरूरी है।');
