@@ -1723,8 +1723,12 @@ export default function App() {
         catch (_) { summary.sos_metrics = null; }
       }
       if (adminMenuAllowed('documentExpiry')) {
-        try { summary.document_expiry_alerts = await getAdminDocumentExpiryAlerts(30); }
-        catch (_) { summary.document_expiry_alerts = null; }
+        try {
+          const documentRows = await getAdminDocumentExpiryAlerts(30);
+          summary.document_expiry_alerts = (documentRows || []).filter(item =>
+            item.expiry_applicable === true && (!item.expires_on || (item.days_remaining != null && Number(item.days_remaining) <= 30))
+          );
+        } catch (_) { summary.document_expiry_alerts = null; }
       }
       setAdminSummary(summary);
       go('adminDashboard');
@@ -2263,25 +2267,35 @@ export default function App() {
     if (page === 'documentExpiryList') {
       const partnerLabels = { driver:'Driver', hotel_owner:'Hotel Owner', tour_operator:'Tour Operator' };
       return <>
-        <Text style={styles.sectionTitle}>Partner Document Expiry / दस्तावेज़ वैधता</Text>
-        <Text style={styles.cardSub}>यहाँ अगले 30 दिनों में समाप्त होने वाले और जिनका Expiry Date अभी दर्ज नहीं है, वे दस्तावेज़ दिखते हैं। तारीख मूल दस्तावेज़ देखकर ही दर्ज करें। गलत तारीख से approval अपने-आप नहीं बदलेगा।</Text>
-        <Button title="Expiry Alerts Refresh करें" color="#4267A5" onPress={() => loadAdminSection('documentExpiry')} />
-        {(roleItems || []).map(item => <View key={item.partner_type+'-'+item.document_id} style={styles.record}>
-          <Text style={styles.cardTitle}>{partnerLabels[item.partner_type] || item.partner_type} · {item.document_type || 'Document'}</Text>
-          <Text style={styles.cardSub}>Partner: {item.partner_name || '—'} · ID: {item.owner_id || '—'}</Text>
-          <Text style={styles.cardSub}>Review: {item.review_status || '—'}</Text>
-          <Text style={[styles.cardSub,{color:item.expires_on && Number(item.days_remaining)<0 ? '#B3261E' : item.expires_on && Number(item.days_remaining)<=30 ? '#A15C00' : '#5D7180'}]}>
-            {item.expires_on ? (Number(item.days_remaining)<0 ? `EXPIRED ${Math.abs(Number(item.days_remaining))} दिन पहले · ` : Number(item.days_remaining)===0 ? 'आज समाप्त · ' : `${item.days_remaining} दिन बाकी · `) + new Date(item.expires_on+'T00:00:00').toLocaleDateString() : 'Expiry Date अभी दर्ज नहीं है'}
-          </Text>
-          <Text style={styles.fieldLabel}>Expiry Date (YYYY-MM-DD)</Text>
-          <TextInput style={styles.input} value={form[`partner_expiry_${item.document_id}`] ?? item.expires_on ?? ''} onChangeText={value => update(`partner_expiry_${item.document_id}`,value)} placeholder="2027-03-31" />
-          <Button title="Expiry Date सेव करें" onPress={() => runBusy(async () => {
-            await setAdminPartnerDocumentExpiry(item.partner_type,item.document_id,form[`partner_expiry_${item.document_id}`] ?? item.expires_on ?? null);
-            setRoleItems(await getAdminDocumentExpiryAlerts(30) || []);
-            Alert.alert('Saved','Document expiry date सुरक्षित रूप से अपडेट हो गई।');
-          })} />
-        </View>)}
-        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Expiry Alert या बिना तारीख वाला दस्तावेज़ उपलब्ध नहीं है।</Text> : null}
+        <Text style={styles.sectionTitle}>Partner Document Validity / दस्तावेज़ वैधता</Text>
+        <Text style={styles.cardSub}>सभी जमा दस्तावेज़ यहाँ दिखेंगे। केवल जिन दस्तावेज़ों पर वास्तविक Expiry Date लागू होती है, उनके लिए tracking ON करें। Aadhaar, PAN, Live Photo जैसे non-expiring दस्तावेज़ों पर इसे OFF रखें। तारीख मूल दस्तावेज़ देखकर ही दर्ज करें।</Text>
+        <Button title="Document List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('documentExpiry')} />
+        {(roleItems || []).map(item => {
+          const applicableKey = `partner_expiry_applicable_${item.document_id}`;
+          const dateKey = `partner_expiry_${item.document_id}`;
+          const applicable = form[applicableKey] ?? item.expiry_applicable ?? false;
+          return <View key={item.partner_type+'-'+item.document_id} style={styles.record}>
+            <Text style={styles.cardTitle}>{partnerLabels[item.partner_type] || item.partner_type} · {item.document_type || 'Document'}</Text>
+            <Text style={styles.cardSub}>Partner: {item.partner_name || '—'} · ID: {item.owner_id || '—'}</Text>
+            <Text style={styles.cardSub}>Review: {item.review_status || '—'}</Text>
+            <Text style={[styles.cardSub,{color:applicable && item.expires_on && Number(item.days_remaining)<0 ? '#B3261E' : applicable && (!item.expires_on || Number(item.days_remaining)<=30) ? '#A15C00' : '#5D7180'}]}>
+              {!applicable ? 'Expiry tracking लागू नहीं है' : !item.expires_on ? 'Expiry Date अभी दर्ज नहीं है' : (Number(item.days_remaining)<0 ? `EXPIRED ${Math.abs(Number(item.days_remaining))} दिन पहले · ` : Number(item.days_remaining)===0 ? 'आज समाप्त · ' : `${item.days_remaining} दिन बाकी · `) + new Date(item.expires_on+'T00:00:00').toLocaleDateString()}
+            </Text>
+            <Button title={applicable ? 'Expiry लागू है · ON (बंद करने के लिए दबाएँ)' : 'Expiry लागू नहीं है · OFF (चालू करने के लिए दबाएँ)'} color={applicable ? '#A15C00' : '#4267A5'} onPress={() => update(applicableKey,!applicable)} />
+            {applicable ? <>
+              <Text style={styles.fieldLabel}>Expiry Date (YYYY-MM-DD)</Text>
+              <TextInput style={styles.input} value={form[dateKey] ?? item.expires_on ?? ''} onChangeText={value => update(dateKey,value)} placeholder="2027-03-31" />
+            </> : null}
+            <Button title="Expiry Setting सेव करें" onPress={() => runBusy(async () => {
+              await setAdminPartnerDocumentExpiry(item.partner_type,item.document_id,applicable,applicable ? (form[dateKey] ?? item.expires_on ?? null) : null);
+              setRoleItems(await getAdminDocumentExpiryAlerts(30) || []);
+              update(applicableKey,undefined);
+              update(dateKey,undefined);
+              Alert.alert('Saved','Document expiry setting सुरक्षित रूप से अपडेट हो गई।');
+            })} />
+          </View>;
+        })}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Partner Document record उपलब्ध नहीं है।</Text> : null}
       </>;
     }
     if (page === 'safetyList') {
