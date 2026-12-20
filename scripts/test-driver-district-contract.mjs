@@ -6,6 +6,10 @@ const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_dis
 const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
 const backend = fs.readFileSync('src/services/backend.js', 'utf8');
 assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
+assert.ok(backend.includes('export async function getMyProfile()'), 'Saved profile reader is missing');
+assert.ok(app.includes('savedProfile?.full_name'), 'Driver/Hotel registration must reuse the saved profile name');
+assert.ok(app.includes('owner_phone: old.owner_phone || phoneDigits'), 'Hotel registration must reuse the signed-in mobile number');
+assert.ok(app.includes("page !== 'support'"), 'Customer support profile prefill is missing');
 const vehicleMigration = fs.readFileSync('supabase/migrations/20261220150000_vehicle_registration_normalization_guard.sql', 'utf8');
 assert.ok(vehicleMigration.includes('vehicles_registration_number_normalized_uidx'), 'Normalized global unique vehicle registration index is missing');
 assert.ok(vehicleMigration.includes('before insert or update of registration_number on public.vehicles'), 'Vehicle registration normalization trigger is missing');

@@ -21,7 +21,7 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getMyLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableDistricts, setMyDriverDistricts, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyProfile, getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getMyLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableDistricts, setMyDriverDistricts, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -774,6 +774,22 @@ export default function App() {
     return () => listener.subscription.unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!sessionUser?.id || page !== 'support') return undefined;
+    let active = true;
+    getMyProfile().then(profile => {
+      if (!active) return;
+      const phoneDigits = String(sessionUser.phone || profile?.phone || '')
+        .replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
+      setForm(old => ({
+        ...old,
+        name: old.name || profile?.full_name || '',
+        mobile: old.mobile || phoneDigits
+      }));
+    }).catch(error => console.warn('Saved customer contact details could not be prefilled:', error?.message || error));
+    return () => { active = false; };
+  }, [sessionUser?.id, page]);
+
   // Share short-lived pre-booking GPS only while an approved driver is Online.
   // Server RPC rejects unapproved/offline drivers; stale presence expires from matching after 2 minutes.
   useEffect(() => {
@@ -1194,6 +1210,22 @@ export default function App() {
       const accepted = await openPartnerDeclaration(partnerType, 'panel');
       if (!accepted) return;
     }
+    // Reuse the signed-in user's saved profile details instead of asking them to type them again.
+    try {
+      const savedProfile = await getMyProfile();
+      const phoneDigits = String(activeUser.phone || savedProfile?.phone || '')
+        .replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
+      setForm(old => ({
+        ...old,
+        ...(partnerRole === 'driver' ? { name: old.name || savedProfile?.full_name || '' } : {}),
+        ...(partnerRole === 'hotel' ? {
+          owner_name: old.owner_name || savedProfile?.full_name || '',
+          owner_phone: old.owner_phone || phoneDigits
+        } : {})
+      }));
+    } catch (profileError) {
+      console.warn('Saved partner profile could not be prefilled:', profileError?.message || profileError);
+    }
     // Load the signed-in partner's existing registration before showing the
     // dashboard. New partners see only the single registration action; existing
     // partners go straight to their own tools without a duplicate Register card.
@@ -1576,6 +1608,7 @@ export default function App() {
       const hasLongitude = form.address_longitude !== undefined && String(form.address_longitude).trim() !== '';
       if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
       if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
+      await upsertMyProfile({ full_name: form.owner_name, preferred_language: lang });
       result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: form.owner_phone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
       Alert.alert('रजिस्ट्रेशन सफल', 'आपका रजिस्ट्रेशन सफलतापूर्वक पूरा हो चुका है। धन्यवाद। आपका होटल आवेदन Admin Approval के लिए Pending में है।');
       setOwnedHotels(old => [result, ...old]);

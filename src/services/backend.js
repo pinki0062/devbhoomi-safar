@@ -106,6 +106,13 @@ export async function verifyOtp(phone, token) {
 }
 export async function signOut() { return result(await supabase.auth.signOut()); }
 
+export async function getMyProfile() {
+  const user = await currentUser();
+  return result(await supabase.from('profiles')
+    .select('id,full_name,phone,email,preferred_language')
+    .eq('id', user.id).maybeSingle());
+}
+
 export async function upsertMyProfile(profile) {
   const user = await currentUser();
   return result(await supabase.from('profiles').upsert({
