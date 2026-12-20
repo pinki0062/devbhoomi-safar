@@ -235,8 +235,7 @@ $old$;
     WHERE sa.id=p_pickup_service_area_id AND sa.active=true
       AND lower(trim(sa.district))=ANY(ARRAY(
         SELECT lower(trim(x)) FROM unnest(COALESCE(dp.selected_districts,ARRAY[]::text[])) x
-      ))
-;
+      ));
   ELSE
     SELECT sa.* INTO v_area
     FROM public.service_areas sa
@@ -313,5 +312,7 @@ revoke all on function public.driver_set_online(boolean) from public,anon;
 grant execute on function public.driver_set_online(boolean) to authenticated;
 
 revoke all on function public.admin_assign_driver_service_areas(uuid,uuid[]) from public,anon,authenticated;
+revoke all on function public.driver_list_available_service_areas() from public,anon,authenticated;
+revoke all on function public.driver_set_my_service_areas(uuid[]) from public,anon,authenticated;
 
 notify pgrst,'reload schema';

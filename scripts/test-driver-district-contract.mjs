@@ -25,11 +25,19 @@ const listFn = block(migration, 'create or replace function public.driver_list_a
 const saveFn = block(migration, 'create or replace function public.driver_set_my_districts(', 'create or replace function public.driver_is_eligible_for_district(');
 const eligibilityFn = block(migration, 'create or replace function public.driver_is_eligible_for_district(', 'create or replace function public.driver_set_online(');
 const sharingPatch = block(migration, '-- Sharing pickup must resolve', '-- The current Admin approval function');
+const sharingReplacement = sharingPatch.split('v_new := $new
+assert.ok(gps.includes('accuracyMeters === null'), 'GPS district verification must fail closed when accuracy is missing');
+assert.ok(gps.includes('accuracyMeters > 250'), 'GPS district verification must enforce the 250m accuracy ceiling');
+console.log('Driver District, Admin restriction, GPS accuracy and payment-off source contracts: PASS');
+)[1]?.split('$new$;')[0] || '';
 assert.ok(!listFn.includes('admin_service_areas'), 'District list must not be restricted by Admin per-driver assignments');
 assert.ok(!saveFn.includes('admin_service_areas'), 'District selection must not be restricted by Admin per-driver assignments');
 assert.ok(!eligibilityFn.includes('admin_service_areas'), 'District eligibility must not use Admin per-driver assignments');
-assert.ok(!sharingPatch.includes('admin_service_areas'), 'Sharing pickup must not use Admin per-driver assignments');
+assert.ok(sharingReplacement.length > 0, 'Sharing pickup replacement block is missing');
+assert.ok(!sharingReplacement.includes('admin_service_areas'), 'Sharing pickup must not use Admin per-driver assignments');
 assert.ok(migration.includes('revoke all on function public.admin_assign_driver_service_areas(uuid,uuid[]) from public,anon,authenticated'), 'Legacy Admin per-driver assignment RPC must be disabled');
+assert.ok(migration.includes('revoke all on function public.driver_list_available_service_areas() from public,anon,authenticated'), 'Legacy Driver locality-list RPC must be disabled');
+assert.ok(migration.includes('revoke all on function public.driver_set_my_service_areas(uuid[]) from public,anon,authenticated'), 'Legacy Driver locality-selection RPC must be disabled');
 assert.ok(gps.includes('accuracyMeters === null'), 'GPS district verification must fail closed when accuracy is missing');
 assert.ok(gps.includes('accuracyMeters > 250'), 'GPS district verification must enforce the 250m accuracy ceiling');
 console.log('Driver District, Admin restriction, GPS accuracy and payment-off source contracts: PASS');
