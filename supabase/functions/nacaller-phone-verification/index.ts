@@ -264,6 +264,9 @@ Deno.serve(async (req: Request) => {
         return json(req, { error: "Only missed-call verification is supported." }, 400);
       }
 
+      // Create the one-time Supabase Auth link before consuming the challenge.
+      // If Auth link creation fails, the user can retry without burning a verified call.
+      const auth = await issueVerifiedPhoneLoginLink(db, phone);
       const { data: consumed, error: consumeError } = await db.rpc("nacaller_consume_verification", {
         p_request_id: requestId,
         p_phone: phone,
@@ -275,7 +278,6 @@ Deno.serve(async (req: Request) => {
         return json(req, { error: "Could not safely consume this verification. Please try again." }, 503);
       }
       if (consumed !== true) return json(req, { error: "This verification was already used, expired, or is not valid." }, 409);
-      const auth = await issueVerifiedPhoneLoginLink(db, phone);
       return json(req, { verified: true, phone, consumed: true, auth });
     }
     return json(req, { error: "Unknown verification action." }, 400);
