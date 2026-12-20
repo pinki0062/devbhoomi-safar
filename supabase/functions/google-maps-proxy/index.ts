@@ -76,7 +76,13 @@ Deno.serve(async (req: Request) => {
       if (!response.ok || geocode.status !== "OK" || !Array.isArray(geocode.results)) {
         return json({ error: "Google Reverse Geocoding से Driver का जिला सत्यापित नहीं हुआ।", provider_status: geocode.status || response.status }, 502);
       }
-      const components = geocode.results.flatMap((item: any) => Array.isArray(item.address_components) ? item.address_components : []);
+      const matchedResult = geocode.results.find((item: any) => {
+        const parts = Array.isArray(item.address_components) ? item.address_components : [];
+        return parts.some((part: any) => Array.isArray(part.types) && part.types.includes("administrative_area_level_2"))
+          && parts.some((part: any) => Array.isArray(part.types) && part.types.includes("administrative_area_level_1"))
+          && parts.some((part: any) => Array.isArray(part.types) && part.types.includes("country"));
+      });
+      const components = Array.isArray(matchedResult?.address_components) ? matchedResult.address_components : [];
       const districtComponent = components.find((item: any) => Array.isArray(item.types) && item.types.includes("administrative_area_level_2"));
       const stateComponent = components.find((item: any) => Array.isArray(item.types) && item.types.includes("administrative_area_level_1"));
       const countryComponent = components.find((item: any) => Array.isArray(item.types) && item.types.includes("country"));
