@@ -3979,7 +3979,7 @@ export default function App() {
                 </> : null}
                 {(r.hotel_booking_items || []).map((item, itemIndex) => <Text key={item.id || itemIndex} style={styles.cardSub}>• {item.room_type || item.room_id} × {item.quantity || 1}</Text>)}
                 <Text style={styles.cardSub}>{lang === 'hi' ? 'बुकिंग स्थिति' : 'Booking status'}: {r.booking_status || '—'}</Text>{PAYMENT_FEATURES_ENABLED ? <Text style={styles.cardSub}>{lang === 'hi' ? 'भुगतान स्थिति' : 'Payment status'}: {r.payment_status || '—'} · {lang === 'hi' ? 'भुगतान तरीका' : 'Payment method'}: {r.payment_method || '—'}</Text> : null}
-                {r.booking_status === 'pending' && r.payment_status === 'pending' ?
+                {PAYMENT_FEATURES_ENABLED && r.booking_status === 'pending' && r.payment_status === 'pending' ?
                   <Button title={lang === 'hi' ? 'होटल बुकिंग रद्द करें' : 'Cancel hotel booking'} color="#B42318" onPress={() => requestHotelCancellation(r)} /> : null}
                 {['pending','confirmed'].includes(r.booking_status) ? <Button title="Hotel Owner से In-App Chat" onPress={() => runBusy(async () => {
                   const thread = await getOrCreateHotelBookingChat(r.id);
@@ -4416,13 +4416,13 @@ export default function App() {
         <Button title="Ride History लोड करें / Load history" onPress={() => runBusy(async () => {
           const rows = await getMyDriverBookingHistory(); setRoleItems(rows || []);
         })} />
-        <View style={styles.record}>
+        {PAYMENT_FEATURES_ENABLED ? <View style={styles.record}>
           <Text style={styles.cardTitle}>Payment Transactions ({partnerFinancialHistory.payments?.length || 0})</Text>
           {(partnerFinancialHistory.payments || []).map(item => <Text key={item.id} style={styles.cardSub}>{item.purpose} · ₹{Number(item.amount || 0).toFixed(2)} · {item.status} · {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text>)}
           <Text style={styles.cardTitle}>Penalty / Payout Ledger ({partnerFinancialHistory.ledger?.length || 0})</Text>
           {(partnerFinancialHistory.ledger || []).filter(item => !String(item.entry_type || '').includes('security_deposit')).map(item => <Text key={item.id} style={styles.cardSub}>{item.description} · ₹{Number(item.amount || 0).toFixed(2)} · {item.entry_type} · {item.created_at ? new Date(item.created_at).toLocaleDateString() : ''}</Text>)}
           {!(partnerFinancialHistory.payments || []).length && !(partnerFinancialHistory.ledger || []).length ? <Text style={styles.cardSub}>अभी कोई Payment Transaction या Penalty Ledger Entry उपलब्ध नहीं है। यह Bank Settlement का प्रमाण नहीं है।</Text> : null}
-        </View>
+        </View> : null}
         {roleItems.map(row => <View key={row.id} style={styles.record}>
           <Text style={styles.cardTitle}>{row.pickup} → {row.drop_location}</Text>
           <Text style={styles.cardSub}>{row.booking_type} · {row.vehicle_category || '—'} · {row.status}</Text>
@@ -4519,7 +4519,7 @@ export default function App() {
         {(roleItems || []).map(row => <View key={row.id} style={styles.record}>
           <Text style={styles.cardTitle}>Booking · {row.booking_status || '—'} · ₹{Number(row.total_amount || 0).toFixed(2)}</Text>
           <Text style={styles.cardSub}>Check-in: {row.check_in || '—'} · Check-out: {row.check_out || '—'} · Rooms: {row.total_rooms ?? '—'}</Text>
-          <Text style={styles.cardSub}>Payment: {row.payment_method || '—'} · {row.payment_status || '—'}</Text>
+          {PAYMENT_FEATURES_ENABLED ? <Text style={styles.cardSub}>Payment: {row.payment_method || '—'} · {row.payment_status || '—'}</Text> : null}
           <Text style={styles.cardSub}>{row.created_at ? new Date(row.created_at).toLocaleString() : ''}</Text>
         </View>)}
         {!roleItems.length ? <Text style={styles.empty}>Hotel booking summary देखने के लिए Refresh दबाएँ।</Text> : null}
@@ -4627,7 +4627,7 @@ export default function App() {
           <Text style={styles.cardTitle}>{row.pickup || '—'} → {row.drop_location || '—'}</Text>
           <Text style={styles.cardSub}>Status: {row.booking_status} · Driver: {row.driver_name || '—'} · Customer: {row.customer_name || '—'}</Text>
           <Text style={styles.cardSub}>Fare Quote: ₹{row.fare_quote ?? '—'} · Final Fare: ₹{row.final_fare ?? '—'}</Text>
-          <Text style={styles.cardSub}>Latest Payment: {row.latest_payment_status || 'No payment record'} · Amount: {row.latest_payment_amount == null ? '—' : `₹${row.latest_payment_amount}`}</Text>
+          {PAYMENT_FEATURES_ENABLED ? <Text style={styles.cardSub}>Latest Payment: {row.latest_payment_status || 'No payment record'} · Amount: {row.latest_payment_amount == null ? '—' : `₹${row.latest_payment_amount}`}</Text> : null}
           <Text style={styles.cardSub}>{row.booking_created_at ? new Date(row.booking_created_at).toLocaleString() : ''}</Text>
         </View>)}
         {!roleItems.length ? <Text style={styles.empty}>Report देखने के लिए Refresh दबाएँ।</Text> : null}
