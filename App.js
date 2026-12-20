@@ -2179,6 +2179,66 @@ export default function App() {
         <Button title="↻ Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
       </>;
     }
+    if (page === 'partnerRulesList') {
+      const partnerLabels = { driver:'Driver', hotel_owner:'Hotel / Homestay Owner', vehicle_owner:'Vehicle Owner' };
+      return <>
+        <Text style={styles.sectionTitle}>Partner Rules Management / पार्टनर नियमावली</Text>
+        <Text style={styles.cardSub}>यह Owner-only नियंत्रण है। हर Partner प्रकार के लिए Hindi और English नियम अलग-अलग version में सुरक्षित होते हैं। Publish करने पर उसी Partner प्रकार का पिछला active version inactive होगा; पुराने version और declarations सुरक्षित रहेंगे।</Text>
+        <Button title="＋ नया नियम संस्करण बनाएँ" color={ORANGE} onPress={() => { setForm({ partner_rule_type:'driver', partner_rule_version:'', partner_rule_title_hi:'', partner_rule_body_hi:'', partner_rule_title_en:'', partner_rule_body_en:'' }); go('partnerRulesEditor'); }} />
+        {['driver','hotel_owner','vehicle_owner'].map(type => {
+          const rows = (roleItems || []).filter(row => row.partner_type === type);
+          return <View key={type} style={styles.record}>
+            <Text style={styles.cardTitle}>{partnerLabels[type]}</Text>
+            {rows.map(row => <View key={row.version} style={{ paddingVertical:9, borderBottomWidth:1, borderBottomColor:'#E4EBF1' }}>
+              <Text style={styles.cardTitle}>Version: {row.version} · {row.active ? 'ACTIVE' : 'Archived / Draft'}</Text>
+              <Text style={styles.cardSub}>Hindi: {row.title_hi || '—'} · English: {row.title_en || '—'}</Text>
+              <Text style={styles.cardSub}>Created: {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</Text>
+              <Button title="Edit this version" color="#4267A5" onPress={() => { setForm({ partner_rule_type:row.partner_type, partner_rule_version:row.version, partner_rule_title_hi:row.title_hi || '', partner_rule_body_hi:row.body_hi || '', partner_rule_title_en:row.title_en || '', partner_rule_body_en:row.body_en || '' }); go('partnerRulesEditor'); }} />
+            </View>)}
+            {!rows.length ? <Text style={styles.empty}>इस Partner प्रकार के लिए कोई नियम रिकॉर्ड नहीं मिला।</Text> : null}
+          </View>;
+        })}
+        <Button title="Refresh Rules" onPress={() => loadAdminSection('rules')} />
+      </>;
+    }
+    if (page === 'partnerRulesEditor') {
+      const field = (key, title, multiline = false) => <View style={styles.fieldWrap}>
+        <Text style={styles.fieldLabel}>{title}</Text>
+        <TextInput style={[styles.input, multiline ? { minHeight:150, textAlignVertical:'top' } : null]}
+          value={String(form[key] || '')} onChangeText={value => update(key,value)}
+          multiline={multiline} maxLength={multiline ? 20000 : 160} />
+      </View>;
+      const saveRule = (active) => runBusy(async () => {
+        await saveAdminPartnerRuleDocument({
+          partnerType:form.partner_rule_type,
+          version:form.partner_rule_version,
+          titleHi:form.partner_rule_title_hi,
+          bodyHi:form.partner_rule_body_hi,
+          titleEn:form.partner_rule_title_en,
+          bodyEn:form.partner_rule_body_en,
+          active
+        });
+        setRoleItems(await getAdminPartnerRuleDocuments() || []);
+        Alert.alert(active ? 'नियम प्रकाशित' : 'Draft सुरक्षित', active ? 'नया नियम संस्करण सक्रिय हो गया है। पुराने version सुरक्षित हैं।' : 'नियम Draft के रूप में सुरक्षित हो गया है।');
+        go('partnerRulesList');
+      });
+      return <>
+        <Text style={styles.sectionTitle}>नियम संस्करण Edit / Create</Text>
+        <Text style={styles.cardSub}>प्रकाशित करने से पहले Hindi और English दोनों text जाँचें। पुराने स्वीकृति रिकॉर्ड और उनके document snapshots नहीं बदलेंगे।</Text>
+        <Text style={styles.fieldLabel}>Partner Type</Text>
+        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8, marginVertical:10 }}>
+          {['driver','hotel_owner','vehicle_owner'].map(type => <Button key={type} title={type === 'driver' ? 'Driver' : type === 'hotel_owner' ? 'Hotel Owner' : 'Vehicle Owner'} color={form.partner_rule_type === type ? GREEN : '#4267A5'} onPress={() => update('partner_rule_type',type)} />)}
+        </View>
+        {field('partner_rule_version','Version ID')}
+        {field('partner_rule_title_hi','Hindi Title')}
+        {field('partner_rule_body_hi','पूरा नियम – हिंदी',true)}
+        {field('partner_rule_title_en','English Title')}
+        {field('partner_rule_body_en','Full Rules – English',true)}
+        <Button title="Save as Draft" color="#4267A5" onPress={() => saveRule(false)} />
+        <Button title="Publish / Activate this Version" color={ORANGE} onPress={() => Alert.alert('नियम प्रकाशित करें?', 'इस Partner प्रकार का वर्तमान Active version बंद होकर नया version सक्रिय होगा।', [{ text:'रद्द करें', style:'cancel' }, { text:'Publish', onPress:() => saveRule(true) }])} />
+        <Button title="Cancel" color="#777" onPress={() => go('partnerRulesList')} />
+      </>;
+    }
     if (page === 'otpVerificationReport') {
       const requests = adminOtpReport?.requests || {};
       const events = adminOtpReport?.events || {};
