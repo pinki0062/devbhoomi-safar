@@ -313,5 +313,7 @@ grant execute on function public.driver_set_online(boolean) to authenticated;
 revoke all on function public.admin_assign_driver_service_areas(uuid,uuid[]) from public,anon,authenticated;
 revoke all on function public.driver_list_available_service_areas() from public,anon,authenticated;
 revoke all on function public.driver_set_my_service_areas(uuid[]) from public,anon,authenticated;
+-- Trigger functions are invoked by PostgreSQL's trigger engine; clients must not call this SECURITY DEFINER function as an RPC.
+revoke all on function public.enforce_platform_service_enabled_on_booking() from public,anon,authenticated;
 
 notify pgrst,'reload schema';
