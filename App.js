@@ -614,6 +614,7 @@ export default function App() {
   const [adminPartnerSubscriptions, setAdminPartnerSubscriptions] = useState([]);
   const [adminPartnerSubscriptionType, setAdminPartnerSubscriptionType] = useState('driver');
   const [partnerSubscriptionFeeEnabled, setPartnerSubscriptionFeeEnabled] = useState(false);
+  const [adminPartnerSubscriptionLoadError, setAdminPartnerSubscriptionLoadError] = useState('');
 
   useEffect(() => () => { Object.values(locationWatchers.current).forEach(watcher => watcher?.remove?.()); }, []);
 
@@ -1692,10 +1693,19 @@ export default function App() {
   const loadAdminSection = (section) => runBusy(async () => {
     if (section === 'partnerSubscriptions') {
       if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Owner Admin Subscription Plans बदल सकता है।');
-      const [plans, subscriptions, feeEnabled] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions(), getPartnerSubscriptionFeeEnabled()]);
-      setAdminPartnerSubscriptionPlans(plans || []);
-      setAdminPartnerSubscriptions(subscriptions || []);
+      const feeEnabled = await getPartnerSubscriptionFeeEnabled();
       setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled));
+      setAdminPartnerSubscriptionLoadError('');
+      if (feeEnabled) {
+        try {
+          const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
+          setAdminPartnerSubscriptionPlans(plans || []);
+          setAdminPartnerSubscriptions(subscriptions || []);
+        } catch (error) {
+          setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]);
+          setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।');
+        }
+      } else { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); }
       go('partnerSubscriptions');
       return;
     }
@@ -3259,9 +3269,11 @@ export default function App() {
 
     if (page === 'partnerSubscriptions' && role === 'admin') {
       const partnerTypes = [{id:'driver',label:'Driver'},{id:'hotel_owner',label:'Hotel Owner'},{id:'vehicle_owner',label:'Vehicle Owner'}];
-      const refreshPlans = () => runBusy(async () => { const [plans, subscriptions, feeEnabled] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions(), getPartnerSubscriptionFeeEnabled()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled)); });
-      const toggleSubscriptionFee = () => runBusy(async () => { const next = !partnerSubscriptionFeeEnabled; await setAdminPartnerSubscriptionFeeEnabled(next); setPartnerSubscriptionFeeEnabled(next); const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); Alert.alert('Subscription Fee अपडेट', next ? 'Subscription Fee ON है। आगे से लागू subscription rules के अनुसार renewal आवश्यक होगा।' : 'Subscription Fee OFF है। Driver से कोई subscription payment नहीं लिया जाएगा और approved Drivers को free exemption मिलेगा।'); });
+      const refreshPlans = () => runBusy(async () => { const feeEnabled = await getPartnerSubscriptionFeeEnabled(); setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled)); if (!feeEnabled) { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); setAdminPartnerSubscriptionLoadError(''); return; } try { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); setAdminPartnerSubscriptionLoadError(''); } catch (error) { setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।'); throw error; } });
+      const toggleSubscriptionFee = () => runBusy(async () => { const next = !partnerSubscriptionFeeEnabled; await setAdminPartnerSubscriptionFeeEnabled(next); setPartnerSubscriptionFeeEnabled(next); setAdminPartnerSubscriptionLoadError(''); if (next) { try { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); } catch (error) { setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।'); } } else { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); } Alert.alert('Subscription Fee अपडेट', next ? 'Subscription Fee ON है। Plan backend उपलब्ध होने के बाद ही payment activation किया जा सकेगा।' : 'Subscription Fee OFF है। Driver से कोई subscription payment नहीं लिया जाएगा और approved Drivers को free exemption मिलेगा।'); });
       const savePlan = () => runBusy(async () => {
+        if (!partnerSubscriptionFeeEnabled) throw new Error('Subscription Fee OFF है; अभी कोई paid plan save नहीं किया जा सकता।');
+        if (adminPartnerSubscriptionLoadError) throw new Error('Subscription plan backend उपलब्ध नहीं है।');
         const plan = { id:String(form.partner_plan_id || '').trim(), partner_type:adminPartnerSubscriptionType, name:String(form.partner_plan_name || '').trim(), duration_days:form.partner_plan_duration || 30, price_inr:form.partner_plan_price || 0, trial_days:form.partner_plan_trial || 30, active:form.partner_plan_active !== 'false' };
         if (!plan.id || !plan.name) throw new Error('Plan ID और Plan Name भरें।');
         await upsertAdminPartnerSubscriptionPlan(plan);
@@ -3270,6 +3282,7 @@ export default function App() {
         Alert.alert('Saved','Subscription Plan सेव हो गया।');
       });
       const startTrial = () => runBusy(async () => {
+        if (!partnerSubscriptionFeeEnabled) throw new Error('Subscription Fee OFF है।');
         const userId=String(form.partner_subscription_user_id || '').trim();
         if (!userId) throw new Error('Partner User ID भरें।');
         const end=await startAdminPartnerSubscriptionTrial(userId,adminPartnerSubscriptionType);
@@ -3277,6 +3290,7 @@ export default function App() {
         Alert.alert('Trial Started',`Trial समाप्ति: ${new Date(end).toLocaleString()}`);
       });
       const activatePlan = () => runBusy(async () => {
+        if (!partnerSubscriptionFeeEnabled) throw new Error('Subscription Fee OFF है।');
         const userId=String(form.partner_subscription_user_id || '').trim();
         const planId=String(form.partner_plan_id || '').trim();
         if (!userId || !planId) throw new Error('Partner User ID और Plan ID भरें।');
