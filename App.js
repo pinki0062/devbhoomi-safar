@@ -2668,6 +2668,45 @@ export default function App() {
         <Button title="पर्यटन स्थल सेव करें" onPress={submit} />
       </>;
     }
+    if (page === 'driverManagementList') {
+      return <>
+        <Text style={styles.sectionTitle}>Driver Management / ड्राइवर प्रबंधन</Text>
+        <Text style={styles.cardSub}>सभी Driver profiles, online स्थिति, vehicle approvals और pending documents। Status बदलने पर मौजूदा server-side approval guards लागू रहेंगे।</Text>
+        <Button title="Driver List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('driverManagement')} />
+        {(roleItems || []).map(item => <View key={item.user_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.full_name || 'Driver'} · {item.verification_status || 'pending'}</Text>
+          <Text style={styles.cardSub}>Mobile: {item.phone || '—'} · User ID: {item.user_id}</Text>
+          <Text style={styles.cardSub}>Online: {item.online ? 'Yes' : 'No'} · Registered: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Districts: {(item.selected_districts || []).join(', ') || '—'}</Text>
+          <Text style={styles.cardSub}>Vehicles: {item.vehicle_count ?? 0} · Approved Active Vehicles: {item.approved_vehicle_count ?? 0} · Pending Documents: {item.pending_document_count ?? 0}</Text>
+          {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin Note: {item.review_note}</Text> : null}
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+            {item.verification_status !== 'approved' ? <Button title="Approve / Reactivate" color={GREEN} onPress={() => runBusy(async () => { await setAdminDriverStatus(item.user_id,'approved'); setRoleItems(await getAdminDriverManagementList() || []); })} /> : <Button title="Suspend Driver" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`driver_suspend_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Suspend करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminDriverStatus(item.user_id,'suspended',note); setRoleItems(await getAdminDriverManagementList() || []); })} />}
+          </View>
+          {item.verification_status === 'approved' ? <TextInput style={styles.input} value={form[`driver_suspend_${item.user_id}`] || ''} onChangeText={value => update(`driver_suspend_${item.user_id}`,value)} placeholder="Suspend reason / कारण" /> : null}
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Driver profile नहीं है।</Text> : null}
+      </>;
+    }
+    if (page === 'hotelManagementList') {
+      return <>
+        <Text style={styles.sectionTitle}>Hotel / Homestay Management</Text>
+        <Text style={styles.cardSub}>सभी होटल और होमस्टे रिकॉर्ड की approval स्थिति। Approve करने पर मौजूदा backend document, photo और inventory requirements दोबारा जाँचेगा।</Text>
+        <Button title="Hotel List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('hotelManagement')} />
+        {(roleItems || []).map(item => <View key={item.hotel_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.hotel_name || 'Hotel'} · {item.approval_status || 'pending'}</Text>
+          <Text style={styles.cardSub}>{item.category || 'Hotel / Homestay'} · {item.address || '—'}</Text>
+          <Text style={styles.cardSub}>Owner: {item.owner_name || '—'} · {item.owner_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Registration: {item.registration_number || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <TextInput style={styles.input} value={form[`hotel_admin_note_${item.hotel_id}`] || ''} onChangeText={value => update(`hotel_admin_note_${item.hotel_id}`,value)} placeholder="Review / Reject / Suspend note (Reject के लिए जरूरी)" />
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+            {item.approval_status !== 'approved' ? <Button title="Approve" color={GREEN} onPress={() => runBusy(async () => { await setAdminHotelStatus(item.hotel_id,'approved',form[`hotel_admin_note_${item.hotel_id}`] || null); setRoleItems(await getAdminHotelManagementList() || []); })} /> : <Button title="Suspend" color="#B3261E" onPress={() => runBusy(async () => { await setAdminHotelStatus(item.hotel_id,'suspended',form[`hotel_admin_note_${item.hotel_id}`] || null); setRoleItems(await getAdminHotelManagementList() || []); })} />}
+            {item.approval_status !== 'rejected' ? <Button title="Reject" color="#777" onPress={() => runBusy(async () => { const note=String(form[`hotel_admin_note_${item.hotel_id}`] || '').trim(); if(note.length<5) throw new Error('Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminHotelStatus(item.hotel_id,'rejected',note); setRoleItems(await getAdminHotelManagementList() || []); })} /> : null}
+          </View>
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Hotel / Homestay record नहीं है।</Text> : null}
+      </>;
+    }
     if (page === 'sharingBookingsList') {
       return <>
         <Text style={styles.sectionTitle}>Outstation Sharing Taxi / बुकिंग निगरानी</Text>
