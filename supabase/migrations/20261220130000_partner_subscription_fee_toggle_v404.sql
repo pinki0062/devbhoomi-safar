@@ -19,7 +19,6 @@ security definer
 set search_path=public,pg_temp
 as $$
 begin
-  if auth.uid() is null then raise exception 'Login required'; end if;
   return coalesce((select s.subscription_fee_enabled
                    from public.partner_security_settings s
                    where s.id=true),false);
