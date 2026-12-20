@@ -1036,7 +1036,7 @@ export default function App() {
   });
 
   const changeLoginPhone = (value) => {
-    setAuthPhone(String(value || '').replace(/\\D/g, '').slice(0, 10));
+    setAuthPhone(String(value || '').replace(/\D/g, '').slice(0, 10));
     setOtpSent(false);
     setAuthCode('');
     setOtpCooldown(0);
