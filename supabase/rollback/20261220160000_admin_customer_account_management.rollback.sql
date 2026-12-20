@@ -4,6 +4,9 @@
 -- backfilled by the migration are intentionally retained; deleting them could
 -- remove pre-existing/legitimate customer roles and is not a safe rollback.
 
+drop trigger if exists char_dham_bookings_require_active_customer on public.char_dham_bookings;
+drop trigger if exists tour_bookings_require_active_customer on public.tour_bookings;
+drop trigger if exists hotel_booking_groups_require_active_customer on public.hotel_booking_groups;
 drop trigger if exists shared_taxi_bookings_require_active_customer on public.shared_taxi_bookings;
 drop trigger if exists parcel_bookings_require_active_customer on public.parcel_bookings;
 drop trigger if exists hotel_bookings_require_active_customer on public.hotel_bookings;
