@@ -55,48 +55,6 @@ Deno.serve(async (req: Request) => {
       return json({ error: "A valid signed-in user session is required." }, 401);
     }
     const action = String(body?.action || "");
-    if (action === "reverse_geocode_driver") {
-      if (!apiKey) return json({ error: "Google Maps Geocoding API key उपलब्ध नहीं है।" }, 503);
-      if (!validPoint(body.latitude, body.longitude)) return json({ error: "Valid driver GPS coordinates required" }, 400);
-      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-      if (!serviceRoleKey) return json({ error: "Server verification credentials are not configured" }, 503);
-      const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-      const { data: driver, error: driverError } = await adminClient
-        .from("driver_profiles").select("verification_status,online")
-        .eq("user_id", userData.user.id).maybeSingle();
-      if (driverError || driver?.verification_status !== "approved" || driver?.online !== true) {
-        return json({ error: "केवल Approved और Online Driver की GPS district जाँची जा सकती है।" }, 403);
-      }
-      const geocodeUrl = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-      geocodeUrl.searchParams.set("latlng", String(Number(body.latitude)) + "," + String(Number(body.longitude)));
-      geocodeUrl.searchParams.set("key", apiKey);
-      geocodeUrl.searchParams.set("region", "in");
-      const response = await fetch(geocodeUrl);
-      const geocode = await response.json().catch(() => ({}));
-      if (!response.ok || geocode.status !== "OK" || !Array.isArray(geocode.results)) {
-        return json({ error: "Google Reverse Geocoding से Driver का जिला सत्यापित नहीं हुआ।", provider_status: geocode.status || response.status }, 502);
-      }
-      const matchedResult = geocode.results.find((item: any) => {
-        const parts = Array.isArray(item.address_components) ? item.address_components : [];
-        return parts.some((part: any) => Array.isArray(part.types) && part.types.includes("administrative_area_level_2"))
-          && parts.some((part: any) => Array.isArray(part.types) && part.types.includes("administrative_area_level_1"))
-          && parts.some((part: any) => Array.isArray(part.types) && part.types.includes("country"));
-      });
-      const components = Array.isArray(matchedResult?.address_components) ? matchedResult.address_components : [];
-      const districtComponent = components.find((item: any) => Array.isArray(item.types) && item.types.includes("administrative_area_level_2"));
-      const stateComponent = components.find((item: any) => Array.isArray(item.types) && item.types.includes("administrative_area_level_1"));
-      const countryComponent = components.find((item: any) => Array.isArray(item.types) && item.types.includes("country"));
-      if (!districtComponent?.long_name || !/uttarakhand/i.test(String(stateComponent?.long_name || "")) || countryComponent?.short_name !== "IN") {
-        return json({ error: "Driver GPS लोकेशन उत्तराखंड के किसी सत्यापित जिले में नहीं मिली।" }, 422);
-      }
-      const { data: activeAreas, error: areasError } = await adminClient
-        .from("service_areas").select("district").eq("active", true);
-      if (areasError) return json({ error: "Active Uttarakhand districts could not be verified." }, 503);
-      const district = (activeAreas || []).map((row: any) => String(row.district || "").trim())
-        .find((name: string) => name && name.toLocaleLowerCase("en-IN") === String(districtComponent.long_name).trim().toLocaleLowerCase("en-IN"));
-      if (!district) return json({ error: "Google ने जो जिला लौटाया वह Active Service Areas में उपलब्ध नहीं है।", detected_district: districtComponent.long_name }, 422);
-      return json({ district, provider: "google_reverse_geocoding", verified: true });
-    }
     if (action === "autocomplete") {
       if (!apiKey) return json({ suggestions: [], provider: "openrouteservice", message: "Google Places is unavailable; enter the full address." });
       const input = String(body.input || "").trim();
