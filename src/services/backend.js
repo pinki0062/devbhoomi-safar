@@ -1604,7 +1604,7 @@ export async function saveAdminOperator({ userId, permissions, active = true }) 
 }
 export async function setAdminOperatorActive(userId, active) {
   await currentUser();
-  return result(await supabase.rpc('owner_set_operator_active', { p_operator_id: userId, p_active: active }));
+  return result(await supabase.rpc('admin_owner_set_operator_active', { p_user_id: userId, p_active: active }));
 }
 
 
