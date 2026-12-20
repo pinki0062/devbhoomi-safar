@@ -491,6 +491,7 @@ export default function App() {
   const [driverRideRefreshAt, setDriverRideRefreshAt] = useState(null);
   const [driverRideRefreshError, setDriverRideRefreshError] = useState('');
   const [dispatchNow, setDispatchNow] = useState(Date.now());
+  const lastNotifiedLocalOfferRef = useRef(null);
   useEffect(() => { const timer = setInterval(() => setDispatchNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const locationWatchers = useRef({});
   const [sharingLocationBookingIds, setSharingLocationBookingIds] = useState([]);
@@ -845,9 +846,10 @@ export default function App() {
     };
   }, [role, page, driverOnline, sessionUser?.id]);
 
-  // Poll only the small active-offer feed frequently so a Driver receives the full server-issued 30-second window.
+  // Poll the active-offer feed while Online, even when the Driver is on another app screen.
+  // A foreground alert lets the Driver open Rides or Pass before the server's 30-second expiry.
   useEffect(() => {
-    if (role !== 'driver' || page !== 'rides' || !driverOnline || !sessionUser?.id) return undefined;
+    if (role !== 'driver' || !driverOnline || !sessionUser?.id) return undefined;
     let active = true;
     let inFlight = false;
     const refreshOffers = async () => {
@@ -855,7 +857,17 @@ export default function App() {
       inFlight = true;
       try {
         const rows = await getOpenTaxiBookings();
-        if (active) setRoleItems(rows || []);
+        if (!active) return;
+        setRoleItems(rows || []);
+        const localOffer = (rows || []).find(item => item.booking_type === 'local' && item.offer_expires_at);
+        if (page !== 'rides' && localOffer && lastNotifiedLocalOfferRef.current !== localOffer.id) {
+          lastNotifiedLocalOfferRef.current = localOffer.id;
+          Alert.alert('नई Local Taxi Ride', `${localOffer.pickup} → ${localOffer.drop_location}\n30 सेकंड के भीतर Accept करें या Pass करें।`, [
+            { text: 'Rides खोलें', onPress: () => setPage('rides') },
+            { text: 'Pass / छोड़ें', style: 'destructive', onPress: () => runBusy(async () => { await passTaxiBooking(localOffer.id); await refreshOffers(); }) }
+          ]);
+        }
+        if (!localOffer) lastNotifiedLocalOfferRef.current = null;
       } catch (error) {
         if (active) console.warn('Local taxi offer refresh failed:', error?.message || error);
       } finally {
