@@ -366,6 +366,24 @@ $new$;
   execute v_def;
 end $$;
 
+
+create or replace function public.driver_get_my_local_taxi_offer_details()
+returns table(booking_id uuid,offer_started_at timestamptz,offer_expires_at timestamptz,pickup_district text)
+language plpgsql
+stable
+security definer
+set search_path=public,pg_temp
+as $
+begin
+  if auth.uid() is null then raise exception 'Login required'; end if;
+  return query
+  select d.booking_id,d.offer_started_at,d.offer_expires_at,d.pickup_district
+  from public.taxi_local_dispatch_sessions d
+  where d.current_driver_id=auth.uid() and d.status='offering'
+    and d.offer_expires_at>now();
+end;
+$;
+
 revoke all on function public.driver_advance_local_taxi_dispatch(uuid) from public,anon,authenticated;
 revoke all on function public.driver_advance_expired_local_taxi_dispatches() from public,anon,authenticated;
 revoke all on function public.start_local_taxi_dispatch_after_booking() from public,anon,authenticated;
@@ -375,3 +393,6 @@ revoke all on function public.driver_list_open_taxi_bookings() from public,anon;
 grant execute on function public.driver_list_open_taxi_bookings() to authenticated;
 revoke all on function public.driver_accept_taxi_booking(uuid) from public,anon;
 grant execute on function public.driver_accept_taxi_booking(uuid) to authenticated;
+
+revoke all on function public.driver_get_my_local_taxi_offer_details() from public,anon;
+grant execute on function public.driver_get_my_local_taxi_offer_details() to authenticated;
