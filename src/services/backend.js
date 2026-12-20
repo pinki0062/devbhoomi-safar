@@ -1317,7 +1317,8 @@ export async function setAdminPartnerDocumentExpiry(partnerType, documentId, exp
   if (!['driver','hotel_owner','tour_operator'].includes(partnerType) || !documentId) throw new Error('सही Partner Document चुनें।');
   const applicable = expiryApplicable === true;
   const date = expiresOn == null || String(expiresOn).trim() === '' ? null : String(expiresOn).trim();
-  if (applicable && date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Expiry Date YYYY-MM-DD format में भरें।');
+  if (applicable && !date) throw new Error('Expiry लागू करने के लिए मूल दस्तावेज़ की Expiry Date दर्ज करें।');
+  if (applicable && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Expiry Date YYYY-MM-DD format में भरें।');
   return result(await supabase.rpc('admin_set_partner_document_expiry', {
     p_partner_type: partnerType,
     p_document_id: documentId,
