@@ -100,7 +100,7 @@ Deno.serve(async (req: Request) => {
       const { data: knownAreas, error: areasError } = await adminClient
         .from("service_areas").select("district");
       if (areasError) return json({ error: "Uttarakhand district names could not be verified" }, 503);
-      const normalizeDistrict = (value: string) => value.toLocaleLowerCase("en-IN").replace(/[.\\s_-]+/g, "");
+      const normalizeDistrict = (value: string) => value.toLocaleLowerCase("en-IN").replace(/[.\s_-]+/g, "");
       const googleDistrict = normalizeDistrict(String(districtComponent.long_name));
       const englishToHindi: Record<string, string> = {
         almora: "अल्मोड़ा", bageshwar: "बागेश्वर", chamoli: "चमोली", champawat: "चंपावत",
