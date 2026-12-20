@@ -98,6 +98,47 @@ export async function activateAdminPartnerSubscription(userId, partnerType, plan
   return result(await supabase.rpc('admin_activate_partner_subscription', { p_partner_user_id: userId, p_partner_type: partnerType, p_plan_id: planId, p_admin_note: note || null }));
 }
 
+export async function startNaCallerMissedCall(phone) {
+  const normalized = String(phone || '').replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
+  if (!/^\\d{10}$/.test(normalized)) throw new Error('सही 10 अंकों का मोबाइल नंबर भरें।');
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action: 'start', phone: normalized }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  if (!data?.requestId || !data?.callNumber) throw new Error('NaCaller ने Missed Call verification की पूरी जानकारी नहीं लौटाई।');
+  return data;
+}
+
+export async function getNaCallerMissedCallStatus(requestId) {
+  if (!requestId || typeof requestId !== 'string') throw new Error('Verification request उपलब्ध नहीं है।');
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action: 'status', requestId }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
+export async function completeNaCallerMissedCall(phone, requestId) {
+  const normalized = String(phone || '').replace(/\\D/g, '').replace(/^91(?=\\d{10}$)/, '');
+  if (!/^\\d{10}$/.test(normalized) || !requestId) throw new Error('Verified mobile और request दोनों जरूरी हैं।');
+  const { data, error } = await supabase.functions.invoke('nacaller-phone-verification', {
+    body: { action: 'consume', phone: normalized, requestId }
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  const tokenHash = data?.auth?.token_hash;
+  if (data?.verified !== true || data?.consumed !== true || typeof tokenHash !== 'string' || tokenHash.length < 20) {
+    throw new Error('NaCaller ने सुरक्षित Supabase login token नहीं लौटाया।');
+  }
+  const verified = result(await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' }));
+  if (!verified?.user || !verified?.session?.access_token) {
+    throw new Error('Missed Call verify हुआ, लेकिन Supabase Auth session नहीं बना।');
+  }
+  return verified;
+}
+
 export async function requestOtp(phone) {
   return result(await supabase.auth.signInWithOtp({ phone }));
 }
