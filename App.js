@@ -190,7 +190,7 @@ const words = {
     serviceControls: 'सेवा चालू / बंद करें', settings: 'सेटिंग', partnerSubscriptions: 'सदस्यता प्रबंधन', financialManagement: 'वित्तीय प्रबंधन', paymentGateway: 'पेमेंट गेटवे सेटिंग्स', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty राशि (₹)', finance_penalty_reason: 'Penalty का कारण',
     name: 'पूरा नाम', business_name:'व्यवसाय / एजेंसी का नाम', legal_name:'कानूनी नाम (यदि अलग हो)', business_address:'व्यवसाय का पूरा पता', district:'जिला', pincode:'PIN Code', contact_phone:'संपर्क मोबाइल', contact_email:'ईमेल', website:'वेबसाइट', tourism_certificate_number:'उत्तराखंड पर्यटन पंजीकरण प्रमाणपत्र नंबर',
     mobile: 'मोबाइल नंबर',
-    sender_name: 'भेजने वाले का नाम', sender_mobile: 'भेजने वाले का मोबाइल (10 अंक)', sender_address: 'भेजने वाले का पूरा पता', receiver_name: 'प्राप्तकर्ता का नाम', receiver_mobile: 'प्राप्तकर्ता का मोबाइल (10 अंक)', receiver_address: 'प्राप्तकर्ता का पूरा पता', parcel_description: 'पार्सल का विवरण / सामान क्या है', parcel_weight: 'वजन (KG)', parcel_length_cm: 'लंबाई (CM)', parcel_width_cm: 'चौड़ाई (CM)', parcel_height_cm: 'ऊँचाई (CM)', parcel_size: 'अतिरिक्त आकार / पैकिंग विवरण (वैकल्पिक)',
+    sender_name: 'भेजने वाले का नाम', sender_mobile: 'भेजने वाले का मोबाइल (10 अंक)', receiver_name: 'प्राप्तकर्ता का नाम', receiver_mobile: 'प्राप्तकर्ता का मोबाइल (10 अंक)', parcel_description: 'पार्सल का विवरण / सामान क्या है', parcel_weight: 'वजन (KG)', parcel_size: 'अतिरिक्त आकार / पैकिंग विवरण (वैकल्पिक)',
     pickup: 'पिकअप स्थान',
     home_pickup_address: 'Home Pickup का पूरा पता',
     drop: 'ड्रॉप स्थान',
@@ -264,7 +264,7 @@ const words = {
     serviceControls: 'Service ON / OFF', settings: 'Settings', partnerSubscriptions: 'Subscription Management', financialManagement: 'Financial Management', paymentGateway: 'Payment Gateway Settings', gateway_merchant_id: 'Merchant ID', gateway_key_id: 'Public Key ID / Key ID', gateway_notes: 'Admin Notes', finance_partner_user_id: 'Penalty Partner User ID', finance_penalty_amount: 'Penalty Amount (₹)', finance_penalty_reason: 'Penalty Reason',
     name: 'Full Name', business_name:'Business / Agency Name', legal_name:'Legal Name (if different)', business_address:'Full Business Address', district:'District', pincode:'PIN Code', contact_phone:'Contact Mobile', contact_email:'Email', website:'Website', tourism_certificate_number:'Uttarakhand Tourism Registration Certificate No.',
     mobile: 'Mobile Number',
-    sender_name: 'Sender Name', sender_mobile: 'Sender Mobile (10 digits)', sender_address: 'Sender Full Address', receiver_name: 'Receiver Name', receiver_mobile: 'Receiver Mobile (10 digits)', receiver_address: 'Receiver Full Address', parcel_description: 'Parcel Description / Contents', parcel_weight: 'Weight (KG)', parcel_length_cm: 'Length (CM)', parcel_width_cm: 'Width (CM)', parcel_height_cm: 'Height (CM)', parcel_size: 'Additional size / packing details (optional)',
+    sender_name: 'Sender Name', sender_mobile: 'Sender Mobile (10 digits)', receiver_name: 'Receiver Name', receiver_mobile: 'Receiver Mobile (10 digits)', parcel_description: 'Parcel Description / Contents', parcel_weight: 'Weight (KG)', parcel_size: 'Additional size / packing details (optional)',
     pickup: 'Pickup Location',
     home_pickup_address: 'Full Home Pickup Address',
     drop: 'Drop Location',
@@ -942,9 +942,16 @@ export default function App() {
 
   const confirmLoginOtp = () => runBusy(async () => {
     if (!authCode.trim()) throw new Error('OTP दर्ज करें।');
-    await verifyOtp(validateLoginPhone(), authCode.trim());
-    const { data } = await supabase.auth.getUser();
-    if (data.user) await upsertMyProfile({ preferred_language: lang });
+    const verified = await verifyOtp(validateLoginPhone(), authCode.trim());
+    const verifiedUser = verified?.user || null;
+    const verifiedSession = verified?.session || null;
+    if (!verifiedUser || !verifiedSession?.access_token) {
+      throw new Error('OTP सत्यापन के बाद सुरक्षित Login Session नहीं मिला। कृपया OTP दोबारा सत्यापित करें।');
+    }
+    // Update React state from the verified OTP response itself. Do not wait
+    // for the asynchronous auth-state listener before enabling authenticated actions.
+    setSessionUser(verifiedUser);
+    await upsertMyProfile({ preferred_language: lang });
     setOtpSent(false);
     setAuthCode('');
     Alert.alert('लॉगिन सफल', 'आपका मोबाइल नंबर सत्यापित हो गया है।');
@@ -1139,6 +1146,24 @@ export default function App() {
       const accepted = await openPartnerDeclaration(partnerType, 'panel');
       if (!accepted) return;
     }
+    // Load the signed-in partner's existing registration before showing the
+    // dashboard. New partners see only the single registration action; existing
+    // partners go straight to their own tools without a duplicate Register card.
+    if (partnerRole === 'driver') {
+      const profile = await getMyDriverProfile();
+      setDriverProfile(profile || null);
+      if (profile) {
+        const [vehicles, documents] = await Promise.all([getMyVehicles(), getMyDriverDocuments()]);
+        setOwnedVehicles(vehicles || []);
+        setDriverDocumentRows(documents || []);
+      } else {
+        setOwnedVehicles([]);
+        setDriverDocumentRows([]);
+      }
+    } else if (partnerRole === 'hotel') {
+      const hotels = await getMyHotels();
+      setOwnedHotels(hotels || []);
+    }
     go('panel');
   };
 
@@ -1182,7 +1207,13 @@ export default function App() {
   };
 
   const submit = (overrides = {}) => runBusy(async () => {
-    if (!sessionUser) throw new Error('पहले मोबाइल OTP से लॉगिन करें।');
+    // Resolve the persisted Supabase session at action time instead of relying
+    // only on possibly-not-yet-rendered React auth state after OTP verification.
+    const { data: authSnapshot, error: authSnapshotError } = await supabase.auth.getSession();
+    if (authSnapshotError) throw authSnapshotError;
+    const activeSessionUser = authSnapshot?.session?.user || sessionUser || null;
+    if (!activeSessionUser) throw new Error('पहले मोबाइल OTP से लॉगिन करें।');
+    if (!sessionUser) setSessionUser(activeSessionUser);
     if (page === 'personal' && Array.isArray(form.stops) && form.stops.filter(x => String(x.address || '').trim()).length > 2) throw new Error(lang === 'hi' ? 'Outstation में अधिकतम 2 बीच के Stops जोड़ सकते हैं।' : 'A maximum of 2 intermediate stops is allowed for outstation.');
     let result = null;
     let taxiFareEstimate = null;
@@ -1209,8 +1240,14 @@ export default function App() {
       if (declarationRole === 'driver') setRole('driver');
       if (declarationRole === 'hotel_owner') setRole('hotel');
       if (declarationRole === 'vehicle_owner') setRole('vehicle_owner');
-      setPage(declarationReturnPage);
+      const acceptedRole = declarationRole === 'hotel_owner' ? 'hotel' : declarationRole;
+      const returnToPanel = declarationReturnPage === 'panel' && ['driver','hotel','vehicle_owner'].includes(acceptedRole);
       Alert.alert(lang === 'hi' ? 'स्व-घोषणा स्वीकार हुई' : 'Self-declaration accepted', lang === 'hi' ? 'अब संबंधित Registration Form उपलब्ध है।' : 'The relevant registration form is now available.');
+      if (returnToPanel) {
+        await openPartnerPanel(acceptedRole);
+      } else {
+        setPage(declarationReturnPage);
+      }
       return;
     } else if (page === 'sharing') {
       const trips = await getAvailableSharedTrips();
@@ -1271,17 +1308,16 @@ export default function App() {
       const parcelTripDate = new Date(parcelTrip.departure_at);
       const parcelTripLocalDate = `${parcelTripDate.getFullYear()}-${String(parcelTripDate.getMonth()+1).padStart(2,'0')}-${String(parcelTripDate.getDate()).padStart(2,'0')}`;
       if (form.date && parcelTripLocalDate !== form.date) throw new Error('Parcel की तारीख चुनी हुई Scheduled Trip की तारीख से मेल नहीं खाती।');
-      if (!form.sender_name || !form.sender_mobile || !form.sender_address || !form.receiver_name || !form.receiver_mobile || !form.receiver_address) throw new Error('Sender और Receiver का नाम, मोबाइल और पूरा पता जरूरी है।');
+      if (!form.sender_name || !form.sender_mobile || !form.receiver_name || !form.receiver_mobile) throw new Error('Sender और Receiver का नाम और मोबाइल नंबर जरूरी है।');
       if (!/^\d{10}$/.test(String(form.sender_mobile).replace(/\D/g,'')) || !/^\d{10}$/.test(String(form.receiver_mobile).replace(/\D/g,''))) throw new Error('Sender और Receiver के 10 अंकों के मोबाइल नंबर भरें।');
       if (!form.parcel_description || !String(form.parcel_description).trim()) throw new Error('पार्सल का विवरण भरें।');
       if (String(form.parcel_description).trim().length > 1000) throw new Error('पार्सल का विवरण 1000 अक्षरों से कम रखें।');
       if (!form.parcel_weight || !Number.isFinite(Number(form.parcel_weight)) || Number(form.parcel_weight) <= 0 || Number(form.parcel_weight) > 500) throw new Error('पार्सल का वजन 0 से अधिक और 500 KG तक भरें।');
-      for (const key of ['parcel_length_cm','parcel_width_cm','parcel_height_cm']) { if (!form[key] || !Number.isFinite(Number(form[key])) || Number(form[key]) <= 0 || Number(form[key]) > 500) throw new Error('पार्सल की लंबाई, चौड़ाई और ऊँचाई 0 से अधिक और 500 CM तक भरें।'); }
       if (form.parcel_size && String(form.parcel_size).trim().length > 120) throw new Error('पार्सल का आकार 120 अक्षरों से कम रखें।');
       if (form.date && !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) throw new Error('Pickup तारीख YYYY-MM-DD में भरें।');
       result = await createParcelBooking({
         pickup: form.pickup, drop_location: form.drop,
-        parcel_details: { description: form.parcel_description, sender_name: form.sender_name, sender_phone: form.sender_mobile, sender_address: form.sender_address, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, receiver_address: form.receiver_address, weight_kg: Number(form.parcel_weight), dimensions_cm: { length: Number(form.parcel_length_cm), width: Number(form.parcel_width_cm), height: Number(form.parcel_height_cm) }, size: form.parcel_size || '', pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
+        parcel_details: { description: form.parcel_description, sender_name: form.sender_name, sender_phone: form.sender_mobile, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, weight_kg: Number(form.parcel_weight), size: form.parcel_size || '', pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
         parcel_photo_uri: selectedParcelPhoto?.uri || null, parcel_photo_name: selectedParcelPhoto?.fileName || selectedParcelPhoto?.uri?.split('/').pop() || null,
         pickup_latitude: form.pickup_latitude ? Number(form.pickup_latitude) : null, pickup_longitude: form.pickup_longitude ? Number(form.pickup_longitude) : null,
         drop_latitude: form.drop_latitude ? Number(form.drop_latitude) : null, drop_longitude: form.drop_longitude ? Number(form.drop_longitude) : null,
@@ -1937,8 +1973,16 @@ export default function App() {
         <Text style={styles.fieldLabel}>{label(field)}</Text>
         <TextInput style={styles.input} placeholder={label(field)} placeholderTextColor="#888" value={form[field] || ''} keyboardType={keyboardType}
           onChangeText={(v) => locationFields.includes(field) ? onLocationTextChange(field,v) : update(field,v)}
-          onFocus={() => {
-            setTimeout(() => mainScrollRef.current?.scrollToEnd({ animated: true }), 250);
+          onFocus={(event) => {
+            // Scroll only enough to reveal the focused input above Android's keyboard.
+            // Never jump the entire form to its end.
+            const focusedInputTag = event?.nativeEvent?.target;
+            if (Platform.OS === 'android' && focusedInputTag) {
+              setTimeout(() => {
+                const responder = mainScrollRef.current?.getScrollResponder?.();
+                responder?.scrollResponderScrollNativeHandleToKeyboard?.(focusedInputTag, 112, true);
+              }, 80);
+            }
             if (locationFields.includes(field)) setActiveLocationField(field);
             if (page === 'local' && field === 'pickup' && !String(form.pickup || '').trim()) {
               runBusy(async () => {
@@ -2858,7 +2902,7 @@ export default function App() {
     } else if (page === 'tourEnquiry') {
       fields = ['name','mobile','date','adults','children','message'];
     } else if (page === 'parcel') {
-      fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'sender_address', 'receiver_name', 'receiver_mobile', 'receiver_address', 'parcel_description', 'parcel_weight', 'parcel_length_cm', 'parcel_width_cm', 'parcel_height_cm', 'parcel_size'];
+      fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'receiver_name', 'receiver_mobile', 'parcel_description', 'parcel_weight', 'parcel_size'];
     } else if (page === 'register' && role === 'driver') {
       fields = ['name'];
     } else if (page === 'register' && role === 'vehicle_owner') {
@@ -3565,8 +3609,31 @@ export default function App() {
           {page === 'parcel' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>Scheduled Outstation Trip चुनें</Text>
             <Text style={styles.cardSub}>पार्सल उसी तय Outstation Trip में जाएगा। अलग से nearest driver matching नहीं होगी।</Text>
-            <Button title={lang === 'hi' ? 'उपलब्ध Scheduled Trips लोड करें' : 'Load available scheduled trips'} color="#2458C6" onPress={() => runBusy(async () => { const trips = await getAvailableSharedTrips(); setRemoteItems(trips || []); })} />
-            {(remoteItems || []).filter(trip => new Date(trip.departure_at).getTime() > Date.now()).map(trip => <Card key={`parcel-${trip.id}`} title={`${trip.pickup} → ${trip.drop_location}`} subtitle={`${new Date(trip.departure_at).toLocaleString()} · खाली सीट ${trip.available_seats}`} icon="🚐" onPress={() => { setForm(old => ({ ...old, shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: (() => { const d = new Date(trip.departure_at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() })); }} />)}
+            <Button title={lang === 'hi' ? 'इस रूट की गाड़ियाँ खोजें' : 'Search trips for this route'} color="#2458C6" onPress={() => runBusy(async () => {
+              const from = String(form.pickup || '').trim().toLowerCase();
+              const to = String(form.drop || '').trim().toLowerCase();
+              if (!from || !to || !form.date) throw new Error('पहले Pickup, Drop और यात्रा की तारीख भरें।');
+              const trips = await getAvailableSharedTrips();
+              const matching = (trips || []).filter(trip => {
+                const departure = new Date(trip.departure_at);
+                const tripDate = `${departure.getFullYear()}-${String(departure.getMonth()+1).padStart(2,'0')}-${String(departure.getDate()).padStart(2,'0')}`;
+                return departure.getTime() > Date.now() &&
+                  String(trip.pickup || '').trim().toLowerCase() === from &&
+                  String(trip.drop_location || '').trim().toLowerCase() === to &&
+                  tripDate === form.date;
+              });
+              setRemoteItems(matching);
+              setForm(old => ({ ...old, shared_trip_id: '' }));
+              if (!matching.length) Alert.alert('गाड़ी उपलब्ध नहीं', 'इस रूट और तारीख पर अभी कोई Scheduled Sharing Trip उपलब्ध नहीं है।');
+            })} />
+            {(remoteItems || []).filter(trip => {
+              const departure = new Date(trip.departure_at);
+              const tripDate = `${departure.getFullYear()}-${String(departure.getMonth()+1).padStart(2,'0')}-${String(departure.getDate()).padStart(2,'0')}`;
+              return departure.getTime() > Date.now() &&
+                String(trip.pickup || '').trim().toLowerCase() === String(form.pickup || '').trim().toLowerCase() &&
+                String(trip.drop_location || '').trim().toLowerCase() === String(form.drop || '').trim().toLowerCase() &&
+                tripDate === form.date;
+            }).map(trip => <Card key={`parcel-${trip.id}`} title={`${trip.pickup} → ${trip.drop_location}`} subtitle={`${new Date(trip.departure_at).toLocaleString()} · खाली सीट ${trip.available_seats}`} icon="🚐" onPress={() => { setForm(old => ({ ...old, shared_trip_id: trip.id, pickup: trip.pickup, drop: trip.drop_location, date: (() => { const d = new Date(trip.departure_at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })() })); }} />)}
             {form.shared_trip_id ? <Text style={styles.cardSub}>चुनी गई Trip ID: {form.shared_trip_id}</Text> : <Text style={styles.cardSub}>पहले ऊपर से एक Scheduled Trip चुनें।</Text>}
             <Text style={styles.cardSub}>पार्सल अभी Admin द्वारा Quote और मंजूरी के बाद ही आगे बढ़ेगा। Assigned Admin-approved Driver के लिए Pickup और Delivery OTP का कोड लागू है; वास्तविक SMS delivery और पूरा end-to-end परीक्षण बाकी है। Sender/Receiver live tracking अभी सक्रिय नहीं है।</Text>
             <Text style={styles.cardTitle}>{lang === 'hi' ? 'पार्सल की फोटो (वैकल्पिक)' : 'Parcel photo (optional)'}</Text>
@@ -3663,7 +3730,7 @@ export default function App() {
               {(form.stops || []).map((stop, index) => <View key={`stop-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.cardSub}>{index + 1}.</Text>
                 <View style={{ flex: 1 }}>
-                  <TextInput value={stop.address || ''} placeholder={lang === 'hi' ? `Stop ${index + 1} का नाम / पता` : `Stop ${index + 1} name / address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); setTimeout(() => mainScrollRef.current?.scrollToEnd({ animated: true }), 250); }} style={[styles.input, { minHeight: 44 }]} />
+                  <TextInput value={stop.address || ''} placeholder={lang === 'hi' ? `Stop ${index + 1} का नाम / पता` : `Stop ${index + 1} name / address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); }} style={[styles.input, { minHeight: 44 }]} />
                   {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>{locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}><Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text></TouchableOpacity>)}</View> : null}
                 </View>
                 <View style={{ gap: 3 }}>
@@ -4465,7 +4532,7 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar backgroundColor={DARK} barStyle="light-content" translucent={false} />
-      <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
+      <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
       <View style={styles.topBar}>
         <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Admin entry: tap brand five times" accessibilityHint="Tap this large logo and title five times quickly to open Admin Secret Code" onPress={async () => {
           if (!isHome) return;
@@ -4483,7 +4550,7 @@ export default function App() {
         }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>Devbhoomi Safar</Text></TouchableOpacity>
       </View>
 
-      <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
+      <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
         <View style={styles.languageRow}>
           {isHome ? <View style={{flexDirection:'row',gap:8}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
@@ -4598,23 +4665,16 @@ export default function App() {
         ) : isPanel ? (
           <>
             <Header title={label(panelTitle[role])} />
-            {role === 'admin' ? (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={lang === 'hi' ? 'AI Ads ChatGPT खोलें' : 'Open AI Ads ChatGPT'}
-      activeOpacity={0.88}
-      onPress={() => loadAdminSection('aiAds')}
-      style={{ backgroundColor:'#173B8F', borderRadius:16, padding:15, marginBottom:14, borderWidth:1, borderColor:'#4267A5', flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:3 }}
-    >
-      <View style={{ flex:1, paddingRight:10 }}>
-        <Text style={{ color:'#FFFFFF', fontSize:16, fontWeight:'900' }}>✨ AI Ads – ChatGPT</Text>
-        <Text style={{ color:'#E6F0FF', fontSize:12, fontWeight:'700', marginTop:4 }}>{lang === 'hi' ? 'पोस्टर बनाएँ · विज्ञापन लिखें · विज्ञापन प्रबंधित करें' : 'Create posters · Write ad copy · Manage ads'}</Text>
-      </View>
-      <Text style={{ color:'#FFFFFF', fontSize:24, fontWeight:'900' }}>›</Text>
-    </TouchableOpacity>
-  ) : null}
-  <Text style={styles.sectionTitle}>{t.choose}</Text>
-            {(role === 'admin' ? menu[role].filter(adminMenuAllowed) : role === 'customer' ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; }) : menu[role]).map(k => (
+            <Text style={styles.sectionTitle}>{t.choose}</Text>
+            {(role === 'admin'
+              ? menu[role].filter(adminMenuAllowed)
+              : role === 'customer'
+                ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
+                : role === 'driver'
+                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k)) : ['register'])
+                  : role === 'hotel'
+                    ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
+                    : menu[role]).map(k => (
               <Card
                 key={k}
                 title={role === 'hotel' && k === 'register' ? (lang === 'hi' ? 'होटल / होमस्टे रजिस्ट्रेशन' : 'Hotel / Homestay Registration') : k === 'notifications' && notificationUnreadCount > 0 ? `${label(k)} (${notificationUnreadCount})` : label(k)}

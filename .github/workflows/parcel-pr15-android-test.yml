@@ -1,0 +1,96 @@
+name: Parcel PR15 Android Test APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: devbhoomi-parcel-pr15-android-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact PR15 branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Verify project and dependencies
+        run: |
+          set -euo pipefail
+          test -s App.js
+          test -s package.json
+          test -s package-lock.json
+          test -s app.json
+          test -s eas.json
+          node <<'NODE'
+          const fs = require('fs');
+          const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          if (app.expo?.android?.package !== 'com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
+          if (!pkg.dependencies?.expo || lock.lockfileVersion < 1) throw new Error('Expo dependency or lockfile invalid');
+          console.log('Package:', app.expo.android.package, 'versionCode:', app.expo.android.versionCode);
+          NODE
+
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config and JavaScript syntax
+        run: |
+          set -euo pipefail
+          npx expo config --type public
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','index.js','src/services/backend.js']){if(fs.existsSync(f)){p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});console.log(f+' syntax PASS')}}"
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release test APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          timeout 45m ./gradlew --no-daemon --max-workers=2 --console=plain assembleRelease
+
+      - name: Verify APK identity and checksum
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\\n' "$BADGING" | grep -F "package: name='com.devbhoomisafar.app'"
+          sha256sum "$APK" | tee apk-sha256.txt
+
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-Parcel-PR15-Test-APK
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
