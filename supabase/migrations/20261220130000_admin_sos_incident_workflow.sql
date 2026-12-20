@@ -69,6 +69,8 @@ begin
     raise exception 'Booking does not belong to the current customer' using errcode = '42501';
   end if;
 
+  perform pg_advisory_xact_lock(hashtext('customer_sos:' || v_user_id::text));
+
   select si.id into v_incident_id
   from public.sos_incidents si
   where si.customer_id = v_user_id
