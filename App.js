@@ -2155,10 +2155,12 @@ export default function App() {
       </>;
     }
     if (page === 'adminDashboard') {
+      const customers = adminSummary?.customer_metrics;
       const booking = adminSummary?.booking_metrics;
       const drivers = adminSummary?.driver_metrics;
       const hotels = adminSummary?.hotel_metrics;
       const parcels = adminSummary?.parcel_metrics;
+      const tourPackages = adminSummary?.tour_package_metrics;
       const complaints = adminSummary?.complaint_metrics;
       const finance = adminSummary?.finance_metrics;
       const money = value => value == null ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -2176,10 +2178,21 @@ export default function App() {
           <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>दिन की गणना: Asia/Kolkata · Refresh करके नवीनतम आँकड़े देखें।</Text>
         </View>
 
+        {customers ? <>
+          <Text style={styles.sectionTitle}>Customer Accounts</Text>
+          {metricCard('customers-total','कुल Customers',customers.total,'Customer role वाले verified profile records','👥','users')}
+          {metricCard('customers-active','Active Customers',customers.active,'Active account status','🟢','users')}
+          {metricCard('customers-blocked','Blocked Customers',customers.blocked,'नई booking पर रोक','⛔','users')}
+          {metricCard('customers-suspended','Suspended Customers',customers.suspended,'Suspended account status','⚠️','users')}
+        </> : <Text style={styles.cardSub}>Customer metrics के लिए Reports permission आवश्यक है।</Text>}
+
         {booking ? <>
           <Text style={styles.sectionTitle}>टैक्सी बुकिंग</Text>
           {metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','🚕','bookings')}
           {metricCard('booking-total','कुल बुकिंग',booking.total,'सभी दर्ज टैक्सी बुकिंग','📊','bookings')}
+          {metricCard('booking-active','Active Bookings',booking.active,'Accepted, Driver Arriving और Ongoing','🚖','bookings')}
+          {metricCard('booking-completed','Completed Bookings',booking.completed,'सफलतापूर्वक पूरी हुई','✅','bookings')}
+          {metricCard('booking-pending','Pending Bookings',booking.pending,'अभी निर्णय/आवंटन बाकी','⏳','bookings')}
           {metricCard('booking-cancelled','रद्द बुकिंग',booking.cancelled,'Status: cancelled','❌','bookings')}
           <View style={{ backgroundColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#FDECEC' : '#FFF5E8', borderColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#D9534F' : '#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
             <Text style={{ color:'#9E2525', fontSize:16, fontWeight:'900' }}>⚠️ अटकी हुई बुकिंग: {booking.stuck_pending_over_15m ?? '—'}</Text>
@@ -2191,20 +2204,30 @@ export default function App() {
         {drivers ? <>
           <Text style={styles.sectionTitle}>ड्राइवर स्थिति</Text>
           {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','driverManagement')}
+          {metricCard('drivers-approved','Approved Drivers',drivers.approved,'Booking eligibility के लिए approved','✅','driverManagement')}
           {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','driverManagement')}
           {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','driverManagement')}
           {metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals')}
+          {metricCard('drivers-rejected','Rejected Drivers',drivers.rejected,'Rejected registration records','❌','driverManagement')}
         </> : <Text style={styles.cardSub}>Driver आँकड़ों के लिए Driver Verification अनुमति आवश्यक है।</Text>}
 
         {hotels ? <>
           <Text style={styles.sectionTitle}>Hotel / Homestay</Text>
           {metricCard('hotels-total','कुल होटल',hotels.total,'Registered hotel records','🏨','hotelManagement')}
+          {metricCard('hotels-approved','Approved Hotels',hotels.approved,'Approved and listed hotels','✅','hotelManagement')}
           {metricCard('hotels-pending','Approval Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')}
+          {metricCard('hotels-rejected','Rejected Hotels',hotels.rejected,'Rejected registration records','❌','hotelManagement')}
         </> : null}
 
         {parcels ? <>
           <Text style={styles.sectionTitle}>Parcel</Text>
           {metricCard('parcels-total','कुल Parcel Booking',parcels.total,'सभी दर्ज parcel records','📦','parcelBookings')}
+        </> : null}
+        {tourPackages ? <>
+          <Text style={styles.sectionTitle}>Tour Packages</Text>
+          {metricCard('tour-packages-total','कुल Tour Packages',tourPackages.total,'मौजूदा package records','🧭','tourPackages')}
+          {metricCard('tour-packages-active','Active Packages',tourPackages.active,'Approved और active','✅','tourPackages')}
+          {metricCard('tour-packages-pending','Pending Approval',tourPackages.pending_approval,'Admin approval बाकी','📄','tourPackages')}
         </> : null}
         {adminSummary?.sharing_metrics ? <>
           <Text style={styles.sectionTitle}>Outstation Sharing Taxi</Text>
@@ -2226,8 +2249,19 @@ export default function App() {
           <Text style={styles.sectionTitle}>आज की प्राप्त राशि</Text>
           {metricCard('payments-today','Booking Payments',money(finance.paid_booking_amount_today),'केवल status = paid वाले payment records','💳','financialManagement')}
           {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','financialManagement')}
+          {metricCard('payments-pending','Pending Payments',finance.pending_payment_count,'अभी भुगतान की पुष्टि बाकी','⏳','financialManagement')}
+          {metricCard('payments-failed','Failed Payments',finance.failed_payment_count,'Failed payment records','❌','financialManagement')}
         </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
 
+        {Array.isArray(adminSummary?.recent_activities) && adminAccess?.admin_level === 'owner' ? <>
+          <Text style={styles.sectionTitle}>Recent Admin Activities · Owner Only</Text>
+          {adminSummary.recent_activities.map((activity, index) => <View key={activity.target_id || activity.created_at || index} style={styles.record}>
+            <Text style={styles.cardTitle}>{String(activity.action || 'Activity').replace(/_/g, ' ')}</Text>
+            <Text style={styles.cardSub}>किसने किया: {activity.actor_name || activity.actor_id || 'Unknown'} · Target: {activity.target_type || '—'}</Text>
+            <Text style={styles.cardSub}>समय: {activity.created_at ? new Date(activity.created_at).toLocaleString() : '—'}</Text>
+          </View>)}
+          {!adminSummary.recent_activities.length ? <Text style={styles.empty}>अभी कोई Admin activity दर्ज नहीं है।</Text> : null}
+        </> : null}
         {Array.isArray(adminSummary?.document_expiry_alerts) ? <>
           <Text style={styles.sectionTitle}>Document Expiry / Missing Dates</Text>
           <View style={{ backgroundColor:adminSummary.document_expiry_alerts.length ? '#FFF5E8' : '#F2F7FB', borderColor:adminSummary.document_expiry_alerts.length ? '#F0B56A' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
