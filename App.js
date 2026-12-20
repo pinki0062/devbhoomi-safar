@@ -309,7 +309,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
+  admin: ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'users', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -2171,8 +2171,6 @@ export default function App() {
       const parcels = adminSummary?.parcel_metrics;
       const tourPackages = adminSummary?.tour_package_metrics;
       const complaints = adminSummary?.complaint_metrics;
-      const finance = adminSummary?.finance_metrics;
-      const money = value => value == null ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
       const metricCard = (key, title, value, subtitle, icon, section) => (
         <Card key={key} admin title={`${title}: ${value ?? '—'}`} subtitle={subtitle} icon={icon}
           onPress={section ? () => loadAdminSection(section) : undefined} />
@@ -2253,14 +2251,6 @@ export default function App() {
             <Button title="शिकायतें खोलें" color="#C62828" onPress={() => loadAdminSection('complaints')} />
           </View>
         </> : null}
-
-        {finance ? <>
-          <Text style={styles.sectionTitle}>आज की प्राप्त राशि</Text>
-          {metricCard('payments-today','Booking Payments',money(finance.paid_booking_amount_today),'केवल status = paid वाले payment records','💳','financialManagement')}
-          {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','financialManagement')}
-          {metricCard('payments-pending','Pending Payments',finance.pending_payment_count,'अभी भुगतान की पुष्टि बाकी','⏳','financialManagement')}
-          {metricCard('payments-failed','Failed Payments',finance.failed_payment_count,'Failed payment records','❌','financialManagement')}
-        </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
 
         {Array.isArray(adminSummary?.recent_activities) && adminAccess?.admin_level === 'owner' ? <>
           <Text style={styles.sectionTitle}>Recent Admin Activities · Owner Only</Text>
