@@ -56,7 +56,8 @@ end;
 $$;
 
 revoke all on function public.driver_upsert_prebooking_presence_with_district(double precision,double precision,double precision,text) from public,anon;
-grant execute on function public.driver_upsert_prebooking_presence_with_district(double precision,double precision,double precision,text) to authenticated;
+revoke execute on function public.driver_upsert_prebooking_presence_with_district(double precision,double precision,double precision,text) from authenticated;
+grant execute on function public.driver_upsert_prebooking_presence_with_district(double precision,double precision,double precision,text) to service_role;
 
 -- Prevent the older GPS-only RPC from updating availability without a verified district.
 revoke execute on function public.driver_upsert_prebooking_presence(double precision,double precision,double precision) from public,anon,authenticated;
