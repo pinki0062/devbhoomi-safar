@@ -145,6 +145,9 @@ const isValidHotelCalendarDate = (value) => {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 };
 
+// Final Testing APK: keep payment collection and payment-management UI disabled until explicitly approved.
+const PAYMENT_FEATURES_ENABLED = false;
+
 const words = {
   hi: {
     title: 'देवभूमि सफर',
@@ -3306,7 +3309,7 @@ export default function App() {
           <Button title={partnerSubscriptionFeeEnabled ? 'Subscription Fee OFF करें' : 'Subscription Fee ON करें'} color={partnerSubscriptionFeeEnabled ? '#B3261E' : GREEN} onPress={toggleSubscriptionFee} />
           <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
         </View>
-          {partnerSubscriptionFeeEnabled ? (adminPartnerSubscriptionLoadError ? <Text style={styles.error}>Subscription plan backend: {adminPartnerSubscriptionLoadError}</Text> : <>
+          {partnerSubscriptionFeeEnabled && PAYMENT_FEATURES_ENABLED ? (adminPartnerSubscriptionLoadError ? <Text style={styles.error}>Subscription plan backend: {adminPartnerSubscriptionLoadError}</Text> : <>
           <Text style={styles.cardTitle}>Partner Type</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{partnerTypes.map(item => <Button key={item.id} title={(adminPartnerSubscriptionType===item.id?'✓ ':'')+item.label} onPress={() => setAdminPartnerSubscriptionType(item.id)} />)}</View>
           <Text style={styles.cardTitle}>Plan Setup</Text>
@@ -4783,11 +4786,11 @@ export default function App() {
             <Header title={label(panelTitle[role])} />
             <Text style={styles.sectionTitle}>{t.choose}</Text>
             {(role === 'admin'
-              ? menu[role].filter(adminMenuAllowed)
+              ? menu[role].filter(adminMenuAllowed).filter(k => PAYMENT_FEATURES_ENABLED || !['financialManagement','paymentGateway','subscriptionPayments'].includes(k))
               : role === 'customer'
                 ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
                 : role === 'driver'
-                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k) && (k !== 'subscription' || partnerSubscriptionFeeEnabled)) : ['register'])
+                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k) && (k !== 'subscription' || (PAYMENT_FEATURES_ENABLED && partnerSubscriptionFeeEnabled))) : ['register'])
                   : role === 'hotel'
                     ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
                     : menu[role]).map(k => (
