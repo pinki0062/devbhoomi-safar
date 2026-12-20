@@ -379,13 +379,17 @@ begin
 $old$;
   v_new := $new$
   ELSE
-    PERFORM 1 FROM public.taxi_local_dispatch_sessions d
-    WHERE d.booking_id=p_booking_id AND d.status='offering'
-      AND d.current_driver_id=v_driver_id AND d.offer_expires_at>now()
-    FOR UPDATE;
-    IF NOT FOUND THEN
-      RAISE EXCEPTION 'यह 30 सेकंड का Ride Offer अब सक्रिय नहीं है।';
+    IF v_booking_type='local' THEN
+      PERFORM 1 FROM public.taxi_local_dispatch_sessions d
+      WHERE d.booking_id=p_booking_id AND d.status='offering'
+        AND d.current_driver_id=v_driver_id AND d.offer_expires_at>now()
+      FOR UPDATE;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'यह 30 सेकंड का Ride Offer अब सक्रिय नहीं है।';
+      END IF;
     END IF;
+    -- Local and Sharing Drivers are not restricted by Admin-assigned service-area arrays.
+    -- Revalidate an approved active vehicle of the booking category at acceptance time.
     SELECT v.id INTO v_vehicle_id
     FROM public.vehicles v
     WHERE v.driver_id=v_driver_id AND v.active=true AND v.verification_status='approved'
