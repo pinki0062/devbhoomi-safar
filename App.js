@@ -815,7 +815,7 @@ export default function App() {
   }, [role, driverOnline, sessionUser?.id]);
 
   // Keep an approved online driver's open and active taxi rides fresh while the Rides screen is visible.
-  // The server RPC remains the authority for approval, service-area, vehicle and expiry checks.
+  // The server RPC remains the authority for approval, selected-district, vehicle and expiry checks.
   useEffect(() => {
     if (role !== 'driver' || page !== 'rides' || !driverOnline || !sessionUser?.id) return undefined;
     let active = true;
