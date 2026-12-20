@@ -96,6 +96,32 @@ begin
 end;
 $$;
 
+-- Apply the initial OFF default to every already-approved Driver.
+update public.driver_subscriptions
+   set global_fee_previous_exempt=case
+         when global_fee_exempted then global_fee_previous_exempt
+         else exempt_by_admin
+       end,
+       global_fee_exempted=true,
+       exempt_by_admin=true,
+       updated_at=now();
+
+insert into public.driver_subscriptions(
+  driver_id,status,exempt_by_admin,global_fee_exempted,global_fee_previous_exempt
+)
+select dp.user_id,'inactive',true,true,false
+  from public.driver_profiles dp
+ where dp.verification_status='approved'
+on conflict(driver_id) do update
+  set global_fee_previous_exempt=case
+        when public.driver_subscriptions.global_fee_exempted
+          then public.driver_subscriptions.global_fee_previous_exempt
+        else public.driver_subscriptions.exempt_by_admin
+      end,
+      global_fee_exempted=true,
+      exempt_by_admin=true,
+      updated_at=now();
+
 -- When the fee is OFF, newly approved Drivers receive a recorded global exemption.
 do $$
 declare v_def text; v_old text; v_new text;
