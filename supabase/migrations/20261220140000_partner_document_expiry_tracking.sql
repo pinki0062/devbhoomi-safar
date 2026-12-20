@@ -32,6 +32,9 @@ begin
   if auth.uid() is null or p_document_id is null then
     raise exception 'Authenticated Admin and document ID required' using errcode = '42501';
   end if;
+  if coalesce(p_expiry_applicable,false) and p_expires_on is null then
+    raise exception 'Expiry date is required when expiry tracking is enabled' using errcode = '22023';
+  end if;
 
   if v_partner_type = 'driver' then
     if not private.admin_has_permission('driver_verification') then
