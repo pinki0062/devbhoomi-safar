@@ -2677,7 +2677,7 @@ export default function App() {
     }
     if (page === 'vehicleManagementList') {
       const filters = [{id:'all',label:'All Vehicles'},{id:'scooter',label:'Scooter / Scooty'},{id:'bike',label:'Bike'},{id:'auto',label:'Auto'},{id:'car',label:'Car'}];
-      const visibleVehicles = (roleItems || []).filter(item => adminVehicleCategoryFilter === 'all' || String(item.category || '').toLowerCase().includes(adminVehicleCategoryFilter));
+      const visibleVehicles = (roleItems || []).filter(item => { const category = String(item.category || '').toLowerCase(); if (adminVehicleCategoryFilter === 'all') return true; if (adminVehicleCategoryFilter === 'car') return !['scooter','bike','auto'].includes(category); return category === adminVehicleCategoryFilter || category.includes(adminVehicleCategoryFilter); });
       return <>
         <Text style={styles.sectionTitle}>Vehicle / Scooter / Bike Management</Text>
         <Text style={styles.cardSub}>सभी registered vehicles का inventory, RC passenger capacity, verification और active status। Approval और rejection के लिए मौजूदा RC/document verification workflow लागू रहेगा।</Text>
