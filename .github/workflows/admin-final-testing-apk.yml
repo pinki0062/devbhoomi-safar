@@ -1,6 +1,9 @@
 name: D-SAFAR Admin Final Testing APK
 
 on:
+  push:
+    branches:
+      - feature/admin-skyblue-orange-polish
   workflow_dispatch:
 
 permissions:
