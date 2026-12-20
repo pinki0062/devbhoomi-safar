@@ -92,6 +92,25 @@ begin
   insert into public.audit_logs (actor_id, action, target_type, target_id, metadata)
   values (v_user_id, 'customer_sos_triggered', 'sos_incident', v_incident_id, jsonb_build_object('booking_id',p_booking_id));
 
+  -- Deliver an in-app alert only to active Owner Admins and Operators with Safety permission.
+  insert into public.notifications (user_id, title, body, entity_type, entity_id, metadata)
+  select aa.user_id,
+         'New SOS emergency incident',
+         'A customer has triggered SOS. Open the Admin Safety Center to review the incident.',
+         'sos_incident',
+         v_incident_id,
+         jsonb_build_object('incident_id',v_incident_id,'booking_id',p_booking_id)
+  from public.admin_accounts aa
+  where aa.active = true
+    and (
+      aa.admin_level = 'owner'
+      or (
+        aa.admin_level = 'operator'
+        and jsonb_typeof(aa.permission_set) = 'array'
+        and aa.permission_set ? 'complaints'
+      )
+    );
+
   return v_incident_id;
 end;
 $$;
