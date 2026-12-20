@@ -1726,7 +1726,7 @@ export default function App() {
         try {
           const documentRows = await getAdminDocumentExpiryAlerts(30);
           summary.document_expiry_alerts = (documentRows || []).filter(item =>
-            item.expiry_applicable === true && (!item.expires_on || (item.days_remaining != null && Number(item.days_remaining) <= 30))
+            item.expiry_applicable === true && (!item.expires_on || item.within_alert_window === true)
           );
         } catch (_) { summary.document_expiry_alerts = null; }
       }
