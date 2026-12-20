@@ -49,7 +49,7 @@ begin
     into v_requested
   from unnest(coalesce(p_districts,array[]::text[])) x
   where nullif(trim(x),'') is not null;
-  select count(*) into v_count from unnest(coalesce(p_districts,array[]::text[])) x
+  select count(distinct lower(trim(x))) into v_count from unnest(coalesce(p_districts,array[]::text[])) x
     where nullif(trim(x),'') is not null;
   if cardinality(v_requested)<>v_count then
     raise exception 'जिलों की सूची में duplicate चयन है।';
