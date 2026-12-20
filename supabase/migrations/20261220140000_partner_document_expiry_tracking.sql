@@ -105,7 +105,7 @@ begin
       left join public.profiles p on p.id=d.driver_id
       where private.admin_has_permission('driver_verification')
         and d.document_type <> 'live_photo'
-        and d.review_status <> 'rejected'
+        and coalesce(d.review_status,'') <> 'rejected'
       union all
       select 'hotel_owner'::text, d.id, d.owner_id,
              coalesce(h.name,p.full_name,'Hotel Owner'), d.document_type, d.review_status, d.expiry_applicable, d.expires_on
@@ -114,14 +114,14 @@ begin
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('hotel_verification')
         and d.document_type <> 'live_photo'
-        and d.review_status <> 'rejected'
+        and coalesce(d.review_status,'') <> 'rejected'
       union all
       select 'tour_operator'::text, d.id, d.owner_id,
              coalesce(p.full_name,'Tour Operator'), d.document_type, d.review_status, d.expiry_applicable, d.expires_on
       from public.tour_operator_documents d
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('tour_operator_verification')
-        and d.review_status <> 'rejected'
+        and coalesce(d.review_status,'') <> 'rejected'
     ) x
     order by x.expires_on asc, x.partner_type, x.partner_name;
 end;
