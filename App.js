@@ -1537,7 +1537,7 @@ export default function App() {
       if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
       if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
       result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: form.owner_phone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
-      Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
+      Alert.alert('रजिस्ट्रेशन सफल', 'आपका रजिस्ट्रेशन सफलतापूर्वक पूरा हो चुका है। धन्यवाद। आपका होटल आवेदन Admin Approval के लिए Pending में है।');
       setOwnedHotels(old => [result, ...old]);
     } else if (page === 'hotelLocation' && role === 'hotel') {
       if (!form.hotel_id || !form.address) throw new Error('होटल और पूरा पता चुनें।');
@@ -4357,7 +4357,7 @@ export default function App() {
           await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,ocrData});
           if (documentType === 'rc' && ocrData) {
             Alert.alert('RC OCR सुझाव', 'Registration: ' + (ocrData.registrationNumber || 'नहीं पढ़ा गया') + ' | Passenger Capacity: ' + (ocrData.passengerCapacity || 'नहीं पढ़ी गई') + ' | Admin अंतिम पुष्टि करेगा।');
-          } setSelectedDriverDocument(null); const rows=await getMyDriverDocuments(); setRoleItems(rows||[]); setDriverDocumentRows(rows||[]); Alert.alert('दस्तावेज़ भेज दिया','Admin approval के लिए Pending में है।'); })} /></View> : null}
+          } setSelectedDriverDocument(null); const rows=await getMyDriverDocuments(); setRoleItems(rows||[]); setDriverDocumentRows(rows||[]); const requiredTypes=['license','rc','pollution','insurance','live_photo']; const submittedTypes=new Set((rows||[]).map(row=>row.document_type)); const registrationComplete=ownedVehicles.length>0 && requiredTypes.every(type=>submittedTypes.has(type)); Alert.alert(registrationComplete?'रजिस्ट्रेशन सफल':'दस्तावेज़ भेज दिया',registrationComplete?'आपका रजिस्ट्रेशन सफलतापूर्वक पूरा हो चुका है। धन्यवाद। आपका आवेदन Admin जाँच और मंजूरी के लिए Pending में है।':'Admin approval के लिए Pending में है। सभी पाँच जरूरी दस्तावेज़ जमा होने पर रजिस्ट्रेशन पूरा होगा।'); })} /></View> : null}
         <Button title="दस्तावेज़ स्थिति देखें / Refresh document status" onPress={() => runBusy(async () => { const rows = await getMyDriverDocuments(); setRoleItems(rows || []); setDriverDocumentRows(rows || []); })} />
         {roleItems.map(row => <View key={row.id} style={styles.record}>
           <Text style={styles.cardTitle}>{row.document_type}</Text>
