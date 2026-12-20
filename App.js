@@ -560,6 +560,7 @@ export default function App() {
   const [hotelDocumentRows, setHotelDocumentRows] = useState([]);
   const [selectedHotelDocument, setSelectedHotelDocument] = useState(null);
   const [selectedDriverDocument, setSelectedDriverDocument] = useState(null);
+  const [selectedDriverDocuments, setSelectedDriverDocuments] = useState({});
   const [documentType, setDocumentType] = useState('license');
   const [chatThreads, setChatThreads] = useState([]);
   const [unifiedSupportThreads, setUnifiedSupportThreads] = useState([]);
@@ -1443,30 +1444,45 @@ export default function App() {
       });
       setHotelRoomCart([]);
     } else if (page === 'register' && role === 'driver') {
-      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का नाम जरूरी है।');
-      await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
-      result = await registerMyDriverProfile({ serviceAreas: [] });
-      setDriverProfile(result);
-      const availableDistricts = await getDriverAvailableDistricts();
-      setDriverAreaRows(availableDistricts || []);
-      setSelectedDriverDistricts(result.selected_districts || []);
-      setForm({ owner_is_self: true });
-      go('addVehicle');
-      Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब अपनी गाड़ी और जरूरी दस्तावेज़ पूरे करें। Admin Approval के बाद Online होने से पहले अपने काम के जिले चुनकर Save करें।');
-    } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
       const seats = Number(form.seats);
-      if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('पहले सही Vehicle Category चुनें।');
+      const requiredTypes = ['license','rc','pollution','insurance','live_photo'];
+      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का पूरा नाम जरूरी है।');
+      if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('Vehicle Category चुनें।');
       if (!String(form.vehicle_company || '').trim() || !String(form.vehicle_model || '').trim()) throw new Error('Vehicle Company और Model भरें।');
       if (!['petrol','diesel','electric'].includes(form.fuel_type)) throw new Error('Fuel Type चुनें।');
       if (!/^[A-Z0-9]{6,12}$/.test(registrationNumber)) throw new Error('Vehicle Registration Number सही भरें, जैसे UK07AB1234।');
       if (!Number.isInteger(seats) || seats < 1 || seats > 20) throw new Error('Seats की संख्या 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
-      result = await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(x=>x.trim()).filter(Boolean), ownerIsSelf: true });
-      const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
-      setForm({});
-      go('documents');
-      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। Service Area चयन वैकल्पिक है।');
+      const existingDocuments = await getMyDriverDocuments();
+      const latestByType = {};
+      (existingDocuments || []).forEach(row => { if (!latestByType[row.document_type]) latestByType[row.document_type] = row; });
+      for (const type of requiredTypes) if ((!latestByType[type] || latestByType[type].review_status === 'rejected') && !selectedDriverDocuments[type]?.uri) throw new Error('सभी आवश्यक दस्तावेज़ चुनें। कमी वाला दस्तावेज़: ' + type);
+      await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
+      const profile = await registerMyDriverProfile({ serviceAreas: [] });
+      setDriverProfile(profile);
+      const vehicles = await getMyVehicles();
+      const existingVehicle = (vehicles || []).find(v => String(v.registration_number || '').toUpperCase().replace(/\s+/g, '') === registrationNumber);
+      if (!existingVehicle) await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(x=>x.trim()).filter(Boolean), ownerIsSelf: true });
+      for (const type of requiredTypes) {
+        const latest = latestByType[type], asset = selectedDriverDocuments[type];
+        if (!asset?.uri || (latest && latest.review_status !== 'rejected')) continue;
+        let ocrData = null;
+        if (type === 'rc') {
+          try { const { default: TextRecognition } = await import('@react-native-ml-kit/text-recognition'); const recognized = await TextRecognition.recognize(asset.uri); const rawText = String(recognized?.text || '').slice(0,20000); ocrData = { rawText, ...extractRcOcrFields(rawText), engine:'google_mlkit_on_device' }; }
+          catch (ocrError) { console.warn('On-device RC OCR failed; document will still be sent for manual Admin review.',ocrError); }
+        }
+        const fallbackName = type === 'live_photo' ? 'driver-live-photo.jpg' : type === 'rc' ? 'vehicle-rc.jpg' : 'driver-' + type + '.pdf';
+        await uploadMyDriverDocument({uri:asset.uri,fileName:asset.name || asset.fileName || fallbackName,documentType:type,ocrData});
+      }
+      const [freshVehicles,freshDocuments,districts] = await Promise.all([getMyVehicles(),getMyDriverDocuments(),getDriverAvailableDistricts()]);
+      setOwnedVehicles(freshVehicles || []); setDriverDocumentRows(freshDocuments || []); setRoleItems(freshDocuments || []);
+      setDriverAreaRows(districts || []); setSelectedDriverDistricts(profile.selected_districts || []);
+      const latestFresh = {};
+      (freshDocuments || []).forEach(row => { if (!latestFresh[row.document_type]) latestFresh[row.document_type] = row; });
+      if (!requiredTypes.every(type => latestFresh[type] && latestFresh[type].review_status !== 'rejected')) throw new Error('कुछ दस्तावेज़ जमा नहीं हो पाए। बाकी दस्तावेज़ चुनकर फिर Submit करें।');
+      setSelectedDriverDocuments({}); setForm({}); setPage('panel');
+      Alert.alert('रजिस्ट्रेशन जमा हुआ','आपका Driver और Taxi Registration एक साथ जमा हो गया है। Driver Profile, Vehicle और दस्तावेज़ Admin Approval के लिए Pending रहेंगे। Admin Approval के बाद Online होने से पहले कम-से-कम एक काम का जिला चुनकर Save करना जरूरी है।');
     } else if (page === 'publishPersonalRoute' && role === 'driver') {
       if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) throw new Error('Personal Outstation route डालने के लिए Approved और Online Driver जरूरी है।');
       const selectedVehicle = ownedVehicles.find(vehicle => vehicle.id === form.vehicle_id);
@@ -2984,7 +3000,7 @@ export default function App() {
     } else if (page === 'parcel') {
       fields = ['pickup', 'drop', 'date', 'sender_name', 'sender_mobile', 'receiver_name', 'receiver_mobile', 'parcel_description', 'parcel_weight', 'parcel_size'];
     } else if (page === 'register' && role === 'driver') {
-      fields = ['name'];
+      fields = ['name','vehicle_company','vehicle_model','registration_number','seats','facilities'];
     } else if (page === 'register' && role === 'vehicle_owner') {
       fields = ['name'];
     } else if (page === 'register' && role === 'hotel') {
@@ -2992,7 +3008,7 @@ export default function App() {
     } else if (page === 'register' && role === 'tour_operator') {
       fields = ['business_name','legal_name','business_address','district','pincode','contact_phone','contact_email','website','tourism_certificate_number'];
     } else if (page === 'addVehicle') {
-      fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'fuel_type', 'facilities'];
+      fields = [];
     } else if (page === 'publishTrip') {
       fields = ['vehicle_id', 'pickup', 'drop', 'departure_at'];
     } else if (page === 'publishPersonalRoute') {
@@ -3750,21 +3766,25 @@ export default function App() {
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={styles.record}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Admin वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Admin will link the vehicle to your owner account.'}</Text></View> : null}
           {page === 'register' && role === 'driver' ? <View style={styles.record}>
-            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। काम के जिले बाद में चुन सकते हैं। Admin Approval के बाद Online होने से पहले कम-से-कम एक जिला Save करना जरूरी है।</Text>
-            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मोबाइल नंबर: {sessionUser.phone}</Text> : null}
-          </View> : null}
-          {page === 'addVehicle' && role === 'driver' ? <View style={styles.record}>
-            <Text style={styles.sectionTitle}>Vehicle Category चुनें</Text>
-            <Text style={styles.cardSub}>सही प्रकार चुनें। Scooter/Bike केवल Local rides के लिए हैं; Outstation Personal और Sharing में केवल Car/Taxi मान्य हैं। Vehicle Admin की जाँच तक Pending रहेगा।</Text>
-            <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['tempo_traveller','Tempo Traveller']].map(([value,title]) => <Button key={value} title={form.vehicle === value ? `✓ ${title}` : title} color={form.vehicle === value ? GREEN : '#173B8F'} onPress={() => update('vehicle',value)} />)}
-            </View>
-            <Text style={styles.cardSub}>{lang === 'hi' ? 'किराया ड्राइवर नहीं भरेगा। वाहन की RTO श्रेणी और AC/Non-AC स्थिति Admin जाँचकर तय करेगा; किराया Admin की दर सूची से निकलेगा।' : 'Admin RTO श्रेणी और AC/Non-AC की पुष्टि करेगा; ड्राइवर किराया नहीं भरता।'}</Text>
-            <Text style={styles.sectionTitle}>{lang === 'hi' ? 'ईंधन का प्रकार' : 'Fuel Type'}</Text>
+            <Text style={styles.sectionTitle}>Driver और Taxi Registration</Text>
+            <Text style={styles.cardSub}>एक ही फॉर्म में नाम, वाहन की जानकारी और पाँचों आवश्यक दस्तावेज़ भरें। अंत में एक बार Submit करें। OTP से सत्यापित मोबाइल नंबर:</Text>
+            <Text style={styles.cardTitle}>{sessionUser?.phone || 'OTP verified'}</Text>
+            <Text style={styles.sectionTitle}>Vehicle Category</Text>
+            <Text style={styles.cardSub}>Scooter/Bike केवल Local rides के लिए हैं; Outstation Personal और Sharing में केवल Car/Taxi मान्य हैं। वाहन Admin की जाँच तक Pending रहेगा।</Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['tempo_traveller','Tempo Traveller']].map(([value,title])=><Button key={value} title={form.vehicle===value?`✓ ${title}`:title} color={form.vehicle===value?GREEN:'#173B8F'} onPress={()=>update('vehicle',value)}/>)}</View>
+            <Text style={styles.sectionTitle}>Fuel Type</Text>
             <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['petrol','Petrol'],['diesel','Diesel'],['electric','Electric']].map(([v,l])=><Button key={v} title={form.fuel_type===v?`✓ ${l}`:l} color={form.fuel_type===v?ORANGE:GREEN} onPress={()=>update('fuel_type',v)}/>)}</View>
-            <Text style={styles.cardSub}>{lang==='hi'?'सुविधाएँ कॉमा लगाकर लिखें, जैसे AC, GPS, luggage carrier':'Enter facilities separated by commas, e.g. AC, GPS, luggage carrier'}</Text>
-            <Text style={styles.cardSub}>Taxi-only registration में वाहन आपके Driver खाते से लिंक होगा। वाहन की RC और अन्य दस्तावेज़ Admin जाँच के लिए अपलोड करें।</Text>
-            <Text style={styles.cardSub}>Registration Number उदाहरण: UK07AB1234 · Seats: 1–20</Text>
+            <Text style={styles.sectionTitle}>आवश्यक दस्तावेज़</Text>
+            <Text style={styles.cardSub}>PDF/JPG/PNG/WEBP फाइल 10 MB तक। Live Photo कैमरे से लें; RC के लिए कैमरा या Gallery चुन सकते हैं।</Text>
+            { [['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['live_photo','Live Photo']].map(([type,title])=><View key={type} style={{borderWidth:1,borderColor:'#DCE7EF',borderRadius:10,padding:10,marginTop:9}}>
+              <Text style={styles.cardTitle}>{title}</Text>
+              {selectedDriverDocuments[type]?<Text style={styles.cardSub}>चुना गया: {selectedDriverDocuments[type].name || title}</Text>:<Text style={styles.cardSub}>फाइल चुनें</Text>}
+              {type==='live_photo'?<Button title="कैमरा खोलकर Live Photo लें" onPress={async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted)throw new Error('Live Photo के लिए Camera permission जरूरी है।');const shot=await ImagePicker.launchCameraAsync({mediaTypes:['images'],quality:0.8});if(!shot.canceled&&shot.assets?.[0])setSelectedDriverDocuments(old=>({...old,live_photo:{...shot.assets[0],name:`driver-live-photo-${Date.now()}.jpg`}}));}}/>:type==='rc'?<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+                <Button title="कैमरा से RC फोटो" onPress={async()=>{const p=await ImagePicker.requestCameraPermissionsAsync();if(!p.granted)throw new Error('Camera permission जरूरी है।');const shot=await ImagePicker.launchCameraAsync({mediaTypes:['images'],allowsEditing:true,quality:0.85});if(!shot.canceled&&shot.assets?.[0])setSelectedDriverDocuments(old=>({...old,rc:{...shot.assets[0],name:`vehicle-rc-${Date.now()}.jpg`}}));}}/>
+                <Button title="Gallery से RC चुनें" color="#4267A5" onPress={async()=>{const p=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!p.granted)throw new Error('Gallery permission जरूरी है।');const shot=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,quality:0.85});if(!shot.canceled&&shot.assets?.[0])setSelectedDriverDocuments(old=>({...old,rc:{...shot.assets[0],name:`vehicle-rc-${Date.now()}.jpg`}}));}}/>
+              </View>:<Button title="PDF / JPG / PNG दस्तावेज़ चुनें" onPress={async()=>{const picked=await DocumentPicker.getDocumentAsync({type:['application/pdf','image/jpeg','image/png','image/webp'],copyToCacheDirectory:true,multiple:false});if(!picked.canceled&&picked.assets?.[0]){const asset=picked.assets[0];if(asset.size&&asset.size>10*1024*1024){Alert.alert('फाइल बहुत बड़ी है','कृपया 10 MB से छोटी फाइल चुनें।');return;}setSelectedDriverDocuments(old=>({...old,[type]:asset}));}}}/> }
+            </View>)}
+            <Text style={styles.cardSub}>किराया ड्राइवर नहीं भरेगा। वाहन और दस्तावेज़ Admin Approval के लिए Pending रहेंगे। Admin Approval के बाद Online होने से पहले कम-से-कम एक काम का जिला चुनकर Save करना जरूरी है।</Text>
           </View> : null}
           {['local','personal'].includes(page) ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>{page === 'local' ? (lang === 'hi' ? 'Pickup और Drop लोकेशन' : 'Pickup and Drop locations') : (lang === 'hi' ? 'यात्रा की जानकारी' : 'Trip details')}</Text>
@@ -4845,8 +4865,6 @@ export default function App() {
                     runBusy(async () => { const rows = await getMyTripParcels(); setDriverParcelRows(rows || []); go('parcelDriver'); });
                   } else if (role === 'driver' && k === 'subscription') {
                     runBusy(async () => { const data = await getDriverSubscriptionOverview(); setDriverSubscriptionData(data); go('subscription'); });
-                  } else if (role === 'driver' && k === 'addVehicle') {
-                    go('addVehicle'); setForm({ owner_is_self: true });
                   } else if (role === 'driver' && ['publishTrip','publishPersonalRoute','driverVehicles','documents','serviceAreasDriver'].includes(k)) {
                     runBusy(async () => {
                       const profile = await getMyDriverProfile();
