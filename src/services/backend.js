@@ -828,8 +828,18 @@ export async function setMyDriverOnline(online) {
 export async function updateMyPrebookingPresence({ latitude, longitude, accuracyMeters = null }) {
   await currentUser();
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error('Valid GPS coordinates जरूरी हैं।');
-  return result(await supabase.rpc('driver_upsert_prebooking_presence', {
-    p_latitude: latitude, p_longitude: longitude, p_accuracy_meters: accuracyMeters
+  if (accuracyMeters !== null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 1000)) {
+    throw new Error('GPS accuracy सत्यापन के लिए पर्याप्त नहीं है।');
+  }
+  const { data: districtData, error: districtError } = await supabase.functions.invoke('google-maps-proxy', {
+    body: { action: 'reverse_geocode_driver', latitude, longitude }
+  });
+  if (districtError) throw new Error(districtError.message || 'Driver का GPS जिला सत्यापित नहीं हो सका।');
+  if (districtData?.error) throw new Error(districtData.error);
+  const district = String(districtData?.district || '').trim();
+  if (!district || districtData?.verified !== true) throw new Error('Google से Driver का जिला सत्यापित नहीं हुआ।');
+  return result(await supabase.rpc('driver_upsert_prebooking_presence_with_district', {
+    p_latitude: latitude, p_longitude: longitude, p_accuracy_meters: accuracyMeters, p_district: district
   }));
 }
 export async function clearMyPrebookingPresence() {
