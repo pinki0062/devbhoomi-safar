@@ -2286,7 +2286,7 @@ export default function App() {
           <Text style={[styles.cardSub, { color: twoWheelerLimitPending > 0 ? '#B3261E' : SUCCESS, fontWeight: '700' }]}>Scooter/Bike Local Distance: {twoWheelerLimitConfigured.length}/{activeAreas.length} सेट · {twoWheelerLimitPending} बाकी</Text>
           <Text style={styles.cardSub}>Active Fare Rules: {readinessFares.active ?? activeFareRuleCount ?? '—'} (Hilly: {readinessFares.hilly_active ?? '—'} · Plain: {readinessFares.plain_active ?? '—'})</Text>
           <Text style={styles.cardSub}>Drivers: {readinessDrivers.total ?? '—'} · Approved: {readinessDrivers.approved ?? '—'} · Online: {readinessDrivers.approved_online ?? '—'}</Text>
-          <Text style={styles.cardSub}>Approved Drivers without Service Area: {readinessDrivers.approved_without_area ?? '—'}</Text>
+          <Text style={styles.cardSub}>Approved Drivers without selected District: {readinessDrivers.approved_without_area ?? '—'}</Text>
           <Text style={styles.cardSub}>Vehicles: {readinessVehicles.total ?? '—'} · Approved & Active: {readinessVehicles.approved_active ?? '—'}</Text>
           <Text style={styles.cardSub}>Taxi Bookings: {readinessBookings.total ?? '—'} · Pending: {readinessBookings.pending ?? '—'} · Active Rides: {readinessBookings.active ?? '—'}</Text>
           <Text style={styles.cardSub}>{(readinessAreas.terrain_pending ?? unclassifiedAreas) > 0 ? 'पहले हर Active क्षेत्र में Hilly या Plain चुनें।' : 'सभी Active क्षेत्रों का Terrain सेट है।'}{readinessFarePending > 0 ? ' फिर Fare Management में बाकी Active किराया नियम जोड़ें।' : ''}</Text>
