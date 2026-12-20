@@ -1445,25 +1445,40 @@ export default function App() {
       setHotelRoomCart([]);
     } else if (page === 'register' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
-      const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
+      const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/[\s-]+/g, '');
+      const driverName = String(form.name || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+      const vehicleCompany = String(form.vehicle_company || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+      const vehicleModel = String(form.vehicle_model || '').normalize('NFC').trim().replace(/\s+/g, ' ');
       const seats = Number(form.seats);
       const requiredTypes = ['license','rc','pollution','insurance','live_photo'];
-      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का पूरा नाम जरूरी है।');
+      const verifiedPhone = String(activeSessionUser.phone || '').replace(/[\s()-]/g, '');
+      const phoneDigits = verifiedPhone.replace(/^\+91/, '').replace(/^91(?=\d{10}$)/, '');
+      if (!/^[6-9]\d{9}$/.test(phoneDigits)) throw new Error('OTP से सत्यापित भारतीय मोबाइल नंबर सही नहीं है। दोबारा सही नंबर से लॉगिन करें।');
+      if (driverName.length < 3 || driverName.length > 80 || !/^[\p{L}][\p{L}\p{M} .'-]*$/u.test(driverName)) throw new Error('ड्राइवर का पूरा सही नाम लिखें। नाम में केवल अक्षर, स्पेस, बिंदु या हाइफन मान्य हैं।');
       if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('Vehicle Category चुनें।');
-      if (!String(form.vehicle_company || '').trim() || !String(form.vehicle_model || '').trim()) throw new Error('Vehicle Company और Model भरें।');
+      if (vehicleCompany.length < 2 || vehicleCompany.length > 60 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&()'/-]*$/u.test(vehicleCompany)) throw new Error('Vehicle Company का सही नाम भरें।');
+      if (vehicleModel.length < 1 || vehicleModel.length > 60 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&()'/-]*$/u.test(vehicleModel)) throw new Error('Vehicle Model का सही नाम भरें।');
       if (!['petrol','diesel','electric'].includes(form.fuel_type)) throw new Error('Fuel Type चुनें।');
-      if (!/^[A-Z0-9]{6,12}$/.test(registrationNumber)) throw new Error('Vehicle Registration Number सही भरें, जैसे UK07AB1234।');
+      if (!/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{1,4}$/.test(registrationNumber)) throw new Error('भारत का सही Vehicle Registration Number भरें, जैसे UK07AB1234।');
       if (!Number.isInteger(seats) || seats < 1 || seats > 20) throw new Error('Seats की संख्या 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
       const existingDocuments = await getMyDriverDocuments();
       const latestByType = {};
       (existingDocuments || []).forEach(row => { if (!latestByType[row.document_type]) latestByType[row.document_type] = row; });
       for (const type of requiredTypes) if ((!latestByType[type] || latestByType[type].review_status === 'rejected') && !selectedDriverDocuments[type]?.uri) throw new Error('सभी आवश्यक दस्तावेज़ चुनें। कमी वाला दस्तावेज़: ' + type);
-      await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
+      const vehicles = await getMyVehicles();
+      const existingVehicle = (vehicles || []).find(v => String(v.registration_number || '').toUpperCase().replace(/[\s-]+/g, '') === registrationNumber);
+      if (existingVehicle) {
+        const sameDetails = String(existingVehicle.category || '').toLowerCase() === category
+          && String(existingVehicle.company || '').trim().toLowerCase() === vehicleCompany.toLowerCase()
+          && String(existingVehicle.model || existingVehicle.make_model || '').trim().toLowerCase() === vehicleModel.toLowerCase()
+          && Number(existingVehicle.seats) === seats
+          && String(existingVehicle.fuel_type || '').toLowerCase() === String(form.fuel_type).toLowerCase();
+        if (!sameDetails) throw new Error('इस Vehicle Registration Number का रिकॉर्ड पहले से मौजूद है, लेकिन जानकारी मेल नहीं खाती। आगे बढ़ने से पहले Admin से रिकॉर्ड जाँच/सुधार करवाएँ।');
+      }
+      await upsertMyProfile({ full_name: driverName, preferred_language: lang });
       const profile = await registerMyDriverProfile({ serviceAreas: [] });
       setDriverProfile(profile);
-      const vehicles = await getMyVehicles();
-      const existingVehicle = (vehicles || []).find(v => String(v.registration_number || '').toUpperCase().replace(/\s+/g, '') === registrationNumber);
-      if (!existingVehicle) await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(x=>x.trim()).filter(Boolean), ownerIsSelf: true });
+      if (!existingVehicle) await addMyVehicle({ category, company: vehicleCompany, model: vehicleModel, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(x=>x.trim()).filter(Boolean), ownerIsSelf: true });
       for (const type of requiredTypes) {
         const latest = latestByType[type], asset = selectedDriverDocuments[type];
         if (!asset?.uri || (latest && latest.review_status !== 'rejected')) continue;
