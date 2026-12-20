@@ -294,8 +294,7 @@ revoke all on function public.driver_list_available_districts() from public,anon
 grant execute on function public.driver_list_available_districts() to authenticated;
 revoke all on function public.driver_set_my_districts(text[]) from public,anon;
 grant execute on function public.driver_set_my_districts(text[]) to authenticated;
-revoke all on function public.driver_is_eligible_for_district(uuid,text) from public,anon;
-grant execute on function public.driver_is_eligible_for_district(uuid,text) to authenticated;
+revoke all on function public.driver_is_eligible_for_district(uuid,text) from public,anon,authenticated;
 revoke all on function public.driver_set_online(boolean) from public,anon;
 grant execute on function public.driver_set_online(boolean) to authenticated;
 
