@@ -248,6 +248,27 @@ $new$;
 end;
 $$;
 
+-- Expose the Driver's saved district selection in the Admin approval checklist.
+do $
+declare v_def text; v_old text; v_new text;
+begin
+  select pg_get_functiondef('public.admin_get_driver_approval_checklist(uuid)'::regprocedure) into v_def;
+  v_old := $old$  'assigned_service_areas',cardinality(COALESCE(dp.service_areas,ARRAY[]::uuid[])),
+  'admin_assigned_service_areas',cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))
+$old$;
+  v_new := $new$  'selected_districts',COALESCE(dp.selected_districts,ARRAY[]::text[]),
+  'selected_district_count',cardinality(COALESCE(dp.selected_districts,ARRAY[]::text[])),
+  'assigned_service_areas',cardinality(COALESCE(dp.service_areas,ARRAY[]::uuid[])),
+  'admin_assigned_service_areas',cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'v403 safety stop: Admin driver checklist district field anchor not found';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  execute v_def;
+end;
+$;
+
 revoke all on function public.driver_list_available_districts() from public,anon;
 grant execute on function public.driver_list_available_districts() to authenticated;
 revoke all on function public.driver_set_my_districts(text[]) from public,anon;
