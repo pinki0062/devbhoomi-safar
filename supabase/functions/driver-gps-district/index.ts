@@ -46,8 +46,8 @@ Deno.serve(async (req: Request) => {
     }
 
     const accuracyMeters = body?.accuracyMeters == null ? null : Number(body.accuracyMeters);
-    if (accuracyMeters !== null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 250)) {
-      return json({ error: "GPS accuracy सत्यापन के लिए पर्याप्त नहीं है।" }, 422);
+    if (accuracyMeters === null || !Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 250) {
+      return json({ error: "GPS accuracy 250 मीटर या उससे बेहतर होना जरूरी है। सटीक लोकेशन मिलने तक प्रतीक्षा करें।" }, 422);
     }
 
     const latitude = Number(body.latitude);

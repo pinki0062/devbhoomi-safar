@@ -1,0 +1,35 @@
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+
+const app = fs.readFileSync('App.js', 'utf8');
+const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_district_selection_eligibility_v403.sql', 'utf8');
+const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
+
+const districts = ['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'];
+for (const district of districts) {
+  assert.ok(app.includes(`'${district}'`), `App district list missing: ${district}`);
+  assert.ok(migration.includes(`('${district}')`), `Database district allow-list missing: ${district}`);
+}
+assert.ok(app.includes('पूरा उत्तराखंड चुनें (13 जिले)'), 'All-Uttarakhand selector is missing');
+assert.ok(app.includes('const PAYMENT_FEATURES_ENABLED = false'), 'Payment features must remain disabled in the testing APK');
+assert.ok(!app.includes('assignAdminDriverServiceAreas('), 'Admin must not assign per-driver service-area restrictions');
+assert.ok(!app.includes('adminAreaLimit'), 'Driver UI must not show per-driver Admin district restrictions');
+
+function block(source, start, end) {
+  const a = source.indexOf(start);
+  const b = source.indexOf(end, a + start.length);
+  assert.ok(a >= 0 && b > a, `Cannot locate source block: ${start}`);
+  return source.slice(a, b);
+}
+const listFn = block(migration, 'create or replace function public.driver_list_available_districts()', 'create or replace function public.driver_set_my_districts(');
+const saveFn = block(migration, 'create or replace function public.driver_set_my_districts(', 'create or replace function public.driver_is_eligible_for_district(');
+const eligibilityFn = block(migration, 'create or replace function public.driver_is_eligible_for_district(', 'create or replace function public.driver_set_online(');
+const sharingPatch = block(migration, '-- Sharing pickup must resolve', '-- The current Admin approval function');
+assert.ok(!listFn.includes('admin_service_areas'), 'District list must not be restricted by Admin per-driver assignments');
+assert.ok(!saveFn.includes('admin_service_areas'), 'District selection must not be restricted by Admin per-driver assignments');
+assert.ok(!eligibilityFn.includes('admin_service_areas'), 'District eligibility must not use Admin per-driver assignments');
+assert.ok(!sharingPatch.includes('admin_service_areas'), 'Sharing pickup must not use Admin per-driver assignments');
+assert.ok(migration.includes('revoke all on function public.admin_assign_driver_service_areas(uuid,uuid[]) from public,anon,authenticated'), 'Legacy Admin per-driver assignment RPC must be disabled');
+assert.ok(gps.includes('accuracyMeters === null'), 'GPS district verification must fail closed when accuracy is missing');
+assert.ok(gps.includes('accuracyMeters > 250'), 'GPS district verification must enforce the 250m accuracy ceiling');
+console.log('Driver District, Admin restriction, GPS accuracy and payment-off source contracts: PASS');

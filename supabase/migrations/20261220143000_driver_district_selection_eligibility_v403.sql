@@ -20,14 +20,26 @@ begin
     raise exception 'पहले Driver Registration पूरा करें।';
   end if;
   return query
-  select sa.district,count(*)::bigint
-  from public.service_areas sa
-  join public.driver_profiles dp on dp.user_id=v_user
-  where sa.active=true
-    and (cardinality(coalesce(dp.admin_service_areas,array[]::uuid[]))=0
-      or sa.id=any(dp.admin_service_areas))
-  group by sa.district
-  order by sa.district;
+  select allowed.district,count(sa.id)::bigint
+  from (values
+    ('अल्मोड़ा'),
+    ('बागेश्वर'),
+    ('चमोली'),
+    ('चंपावत'),
+    ('देहरादून'),
+    ('हरिद्वार'),
+    ('नैनीताल'),
+    ('पौड़ी गढ़वाल'),
+    ('पिथौरागढ़'),
+    ('रुद्रप्रयाग'),
+    ('टिहरी गढ़वाल'),
+    ('ऊधम सिंह नगर'),
+    ('उत्तरकाशी')
+  ) as allowed(district)
+  left join public.service_areas sa
+    on sa.active=true and lower(trim(sa.district))=lower(trim(allowed.district))
+  group by allowed.district
+  order by allowed.district;
 end;
 $function$;
 
@@ -57,14 +69,25 @@ begin
   if exists(
     select 1 from unnest(v_requested) requested(district)
     where not exists(
-      select 1 from public.service_areas sa
-      join public.driver_profiles dp on dp.user_id=v_user
-      where sa.active=true and lower(trim(sa.district))=lower(trim(requested.district))
-        and (cardinality(coalesce(dp.admin_service_areas,array[]::uuid[]))=0
-          or sa.id=any(dp.admin_service_areas))
+      select 1 from (values
+    ('अल्मोड़ा'),
+    ('बागेश्वर'),
+    ('चमोली'),
+    ('चंपावत'),
+    ('देहरादून'),
+    ('हरिद्वार'),
+    ('नैनीताल'),
+    ('पौड़ी गढ़वाल'),
+    ('पिथौरागढ़'),
+    ('रुद्रप्रयाग'),
+    ('टिहरी गढ़वाल'),
+    ('ऊधम सिंह नगर'),
+    ('उत्तरकाशी')
+      ) as allowed(district)
+      where lower(trim(allowed.district))=lower(trim(requested.district))
     )
   ) then
-    raise exception 'चुना गया जिला Admin की Active/Authorized District सूची में उपलब्ध नहीं है।';
+    raise exception 'केवल उत्तराखंड के 13 जिलों में से चयन करें।';
   end if;
   update public.driver_profiles
     set selected_districts=v_requested,online=false
@@ -95,8 +118,6 @@ as $function$
       and exists(
         select 1 from public.service_areas sa
         where sa.active=true and lower(trim(sa.district))=lower(trim(p_district))
-          and (cardinality(coalesce(dp.admin_service_areas,array[]::uuid[]))=0
-            or sa.id=any(dp.admin_service_areas))
       )
   );
 $function$;
@@ -120,12 +141,15 @@ begin
       where dp.user_id=v_user and cardinality(coalesce(dp.selected_districts,array[]::text[]))>0) then
       raise exception 'Online होने से पहले कम-से-कम एक District चुनकर Save करें।';
     end if;
-    if exists(
-      select 1 from public.driver_profiles dp
+    if not exists(
+      select 1
+      from public.driver_profiles dp
       cross join lateral unnest(coalesce(dp.selected_districts,array[]::text[])) chosen(district)
-      where dp.user_id=v_user and not public.driver_is_eligible_for_district(v_user,chosen.district)
+      join public.service_areas sa
+        on sa.active=true and lower(trim(sa.district))=lower(trim(chosen.district))
+      where dp.user_id=v_user
     ) then
-      raise exception 'आपके चुने हुए जिलों में कोई जिला Admin की Active/Authorized सूची में नहीं है। Districts दोबारा Save करें।';
+      raise exception 'कम-से-कम एक चुने जिले में Admin की Active Service Area उपलब्ध होना जरूरी है।';
     end if;
   else
     delete from public.driver_live_presence where driver_id=v_user;
@@ -212,8 +236,7 @@ $old$;
       AND lower(trim(sa.district))=ANY(ARRAY(
         SELECT lower(trim(x)) FROM unnest(COALESCE(dp.selected_districts,ARRAY[]::text[])) x
       ))
-      AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0
-        OR sa.id=ANY(dp.admin_service_areas));
+;
   ELSE
     SELECT sa.* INTO v_area
     FROM public.service_areas sa
@@ -288,5 +311,7 @@ grant execute on function public.driver_set_my_districts(text[]) to authenticate
 revoke all on function public.driver_is_eligible_for_district(uuid,text) from public,anon,authenticated;
 revoke all on function public.driver_set_online(boolean) from public,anon;
 grant execute on function public.driver_set_online(boolean) to authenticated;
+
+revoke all on function public.admin_assign_driver_service_areas(uuid,uuid[]) from public,anon,authenticated;
 
 notify pgrst,'reload schema';

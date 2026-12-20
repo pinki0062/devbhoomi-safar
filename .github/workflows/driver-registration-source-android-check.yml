@@ -61,6 +61,8 @@ jobs:
             console.log(file+': syntax PASS');
           }
           NODE
+      - name: Run Driver District and testing-payment source contract checks
+        run: node scripts/test-driver-district-contract.mjs
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install --clean
       - name: Compile Android application sources without packaging an APK

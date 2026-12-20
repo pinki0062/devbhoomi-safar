@@ -21,7 +21,7 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getMyLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableDistricts, setMyDriverDistricts, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getMyLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableDistricts, setMyDriverDistricts, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -604,7 +604,6 @@ export default function App() {
   const [driverDocumentRows, setDriverDocumentRows] = useState([]);
   const [selectedDriverDistricts, setSelectedDriverDistricts] = useState([]);
   const [driverAreaSearch, setDriverAreaSearch] = useState('');
-  const [driverAreaSelections, setDriverAreaSelections] = useState({});
   const [tourOperatorProfile, setTourOperatorProfile] = useState(null);
   const [tourOperatorDocuments, setTourOperatorDocuments] = useState([]);
   const [selectedTourOperatorDocument, setSelectedTourOperatorDocument] = useState(null);
@@ -1775,14 +1774,10 @@ export default function App() {
     } else if (section === 'approvals') {
       const canDrivers = adminMenuAllowed('driverDocumentReview');
       const canHotels = adminMenuAllowed('hotelDocumentReview');
-      const canAssignAreas = adminMenuAllowed('serviceAreas');
-      const [drivers, hotels, areas] = await Promise.all([
+      const [drivers, hotels] = await Promise.all([
         canDrivers ? getAdminPendingDrivers() : Promise.resolve([]),
-        canHotels ? getAdminPendingHotels() : Promise.resolve([]),
-        canAssignAreas ? getAdminServiceAreas() : Promise.resolve([])
+        canHotels ? getAdminPendingHotels() : Promise.resolve([])
       ]);
-      setServiceAreaRows(areas || []);
-      setDriverAreaSelections(Object.fromEntries((drivers || []).map(x => [x.user_id, x.admin_service_areas?.length ? x.admin_service_areas : []])));
       const driversWithChecklist = canDrivers ? await Promise.all((drivers || []).map(async driver => {
         try { return { ...driver, _approvalChecklist: await getAdminDriverApprovalChecklist(driver.user_id) }; }
         catch (error) { return { ...driver, _approvalChecklistError: error?.message || 'Checklist उपलब्ध नहीं' }; }
@@ -2532,23 +2527,6 @@ export default function App() {
           {(item._approvalChecklist.vehicle_review_notes || []).map(v => <Text key={v.vehicle_id} style={[styles.cardSub,{color:'#B3261E'}]}>Vehicle {v.category} ({v.registration_number}) कारण: {v.review_note}</Text>)}
           <Text style={styles.cardSub}>Approval के लिए Licence, RC, Pollution, Insurance और Live Photo पाँचों के latest versions Approved और कम-से-कम एक Vehicle Approved होना जरूरी है। Driver के जिले चुनने का काम Approval के बाद भी किया जा सकता है, लेकिन Online होने से पहले कम-से-कम एक जिला Save करना जरूरी है।</Text>
         </View> : item._kind === 'driver' && item._approvalChecklistError ? <Text style={styles.cardSub}>Approval checklist: {item._approvalChecklistError}</Text> : null}
-        {item._kind === 'driver' && adminMenuAllowed('serviceAreas') ? <View style={styles.record}>
-          <Text style={styles.cardSub}>Admin द्वारा Driver के लिए अधिकृत Service Areas (इन्हीं के जिलों में Driver को काम करने की अनुमति होगी):</Text>
-          {['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'].map(district => {
-            const districtAreas = serviceAreaRows.filter(a => a.active && a.district === district);
-            return <View key={district} style={styles.record}>
-              <Text style={styles.cardTitle}>{district} ({districtAreas.length})</Text>
-              {districtAreas.length === 0 ? <Text style={styles.cardSub}>कोई Active locality नहीं</Text> : districtAreas.map(area => {
-                const selected = (driverAreaSelections[item._id] || []).includes(area.id);
-                return <TouchableOpacity key={area.id} style={styles.card} onPress={() => setDriverAreaSelections(old => ({ ...old, [item._id]: selected ? (old[item._id] || []).filter(id => id !== area.id) : [...(old[item._id] || []), area.id] }))}>
-                  <Text style={styles.cardTitle}>{selected ? '☑' : '□'}  {area.locality}</Text>
-                </TouchableOpacity>;
-              })}
-            </View>;
-          })}
-          <Text style={styles.cardSub}>कुल Admin-authorized Service Areas: {(driverAreaSelections[item._id] || []).length}</Text>
-          <Button title="Driver की Admin Service Area सीमा सेव करें" onPress={() => runBusy(async () => { await assignAdminDriverServiceAreas(item._id, driverAreaSelections[item._id] || []); const checklist = await getAdminDriverApprovalChecklist(item._id); setRoleItems(old => old.map(row => row._id === item._id ? { ...row, _approvalChecklist: checklist } : row)); Alert.alert('सफल','Driver की Admin Service Area सीमा अपडेट हो गई।'); })} />
-        </View> : null}
         {item._kind === 'driver' || item._kind === 'hotel' ? <View style={styles.fieldWrap}>
           <Text style={styles.fieldLabel}>{item._kind === 'driver' ? 'Driver' : 'Hotel'} Reject करने का कारण (जरूरी)</Text>
           <TextInput style={styles.input} multiline maxLength={500} value={form[`${item._kind}_reject_${item._id}`] || ''} onChangeText={v => update(`${item._kind}_reject_${item._id}`,v)} placeholder="कौन-सी जानकारी या दस्तावेज़ ठीक करना है?" />
@@ -2774,19 +2752,18 @@ export default function App() {
     if (page === 'serviceAreasDriver') {
       if (!driverProfile) return <><Text style={styles.cardSub}>पहले Driver Registration पूरा करें।</Text><Button title="Driver Registration" onPress={() => go('register')} /></>;
       const uttarakhandDistricts = ['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'];
-      const availableDistrictNames = new Set((driverAreaRows || []).map(row => String(row.district || '').trim()));
       const normalizedDistrictSearch = driverAreaSearch.trim().toLocaleLowerCase('hi');
       const visibleDistricts = uttarakhandDistricts.filter(district =>
-        availableDistrictNames.has(district) && (!normalizedDistrictSearch || district.toLocaleLowerCase('hi').includes(normalizedDistrictSearch))
+        !normalizedDistrictSearch || district.toLocaleLowerCase('hi').includes(normalizedDistrictSearch)
       );
       return <>
         <Text style={styles.sectionTitle}>काम करने के जिले चुनें</Text>
         <Text style={styles.cardSub}>आप केवल उन्हीं जिलों में Local Taxi Ride Offer और Sharing Pickup Trip प्राप्त करेंगे जिन्हें यहाँ चुनकर Save करेंगे। गाँव, कस्बे या अलग-अलग Locality चुनने की जरूरत नहीं है।</Text>
-        <Text style={styles.cardSub}>District eligibility Admin के Active Service Areas और Admin द्वारा Driver पर लगाई गई सीमा के अधीन रहेगी। Hilly/Plain Terrain और Fare Rules पहले की तरह लागू रहेंगे।</Text>
+        <Text style={styles.cardSub}>आप स्वयं 1 से 13 जिले या पूरा उत्तराखंड चुन सकते हैं। Admin आपके जिले तय या सीमित नहीं करेगा। Admin केवल Active Service Areas, Hilly/Plain Terrain और Fare Rules नियंत्रित करेगा; बंद Service Area में नई सेवा उपलब्ध नहीं होगी।</Text>
         <TextInput style={styles.input} value={driverAreaSearch} onChangeText={setDriverAreaSearch} placeholder="13 जिलों में खोजें…" placeholderTextColor="#888" />
         <Text style={styles.cardSub}>चुने गए जिले: {selectedDriverDistricts.length} / 13</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-          <Button title="सभी उपलब्ध जिले चुनें" onPress={() => setSelectedDriverDistricts((driverAreaRows || []).map(row => String(row.district || '').trim()).filter(Boolean))} />
+          <Button title="पूरा उत्तराखंड चुनें (13 जिले)" onPress={() => setSelectedDriverDistricts(uttarakhandDistricts)} />
           <Button title="सभी हटाएँ" color="#777" onPress={() => setSelectedDriverDistricts([])} />
         </View>
         {visibleDistricts.map(district => {
@@ -2799,7 +2776,7 @@ export default function App() {
             <Text style={styles.cardSub}>Admin Active Service Areas: {Number(row?.active_area_count || 0)}</Text>
           </TouchableOpacity>;
         })}
-        {visibleDistricts.length === 0 ? <Text style={styles.empty}>अभी कोई Active/Authorized जिला उपलब्ध नहीं है। Admin से संबंधित Service Area सक्रिय करवाएँ।</Text> : null}
+        {visibleDistricts.length === 0 ? <Text style={styles.empty}>इस खोज से कोई जिला नहीं मिला।</Text> : null}
         <Button title="मेरे जिले सेव करें" onPress={() => runBusy(async () => {
           const saved = await setMyDriverDistricts(selectedDriverDistricts);
           const profile = await getMyDriverProfile();
@@ -2819,7 +2796,6 @@ export default function App() {
       ]));
       const approvedDocs = requiredDocTypes.filter(type => latestDocByType[type]?.review_status === 'approved').length;
       const selectedDistrictCount = (driverProfile?.selected_districts?.length || 0);
-      const adminAreaLimit = driverProfile?.admin_service_areas?.length || 0;
       const approvedVehicles = ownedVehicles.filter(v => v.active && v.verification_status === 'approved').length;
       return <>
         {driverProfile ? <View style={styles.card}>
@@ -2827,7 +2803,6 @@ export default function App() {
           <Text style={styles.cardSub}>Profile: {driverProfile.verification_status || 'pending'} · {driverProfile.online ? 'Online' : 'Offline'}</Text>
           {driverProfile.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {driverProfile.review_note}</Text> : null}
           <Text style={styles.cardSub}>आपके चुने हुए जिले: {selectedDistrictCount ? (driverProfile.selected_districts || []).join(' · ') : 'अभी नहीं चुने'}</Text>
-          {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin द्वारा निर्धारित Active Service Area सीमाएँ लागू रहेंगी: {adminAreaLimit}</Text> : null}
           <Text style={styles.cardSub}>Required Documents: {approvedDocs}/5 Approved</Text>
           <Text style={styles.cardSub}>Approved Vehicles: {approvedVehicles}</Text>
           <Text style={styles.cardSub}>Online होने के लिए Driver Approval, कम-से-कम एक Active Approved Vehicle और कम-से-कम एक सेव किया हुआ जिला जरूरी है। Local Taxi में GPS जिला और चुने हुए जिलों दोनों का मिलान होगा। Sharing Trip का Pickup भी चुने हुए जिले में होना चाहिए।</Text>
