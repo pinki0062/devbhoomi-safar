@@ -31,6 +31,15 @@ export async function setAdminPlatformService(serviceKey, enabled, customerMessa
   }));
 }
 
+export async function getPartnerSubscriptionFeeEnabled() {
+  await currentUser();
+  return Boolean(result(await supabase.rpc('get_partner_subscription_fee_enabled')));
+}
+export async function setAdminPartnerSubscriptionFeeEnabled(enabled) {
+  await currentUser();
+  return Boolean(result(await supabase.rpc('admin_set_partner_subscription_fee_enabled', { p_enabled: Boolean(enabled) })));
+}
+
 
 export async function getDriverSubscriptionOverview() {
   const user = await currentUser();
