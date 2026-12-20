@@ -95,11 +95,13 @@ export async function signOut() { return result(await supabase.auth.signOut()); 
 
 export async function upsertMyProfile(profile) {
   const user = await currentUser();
-  return result(await supabase.from('profiles').upsert({
+  const saved = result(await supabase.from('profiles').upsert({
     id: user.id, phone: user.phone || profile.phone || null,
     full_name: profile.full_name || null,
     preferred_language: profile.preferred_language || 'hi'
   }, { onConflict: 'id' }).select().single());
+  await result(await supabase.rpc('ensure_my_customer_role'));
+  return saved;
 }
 
 export async function createTaxiBooking(input) {
@@ -337,6 +339,11 @@ export async function getAdminParcelBookings() {
 }
 export async function updateAdminParcelBooking(id, status, price) {
   await currentUser(); return result(await supabase.rpc('admin_update_parcel_booking', { p_booking_id:id, p_status:status, p_quoted_price:price === '' || price == null ? null : Number(price) }));
+}
+
+export async function getAdminParcelOtpStatus() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_parcel_otp_status'));
 }
 // Char Dham uses whole-vehicle pricing, separate from legacy per-person tour packages.
 export async function getCharDhamRates() {
@@ -607,6 +614,27 @@ export async function acceptMyPartnerDeclaration(partnerType, language, version)
 export async function getPartnerDeclarationDocument(partnerType) {
   await currentUser();
   return result(await supabase.from('partner_declaration_documents').select('*').eq('partner_type', partnerType).eq('active', true).single());
+}
+
+export async function getAdminPartnerRuleDocuments() {
+  await currentUser();
+  return result(await supabase.rpc('owner_list_partner_declaration_documents'));
+}
+
+export async function saveAdminPartnerRuleDocument({ partnerType, version, titleHi, bodyHi, titleEn, bodyEn, active = false }) {
+  await currentUser();
+  if (!partnerType || !version || !String(titleHi || '').trim() || !String(bodyHi || '').trim() || !String(titleEn || '').trim() || !String(bodyEn || '').trim()) {
+    throw new Error('Hindi और English दोनों में Version, Title और पूरा नियम जरूरी है।');
+  }
+  return result(await supabase.rpc('owner_save_partner_declaration_document', {
+    p_partner_type: partnerType,
+    p_version: String(version).trim(),
+    p_title_hi: String(titleHi).trim(),
+    p_body_hi: String(bodyHi),
+    p_title_en: String(titleEn).trim(),
+    p_body_en: String(bodyEn),
+    p_active: active === true
+  }));
 }
 export async function registerMyVehicleOwner(fullName) {
   const user = await currentUser();
@@ -911,6 +939,11 @@ export async function getAdminTaxiFinanceReport() {
   return result(await supabase.rpc('admin_list_taxi_finance_report'));
 }
 
+export async function getAdminLocalTaxiDispatchStats() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_local_taxi_dispatch_stats'));
+}
+
 export async function getAdminTaxiDriverLiveLocation(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Booking ID जरूरी है।');
@@ -1198,6 +1231,21 @@ export async function getAdminPendingDrivers() {
   await currentUser();
   return result(await supabase.from('driver_profiles').select('*').eq('verification_status', 'pending'));
 }
+
+export async function getAdminDriverManagementList() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_driver_management'));
+}
+
+export async function getAdminVehicleManagementList() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_vehicle_management'));
+}
+
+export async function getAdminHotelManagementList() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_hotel_management'));
+}
 export async function getAdminDriverApprovalChecklist(driverId) {
   await currentUser();
   if (!driverId) throw new Error('Driver ID जरूरी है।');
@@ -1223,9 +1271,69 @@ export async function getAdminBookings() {
   await currentUser();
   return result(await supabase.rpc('admin_list_taxi_bookings'));
 }
+
+export async function getAdminSharingTaxiBookings() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sharing_taxi_bookings'));
+}
 export async function getAdminComplaints() {
   await currentUser();
   return result(await supabase.rpc('admin_list_complaints'));
+}
+
+export async function createCustomerSosIncident({ bookingId = null, note = null, latitude = null, longitude = null, accuracyMeters = null } = {}) {
+  await currentUser();
+  const hasLat = Number.isFinite(Number(latitude)) && latitude !== null;
+  const hasLng = Number.isFinite(Number(longitude)) && longitude !== null;
+  const safeLatitude = hasLat && Number(latitude) >= -90 && Number(latitude) <= 90 ? Number(latitude) : null;
+  const safeLongitude = hasLng && Number(longitude) >= -180 && Number(longitude) <= 180 ? Number(longitude) : null;
+  const safeAccuracy = Number.isFinite(Number(accuracyMeters)) && accuracyMeters !== null && Number(accuracyMeters) >= 0 ? Number(accuracyMeters) : null;
+  return result(await supabase.rpc('create_customer_sos_incident', {
+    p_booking_id: bookingId,
+    p_latitude: safeLatitude !== null && safeLongitude !== null ? safeLatitude : null,
+    p_longitude: safeLatitude !== null && safeLongitude !== null ? safeLongitude : null,
+    p_accuracy_meters: safeLatitude !== null && safeLongitude !== null ? safeAccuracy : null,
+    p_user_note: note
+  }));
+}
+
+export async function getAdminSosIncidents(limit = 100) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sos_incidents', { p_limit: limit }));
+}
+
+export async function getAdminSosIncidentSummary() {
+  await currentUser();
+  return result(await supabase.rpc('admin_get_sos_incident_summary'));
+}
+
+export async function getAdminDocumentExpiryAlerts(days = 30) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_partner_document_expiry_alerts', { p_days: days }));
+}
+
+export async function setAdminPartnerDocumentExpiry(partnerType, documentId, expiryApplicable, expiresOn) {
+  await currentUser();
+  if (!['driver','hotel_owner','tour_operator'].includes(partnerType) || !documentId) throw new Error('सही Partner Document चुनें।');
+  const applicable = expiryApplicable === true;
+  const date = expiresOn == null || String(expiresOn).trim() === '' ? null : String(expiresOn).trim();
+  if (applicable && date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Expiry Date YYYY-MM-DD format में भरें।');
+  return result(await supabase.rpc('admin_set_partner_document_expiry', {
+    p_partner_type: partnerType,
+    p_document_id: documentId,
+    p_expiry_applicable: applicable,
+    p_expires_on: applicable ? date : null
+  }));
+}
+
+export async function updateAdminSosIncident(incidentId, status, adminNote = '') {
+  await currentUser();
+  if (!incidentId || !['acknowledged','resolved','false_alarm'].includes(status)) throw new Error('सही SOS incident और status जरूरी है।');
+  return result(await supabase.rpc('admin_update_sos_incident', {
+    p_incident_id: incidentId,
+    p_status: status,
+    p_admin_note: String(adminNote || '').trim() || null
+  }));
 }
 export async function updateAdminComplaintStatus(complaintId, status) {
   await currentUser();
@@ -1473,10 +1581,23 @@ export async function setAdminAdStatus(adId, status, active = status === 'approv
   }));
 }
 
-export async function getAdminProfiles() {
+export async function getAdminProfiles(search = '') {
   await currentUser();
-  return result(await supabase.from('profiles').select('id,full_name,phone,account_status,created_at')
-    .order('created_at', { ascending: false }).limit(100));
+  return result(await supabase.rpc('admin_list_customer_profiles', {
+    p_search: String(search || '').trim() || null,
+    p_limit: 200
+  }));
+}
+
+export async function setAdminCustomerAccountStatus(userId, status) {
+  await currentUser();
+  if (!userId || !['active', 'blocked', 'suspended'].includes(status)) {
+    throw new Error('ग्राहक खाता स्थिति सही नहीं है।');
+  }
+  return result(await supabase.rpc('admin_set_customer_account_status', {
+    p_user_id: userId,
+    p_status: status
+  }));
 }
 
 // ADMIN: review private hotel media through server-side admin-checked RPCs.
@@ -1573,21 +1694,7 @@ export async function getAdminOtpVerificationReport() {
 
 export async function getAdminDashboardSummary() {
   await currentUser();
-  const safe = (promise) => promise.catch(() => null);
-  const [drivers, hotels, images, documents, bookings, complaints, profiles] = await Promise.all([
-    safe(getAdminPendingDrivers()), safe(getAdminPendingHotels()),
-    safe(getAdminPendingHotelImages()), safe(getAdminPendingHotelDocuments()),
-    safe(getAdminBookings()), safe(getAdminComplaints()), safe(getAdminProfiles())
-  ]);
-  return {
-    pendingDrivers: drivers ? drivers.length : null,
-    pendingHotels: hotels ? hotels.length : null,
-    pendingHotelPhotos: images ? images.length : null,
-    pendingHotelDocuments: documents ? documents.length : null,
-    recentBookings: bookings ? bookings.length : null,
-    openComplaints: complaints ? complaints.filter(x => !['resolved','closed'].includes(String(x.status || '').toLowerCase())).length : null,
-    recentUsers: profiles ? profiles.length : null
-  };
+  return result(await supabase.rpc('admin_get_dashboard_summary'));
 }
 
 

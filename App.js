@@ -21,11 +21,11 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
-  getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
-  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
+  setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminSharingTaxiBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, setAdminCustomerAccountStatus, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminSosIncidents, getAdminSosIncidentSummary, updateAdminSosIncident, createCustomerSosIncident, getAdminDocumentExpiryAlerts, setAdminPartnerDocumentExpiry, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, getAdminParcelOtpStatus, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, getAdminPartnerRuleDocuments, saveAdminPartnerRuleDocument, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -158,7 +158,7 @@ const words = {
     vehicleOwnerReview: 'वाहन मालिक सत्यापन',
     hotelLocation: 'होटल का पता बदलें', hotelPhotos: 'होटल की फोटो', hotelDocuments: 'होटल के दस्तावेज़',
     admin: 'एडमिन पैनल',
-    adminUsers: 'ऑपरेटर प्रबंधन', auditLogs: 'ऑडिट लॉग',
+    adminUsers: 'ऑपरेटर प्रबंधन', auditLogs: 'ऑडिट लॉग', rules: 'पार्टनर नियमावली प्रबंधन', safety: 'SOS और सुरक्षा केंद्र', documentExpiry: 'दस्तावेज़ Expiry अलर्ट', sharingBookings: 'शेयरिंग टैक्सी बुकिंग', driverManagement: 'ड्राइवर प्रबंधन', hotelManagement: 'होटल / होमस्टे प्रबंधन', vehicleManagement: 'वाहन / स्कूटी / बाइक प्रबंधन',
     taxi: 'टैक्सी बुकिंग',
     local: 'लोकल टैक्सी',
     outstation: 'आउटस्टेशन टैक्सी',
@@ -233,7 +233,7 @@ const words = {
     vehicleOwnerReview: 'Vehicle Owner Verification',
     hotelLocation: 'Update Hotel Address', hotelPhotos: 'Hotel Photos', hotelDocuments: 'Hotel Documents',
     admin: 'Admin Panel',
-    adminUsers: 'Operator Management', auditLogs: 'Audit Logs',
+    adminUsers: 'Operator Management', auditLogs: 'Audit Logs', rules: 'Partner Rules Management', safety: 'SOS & Safety Center', documentExpiry: 'Document Expiry Alerts', sharingBookings: 'Sharing Taxi Bookings', driverManagement: 'Driver Management', hotelManagement: 'Hotel / Homestay Management', vehicleManagement: 'Vehicle / Scooter / Bike Management',
     taxi: 'Taxi Booking',
     local: 'Local Taxi',
     outstation: 'Outstation Taxi',
@@ -304,7 +304,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
+  admin: ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -571,6 +571,9 @@ export default function App() {
   const [adminSummary, setAdminSummary] = useState(null);
   const [adminOtpReport, setAdminOtpReport] = useState(null);
   const [adminAnalytics, setAdminAnalytics] = useState(null);
+  const [adminLocalTaxiDispatchStats, setAdminLocalTaxiDispatchStats] = useState([]);
+  const [adminParcelOtpRows, setAdminParcelOtpRows] = useState([]);
+  const [adminVehicleCategoryFilter, setAdminVehicleCategoryFilter] = useState('all');
   const [analyticsFrom, setAnalyticsFrom] = useState('2026-12-18');
   const [analyticsTo, setAnalyticsTo] = useState('2026-12-19');
   const [operatorAccounts, setOperatorAccounts] = useState([]);
@@ -1660,6 +1663,42 @@ export default function App() {
       go('subscriptionPayments');
       return;
     }
+    if (section === 'rules') {
+      if (adminAccess?.admin_level !== 'owner') throw new Error('Partner Rules बदलने का अधिकार केवल Owner Admin को है।');
+      setRoleItems(await getAdminPartnerRuleDocuments() || []);
+      go('partnerRulesList');
+      return;
+    }
+    if (section === 'safety') {
+      setRoleItems(await getAdminSosIncidents(100) || []);
+      go('safetyList');
+      return;
+    }
+    if (section === 'documentExpiry') {
+      setRoleItems(await getAdminDocumentExpiryAlerts(30) || []);
+      go('documentExpiryList');
+      return;
+    }
+    if (section === 'sharingBookings') {
+      setRoleItems(await getAdminSharingTaxiBookings() || []);
+      go('sharingBookingsList');
+      return;
+    }
+    if (section === 'driverManagement') {
+      setRoleItems(await getAdminDriverManagementList() || []);
+      go('driverManagementList');
+      return;
+    }
+    if (section === 'vehicleManagement') {
+      setRoleItems(await getAdminVehicleManagementList() || []);
+      go('vehicleManagementList');
+      return;
+    }
+    if (section === 'hotelManagement') {
+      setRoleItems(await getAdminHotelManagementList() || []);
+      go('hotelManagementList');
+      return;
+    }
     if (section !== 'dashboard' && !adminMenuAllowed(section)) {
       throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
     }
@@ -1679,6 +1718,18 @@ export default function App() {
     }
     if (section === 'dashboard') {
       const summary = await getAdminDashboardSummary();
+      if (adminMenuAllowed('safety')) {
+        try { summary.sos_metrics = await getAdminSosIncidentSummary(); }
+        catch (_) { summary.sos_metrics = null; }
+      }
+      if (adminMenuAllowed('documentExpiry')) {
+        try {
+          const documentRows = await getAdminDocumentExpiryAlerts(30);
+          summary.document_expiry_alerts = (documentRows || []).filter(item =>
+            item.expiry_applicable === true && (!item.expires_on || item.within_alert_window === true)
+          );
+        } catch (_) { summary.document_expiry_alerts = null; }
+      }
       setAdminSummary(summary);
       go('adminDashboard');
       return;
@@ -1739,7 +1790,11 @@ export default function App() {
     }
     else if (section === 'tourismDestinations') rows = await getAdminTourismDestinations();
     else if (section === 'tourOperatorReview') rows = await getAdminPendingTourOperators();
-    else if (section === 'parcelBookings') rows = await getAdminParcelBookings();
+    else if (section === 'parcelBookings') {
+      const [parcels, otpRows] = await Promise.all([getAdminParcelBookings(), getAdminParcelOtpStatus()]);
+      rows = parcels || [];
+      setAdminParcelOtpRows(otpRows || []);
+    }
     else if (section === 'auditLogs') rows = await getOwnerAuditLogs(200);
     else if (section === 'financialManagement') {
       const [summary, ledger] = await Promise.all([getAdminPartnerFinancialSummary(), getAdminPartnerFinancialLedger({ limit:200 })]);
@@ -1780,6 +1835,12 @@ export default function App() {
       users: ['reports'],
       bookings: ['booking_management'],
       complaints: ['complaints'],
+      safety: ['complaints'],
+      documentExpiry: ['driver_verification','hotel_verification','tour_operator_verification'],
+      sharingBookings: ['booking_management'],
+      driverManagement: ['driver_verification'],
+      vehicleManagement: ['driver_verification'],
+      hotelManagement: ['hotel_verification'],
       ads: ['advertisements'],
       aiAds: ['advertisements'],
       reports: ['reports'],
@@ -2094,17 +2155,276 @@ export default function App() {
       </>;
     }
     if (page === 'adminDashboard') {
-      const tiles = [
-        ['Pending Drivers', adminSummary?.pendingDrivers ?? '—', 'approvals'],
-        ['Recent Bookings', adminSummary?.recentBookings ?? '—', 'bookings'],
-        ['Open Complaints', adminSummary?.openComplaints ?? '—', 'complaints'],
-        ['OTP / Call Verification Report', 'देखें', 'otpVerificationReport'],
-        ['Audit Logs · Owner Only', 'देखें', 'auditLogs']
-      ];
-      return <><Text style={styles.sectionTitle}>प्रशासन की वर्तमान स्थिति</Text>
-        {tiles.filter(([, , section]) => adminMenuAllowed(section)).map(([title, value, section]) => <Card key={title} title={`${title} · ${value}`} subtitle="सूची खोलने के लिए चुनें" icon="📋" onPress={() => loadAdminSection(section)} />)}
-        <Text style={styles.cardSub}>ये गिनतियाँ मौजूदा backend सूचियों पर आधारित हैं; ये वित्तीय ledger या lifetime totals नहीं हैं।</Text>
-        <Button title="Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
+      const customers = adminSummary?.customer_metrics;
+      const booking = adminSummary?.booking_metrics;
+      const drivers = adminSummary?.driver_metrics;
+      const hotels = adminSummary?.hotel_metrics;
+      const parcels = adminSummary?.parcel_metrics;
+      const tourPackages = adminSummary?.tour_package_metrics;
+      const complaints = adminSummary?.complaint_metrics;
+      const finance = adminSummary?.finance_metrics;
+      const money = value => value == null ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+      const metricCard = (key, title, value, subtitle, icon, section) => (
+        <Card key={key} title={`${title}: ${value ?? '—'}`} subtitle={subtitle} icon={icon}
+          onPress={section ? () => loadAdminSection(section) : undefined} />
+      );
+      return <>
+        <Text style={styles.sectionTitle}>प्रशासन की लाइव स्थिति / Live Operations</Text>
+        <View style={{ backgroundColor:'#EAF6FF', borderColor:'#9CCFEF', borderWidth:1, borderRadius:16, padding:14, marginBottom:14 }}>
+          <Text style={{ color:'#123B59', fontWeight:'900', fontSize:16 }}>DEV BHOOMI SAFAR (D-SAFAR)</Text>
+          <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>
+            {adminSummary?.generated_at ? `अंतिम अपडेट: ${new Date(adminSummary.generated_at).toLocaleString()}` : 'Live database summary'}
+          </Text>
+          <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>दिन की गणना: Asia/Kolkata · Refresh करके नवीनतम आँकड़े देखें।</Text>
+        </View>
+
+        {customers ? <>
+          <Text style={styles.sectionTitle}>Customer Accounts</Text>
+          {metricCard('customers-total','कुल Customers',customers.total,'Customer role वाले verified profile records','👥','users')}
+          {metricCard('customers-active','Active Customers',customers.active,'Active account status','🟢','users')}
+          {metricCard('customers-blocked','Blocked Customers',customers.blocked,'नई booking पर रोक','⛔','users')}
+          {metricCard('customers-suspended','Suspended Customers',customers.suspended,'Suspended account status','⚠️','users')}
+        </> : <Text style={styles.cardSub}>Customer metrics के लिए Reports permission आवश्यक है।</Text>}
+
+        {booking ? <>
+          <Text style={styles.sectionTitle}>टैक्सी बुकिंग</Text>
+          {metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','🚕','bookings')}
+          {metricCard('booking-total','कुल बुकिंग',booking.total,'सभी दर्ज टैक्सी बुकिंग','📊','bookings')}
+          {metricCard('booking-active','Active Bookings',booking.active,'Accepted, Driver Arriving और Ongoing','🚖','bookings')}
+          {metricCard('booking-completed','Completed Bookings',booking.completed,'सफलतापूर्वक पूरी हुई','✅','bookings')}
+          {metricCard('booking-pending','Pending Bookings',booking.pending,'अभी निर्णय/आवंटन बाकी','⏳','bookings')}
+          {metricCard('booking-cancelled','रद्द बुकिंग',booking.cancelled,'Status: cancelled','❌','bookings')}
+          <View style={{ backgroundColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#FDECEC' : '#FFF5E8', borderColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#D9534F' : '#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#9E2525', fontSize:16, fontWeight:'900' }}>⚠️ अटकी हुई बुकिंग: {booking.stuck_pending_over_15m ?? '—'}</Text>
+            <Text style={{ color:'#6B3333', fontSize:12, marginTop:4 }}>15 मिनट से अधिक समय से Pending टैक्सी बुकिंग। सूची खोलकर जाँचें।</Text>
+            <Button title="बुकिंग जाँचें" color="#C62828" onPress={() => loadAdminSection('bookings')} />
+          </View>
+        </> : <Text style={styles.cardSub}>टैक्सी आँकड़ों के लिए Booking Management अनुमति आवश्यक है।</Text>}
+
+        {drivers ? <>
+          <Text style={styles.sectionTitle}>ड्राइवर स्थिति</Text>
+          {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','driverManagement')}
+          {metricCard('drivers-approved','Approved Drivers',drivers.approved,'Booking eligibility के लिए approved','✅','driverManagement')}
+          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','driverManagement')}
+          {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','driverManagement')}
+          {metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals')}
+          {metricCard('drivers-rejected','Rejected Drivers',drivers.rejected,'Rejected registration records','❌','driverManagement')}
+        </> : <Text style={styles.cardSub}>Driver आँकड़ों के लिए Driver Verification अनुमति आवश्यक है।</Text>}
+
+        {hotels ? <>
+          <Text style={styles.sectionTitle}>Hotel / Homestay</Text>
+          {metricCard('hotels-total','कुल होटल',hotels.total,'Registered hotel records','🏨','hotelManagement')}
+          {metricCard('hotels-approved','Approved Hotels',hotels.approved,'Approved and listed hotels','✅','hotelManagement')}
+          {metricCard('hotels-pending','Approval Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')}
+          {metricCard('hotels-rejected','Rejected Hotels',hotels.rejected,'Rejected registration records','❌','hotelManagement')}
+        </> : null}
+
+        {parcels ? <>
+          <Text style={styles.sectionTitle}>Parcel</Text>
+          {metricCard('parcels-total','कुल Parcel Booking',parcels.total,'सभी दर्ज parcel records','📦','parcelBookings')}
+        </> : null}
+        {tourPackages ? <>
+          <Text style={styles.sectionTitle}>Tour Packages</Text>
+          {metricCard('tour-packages-total','कुल Tour Packages',tourPackages.total,'मौजूदा package records','🧭','tourPackages')}
+          {metricCard('tour-packages-active','Active Packages',tourPackages.active,'Approved और active','✅','tourPackages')}
+          {metricCard('tour-packages-pending','Pending Approval',tourPackages.pending_approval,'Admin approval बाकी','📄','tourPackages')}
+        </> : null}
+        {adminSummary?.sharing_metrics ? <>
+          <Text style={styles.sectionTitle}>Outstation Sharing Taxi</Text>
+          {metricCard('sharing-bookings','कुल Sharing Bookings',adminSummary.sharing_metrics.total_bookings,'Shared taxi customer booking records','🪑','sharingBookings')}
+          {metricCard('sharing-pending','Pending Sharing Bookings',adminSummary.sharing_metrics.pending_bookings,'Driver decision / confirmation pending','⏳','sharingBookings')}
+          {metricCard('sharing-trips','Published Sharing Trips',adminSummary.sharing_metrics.total_trips,'Driver published trips','🚐','sharingBookings')}
+          {metricCard('sharing-seats','Available Sharing Seats',adminSummary.sharing_metrics.available_seats,'Current seat inventory on non-terminal trips','💺','sharingBookings')}
+        </> : null}
+
+        {complaints ? <>
+          <Text style={styles.sectionTitle}>शिकायत और सुरक्षा</Text>
+          <View style={{ backgroundColor:Number(complaints.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(complaints.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#9E2525', fontWeight:'900', fontSize:16 }}>शिकायतें खुली: {complaints.open ?? '—'}</Text>
+            <Button title="शिकायतें खोलें" color="#C62828" onPress={() => loadAdminSection('complaints')} />
+          </View>
+        </> : null}
+
+        {finance ? <>
+          <Text style={styles.sectionTitle}>आज की प्राप्त राशि</Text>
+          {metricCard('payments-today','Booking Payments',money(finance.paid_booking_amount_today),'केवल status = paid वाले payment records','💳','financialManagement')}
+          {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','financialManagement')}
+          {metricCard('payments-pending','Pending Payments',finance.pending_payment_count,'अभी भुगतान की पुष्टि बाकी','⏳','financialManagement')}
+          {metricCard('payments-failed','Failed Payments',finance.failed_payment_count,'Failed payment records','❌','financialManagement')}
+        </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
+
+        {Array.isArray(adminSummary?.recent_activities) && adminAccess?.admin_level === 'owner' ? <>
+          <Text style={styles.sectionTitle}>Recent Admin Activities · Owner Only</Text>
+          {adminSummary.recent_activities.map((activity, index) => <View key={activity.target_id || activity.created_at || index} style={styles.record}>
+            <Text style={styles.cardTitle}>{String(activity.action || 'Activity').replace(/_/g, ' ')}</Text>
+            <Text style={styles.cardSub}>किसने किया: {activity.actor_name || activity.actor_id || 'Unknown'} · Target: {activity.target_type || '—'}</Text>
+            <Text style={styles.cardSub}>समय: {activity.created_at ? new Date(activity.created_at).toLocaleString() : '—'}</Text>
+          </View>)}
+          {!adminSummary.recent_activities.length ? <Text style={styles.empty}>अभी कोई Admin activity दर्ज नहीं है।</Text> : null}
+        </> : null}
+        {Array.isArray(adminSummary?.document_expiry_alerts) ? <>
+          <Text style={styles.sectionTitle}>Document Expiry / Missing Dates</Text>
+          <View style={{ backgroundColor:adminSummary.document_expiry_alerts.length ? '#FFF5E8' : '#F2F7FB', borderColor:adminSummary.document_expiry_alerts.length ? '#F0B56A' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#7A4A12', fontWeight:'900', fontSize:16 }}>Expiring / Date Missing: {adminSummary.document_expiry_alerts.length}</Text>
+            <Text style={{ color:'#704E2A', fontSize:12, marginTop:4 }}>अगले 30 दिनों में समाप्त होने वाले और जिनका expiry date दर्ज नहीं है, दोनों शामिल हैं।</Text>
+            <Button title="Document Expiry Review खोलें" color={ORANGE} onPress={() => loadAdminSection('documentExpiry')} />
+          </View>
+        </> : null}
+        {adminSummary?.sos_metrics ? <>
+          <Text style={styles.sectionTitle}>SOS / Emergency Incidents</Text>
+          <View style={{ backgroundColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:Number(adminSummary.sos_metrics.open || 0)>0 ? '#9E2525' : '#23465E', fontWeight:'900', fontSize:16 }}>Open SOS: {adminSummary.sos_metrics.open ?? 0} · Acknowledged: {adminSummary.sos_metrics.acknowledged ?? 0}</Text>
+            <Text style={{ color:'#6B3333', fontSize:12, marginTop:4 }}>Customer SOS taps recorded by the app. Emergency calling to 112 is a separate phone action.</Text>
+            <Button title="SOS Safety Center खोलें" color="#C62828" onPress={() => loadAdminSection('safety')} />
+          </View>
+        </> : null}
+        {adminSummary?.data_gaps && (
+          adminSummary.data_gaps.sos_incident_table_available === false ||
+          adminSummary.data_gaps.document_expiry_dates_available === false
+        ) ? <>
+          <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
+          <View style={{ backgroundColor:'#FFF5E8', borderColor:'#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#7A4A12', fontWeight:'900' }}>कुछ Admin डेटा फ़ील्ड उपलब्ध नहीं हैं</Text>
+            <Text style={{ color:'#704E2A', fontSize:12, marginTop:5 }}>
+              {adminSummary.data_gaps.sos_incident_table_available === false ? 'SOS incident records उपलब्ध नहीं हैं। ' : ''}
+              {adminSummary.data_gaps.document_expiry_dates_available === false ? 'Partner documents के expiry dates उपलब्ध नहीं हैं।' : ''}
+            </Text>
+          </View>
+        </> : null}
+
+        <Text style={styles.sectionTitle}>Admin Tools</Text>
+        {adminMenuAllowed('otpVerificationReport') ? <Card title="OTP / Call Verification Report" subtitle="Verification activity और failure audit" icon="🔐" onPress={() => loadAdminSection('otpVerificationReport')} /> : null}
+        {adminMenuAllowed('auditLogs') ? <Card title="Audit Logs · Owner Only" subtitle="Admin activity history" icon="🧾" onPress={() => loadAdminSection('auditLogs')} /> : null}
+        <Button title="↻ Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
+      </>;
+    }
+    if (page === 'documentExpiryList') {
+      const partnerLabels = { driver:'Driver', hotel_owner:'Hotel Owner', tour_operator:'Tour Operator' };
+      return <>
+        <Text style={styles.sectionTitle}>Partner Document Validity / दस्तावेज़ वैधता</Text>
+        <Text style={styles.cardSub}>सभी जमा दस्तावेज़ यहाँ दिखेंगे। केवल जिन दस्तावेज़ों पर वास्तविक Expiry Date लागू होती है, उनके लिए tracking ON करें। Aadhaar, PAN, Live Photo जैसे non-expiring दस्तावेज़ों पर इसे OFF रखें। तारीख मूल दस्तावेज़ देखकर ही दर्ज करें।</Text>
+        <Button title="Document List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('documentExpiry')} />
+        {(roleItems || []).map(item => {
+          const applicableKey = `partner_expiry_applicable_${item.document_id}`;
+          const dateKey = `partner_expiry_${item.document_id}`;
+          const applicable = form[applicableKey] ?? item.expiry_applicable ?? false;
+          return <View key={item.partner_type+'-'+item.document_id} style={styles.record}>
+            <Text style={styles.cardTitle}>{partnerLabels[item.partner_type] || item.partner_type} · {item.document_type || 'Document'}</Text>
+            <Text style={styles.cardSub}>Partner: {item.partner_name || '—'} · ID: {item.owner_id || '—'}</Text>
+            <Text style={styles.cardSub}>Review: {item.review_status || '—'}</Text>
+            <Text style={[styles.cardSub,{color:applicable && item.expires_on && Number(item.days_remaining)<0 ? '#B3261E' : applicable && (!item.expires_on || Number(item.days_remaining)<=30) ? '#A15C00' : '#5D7180'}]}>
+              {!applicable ? 'Expiry tracking लागू नहीं है' : !item.expires_on ? 'Expiry Date अभी दर्ज नहीं है' : (Number(item.days_remaining)<0 ? `EXPIRED ${Math.abs(Number(item.days_remaining))} दिन पहले · ` : Number(item.days_remaining)===0 ? 'आज समाप्त · ' : `${item.days_remaining} दिन बाकी · `) + new Date(item.expires_on+'T00:00:00').toLocaleDateString()}
+            </Text>
+            <Button title={applicable ? 'Expiry लागू है · ON (बंद करने के लिए दबाएँ)' : 'Expiry लागू नहीं है · OFF (चालू करने के लिए दबाएँ)'} color={applicable ? '#A15C00' : '#4267A5'} onPress={() => update(applicableKey,!applicable)} />
+            {applicable ? <>
+              <Text style={styles.fieldLabel}>Expiry Date (YYYY-MM-DD)</Text>
+              <TextInput style={styles.input} value={form[dateKey] ?? item.expires_on ?? ''} onChangeText={value => update(dateKey,value)} placeholder="2027-03-31" />
+            </> : null}
+            <Button title="Expiry Setting सेव करें" onPress={() => runBusy(async () => {
+              await setAdminPartnerDocumentExpiry(item.partner_type,item.document_id,applicable,applicable ? (form[dateKey] ?? item.expires_on ?? null) : null);
+              setRoleItems(await getAdminDocumentExpiryAlerts(30) || []);
+              update(applicableKey,undefined);
+              update(dateKey,undefined);
+              Alert.alert('Saved','Document expiry setting सुरक्षित रूप से अपडेट हो गई।');
+            })} />
+          </View>;
+        })}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Partner Document record उपलब्ध नहीं है।</Text> : null}
+      </>;
+    }
+    if (page === 'safetyList') {
+      return <>
+        <Text style={styles.sectionTitle}>SOS / Safety Incident Center</Text>
+        <Text style={styles.cardSub}>यह सूची Customer द्वारा SOS बटन दबाने पर बने वास्तविक incident records दिखाती है। SOS फोन कॉल 112 पर अलग से जाती है। ऐप location अपने-आप collect नहीं करता; यदि booking के दौरान location sharing सक्रिय है तो Booking Monitor से अलग जाँचें।</Text>
+        <Button title="SOS Incidents Refresh करें" color="#4267A5" onPress={() => loadAdminSection('safety')} />
+        {(roleItems || []).map(item => <View key={item.incident_id} style={styles.record}>
+          <Text style={[styles.cardTitle,{color:item.status === 'open' ? '#B3261E' : item.status === 'acknowledged' ? '#A15C00' : SUCCESS}]}>🆘 {String(item.status || 'open').toUpperCase()} · {item.incident_id}</Text>
+          <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · ID: {item.customer_id || '—'}</Text>
+          <Text style={styles.cardSub}>Mobile: {item.customer_phone || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Booking: {item.booking_id || 'No booking linked'} · Source: {item.source || 'customer_sos'}</Text>
+          {item.user_note ? <Text style={styles.cardSub}>Customer note: {item.user_note}</Text> : null}
+          {item.location_latitude != null && item.location_longitude != null ? <>
+            <Text style={styles.cardSub}>Location: {item.location_latitude}, {item.location_longitude} · Accuracy: {item.location_accuracy_meters ?? '—'} m</Text>
+            <MapView provider={PROVIDER_GOOGLE} style={{ width:'100%', height:190, borderRadius:12, marginTop:8 }} region={{ latitude:Number(item.location_latitude), longitude:Number(item.location_longitude), latitudeDelta:0.012, longitudeDelta:0.012 }} loadingEnabled showsUserLocation={false} showsMyLocationButton={false}>
+              <Marker coordinate={{ latitude:Number(item.location_latitude), longitude:Number(item.location_longitude) }} title="SOS Location" description={item.customer_name || 'Customer'} />
+            </MapView>
+            <Button title="SOS Location Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${item.location_latitude},${item.location_longitude}`)} />
+          </> : <Text style={styles.cardSub}>SOS tap पर location permission उपलब्ध नहीं थी या location capture नहीं हुई।</Text>}
+          {item.admin_note ? <Text style={styles.cardSub}>Admin note: {item.admin_note}</Text> : null}
+          {item.customer_phone ? <Button title="Customer को Call करें" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
+          {['open','acknowledged'].includes(item.status) ? <>
+            <Text style={styles.fieldLabel}>Admin Action Note (optional)</Text>
+            <TextInput style={styles.input} value={form[`sos_note_${item.incident_id}`] || ''} onChangeText={value => update(`sos_note_${item.incident_id}`,value)} placeholder="स्थिति / कार्रवाई का विवरण" multiline />
+            <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+              {item.status === 'open' ? <Button title="Acknowledge" color="#A15C00" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'acknowledged',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} /> : null}
+              <Button title="Resolved" color={GREEN} onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'resolved',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+              <Button title="False Alarm" color="#777" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'false_alarm',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+            </View>
+          </> : null}
+          {item.acknowledged_at ? <Text style={styles.cardSub}>Acknowledged: {new Date(item.acknowledged_at).toLocaleString()}</Text> : null}
+          {item.resolved_at ? <Text style={styles.cardSub}>Closed: {new Date(item.resolved_at).toLocaleString()}</Text> : null}
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई SOS incident record उपलब्ध नहीं है।</Text> : null}
+      </>;
+    }
+    if (page === 'partnerRulesList') {
+      const partnerLabels = { driver:'Driver', hotel_owner:'Hotel / Homestay Owner', vehicle_owner:'Vehicle Owner' };
+      return <>
+        <Text style={styles.sectionTitle}>Partner Rules Management / पार्टनर नियमावली</Text>
+        <Text style={styles.cardSub}>यह Owner-only नियंत्रण है। प्रकाशित और पुराने Version immutable रहेंगे। किसी नियम में बदलाव के लिए नया Version बनाएँ; Publish करने पर पिछला active Version inactive होगा और पुराने declarations सुरक्षित रहेंगे।</Text>
+        <Button title="＋ नया नियम संस्करण बनाएँ" color={ORANGE} onPress={() => { setForm({ partner_rule_type:'driver', partner_rule_version:'', partner_rule_title_hi:'', partner_rule_body_hi:'', partner_rule_title_en:'', partner_rule_body_en:'' }); go('partnerRulesEditor'); }} />
+        {['driver','hotel_owner','vehicle_owner'].map(type => {
+          const rows = (roleItems || []).filter(row => row.partner_type === type);
+          return <View key={type} style={styles.record}>
+            <Text style={styles.cardTitle}>{partnerLabels[type]}</Text>
+            {rows.map(row => <View key={row.version} style={{ paddingVertical:9, borderBottomWidth:1, borderBottomColor:'#E4EBF1' }}>
+              <Text style={styles.cardTitle}>Version: {row.version} · {row.active ? 'ACTIVE' : 'Archived / Draft'}</Text>
+              <Text style={styles.cardSub}>Hindi: {row.title_hi || '—'} · English: {row.title_en || '—'}</Text>
+              <Text style={styles.cardSub}>Created: {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</Text>
+              <Button title="इससे नया Version बनाएँ" color="#4267A5" onPress={() => { setForm({ partner_rule_type:row.partner_type, partner_rule_version:'', partner_rule_title_hi:row.title_hi || '', partner_rule_body_hi:row.body_hi || '', partner_rule_title_en:row.title_en || '', partner_rule_body_en:row.body_en || '' }); go('partnerRulesEditor'); }} />
+            </View>)}
+            {!rows.length ? <Text style={styles.empty}>इस Partner प्रकार के लिए कोई नियम रिकॉर्ड नहीं मिला।</Text> : null}
+          </View>;
+        })}
+        <Button title="Refresh Rules" onPress={() => loadAdminSection('rules')} />
+      </>;
+    }
+    if (page === 'partnerRulesEditor') {
+      const field = (key, title, multiline = false) => <View style={styles.fieldWrap}>
+        <Text style={styles.fieldLabel}>{title}</Text>
+        <TextInput style={[styles.input, multiline ? { minHeight:150, textAlignVertical:'top' } : null]}
+          value={String(form[key] || '')} onChangeText={value => update(key,value)}
+          multiline={multiline} maxLength={multiline ? 20000 : 160} />
+      </View>;
+      const saveRule = (active) => runBusy(async () => {
+        await saveAdminPartnerRuleDocument({
+          partnerType:form.partner_rule_type,
+          version:form.partner_rule_version,
+          titleHi:form.partner_rule_title_hi,
+          bodyHi:form.partner_rule_body_hi,
+          titleEn:form.partner_rule_title_en,
+          bodyEn:form.partner_rule_body_en,
+          active
+        });
+        setRoleItems(await getAdminPartnerRuleDocuments() || []);
+        Alert.alert(active ? 'नियम प्रकाशित' : 'Draft सुरक्षित', active ? 'नया नियम संस्करण सक्रिय हो गया है। पुराने version सुरक्षित हैं।' : 'नियम Draft के रूप में सुरक्षित हो गया है।');
+        go('partnerRulesList');
+      });
+      return <>
+        <Text style={styles.sectionTitle}>नियम संस्करण Edit / Create</Text>
+        <Text style={styles.cardSub}>प्रकाशित करने से पहले Hindi और English दोनों text जाँचें। पुराने स्वीकृति रिकॉर्ड और उनके document snapshots नहीं बदलेंगे।</Text>
+        <Text style={styles.fieldLabel}>Partner Type</Text>
+        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8, marginVertical:10 }}>
+          {['driver','hotel_owner','vehicle_owner'].map(type => <Button key={type} title={type === 'driver' ? 'Driver' : type === 'hotel_owner' ? 'Hotel Owner' : 'Vehicle Owner'} color={form.partner_rule_type === type ? GREEN : '#4267A5'} onPress={() => update('partner_rule_type',type)} />)}
+        </View>
+        {field('partner_rule_version','Version ID')}
+        {field('partner_rule_title_hi','Hindi Title')}
+        {field('partner_rule_body_hi','पूरा नियम – हिंदी',true)}
+        {field('partner_rule_title_en','English Title')}
+        {field('partner_rule_body_en','Full Rules – English',true)}
+        <Button title="Save as Draft" color="#4267A5" onPress={() => saveRule(false)} />
+        <Button title="Publish / Activate this Version" color={ORANGE} onPress={() => Alert.alert('नियम प्रकाशित करें?', 'इस Partner प्रकार का वर्तमान Active version बंद होकर नया version सक्रिय होगा।', [{ text:'रद्द करें', style:'cancel' }, { text:'Publish', onPress:() => saveRule(true) }])} />
+        <Button title="Cancel" color="#777" onPress={() => go('partnerRulesList')} />
       </>;
     }
     if (page === 'otpVerificationReport') {
@@ -2417,11 +2737,104 @@ export default function App() {
         <Button title="पर्यटन स्थल सेव करें" onPress={submit} />
       </>;
     }
+    if (page === 'vehicleManagementList') {
+      const filters = [{id:'all',label:'All Vehicles'},{id:'scooter',label:'Scooter / Scooty'},{id:'bike',label:'Bike'},{id:'auto',label:'Auto'},{id:'car',label:'Car'}];
+      const visibleVehicles = (roleItems || []).filter(item => { const category = String(item.category || '').toLowerCase(); if (adminVehicleCategoryFilter === 'all') return true; if (adminVehicleCategoryFilter === 'car') return !['scooter','bike','auto'].includes(category); return category === adminVehicleCategoryFilter || category.includes(adminVehicleCategoryFilter); });
+      return <>
+        <Text style={styles.sectionTitle}>Vehicle / Scooter / Bike Management</Text>
+        <Text style={styles.cardSub}>सभी registered vehicles का inventory, RC passenger capacity, verification और active status। Approval और rejection के लिए मौजूदा RC/document verification workflow लागू रहेगा।</Text>
+        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginVertical:8 }}>
+          {filters.map(filter => <Button key={filter.id} title={adminVehicleCategoryFilter === filter.id ? '✓ '+filter.label : filter.label} color={adminVehicleCategoryFilter === filter.id ? GREEN : '#4267A5'} onPress={() => setAdminVehicleCategoryFilter(filter.id)} />)}
+        </View>
+        <Button title="Vehicle Inventory Refresh करें" color="#4267A5" onPress={() => loadAdminSection('vehicleManagement')} />
+        {visibleVehicles.map(item => <View key={item.vehicle_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.category || 'Vehicle'} · {item.make_model || 'Model not set'}</Text>
+          <Text style={styles.cardSub}>Registration: {item.registration_number || '—'} · Driver: {item.driver_name || '—'} · {item.driver_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Verification: {item.verification_status || '—'} · Active: {item.active ? 'Yes' : 'No'}</Text>
+          <Text style={styles.cardSub}>Seats entered: {item.seats ?? '—'} · RC passenger capacity: {item.rc_passenger_capacity ?? 'Not verified'} · Fuel: {item.fuel_type || '—'}</Text>
+          {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Review Note: {item.review_note}</Text> : null}
+          {item.verification_status === 'pending' ? <Button title="Open Pending RC / Vehicle Review" color={ORANGE} onPress={() => loadAdminSection('driverVehicleReview')} /> : null}
+        </View>)}
+        {!visibleVehicles.length ? <Text style={styles.empty}>इस Filter में कोई Vehicle record नहीं मिला।</Text> : null}
+      </>;
+    }
+    if (page === 'driverManagementList') {
+      return <>
+        <Text style={styles.sectionTitle}>Driver Management / ड्राइवर प्रबंधन</Text>
+        <Text style={styles.cardSub}>सभी Driver profiles, online स्थिति, vehicle approvals और pending documents। Status बदलने पर मौजूदा server-side approval guards लागू रहेंगे।</Text>
+        <Button title="Driver List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('driverManagement')} />
+        {(roleItems || []).map(item => <View key={item.user_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.full_name || 'Driver'} · {item.verification_status || 'pending'}</Text>
+          <Text style={styles.cardSub}>Mobile: {item.phone || '—'} · User ID: {item.user_id}</Text>
+          <Text style={styles.cardSub}>Online: {item.online ? 'Yes' : 'No'} · Registered: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Districts: {(item.selected_districts || []).join(', ') || '—'}</Text>
+          <Text style={styles.cardSub}>Vehicles: {item.vehicle_count ?? 0} · Approved Active Vehicles: {item.approved_vehicle_count ?? 0} · Pending Documents: {item.pending_document_count ?? 0}</Text>
+          {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin Note: {item.review_note}</Text> : null}
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+            {item.verification_status !== 'approved' ? <Button title="Approve / Reactivate" color={GREEN} onPress={() => runBusy(async () => { await setAdminDriverStatus(item.user_id,'approved'); setRoleItems(await getAdminDriverManagementList() || []); })} /> : <Button title="Suspend Driver" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`driver_suspend_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Suspend करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminDriverStatus(item.user_id,'suspended',note); setRoleItems(await getAdminDriverManagementList() || []); })} />}
+          </View>
+          {item.verification_status === 'approved' ? <TextInput style={styles.input} value={form[`driver_suspend_${item.user_id}`] || ''} onChangeText={value => update(`driver_suspend_${item.user_id}`,value)} placeholder="Suspend reason / कारण" /> : null}
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Driver profile नहीं है।</Text> : null}
+      </>;
+    }
+    if (page === 'hotelManagementList') {
+      return <>
+        <Text style={styles.sectionTitle}>Hotel / Homestay Management</Text>
+        <Text style={styles.cardSub}>सभी होटल और होमस्टे रिकॉर्ड की approval स्थिति। Approve करने पर मौजूदा backend document, photo और inventory requirements दोबारा जाँचेगा।</Text>
+        <Button title="Hotel List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('hotelManagement')} />
+        {(roleItems || []).map(item => <View key={item.hotel_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.hotel_name || 'Hotel'} · {item.approval_status || 'pending'}</Text>
+          <Text style={styles.cardSub}>{item.category || 'Hotel / Homestay'} · {item.address || '—'}</Text>
+          <Text style={styles.cardSub}>Owner: {item.owner_name || '—'} · {item.owner_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Registration: {item.registration_number || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <TextInput style={styles.input} value={form[`hotel_admin_note_${item.hotel_id}`] || ''} onChangeText={value => update(`hotel_admin_note_${item.hotel_id}`,value)} placeholder="Review / Reject / Suspend note (Reject के लिए जरूरी)" />
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+            {item.approval_status !== 'approved' ? <Button title="Approve" color={GREEN} onPress={() => runBusy(async () => { await setAdminHotelStatus(item.hotel_id,'approved',form[`hotel_admin_note_${item.hotel_id}`] || null); setRoleItems(await getAdminHotelManagementList() || []); })} /> : <Button title="Suspend" color="#B3261E" onPress={() => runBusy(async () => { await setAdminHotelStatus(item.hotel_id,'suspended',form[`hotel_admin_note_${item.hotel_id}`] || null); setRoleItems(await getAdminHotelManagementList() || []); })} />}
+            {item.approval_status !== 'rejected' ? <Button title="Reject" color="#777" onPress={() => runBusy(async () => { const note=String(form[`hotel_admin_note_${item.hotel_id}`] || '').trim(); if(note.length<5) throw new Error('Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminHotelStatus(item.hotel_id,'rejected',note); setRoleItems(await getAdminHotelManagementList() || []); })} /> : null}
+          </View>
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Hotel / Homestay record नहीं है।</Text> : null}
+      </>;
+    }
+    if (page === 'sharingBookingsList') {
+      return <>
+        <Text style={styles.sectionTitle}>Outstation Sharing Taxi / बुकिंग निगरानी</Text>
+        <Text style={styles.cardSub}>यहाँ सभी प्रकाशित Sharing Trips और उनसे जुड़ी Customer Bookings दिखती हैं। Seat inventory, fare, Home Pickup advance और refund status read-only monitoring में हैं। Driver/Customer workflows ही booking decisions बदलेंगे।</Text>
+        <Button title="Sharing Bookings Refresh करें" color="#4267A5" onPress={() => loadAdminSection('sharingBookings')} />
+        {(roleItems || []).map((item,index) => <View key={item.trip_id+'-'+(item.booking_id || 'trip')} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.pickup || '—'} → {item.drop_location || '—'}</Text>
+          <Text style={styles.cardSub}>Trip ID: {item.trip_id} · Trip Status: {item.trip_status || '—'}</Text>
+          <Text style={styles.cardSub}>Departure: {item.departure_at ? new Date(item.departure_at).toLocaleString() : '—'} · Booking: {item.booking_status || 'No booking'}</Text>
+          <Text style={styles.cardSub}>Driver: {item.driver_name || '—'} · {item.driver_phone || '—'} · Vehicle: {item.vehicle_model || '—'} / {item.vehicle_registration || '—'}</Text>
+          {item.booking_id ? <>
+            <Text style={styles.cardSub}>Booking ID: {item.booking_id}</Text>
+            <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · {item.customer_phone || '—'}</Text>
+            <Text style={styles.cardSub}>Seats: {item.seats_booked ?? '—'} · Fare: {item.amount == null ? '—' : `₹${Number(item.amount).toLocaleString('en-IN')}`} · Per seat: {item.fare_per_seat == null ? '—' : `₹${item.fare_per_seat}`}</Text>
+            <Text style={styles.cardSub}>Pickup option: {item.pickup_option || '—'} {item.home_pickup_address ? `· ${item.home_pickup_address}` : ''}</Text>
+            <Text style={styles.cardSub}>Home Pickup Advance: {item.home_pickup_advance == null ? '—' : `₹${item.home_pickup_advance}`} · Payment: {item.advance_payment_status || '—'} · Refund: {item.advance_refund_status || '—'} {item.advance_refund_due != null ? `· Due ₹${item.advance_refund_due}` : ''}</Text>
+            {item.customer_phone ? <Button title="Customer Call" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
+          </> : <Text style={styles.cardSub}>अभी इस Trip पर कोई Customer Booking नहीं है।</Text>}
+          <Text style={styles.cardSub}>Seats: {item.available_seats ?? '—'} / {item.total_seats ?? '—'} available · Route Fare: {item.total_route_fare == null ? '—' : `₹${item.total_route_fare}`}</Text>
+          {item.driver_cancellation_reason ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Driver cancellation: {item.driver_cancellation_reason}</Text> : null}
+          {item.driver_phone ? <Button title="Driver Call" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.driver_phone}`)} /> : null}
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Sharing Trip या Booking record नहीं है।</Text> : null}
+      </>;
+    }
     if (page === 'parcelBookingsList') {
       const nextStatuses = { pending:['quoted','cancelled'], quoted:['accepted','cancelled'], accepted:['cancelled'] };
-      return <><Text style={styles.cardSub}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text><Button title="Parcel List Refresh" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminParcelBookings() || []))}/>{roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>Parcel · {item.status}</Text><Text style={styles.cardSub}>{item.pickup} → {item.drop_location}</Text><Text style={styles.cardSub}>{item.parcel_details?.description || ''} · Customer {item.customer_id}</Text><Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
+      return <><Text style={styles.cardSub}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text><Button title="Parcel List Refresh" color="#4267A5" onPress={() => runBusy(async () => { const [parcels,otpRows] = await Promise.all([getAdminParcelBookings(),getAdminParcelOtpStatus()]); setRoleItems(parcels || []); setAdminParcelOtpRows(otpRows || []); })}/>{roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>Parcel · {item.status}</Text><Text style={styles.cardSub}>{item.pickup} → {item.drop_location}</Text><Text style={styles.cardSub}>{item.parcel_details?.description || ''} · Customer {item.customer_id}</Text><Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
+        <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:10, marginVertical:8 }}>
+          <Text style={styles.cardTitle}>Pickup / Delivery OTP Audit</Text>
+          {adminParcelOtpRows.filter(challenge => challenge.parcel_booking_id === item.id).map((challenge,index) => <Text key={challenge.challenge_type+'-'+index} style={styles.cardSub}>
+            {challenge.challenge_type}: {challenge.is_verified ? 'Verified' : challenge.is_expired ? 'Expired' : 'Pending'} · Attempts: {challenge.attempts ?? 0} · Expires: {challenge.expires_at ? new Date(challenge.expires_at).toLocaleString() : '—'} · Verified: {challenge.verified_at ? new Date(challenge.verified_at).toLocaleString() : '—'}
+          </Text>)}
+          {!adminParcelOtpRows.some(challenge => challenge.parcel_booking_id === item.id) ? <Text style={styles.cardSub}>अभी कोई OTP challenge record नहीं है।</Text> : null}
+          <Text style={styles.cardSub}>Security: OTP code और hash Admin को नहीं दिखाए जाते।</Text>
+        </View>
         {item.status === 'pending' ? renderField('parcel_quote_'+item.id,'numeric') : null}
-        {(nextStatuses[item.status] || []).map(st => <Button key={st} title={st} color={st === 'cancelled' ? '#B3261E' : '#173B8F'} onPress={() => runBusy(async () => { const price = form['parcel_quote_'+item.id] ?? item.quoted_price; if(st==='quoted' && !(Number(price)>0)) throw new Error('Quoted status से पहले सही कीमत दर्ज करें।'); await updateAdminParcelBooking(item.id,st,price); setRoleItems(await getAdminParcelBookings() || []); })} />)}
+        {(nextStatuses[item.status] || []).map(st => <Button key={st} title={st} color={st === 'cancelled' ? '#B3261E' : '#173B8F'} onPress={() => runBusy(async () => { const price = form['parcel_quote_'+item.id] ?? item.quoted_price; if(st==='quoted' && !(Number(price)>0)) throw new Error('Quoted status से पहले सही कीमत दर्ज करें।'); await updateAdminParcelBooking(item.id,st,price); const [latestParcels,latestOtpRows] = await Promise.all([getAdminParcelBookings(),getAdminParcelOtpStatus()]); setRoleItems(latestParcels || []); setAdminParcelOtpRows(latestOtpRows || []); })} />)}
         {['picked_up','in_transit'].includes(item.status) ? <Text style={styles.cardSub}>Pickup और Transit स्थिति केवल Driver के OTP workflow से बदलेगी।</Text> : null}
         {item.status === 'delivered' ? <><Text style={styles.cardSub}>Delivered: {item.delivered_at ? new Date(item.delivered_at).toLocaleString() : 'Confirmed'} · Delivery Photo: {item.delivery_proof_path ? 'सुरक्षित' : 'नहीं'} · Receiver Signature: {item.delivery_signature_path ? 'सुरक्षित' : 'नहीं'}</Text>{item.delivery_proof_url ? <Image source={{uri:item.delivery_proof_url}} style={{width:'100%',height:140,borderRadius:10}} resizeMode="contain" /> : null}{item.delivery_signature_url ? <Image source={{uri:item.delivery_signature_url}} style={{width:'100%',height:110,borderRadius:10}} resizeMode="contain" /> : null}</> : null}
       </View>)}</>;
@@ -2630,7 +3043,13 @@ export default function App() {
           return { category, active: matching.filter(rule => rule.active).length, total: matching.length };
         })
       }));
-      return <>{page === 'faresList' && <><View style={styles.record}><Text style={styles.cardTitle}>Fare Setup स्थिति</Text><Text style={styles.cardSub}>कुल नियम: {roleItems.length} · Active: {roleItems.filter(rule => rule.active).length} · Inactive: {roleItems.filter(rule => !rule.active).length}</Text><Text style={styles.cardSub}>नया Taxi Fare Quote तभी बनेगा जब संबंधित Hilly/Plain और Vehicle Category का Active Rule उपलब्ध होगा।</Text>{roleItems.filter(rule => rule.active).length === 0 ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>अभी कोई Active Fare Rule नहीं है — Taxi Booking Fare Quote के लिए Admin Setup जरूरी है।</Text> : null}</View><View style={styles.record}><Text style={styles.cardTitle}>Fare Coverage Matrix / किराया कवरेज</Text><Text style={styles.cardSub}>हर Terrain और Vehicle Category का Active Rule यहाँ दिखेगा। Auto का उपयोग केवल उन Local क्षेत्रों में होगा जहाँ Admin ने Auto चालू किया है।</Text>{fareCoverageRows.map(row => <View key={row.areaType} style={{marginTop:8}}><Text style={styles.cardTitle}>{row.areaType === 'hilly' ? 'Hilly / पहाड़ी' : 'Plain / मैदानी'}</Text>{row.cells.map(cell => <View key={`${row.areaType}-${cell.category}`} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:5,borderBottomWidth:0.5,borderBottomColor:'#DDDDDD'}}><Text style={styles.cardSub}>{{sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury',super_luxury_non_ac:'Super Luxury'}[cell.category] || cell.category}</Text><Text style={[styles.cardSub,{fontWeight:'700',color:cell.active ? SUCCESS : '#B3261E'}]}>{cell.active ? `Active (${cell.active})` : cell.total ? `Inactive (${cell.total})` : 'Missing'}</Text></View>)}</View>)}<Text style={styles.cardSub}>Coverage: {fareCoverageRows.reduce((sum,row) => sum + row.cells.filter(cell => cell.active > 0).length,0)} / 12 संयोजन Active हैं।</Text><Button title="Fare Coverage Refresh करें" onPress={() => runBusy(async () => { setRoleItems(await getAdminFareRules() || []); })} /></View><Button title="नया Fare Rule जोड़ें" onPress={() => { setForm({ area_type:'hilly', vehicle_category:'sadharan_non_ac', base_fare:'0', minimum_fare:'0', per_km:'18', waiting_rate:'0', night_rate:'0', active_from:new Date().toISOString(), active:true }); go('fares'); }} /><Text style={styles.cardSub}>RTO प्रारंभिक दरें: साधारण Non-AC 16/18, साधारण AC 18/20, Deluxe Non-AC 20/22, Deluxe AC 22/25, Luxury 25/27, Super Luxury 35/40 (मैदानी/पहाड़ी ₹ प्रति KM)। Admin यहाँ हर दर Edit कर सकता है। ड्राइवर अपना किराया तय नहीं करता।</Text></>}
+      return <>{page === 'usersList' ? <View style={styles.record}>
+        <Text style={styles.cardTitle}>Customer Search / ग्राहक खोजें</Text>
+        <TextInput style={styles.input} value={form.adminCustomerSearch || ''} onChangeText={value => setForm(old => ({ ...old, adminCustomerSearch: value }))} placeholder="नाम, मोबाइल या User ID से खोजें" placeholderTextColor="#888" />
+        <Button title="Search Customers" onPress={() => runBusy(async () => setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []))} />
+        <Button title="Refresh Customer List" color="#173B8F" onPress={() => runBusy(async () => setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []))} />
+        <Text style={styles.cardSub}>सूची केवल Customer role वाले accounts दिखाती है। Account Block/Unblock केवल Owner कर सकता है।</Text>
+      </View> : null}{page === 'faresList' && <><View style={styles.record}><Text style={styles.cardTitle}>Fare Setup स्थिति</Text><Text style={styles.cardSub}>कुल नियम: {roleItems.length} · Active: {roleItems.filter(rule => rule.active).length} · Inactive: {roleItems.filter(rule => !rule.active).length}</Text><Text style={styles.cardSub}>नया Taxi Fare Quote तभी बनेगा जब संबंधित Hilly/Plain और Vehicle Category का Active Rule उपलब्ध होगा।</Text>{roleItems.filter(rule => rule.active).length === 0 ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>अभी कोई Active Fare Rule नहीं है — Taxi Booking Fare Quote के लिए Admin Setup जरूरी है।</Text> : null}</View><View style={styles.record}><Text style={styles.cardTitle}>Fare Coverage Matrix / किराया कवरेज</Text><Text style={styles.cardSub}>हर Terrain और Vehicle Category का Active Rule यहाँ दिखेगा। Auto का उपयोग केवल उन Local क्षेत्रों में होगा जहाँ Admin ने Auto चालू किया है।</Text>{fareCoverageRows.map(row => <View key={row.areaType} style={{marginTop:8}}><Text style={styles.cardTitle}>{row.areaType === 'hilly' ? 'Hilly / पहाड़ी' : 'Plain / मैदानी'}</Text>{row.cells.map(cell => <View key={`${row.areaType}-${cell.category}`} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:5,borderBottomWidth:0.5,borderBottomColor:'#DDDDDD'}}><Text style={styles.cardSub}>{{sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury',super_luxury_non_ac:'Super Luxury'}[cell.category] || cell.category}</Text><Text style={[styles.cardSub,{fontWeight:'700',color:cell.active ? SUCCESS : '#B3261E'}]}>{cell.active ? `Active (${cell.active})` : cell.total ? `Inactive (${cell.total})` : 'Missing'}</Text></View>)}</View>)}<Text style={styles.cardSub}>Coverage: {fareCoverageRows.reduce((sum,row) => sum + row.cells.filter(cell => cell.active > 0).length,0)} / 12 संयोजन Active हैं।</Text><Button title="Fare Coverage Refresh करें" onPress={() => runBusy(async () => { setRoleItems(await getAdminFareRules() || []); })} /></View><Button title="नया Fare Rule जोड़ें" onPress={() => { setForm({ area_type:'hilly', vehicle_category:'sadharan_non_ac', base_fare:'0', minimum_fare:'0', per_km:'18', waiting_rate:'0', night_rate:'0', active_from:new Date().toISOString(), active:true }); go('fares'); }} /><Text style={styles.cardSub}>RTO प्रारंभिक दरें: साधारण Non-AC 16/18, साधारण AC 18/20, Deluxe Non-AC 20/22, Deluxe AC 22/25, Luxury 25/27, Super Luxury 35/40 (मैदानी/पहाड़ी ₹ प्रति KM)। Admin यहाँ हर दर Edit कर सकता है। ड्राइवर अपना किराया तय नहीं करता।</Text></>}
       {roleItems.map((item, i) => <View key={item.booking_id || item.id || item.group_id || i} style={styles.record}>
         {page === 'faresList' ? <><Text style={styles.cardTitle}>{item.area_type === 'hilly' ? 'पहाड़ी' : 'मैदानी'} · {item.vehicle_category || '—'}</Text><Text style={styles.cardSub}>Base ₹{item.base_fare} · Minimum ₹{item.minimum_fare ?? 0} · प्रति KM ₹{item.per_km} · Waiting ₹{item.waiting_rate} · Night ₹{item.night_rate}</Text><Text style={styles.cardSub}>स्थिति: {item.active ? 'Active' : 'Inactive'} · लागू तारीख: {item.active_from ? new Date(item.active_from).toLocaleString() : '—'}</Text><Button title="Edit Fare Rule" onPress={() => { setForm({ id:item.id, area_type:item.area_type, vehicle_category:item.vehicle_category, base_fare:String(item.base_fare ?? ''), minimum_fare:String(item.minimum_fare ?? 0), per_km:String(item.per_km ?? ''), waiting_rate:String(item.waiting_rate ?? 0), night_rate:String(item.night_rate ?? 0), active_from:item.active_from || new Date().toISOString(), active:!!item.active }); go('fares'); }} /><Button title={item.active ? 'Deactivate Rule' : 'Activate Rule'} color={item.active ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { await createAdminFareRule({ ...item, active:!item.active }); setRoleItems(await getAdminFareRules() || []); })} /></> : <><Text style={styles.cardTitle}>{page === 'bookingsList' ? `${item.booking_type || 'Taxi'} · ${item.booking_status || item.status || ''}` : item.title || item.subject || item.full_name || item.booking_type || item.booking_status || item.status || item.vehicle_category || 'Record'}</Text>
         <Text style={styles.cardSub}>{item.pickup ? `${item.pickup} → ${item.drop_location || ''}` : item.description || item.phone || item.hotel_id || item.area_type || item.id}</Text></>}
@@ -2638,6 +3057,11 @@ export default function App() {
           <Text style={styles.cardSub}>User ID: {item.id || '—'}</Text>
           <Text style={styles.cardSub}>मोबाइल: {item.phone || 'उपलब्ध नहीं'} · Account Status: {item.account_status || '—'}</Text>
           <Text style={styles.cardSub}>खाता बना: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Taxi: {item.taxi_booking_count ?? 0} · Parcel: {item.parcel_booking_count ?? 0} · Hotel: {item.hotel_booking_count ?? 0}</Text>
+          {adminAccess?.admin_level === 'owner' ? <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8, marginTop:8 }}>
+            {item.account_status === 'active' ? <Button title="Block Customer" color="#B3261E" onPress={() => Alert.alert('Customer Block करें?', 'इस account से नई Taxi, Sharing, Hotel और Parcel booking रोक दी जाएगी।', [{ text:'Cancel', style:'cancel' }, { text:'Block', style:'destructive', onPress:() => runBusy(async () => { await setAdminCustomerAccountStatus(item.id, 'blocked'); setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []); }) }])} /> : <Button title="Unblock / Activate" color={GREEN} onPress={() => Alert.alert('Customer Activate करें?', 'इस account को फिर से active किया जाएगा।', [{ text:'Cancel', style:'cancel' }, { text:'Activate', onPress:() => runBusy(async () => { await setAdminCustomerAccountStatus(item.id, 'active'); setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []); }) }])} />}
+            {item.account_status !== 'suspended' ? <Button title="Suspend" color="#8A5A00" onPress={() => Alert.alert('Customer Suspend करें?', 'इस account से नई booking रोक दी जाएगी।', [{ text:'Cancel', style:'cancel' }, { text:'Suspend', style:'destructive', onPress:() => runBusy(async () => { await setAdminCustomerAccountStatus(item.id, 'suspended'); setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []); }) }])} /> : null}
+          </View> : null}
         </> : <Text style={styles.cardSub}>{item.created_at || item.scheduled_at || ''}</Text>}
         {page === 'usersList' && roleItems.length === 0 ? <Text style={styles.empty}>अभी Profiles सूची में कोई रिकॉर्ड नहीं है। Refresh करके दोबारा जाँचें।</Text> : null}
         {page === 'complaintsList' ? <>
@@ -2660,7 +3084,18 @@ export default function App() {
           {['accepted','driver_arriving','ongoing'].includes(item.booking_status) && item.driver_id ? <Button title={adminLiveLocationBookingId === item.booking_id ? 'Live Location Refreshing (15 sec)' : 'Driver Live Location देखें'} onPress={() => { setAdminLiveLocationBookingId(item.booking_id); setAdminLiveLocation(null); setAdminLiveLocationError(''); }} /> : null}
           {adminLiveLocationBookingId === item.booking_id ? <View style={styles.record}>
             <Text style={styles.cardTitle}>Admin Live Monitoring · {adminLiveLocation?.booking_status || item.booking_status}</Text>
-            {adminLiveLocationError ? <Text style={styles.cardSub}>{adminLiveLocationError}</Text> : adminLiveLocation?.latitude != null ? <><Text style={styles.cardSub}>Driver: {adminLiveLocation.driver_name || item.driver_name || '—'}</Text><Text style={styles.cardSub}>Latitude: {adminLiveLocation.latitude} · Longitude: {adminLiveLocation.longitude}</Text><Text style={styles.cardSub}>Accuracy: {adminLiveLocation.accuracy_meters == null ? '—' : `${Math.round(adminLiveLocation.accuracy_meters)} m`} · Updated: {adminLiveLocation.updated_at ? new Date(adminLiveLocation.updated_at).toLocaleString() : '—'}</Text><Text style={styles.cardSub}>{adminLiveLocation.is_stale ? '⚠️ Location 2 मिनट से पुरानी है' : 'Location ताज़ा है'}</Text><Button title="Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${adminLiveLocation.latitude},${adminLiveLocation.longitude}`)} /></> : <Text style={styles.cardSub}>Driver ने अभी Location Share नहीं की है या Location उपलब्ध नहीं है।</Text>}
+            {adminLiveLocationError ? <Text style={styles.cardSub}>{adminLiveLocationError}</Text> : adminLiveLocation?.latitude != null ? <><Text style={styles.cardSub}>Driver: {adminLiveLocation.driver_name || item.driver_name || '—'}</Text><Text style={styles.cardSub}>Latitude: {adminLiveLocation.latitude} · Longitude: {adminLiveLocation.longitude}</Text><Text style={styles.cardSub}>Accuracy: {adminLiveLocation.accuracy_meters == null ? '—' : `${Math.round(adminLiveLocation.accuracy_meters)} m`} · Updated: {adminLiveLocation.updated_at ? new Date(adminLiveLocation.updated_at).toLocaleString() : '—'}</Text>
+              <MapView
+                provider={PROVIDER_GOOGLE}
+                style={{ width:'100%', height:220, borderRadius:12, marginTop:10, marginBottom:8 }}
+                region={{ latitude:Number(adminLiveLocation.latitude), longitude:Number(adminLiveLocation.longitude), latitudeDelta:0.012, longitudeDelta:0.012 }}
+                loadingEnabled
+                showsUserLocation={false}
+                showsMyLocationButton={false}
+              >
+                <Marker coordinate={{ latitude:Number(adminLiveLocation.latitude), longitude:Number(adminLiveLocation.longitude) }} title={adminLiveLocation.driver_name || item.driver_name || 'Driver'} description={item.booking_id} />
+              </MapView>
+              <Text style={styles.cardSub}>{adminLiveLocation.is_stale ? '⚠️ Location 2 मिनट से पुरानी है' : 'Location ताज़ा है'}</Text><Button title="Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${adminLiveLocation.latitude},${adminLiveLocation.longitude}`)} /></> : <Text style={styles.cardSub}>Driver ने अभी Location Share नहीं की है या Location उपलब्ध नहीं है।</Text>}
             <Button title="Monitoring बंद" color="#777" onPress={() => { setAdminLiveLocationBookingId(null); setAdminLiveLocation(null); setAdminLiveLocationError(''); }} />
           </View> : null}
         </> : null}
@@ -4469,8 +4904,12 @@ export default function App() {
 
     if (page === 'reports' && role === 'admin') {
       const loadFinance = () => runBusy(async () => {
-        const rows = await getAdminTaxiFinanceReport();
+        const [rows, dispatchStats] = await Promise.all([
+          getAdminTaxiFinanceReport(),
+          getAdminLocalTaxiDispatchStats()
+        ]);
         setRoleItems(rows || []);
+        setAdminLocalTaxiDispatchStats(dispatchStats || []);
       });
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
@@ -4498,8 +4937,19 @@ export default function App() {
           <Text style={styles.cardSub}>Taxi Status: {JSON.stringify(analytics.taxi_status || {})}</Text>
           <Text style={styles.cardSub}>Hotel Status: {JSON.stringify(analytics.hotel_status || {})}</Text>
         </View> : <Text style={styles.empty}>रिपोर्ट देखने के लिए तारीख चुनकर Refresh दबाएँ।</Text>}
+        <Text style={styles.sectionTitle}>Local Taxi Dispatch Performance / लोकल टैक्सी ऑफर रिपोर्ट</Text>
+        <Text style={styles.cardSub}>Admin report permission के अंतर्गत प्रत्येक Driver के accepted rides, pass और timeout offers। ये आँकड़े dispatch attempt records से आते हैं।</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Driver-wise Dispatch Statistics</Text>
+          {(adminLocalTaxiDispatchStats || []).map(row => <View key={row.driver_id} style={{ paddingVertical:8, borderBottomWidth:1, borderBottomColor:'#E4EBF1' }}>
+            <Text style={styles.cardTitle}>{row.driver_name || 'Driver'} · {row.driver_id}</Text>
+            <Text style={styles.cardSub}>Accepted rides: {row.accepted_rides ?? 0} · Passed: {row.passed_offers ?? 0} · No response / Timeout: {row.timed_out_offers ?? 0} · Total offers: {row.total_offers ?? 0}</Text>
+            {row.driver_phone && row.driver_phone !== '—' ? <Text style={styles.cardSub}>Contact: {row.driver_phone}</Text> : null}
+          </View>)}
+          {!adminLocalTaxiDispatchStats?.length ? <Text style={styles.empty}>अभी Local Taxi dispatch offer records उपलब्ध नहीं हैं।</Text> : null}
+        </View>
         <Text style={styles.sectionTitle}>Taxi Finance Reports / टैक्सी वित्त रिपोर्ट</Text>
-        <Button title="Finance Report Refresh करें" onPress={loadFinance} />
+        <Button title="Finance और Dispatch Report Refresh करें" onPress={loadFinance} />
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Completed Taxi Rides: {completed.length}</Text>
           <Text style={styles.cardSub}>Completed Gross Fare: ₹{gross.toFixed(2)}</Text>
@@ -4697,11 +5147,15 @@ export default function App() {
                     runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
                   } else if (role === 'admin' && k === 'reports') {
                     runBusy(async () => {
-                      const rows = await getAdminTaxiFinanceReport();
+                      const [rows, dispatchStats] = await Promise.all([
+                        getAdminTaxiFinanceReport(),
+                        getAdminLocalTaxiDispatchStats()
+                      ]);
                       setRoleItems(rows || []);
+                      setAdminLocalTaxiDispatchStats(dispatchStats || []);
                       go('reports');
                     });
-                  } else if (role === 'admin' && ['dashboard','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
+                  } else if (role === 'admin' && ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
                     loadAdminSection(k);
                   } else if (role === 'hotel' && k === 'bookings') {
                     runBusy(async () => { const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); go('hotelOwnerBookings'); });
@@ -4769,7 +5223,26 @@ export default function App() {
                     ? 'यदि आप खतरे में हैं तो राष्ट्रीय आपातकालीन नंबर 112 पर कॉल करें।'
                     : 'If you are in danger, call the national emergency number 112.',
                   [
-                    { text: lang === 'hi' ? '112 पर कॉल करें' : 'Call 112', onPress: () => Linking.openURL('tel:112').catch(() => Alert.alert(t.emergency, lang === 'hi' ? 'फोन से कॉल शुरू नहीं हो सकी। कृपया स्वयं 112 डायल करें।' : 'Could not open the phone dialer. Please dial 112 manually.')) },
+                    { text: lang === 'hi' ? '112 पर कॉल करें' : 'Call 112', onPress: () => {
+                      Linking.openURL('tel:112').catch(() => Alert.alert(t.emergency, lang === 'hi' ? 'फोन से कॉल शुरू नहीं हो सकी। कृपया स्वयं 112 डायल करें।' : 'Could not open the phone dialer. Please dial 112 manually.'));
+                      (async () => {
+                        let latitude = null, longitude = null, accuracyMeters = null;
+                        try {
+                          const permission = await Location.requestForegroundPermissionsAsync();
+                          if (permission.status === 'granted') {
+                            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+                            latitude = position.coords.latitude;
+                            longitude = position.coords.longitude;
+                            accuracyMeters = position.coords.accuracy;
+                          }
+                        } catch (_) {}
+                        try {
+                          await createCustomerSosIncident({ latitude, longitude, accuracyMeters });
+                        } catch (_) {
+                          Alert.alert(t.emergency, lang === 'hi' ? '112 डायलर खुल गया है, लेकिन SOS रिकॉर्ड सर्वर पर सेव नहीं हो सका।' : 'The 112 dialer was opened, but the SOS record could not be saved.');
+                        }
+                      })();
+                    } },
                     { text: lang === 'hi' ? 'रद्द करें' : 'Cancel', style: 'cancel' }
                   ]
                 )}
