@@ -6,8 +6,10 @@ const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_dis
 const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
 const backend = fs.readFileSync('src/services/backend.js', 'utf8');
 const nacaller = fs.readFileSync('supabase/functions/nacaller-phone-verification/index.ts', 'utf8');
+const supabaseClient = fs.readFileSync('src/services/supabase.js', 'utf8');
 const charDhamMigration = fs.readFileSync('supabase/migrations/20261220101000_enforce_char_dham_tour_service_switch.sql', 'utf8');
 assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
+assert.ok(supabaseClient.includes('process.env.EXPO_PUBLIC_SUPABASE_URL') && supabaseClient.includes('process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'), 'Testing builds must be able to target an isolated Supabase project through Expo public env vars');
 
 const requiredDriverDocs = ['license','rc','pollution','insurance','live_photo'];
 assert.ok(app.includes("const requiredTypes = ['license','rc','pollution','insurance','live_photo']"), 'Driver registration must require all five verification documents');

@@ -5,8 +5,8 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://azxlgjqxhncamdykdzjn.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://azxlgjqxhncamdykdzjn.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n';
 
 export const isSupabaseConfigured =
   !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
