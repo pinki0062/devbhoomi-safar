@@ -75,7 +75,8 @@ returns table (
   review_status text,
   expiry_applicable boolean,
   expires_on date,
-  days_remaining integer
+  days_remaining integer,
+  within_alert_window boolean
 )
 language plpgsql
 stable
@@ -95,7 +96,8 @@ begin
 
   return query
     select x.partner_type,x.document_id,x.owner_id,x.partner_name,x.document_type,x.review_status,
-           x.expiry_applicable,x.expires_on,(x.expires_on - current_date)::integer
+           x.expiry_applicable,x.expires_on,(x.expires_on - current_date)::integer,
+           (x.expires_on is not null and x.expires_on <= current_date + v_days)
     from (
       select 'driver'::text as partner_type, d.id as document_id, d.driver_id as owner_id,
              coalesce(p.full_name,'Driver') as partner_name, d.document_type, d.review_status, d.expiry_applicable, d.expires_on
