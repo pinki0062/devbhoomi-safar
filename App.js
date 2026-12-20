@@ -1462,7 +1462,7 @@ export default function App() {
       const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
       setForm({});
       go('documents');
-      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। उसके बाद Service Area चुनें।');
+      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। Service Area चयन वैकल्पिक है।');
     } else if (page === 'publishPersonalRoute' && role === 'driver') {
       if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) throw new Error('Personal Outstation route डालने के लिए Approved और Online Driver जरूरी है।');
       const selectedVehicle = ownedVehicles.find(vehicle => vehicle.id === form.vehicle_id);
@@ -2731,7 +2731,7 @@ export default function App() {
         areas: driverAreaRows.filter(area => area.district === district && (!normalizedDriverAreaSearch || `${area.district} ${area.locality}`.toLocaleLowerCase('hi').includes(normalizedDriverAreaSearch)))
       })).filter(group => !normalizedDriverAreaSearch || group.areas.length > 0 || group.district.toLocaleLowerCase('hi').includes(normalizedDriverAreaSearch));
       return <>
-        <Text style={styles.cardSub}>यह Service Area चयन Local Taxi की जिले/locality आधारित Ride Matching के लिए है। Outstation Personal और Sharing Taxi में 91 Active Service Areas की whitelist लागू नहीं होगी। Driver Google Maps से valid Pickup और Destination चुनकर अपनी Sharing Trip प्रकाशित कर सकता है।</Text>
+        <Text style={styles.cardSub}>यह Service Area सूची वैकल्पिक है और Driver को किसी जिले या locality तक सीमित नहीं करती। Local Taxi के लिए Driver की verified live GPS district और दूरी के आधार पर पहले Pickup district, फिर उत्तराखंड के अन्य निकटतम Drivers को offer जाता है। Outstation Personal और Sharing में Driver के प्रकाशित route/schedule के आधार पर matching होती है।</Text>
         <Text style={styles.cardSub}>Driver Approval के लिए Service Area अनिवार्य नहीं है। Approval के लिए पाँचों latest Approved Documents (Licence, RC, Pollution, Insurance, Live Photo) और कम-से-कम एक Approved Vehicle जरूरी हैं।</Text>
         <TextInput style={styles.input} value={driverAreaSearch} onChangeText={setDriverAreaSearch} placeholder="13 जिलों या locality में खोजें…" placeholderTextColor="#888" />
         <Text style={styles.cardSub}>चुने गए क्षेत्र: {selectedDriverAreaIds.length} · जिले: 13</Text>
@@ -2766,10 +2766,10 @@ export default function App() {
           <Text style={styles.cardSub}>Profile: {driverProfile.verification_status || 'pending'} · {driverProfile.online ? 'Online' : 'Offline'}</Text>
           {driverProfile.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {driverProfile.review_note}</Text> : null}
           <Text style={styles.cardSub}>आपके चुने हुए Service Areas: {serviceAreaCount ? serviceAreaCount : 'अभी नहीं चुने'}</Text>
-          {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin की अधिकतम क्षेत्र सीमा: {adminAreaLimit} · Ride इन्हीं चुने हुए क्षेत्रों में मिलेगी।</Text> : null}
+          {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin द्वारा सुझाए गए Service Areas: {adminAreaLimit} · यह Driver के पूरे उत्तराखंड में काम करने के अधिकार को सीमित नहीं करता।</Text> : null}
           <Text style={styles.cardSub}>Required Documents: {approvedDocs}/5 Approved</Text>
           <Text style={styles.cardSub}>Approved Vehicles: {approvedVehicles}</Text>
-          <Text style={styles.cardSub}>Online होने के लिए Driver Approval और कम-से-कम एक Active Approved Vehicle जरूरी है। Local Taxi की locality-based matching बेहतर करने के लिए अपने Active Service Areas चुनकर Save करें।</Text>
+          <Text style={styles.cardSub}>Online होने के लिए Driver Approval और कम-से-कम एक Active Approved Vehicle जरूरी है। Local Taxi dispatch के लिए Service Area चयन जरूरी नहीं है; verified GPS district के आधार पर पूरे उत्तराखंड में matching होती है।</Text>
           <Button title="मेरे Service Areas" onPress={() => runBusy(async () => { const areas = await getDriverAvailableServiceAreas(); setDriverAreaRows(areas || []); setSelectedDriverAreaIds(driverProfile.service_areas?.length ? driverProfile.service_areas : (driverProfile.admin_service_areas || [])); go('serviceAreasDriver'); })} />
           <Button title="मेरे Documents" onPress={() => go('documents')} />
         </View> : null}
