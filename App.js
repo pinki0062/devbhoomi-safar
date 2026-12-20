@@ -793,7 +793,7 @@ export default function App() {
           if (!active || Date.now() - lastUpload < 12000) return;
           lastUpload = Date.now();
           const coords = position.coords || {};
-          try { await updateMyPrebookingPresence({ latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy ?? null }); }
+          try { const refreshedPresence = await updateMyPrebookingPresence({ latitude: coords.latitude, longitude: coords.longitude, accuracyMeters: coords.accuracy ?? null }); setDriverGpsStatus({ status: 'verified', district: refreshedPresence?.district || '', message: '' }); }
           catch (error) { const message = error?.message || 'GPS district verification failed'; setDriverGpsStatus({ status: 'error', district: '', message }); console.warn('Pre-booking driver GPS update failed:', message); }
         });
       } catch (error) {
