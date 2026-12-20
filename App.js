@@ -3340,7 +3340,7 @@ export default function App() {
           <Button title="Refresh Subscription Register" onPress={refreshPlans} />
         </View>
         <Button title="Driver Subscription Payment Review" onPress={() => setPage('subscriptionPayments')} />
-          </>) : <Text style={styles.cardSub}>Subscription Fee OFF है। कोई paid plan, trial, payment या renewal लागू नहीं है।</Text>}
+          </>) : <Text style={styles.cardSub}>Final Testing build में paid plan, trial, payment और renewal screens बंद हैं। Subscription Fee ON/OFF setting अलग से सुरक्षित रहती है।</Text>}
       </>;
     }
 
