@@ -88,7 +88,7 @@ begin
   end if;
 
   insert into public.audit_logs(actor_id,action,target_type,target_id,metadata)
-  values(auth.uid(),'partner_subscription_fee_setting_updated','partner_subscription_settings','global',
+  values(auth.uid(),'partner_subscription_fee_setting_updated','partner_subscription_settings',null,
     jsonb_build_object('subscription_fee_enabled',coalesce(p_enabled,false),
                        'driver_global_exemptions_applied',coalesce(p_enabled,false)=false));
 
