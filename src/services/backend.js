@@ -1235,6 +1235,11 @@ export async function getAdminDriverManagementList() {
   return result(await supabase.rpc('admin_list_driver_management'));
 }
 
+export async function getAdminVehicleManagementList() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_vehicle_management'));
+}
+
 export async function getAdminHotelManagementList() {
   await currentUser();
   return result(await supabase.rpc('admin_list_hotel_management'));
