@@ -139,10 +139,7 @@ begin
         insert into public.taxi_local_dispatch_attempts(
           booking_id,driver_id,offer_expires_at,response,responded_at
         ) values(p_booking_id,v_driver,now(),'skipped',now());
-        update public.taxi_local_dispatch_sessions
-           set current_index=current_index+1,updated_at=now()
-         where booking_id=p_booking_id
-         returning * into v_session;
+        -- The common loop tail advances the index exactly once.
       end;
     end if;
 
