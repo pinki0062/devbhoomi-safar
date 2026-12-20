@@ -3305,6 +3305,7 @@ export default function App() {
           <Text style={styles.cardSub}>प्रारंभिक लॉन्च के लिए OFF रखें। OFF होने पर Driver को subscription payment की जरूरत नहीं होगी।</Text>
           <Button title={partnerSubscriptionFeeEnabled ? 'Subscription Fee OFF करें' : 'Subscription Fee ON करें'} color={partnerSubscriptionFeeEnabled ? '#B3261E' : GREEN} onPress={toggleSubscriptionFee} />
           <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
+        </View>
           {partnerSubscriptionFeeEnabled ? (adminPartnerSubscriptionLoadError ? <Text style={styles.error}>Subscription plan backend: {adminPartnerSubscriptionLoadError}</Text> : <>
           <Text style={styles.cardTitle}>Partner Type</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{partnerTypes.map(item => <Button key={item.id} title={(adminPartnerSubscriptionType===item.id?'✓ ':'')+item.label} onPress={() => setAdminPartnerSubscriptionType(item.id)} />)}</View>
@@ -3313,7 +3314,6 @@ export default function App() {
           <Button title="Save / Update Plan" onPress={savePlan} />
           <Button title="Refresh Plans" onPress={refreshPlans} />
           {(adminPartnerSubscriptionPlans || []).filter(x=>x.partner_type===adminPartnerSubscriptionType).map(plan => <View key={plan.id} style={styles.card}><Text style={styles.cardTitle}>{plan.name} · {plan.id}</Text><Text style={styles.cardSub}>₹{plan.price_inr} · {plan.duration_days} दिन · Trial {plan.trial_days} दिन · {plan.active?'Active':'Inactive'}</Text><Button title="इस Plan ID को चुनें" onPress={() => setForm(old=>({...old,partner_plan_id:plan.id,partner_plan_name:plan.name,partner_plan_duration:String(plan.duration_days),partner_plan_price:String(plan.price_inr),partner_plan_trial:String(plan.trial_days)}))} /></View>)}
-        </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Trial / Activation / Renewal</Text>
           {renderField('partner_subscription_user_id')}{renderField('partner_subscription_note')}
