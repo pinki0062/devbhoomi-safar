@@ -1,9 +1,6 @@
 name: Parcel PR15 Android Test APK
 
 on:
-  push:
-    branches:
-      - fix/parcel-sharing-trip-selection-and-remove-dimensions
   workflow_dispatch:
 
 permissions:
