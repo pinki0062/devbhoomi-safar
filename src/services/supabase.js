@@ -5,8 +5,24 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://azxlgjqxhncamdykdzjn.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n';
+const IS_TESTING_BUILD = process.env.EXPO_PUBLIC_APP_ENV === 'testing';
+const STAGING_SUPABASE_URL = 'https://skjrjqavyarvvqbuveyn.supabase.co';
+const CONFIGURED_SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const CONFIGURED_SUPABASE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
+
+if (IS_TESTING_BUILD && CONFIGURED_SUPABASE_URL !== STAGING_SUPABASE_URL) {
+  throw new Error('Testing APK must connect only to the isolated Free Staging Supabase project.');
+}
+if (IS_TESTING_BUILD && !CONFIGURED_SUPABASE_PUBLISHABLE_KEY) {
+  throw new Error('Testing APK requires the Free Staging Supabase publishable key.');
+}
+
+const SUPABASE_URL = IS_TESTING_BUILD
+  ? CONFIGURED_SUPABASE_URL
+  : (CONFIGURED_SUPABASE_URL || 'https://azxlgjqxhncamdykdzjn.supabase.co');
+const SUPABASE_PUBLISHABLE_KEY = IS_TESTING_BUILD
+  ? CONFIGURED_SUPABASE_PUBLISHABLE_KEY
+  : (CONFIGURED_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n');
 
 export const isSupabaseConfigured =
   !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
