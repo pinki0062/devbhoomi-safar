@@ -249,7 +249,7 @@ end;
 $$;
 
 -- Repoint the Admin taxi-readiness count from obsolete Driver-selected localities to saved districts.
-do $
+do $$
 declare v_def text; v_old text; v_new text;
 begin
   select pg_get_functiondef('public.admin_get_taxi_setup_readiness()'::regprocedure) into v_def;
@@ -267,10 +267,10 @@ $new$;
   v_def:=replace(v_def,v_old,v_new);
   execute v_def;
 end;
-$;
+$$;
 
 -- Expose the Driver's saved district selection in the Admin approval checklist.
-do $
+do $$
 declare v_def text; v_old text; v_new text;
 begin
   select pg_get_functiondef('public.admin_get_driver_approval_checklist(uuid)'::regprocedure) into v_def;
@@ -288,7 +288,7 @@ $new$;
   v_def:=replace(v_def,v_old,v_new);
   execute v_def;
 end;
-$;
+$$;
 
 revoke all on function public.driver_list_available_districts() from public,anon;
 grant execute on function public.driver_list_available_districts() to authenticated;
