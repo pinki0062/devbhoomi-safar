@@ -2084,10 +2084,10 @@ export default function App() {
     </TouchableOpacity>
   );
 
-  const Header = ({ title }) => (
-    <View style={styles.header}>
-      <Text style={styles.headerTitle}>{title}</Text>
-      <Text style={styles.headerSub}>{t.tagline}</Text>
+  const Header = ({ title, admin = false }) => (
+    <View style={[styles.header, admin && { backgroundColor:ADMIN_SKY, borderRadius:20, borderBottomWidth:6, borderBottomColor:ADMIN_ORANGE, padding:20, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.14, shadowRadius:8, shadowOffset:{width:0,height:3} }]}>
+      <Text style={[styles.headerTitle, admin && { fontSize:24, fontWeight:'900' }]}>{admin ? '🏔️ ' : ''}{title}</Text>
+      <Text style={styles.headerSub}>{admin ? 'DEV BHOOMI SAFAR (D-SAFAR) · Secure Administration' : t.tagline}</Text>
     </View>
   );
 
@@ -5128,7 +5128,7 @@ export default function App() {
           </View>
         ) : isPanel ? (
           <>
-            <Header title={label(panelTitle[role])} />
+            <Header title={label(panelTitle[role])} admin={role === 'admin'} />
             <Text style={styles.sectionTitle}>{t.choose}</Text>
             {(role === 'admin'
               ? menu[role].filter(adminMenuAllowed)
@@ -5141,6 +5141,7 @@ export default function App() {
                     : menu[role]).map(k => (
               <Card
                 key={k}
+                admin={role === 'admin'}
                 title={role === 'hotel' && k === 'register' ? (lang === 'hi' ? 'होटल / होमस्टे रजिस्ट्रेशन' : 'Hotel / Homestay Registration') : k === 'notifications' && notificationUnreadCount > 0 ? `${label(k)} (${notificationUnreadCount})` : label(k)}
                 icon={icons[k] || '📌'}
                 onPress={() => {
