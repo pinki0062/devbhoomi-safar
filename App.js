@@ -3305,6 +3305,7 @@ export default function App() {
           <Text style={styles.cardSub}>प्रारंभिक लॉन्च के लिए OFF रखें। OFF होने पर Driver को subscription payment की जरूरत नहीं होगी।</Text>
           <Button title={partnerSubscriptionFeeEnabled ? 'Subscription Fee OFF करें' : 'Subscription Fee ON करें'} color={partnerSubscriptionFeeEnabled ? '#B3261E' : GREEN} onPress={toggleSubscriptionFee} />
           <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
+          {partnerSubscriptionFeeEnabled ? (adminPartnerSubscriptionLoadError ? <Text style={styles.error}>Subscription plan backend: {adminPartnerSubscriptionLoadError}</Text> : <>
           <Text style={styles.cardTitle}>Partner Type</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{partnerTypes.map(item => <Button key={item.id} title={(adminPartnerSubscriptionType===item.id?'✓ ':'')+item.label} onPress={() => setAdminPartnerSubscriptionType(item.id)} />)}</View>
           <Text style={styles.cardTitle}>Plan Setup</Text>
@@ -3336,6 +3337,7 @@ export default function App() {
           <Button title="Refresh Subscription Register" onPress={refreshPlans} />
         </View>
         <Button title="Driver Subscription Payment Review" onPress={() => setPage('subscriptionPayments')} />
+          </>) : <Text style={styles.cardSub}>Subscription Fee OFF है। कोई paid plan, trial, payment या renewal लागू नहीं है।</Text>}
       </>;
     }
 
