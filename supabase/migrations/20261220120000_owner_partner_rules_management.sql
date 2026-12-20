@@ -1,8 +1,6 @@
 -- Owner-only bilingual partner rules/declaration management.
 -- Reuses partner_declaration_documents; no duplicate rules table is created.
-create unique index if not exists partner_declaration_documents_partner_version_uidx
-  on public.partner_declaration_documents (partner_type, version);
-
+-- Existing primary key already guarantees unique (partner_type, version).
 create or replace function public.owner_list_partner_declaration_documents()
 returns setof public.partner_declaration_documents
 language plpgsql
