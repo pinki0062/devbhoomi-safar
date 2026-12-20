@@ -1654,6 +1654,9 @@ export default function App() {
   });
 
   const loadAdminSection = (section) => runBusy(async () => {
+    if (section !== 'dashboard' && !adminMenuAllowed(section)) {
+      throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
+    }
     if (section === 'partnerSubscriptions') {
       if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Owner Admin Subscription Plans बदल सकता है।');
       const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
@@ -1703,9 +1706,6 @@ export default function App() {
       setRoleItems(await getAdminHotelManagementList() || []);
       go('hotelManagementList');
       return;
-    }
-    if (section !== 'dashboard' && !adminMenuAllowed(section)) {
-      throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
     }
     if (section === 'aiAds') { setForm({ advertiser_type: 'platform', placement: 'devbhoomi_ticker', title: '', message: '', start_at: '', end_at: '', ai_prompt: '' }); setSelectedAdImage(null); go('ads'); return; }
     let rows = [];
