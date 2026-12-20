@@ -813,24 +813,22 @@ export default function App() {
       refreshing = true;
       try {
         const results = await Promise.allSettled([
-          getOpenTaxiBookings(), getMyActiveTaxiRides(), getMySharingTrips(),
-          getMyPendingSharingRequests(), getMySharingHomePickupAdvances(), getMyPendingHomePickupRequests()
+          getMyActiveTaxiRides(), getMySharingTrips(), getMyPendingSharingRequests(),
+          getMySharingHomePickupAdvances(), getMyPendingHomePickupRequests()
         ]);
         if (!active) return;
-        if (results[0].status === 'fulfilled') setRoleItems(results[0].value || []);
-        else console.warn('Open taxi rides auto-refresh failed:', results[0].reason?.message || results[0].reason);
-        if (results[1].status === 'fulfilled') setActiveDriverRides(results[1].value || []);
-        else console.warn('Active taxi rides auto-refresh failed:', results[1].reason?.message || results[1].reason);
-        if (results[2].status === 'fulfilled') setSharingDriverTrips(results[2].value || []);
-        else console.warn('Sharing trips auto-refresh failed:', results[2].reason?.message || results[2].reason);
-        if (results[3].status === 'fulfilled') setPendingSharingRequests(results[3].value || []);
-        else console.warn('Pending sharing requests auto-refresh failed:', results[3].reason?.message || results[3].reason);
-        if (results[4].status === 'fulfilled') setSharingHomePickupAdvances(results[4].value || []);
-        else console.warn('Home Pickup advances auto-refresh failed:', results[4].reason?.message || results[4].reason);
-        if (results[5].status === 'fulfilled') setPendingHomePickupRequests(results[5].value || []);
-        else console.warn('Pending Home Pickup requests auto-refresh failed:', results[5].reason?.message || results[5].reason);
+        if (results[0].status === 'fulfilled') setActiveDriverRides(results[0].value || []);
+        else console.warn('Active taxi rides auto-refresh failed:', results[0].reason?.message || results[0].reason);
+        if (results[1].status === 'fulfilled') setSharingDriverTrips(results[1].value || []);
+        else console.warn('Sharing trips auto-refresh failed:', results[1].reason?.message || results[1].reason);
+        if (results[2].status === 'fulfilled') setPendingSharingRequests(results[2].value || []);
+        else console.warn('Pending sharing requests auto-refresh failed:', results[2].reason?.message || results[2].reason);
+        if (results[3].status === 'fulfilled') setSharingHomePickupAdvances(results[3].value || []);
+        else console.warn('Home Pickup advances auto-refresh failed:', results[3].reason?.message || results[3].reason);
+        if (results[4].status === 'fulfilled') setPendingHomePickupRequests(results[4].value || []);
+        else console.warn('Pending Home Pickup requests auto-refresh failed:', results[4].reason?.message || results[4].reason);
         setDriverRideRefreshAt(new Date());
-        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Open Rides', 'Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests'][index] : null).filter(Boolean);
+        const failedFeeds = results.map((item, index) => item.status === 'rejected' ? ['Active Rides', 'Sharing Trips', 'Pending Sharing Requests', 'Home Pickup Advances', 'Pending Home Pickup Requests'][index] : null).filter(Boolean);
         setDriverRideRefreshError(failedFeeds.length ? `${failedFeeds.join(', ')} Refresh नहीं हो सके।` : '');
       } catch (error) {
         console.warn('Automatic driver ride refresh failed:', error?.message || error);
