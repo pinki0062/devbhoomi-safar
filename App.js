@@ -1376,18 +1376,18 @@ export default function App() {
       Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब इसी Registration प्रक्रिया में अपनी गाड़ी की जानकारी भरें। इसके बाद जरूरी दस्तावेज़ अपलोड करें और Service Area चुनें। Admin Approval के बाद ही आप Online होकर Ride स्वीकार कर पाएँगे।');
     } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
-      const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/[\\s-]+/g, '');
-      const vehicleCompany = String(form.vehicle_company || '').normalize('NFC').trim().replace(/\\s+/g, ' ');
-      const vehicleModel = String(form.vehicle_model || '').normalize('NFC').trim().replace(/\\s+/g, ' ');
+      const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/[\s-]+/g, '');
+      const vehicleCompany = String(form.vehicle_company || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+      const vehicleModel = String(form.vehicle_model || '').normalize('NFC').trim().replace(/\s+/g, ' ');
       const seats = Number(form.seats);
       if (!['scooter','bike','auto','max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(category)) throw new Error('पहले सही Vehicle Category चुनें।');
-      if (vehicleCompany.length < 2 || vehicleCompany.length > 60 || !/^[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} .&()'/-]*$/u.test(vehicleCompany)) throw new Error('Vehicle Company का सही नाम भरें।');
-      if (vehicleModel.length < 1 || vehicleModel.length > 60 || !/^[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} .&()'/-]*$/u.test(vehicleModel)) throw new Error('Vehicle Model का सही नाम भरें।');
+      if (vehicleCompany.length < 2 || vehicleCompany.length > 60 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&()'/-]*$/u.test(vehicleCompany)) throw new Error('Vehicle Company का सही नाम भरें।');
+      if (vehicleModel.length < 1 || vehicleModel.length > 60 || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .&()'/-]*$/u.test(vehicleModel)) throw new Error('Vehicle Model का सही नाम भरें।');
       if (!['petrol','diesel','electric'].includes(form.fuel_type)) throw new Error('Fuel Type चुनें।');
-      if (!/^[A-Z]{2}\\d{1,2}[A-Z]{1,3}\\d{1,4}$/.test(registrationNumber)) throw new Error('भारत का सही Vehicle Registration Number भरें, जैसे UK07AB1234।');
+      if (!/^[A-Z]{2}\d{1,2}[A-Z]{1,3}\d{1,4}$/.test(registrationNumber)) throw new Error('भारत का सही Vehicle Registration Number भरें, जैसे UK07AB1234।');
       if (!Number.isInteger(seats) || seats < 1 || seats > 20) throw new Error('Seats की संख्या 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
       const currentVehicles = await getMyVehicles();
-      const existingVehicle = (currentVehicles || []).find(v => String(v.registration_number || '').toUpperCase().replace(/[\\s-]+/g, '') === registrationNumber);
+      const existingVehicle = (currentVehicles || []).find(v => String(v.registration_number || '').toUpperCase().replace(/[\s-]+/g, '') === registrationNumber);
       if (existingVehicle) {
         const sameDetails = String(existingVehicle.category || '').toLowerCase() === category
           && String(existingVehicle.company || '').trim().toLowerCase() === vehicleCompany.toLowerCase()
