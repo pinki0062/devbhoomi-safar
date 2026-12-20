@@ -506,7 +506,7 @@ $new$;
   end if;
   v_def:=replace(v_def,v_old,v_new);
   execute v_def;
-end $;
+end $$;
 
 
 create or replace function public.driver_get_my_local_taxi_offer_details()
