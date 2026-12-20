@@ -2309,7 +2309,7 @@ export default function App() {
       const partnerLabels = { driver:'Driver', hotel_owner:'Hotel / Homestay Owner', vehicle_owner:'Vehicle Owner' };
       return <>
         <Text style={styles.sectionTitle}>Partner Rules Management / पार्टनर नियमावली</Text>
-        <Text style={styles.cardSub}>यह Owner-only नियंत्रण है। हर Partner प्रकार के लिए Hindi और English नियम अलग-अलग version में सुरक्षित होते हैं। Publish करने पर उसी Partner प्रकार का पिछला active version inactive होगा; पुराने version और declarations सुरक्षित रहेंगे।</Text>
+        <Text style={styles.cardSub}>यह Owner-only नियंत्रण है। प्रकाशित और पुराने Version immutable रहेंगे। किसी नियम में बदलाव के लिए नया Version बनाएँ; Publish करने पर पिछला active Version inactive होगा और पुराने declarations सुरक्षित रहेंगे।</Text>
         <Button title="＋ नया नियम संस्करण बनाएँ" color={ORANGE} onPress={() => { setForm({ partner_rule_type:'driver', partner_rule_version:'', partner_rule_title_hi:'', partner_rule_body_hi:'', partner_rule_title_en:'', partner_rule_body_en:'' }); go('partnerRulesEditor'); }} />
         {['driver','hotel_owner','vehicle_owner'].map(type => {
           const rows = (roleItems || []).filter(row => row.partner_type === type);
@@ -2319,7 +2319,7 @@ export default function App() {
               <Text style={styles.cardTitle}>Version: {row.version} · {row.active ? 'ACTIVE' : 'Archived / Draft'}</Text>
               <Text style={styles.cardSub}>Hindi: {row.title_hi || '—'} · English: {row.title_en || '—'}</Text>
               <Text style={styles.cardSub}>Created: {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</Text>
-              <Button title="Edit this version" color="#4267A5" onPress={() => { setForm({ partner_rule_type:row.partner_type, partner_rule_version:row.version, partner_rule_title_hi:row.title_hi || '', partner_rule_body_hi:row.body_hi || '', partner_rule_title_en:row.title_en || '', partner_rule_body_en:row.body_en || '' }); go('partnerRulesEditor'); }} />
+              <Button title="इससे नया Version बनाएँ" color="#4267A5" onPress={() => { setForm({ partner_rule_type:row.partner_type, partner_rule_version:'', partner_rule_title_hi:row.title_hi || '', partner_rule_body_hi:row.body_hi || '', partner_rule_title_en:row.title_en || '', partner_rule_body_en:row.body_en || '' }); go('partnerRulesEditor'); }} />
             </View>)}
             {!rows.length ? <Text style={styles.empty}>इस Partner प्रकार के लिए कोई नियम रिकॉर्ड नहीं मिला।</Text> : null}
           </View>;
