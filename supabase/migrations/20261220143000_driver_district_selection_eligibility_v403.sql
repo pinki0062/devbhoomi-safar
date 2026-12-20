@@ -248,6 +248,27 @@ $new$;
 end;
 $$;
 
+-- Repoint the Admin taxi-readiness count from obsolete Driver-selected localities to saved districts.
+do $
+declare v_def text; v_old text; v_new text;
+begin
+  select pg_get_functiondef('public.admin_get_taxi_setup_readiness()'::regprocedure) into v_def;
+  v_old := $old$      'approved_without_area', (SELECT count(*) FROM public.driver_profiles
+        WHERE verification_status='approved'
+          AND cardinality(CASE WHEN cardinality(admin_service_areas)>0 THEN admin_service_areas ELSE service_areas END)=0)
+$old$;
+  v_new := $new$      'approved_without_area', (SELECT count(*) FROM public.driver_profiles
+        WHERE verification_status='approved'
+          AND cardinality(COALESCE(selected_districts,ARRAY[]::text[]))=0)
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'v403 safety stop: Taxi readiness selected-district metric anchor not found';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  execute v_def;
+end;
+$;
+
 -- Expose the Driver's saved district selection in the Admin approval checklist.
 do $
 declare v_def text; v_old text; v_new text;
