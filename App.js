@@ -25,7 +25,7 @@ import {
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getPartnerSubscriptionFeeEnabled, setAdminPartnerSubscriptionFeeEnabled, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -613,6 +613,7 @@ export default function App() {
   const [adminPartnerSubscriptionPlans, setAdminPartnerSubscriptionPlans] = useState([]);
   const [adminPartnerSubscriptions, setAdminPartnerSubscriptions] = useState([]);
   const [adminPartnerSubscriptionType, setAdminPartnerSubscriptionType] = useState('driver');
+  const [partnerSubscriptionFeeEnabled, setPartnerSubscriptionFeeEnabled] = useState(false);
 
   useEffect(() => () => { Object.values(locationWatchers.current).forEach(watcher => watcher?.remove?.()); }, []);
 
@@ -1193,6 +1194,8 @@ export default function App() {
     // dashboard. New partners see only the single registration action; existing
     // partners go straight to their own tools without a duplicate Register card.
     if (partnerRole === 'driver') {
+      const feeEnabled = await getPartnerSubscriptionFeeEnabled();
+      setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled));
       const profile = await getMyDriverProfile();
       setDriverProfile(profile || null);
       if (profile) {
@@ -1689,9 +1692,10 @@ export default function App() {
   const loadAdminSection = (section) => runBusy(async () => {
     if (section === 'partnerSubscriptions') {
       if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Owner Admin Subscription Plans बदल सकता है।');
-      const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
+      const [plans, subscriptions, feeEnabled] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions(), getPartnerSubscriptionFeeEnabled()]);
       setAdminPartnerSubscriptionPlans(plans || []);
       setAdminPartnerSubscriptions(subscriptions || []);
+      setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled));
       go('partnerSubscriptions');
       return;
     }
@@ -2512,11 +2516,14 @@ export default function App() {
             let trialStarted = null;
             if (item._kind === 'driver') {
               await setAdminDriverStatus(item._id, 'approved');
-              try { await startAdminDriverSubscriptionTrial(item._id); trialStarted = true; }
-              catch (trialError) { trialStarted = false; console.warn('Driver trial was not auto-started:', trialError?.message || trialError); }
+              const feeEnabled = await getPartnerSubscriptionFeeEnabled();
+              if (feeEnabled) {
+                try { await startAdminDriverSubscriptionTrial(item._id); trialStarted = true; }
+                catch (trialError) { trialStarted = false; console.warn('Driver trial was not auto-started:', trialError?.message || trialError); }
+              } else trialStarted = 'disabled';
             } else await setAdminHotelStatus(item._id, 'approved');
             setRoleItems(old => old.filter(x => x._id !== item._id));
-            Alert.alert('Updated', item._kind === 'driver' ? (trialStarted ? 'Driver Approved. 30 दिन का one-time Subscription Trial शुरू हो गया।' : 'Driver Approved, लेकिन Trial शुरू नहीं हुआ। Owner Admin को Subscription Trial जाँचना होगा।') : 'Hotel Approval status update request sent.');
+            Alert.alert('Updated', item._kind === 'driver' ? (trialStarted === 'disabled' ? 'Driver Approved. Subscription Fee OFF है; किसी payment या renewal की जरूरत नहीं है।' : trialStarted ? 'Driver Approved. 30 दिन का one-time Subscription Trial शुरू हो गया।' : 'Driver Approved, लेकिन Trial शुरू नहीं हुआ। Owner Admin को Subscription Trial जाँचना होगा।') : 'Hotel Approval status update request sent.');
           })} />
           <Button title="Reject" color="#B3261E" onPress={() => runBusy(async () => {
             if (item._kind === 'driver') {
@@ -3252,7 +3259,8 @@ export default function App() {
 
     if (page === 'partnerSubscriptions' && role === 'admin') {
       const partnerTypes = [{id:'driver',label:'Driver'},{id:'hotel_owner',label:'Hotel Owner'},{id:'vehicle_owner',label:'Vehicle Owner'}];
-      const refreshPlans = () => runBusy(async () => { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); });
+      const refreshPlans = () => runBusy(async () => { const [plans, subscriptions, feeEnabled] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions(), getPartnerSubscriptionFeeEnabled()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled)); });
+      const toggleSubscriptionFee = () => runBusy(async () => { const next = !partnerSubscriptionFeeEnabled; await setAdminPartnerSubscriptionFeeEnabled(next); setPartnerSubscriptionFeeEnabled(next); const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); Alert.alert('Subscription Fee अपडेट', next ? 'Subscription Fee ON है। आगे से लागू subscription rules के अनुसार renewal आवश्यक होगा।' : 'Subscription Fee OFF है। Driver से कोई subscription payment नहीं लिया जाएगा और approved Drivers को free exemption मिलेगा।'); });
       const savePlan = () => runBusy(async () => {
         const plan = { id:String(form.partner_plan_id || '').trim(), partner_type:adminPartnerSubscriptionType, name:String(form.partner_plan_name || '').trim(), duration_days:form.partner_plan_duration || 30, price_inr:form.partner_plan_price || 0, trial_days:form.partner_plan_trial || 30, active:form.partner_plan_active !== 'false' };
         if (!plan.id || !plan.name) throw new Error('Plan ID और Plan Name भरें।');
@@ -3279,6 +3287,9 @@ export default function App() {
       return <>
         <Text style={styles.sectionTitle}>Subscription Management / सदस्यता प्रबंधन</Text>
         <View style={styles.record}>
+          <Text style={styles.cardTitle}>Subscription Fee: {partnerSubscriptionFeeEnabled ? 'ON / शुल्क लागू' : 'OFF / निःशुल्क'}</Text>
+          <Text style={styles.cardSub}>प्रारंभिक लॉन्च के लिए OFF रखें। OFF होने पर Driver को subscription payment की जरूरत नहीं होगी।</Text>
+          <Button title={partnerSubscriptionFeeEnabled ? 'Subscription Fee OFF करें' : 'Subscription Fee ON करें'} color={partnerSubscriptionFeeEnabled ? '#B3261E' : GREEN} onPress={toggleSubscriptionFee} />
           <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
           <Text style={styles.cardTitle}>Partner Type</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{partnerTypes.map(item => <Button key={item.id} title={(adminPartnerSubscriptionType===item.id?'✓ ':'')+item.label} onPress={() => setAdminPartnerSubscriptionType(item.id)} />)}</View>
@@ -3291,8 +3302,10 @@ export default function App() {
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Trial / Activation / Renewal</Text>
           {renderField('partner_subscription_user_id')}{renderField('partner_subscription_note')}
-          <Button title="Start One-Time Free Trial" onPress={startTrial} />
-          <Button title="Verify Payment Then Activate / Renew" onPress={() => Alert.alert('Payment Verification','क्या आपने बैंक/UPI में payment वास्तव में प्राप्त होने की पुष्टि कर ली है?', [{text:'Cancel',style:'cancel'},{text:'Verified — Activate',onPress:activatePlan}])} />
+          {partnerSubscriptionFeeEnabled ? <>
+            <Button title="Start One-Time Free Trial" onPress={startTrial} />
+            <Button title="Verify Payment Then Activate / Renew" onPress={() => Alert.alert('Payment Verification','क्या आपने बैंक/UPI में payment वास्तव में प्राप्त होने की पुष्टि कर ली है?', [{text:'Cancel',style:'cancel'},{text:'Verified — Activate',onPress:activatePlan}])} />
+          </> : <Text style={styles.cardSub}>Subscription Fee OFF है। Trial या Payment Activation की आवश्यकता नहीं है।</Text>}
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Subscription Register / सदस्यता स्थिति</Text>
@@ -4758,7 +4771,7 @@ export default function App() {
               : role === 'customer'
                 ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
                 : role === 'driver'
-                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k)) : ['register'])
+                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k) && (k !== 'subscription' || partnerSubscriptionFeeEnabled)) : ['register'])
                   : role === 'hotel'
                     ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
                     : menu[role]).map(k => (
