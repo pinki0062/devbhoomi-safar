@@ -71,6 +71,7 @@ Deno.serve(async (req: Request) => {
       && previousPresence?.district_verified_longitude != null
       && distanceMeters(Number(previousPresence.district_verified_latitude), Number(previousPresence.district_verified_longitude), latitude, longitude) < 1500;
     let district = cacheFresh && cacheClose ? String(previousPresence?.district || "").trim() : "";
+    let refreshedDistrict = false;
 
     if (!district) {
       const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
@@ -102,6 +103,7 @@ Deno.serve(async (req: Request) => {
       district = (knownAreas || []).map((row: any) => String(row.district || "").trim())
         .find((name: string) => name && name.toLocaleLowerCase("en-IN") === String(districtComponent.long_name).trim().toLocaleLowerCase("en-IN")) || "";
       if (!district) return json({ error: "Google का जिला Uttarakhand service-area district list में उपलब्ध नहीं है।", detected_district: districtComponent.long_name }, 422);
+      refreshedDistrict = true;
     }
 
     const { error: saveError } = await adminClient.from("driver_live_presence").upsert({
@@ -110,9 +112,9 @@ Deno.serve(async (req: Request) => {
       longitude,
       accuracy_meters: accuracyMeters,
       district,
-      district_verified_at: district && (!cacheFresh || !cacheClose) ? new Date().toISOString() : previousPresence?.district_verified_at,
-      district_verified_latitude: district && (!cacheFresh || !cacheClose) ? latitude : previousPresence?.district_verified_latitude,
-      district_verified_longitude: district && (!cacheFresh || !cacheClose) ? longitude : previousPresence?.district_verified_longitude,
+      district_verified_at: refreshedDistrict ? new Date().toISOString() : previousPresence?.district_verified_at,
+      district_verified_latitude: refreshedDistrict ? latitude : previousPresence?.district_verified_latitude,
+      district_verified_longitude: refreshedDistrict ? longitude : previousPresence?.district_verified_longitude,
       updated_at: new Date().toISOString(),
     }, { onConflict: "driver_id" });
     if (saveError) return json({ error: "Driver GPS presence could not be saved" }, 503);
