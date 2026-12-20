@@ -3311,7 +3311,7 @@ export default function App() {
           <Text style={styles.cardTitle}>Refundable Security Money: {securityDepositSettings?.enabled === true ? 'ON' : securityDepositSettings?.enabled === false ? 'OFF' : 'स्थिति उपलब्ध नहीं'}</Text>
           <Text style={styles.cardSub}>Driver राशि: ₹{Number(securityDepositSettings?.driver_amount || 0)} · Hotel Owner राशि: ₹{Number(securityDepositSettings?.hotel_owner_amount || 0)}</Text>
           <Text style={styles.cardSub}>Final Testing build में Security Money collection, per-partner ON/OFF forms और receipt generation बंद हैं। इन्हें चालू करने से पहले verified payment और downloadable receipt workflow पूरा करना जरूरी है।</Text>
-          <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
+          <Text style={styles.cardSub}>Final Testing build में paid subscription plans, trial, payment review और renewal controls उपलब्ध नहीं हैं।</Text>
         </View>
           {partnerSubscriptionFeeEnabled && PAYMENT_FEATURES_ENABLED ? (adminPartnerSubscriptionLoadError ? <Text style={styles.error}>Subscription plan backend: {adminPartnerSubscriptionLoadError}</Text> : <>
           <Text style={styles.cardTitle}>Partner Type</Text>
