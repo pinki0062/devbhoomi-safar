@@ -1700,6 +1700,10 @@ export default function App() {
         try { summary.sos_metrics = await getAdminSosIncidentSummary(); }
         catch (_) { summary.sos_metrics = null; }
       }
+      if (adminMenuAllowed('documentExpiry')) {
+        try { summary.document_expiry_alerts = await getAdminDocumentExpiryAlerts(30); }
+        catch (_) { summary.document_expiry_alerts = null; }
+      }
       setAdminSummary(summary);
       go('adminDashboard');
       return;
@@ -2183,6 +2187,14 @@ export default function App() {
           {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','financialManagement')}
         </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
 
+        {Array.isArray(adminSummary?.document_expiry_alerts) ? <>
+          <Text style={styles.sectionTitle}>Document Expiry / Missing Dates</Text>
+          <View style={{ backgroundColor:adminSummary.document_expiry_alerts.length ? '#FFF5E8' : '#F2F7FB', borderColor:adminSummary.document_expiry_alerts.length ? '#F0B56A' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#7A4A12', fontWeight:'900', fontSize:16 }}>Expiring / Date Missing: {adminSummary.document_expiry_alerts.length}</Text>
+            <Text style={{ color:'#704E2A', fontSize:12, marginTop:4 }}>अगले 30 दिनों में समाप्त होने वाले और जिनका expiry date दर्ज नहीं है, दोनों शामिल हैं।</Text>
+            <Button title="Document Expiry Review खोलें" color={ORANGE} onPress={() => loadAdminSection('documentExpiry')} />
+          </View>
+        </> : null}
         {adminSummary?.sos_metrics ? <>
           <Text style={styles.sectionTitle}>SOS / Emergency Incidents</Text>
           <View style={{ backgroundColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
