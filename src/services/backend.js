@@ -1275,6 +1275,23 @@ export async function getAdminSosIncidentSummary() {
   return result(await supabase.rpc('admin_get_sos_incident_summary'));
 }
 
+export async function getAdminDocumentExpiryAlerts(days = 30) {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_partner_document_expiry_alerts', { p_days: days }));
+}
+
+export async function setAdminPartnerDocumentExpiry(partnerType, documentId, expiresOn) {
+  await currentUser();
+  if (!['driver','hotel_owner','tour_operator'].includes(partnerType) || !documentId) throw new Error('सही Partner Document चुनें।');
+  const date = expiresOn == null || String(expiresOn).trim() === '' ? null : String(expiresOn).trim();
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Expiry Date YYYY-MM-DD format में भरें।');
+  return result(await supabase.rpc('admin_set_partner_document_expiry', {
+    p_partner_type: partnerType,
+    p_document_id: documentId,
+    p_expires_on: date
+  }));
+}
+
 export async function updateAdminSosIncident(incidentId, status, adminNote = '') {
   await currentUser();
   if (!incidentId || !['acknowledged','resolved','false_alarm'].includes(status)) throw new Error('सही SOS incident और status जरूरी है।');
