@@ -2706,7 +2706,7 @@ export default function App() {
         {page === 'hotelOwnerBookings' ? <><Text style={styles.cardSub}>Booking: {item.booking_status || '—'} · Payment: {item.payment_status || '—'} · Method: {item.payment_method || '—'}</Text>
         {item.booking_status === 'confirmed' && item.check_in === new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}) ? <>
           <Text style={styles.cardSub}>Customer से 6 अंकों का Check-in OTP लें और यहाँ दर्ज करके सत्यापित करें। OTP केवल आज की Check-in तारीख पर मान्य है।</Text>
-          <TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Customer का Check-in OTP" value={form[`hotel_checkin_owner_otp_${item.id}`]||''} onChangeText={v=>update(`hotel_checkin_owner_otp_${item.id}`,v.replace(/\\D/g,'').slice(0,6))}/>
+          <TextInput style={styles.input} keyboardType="number-pad" maxLength={6} placeholder="Customer का Check-in OTP" value={form[`hotel_checkin_owner_otp_${item.id}`]||''} onChangeText={v=>update(`hotel_checkin_owner_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/>
           <Button title="Check-in OTP सत्यापित करें" color={ORANGE} onPress={()=>runBusy(async()=>{await verifyHotelCheckinOtp(item.id,form[`hotel_checkin_owner_otp_${item.id}`]);setForm(old=>({...old,[`hotel_checkin_owner_verified_${item.id}`]:true,[`hotel_checkin_owner_otp_${item.id}`] : ''}));Alert.alert('Check-in सत्यापित','Customer का OTP सही है। Check-in सत्यापन Audit Log में दर्ज हो गया है।');})}/>
           {form[`hotel_checkin_owner_verified_${item.id}`] ? <Text style={[styles.cardSub,{color:SUCCESS}]}>✓ Check-in OTP सत्यापित</Text> : null}
         </> : null}
@@ -2869,7 +2869,7 @@ export default function App() {
           <Button title={lang === 'hi' ? 'ऑनलाइन पैकेज लोड करें' : 'Load live packages'} onPress={loadTours} />
           <Button title="चारधाम यात्रा · पूरी गाड़ी की बुकिंग" onPress={loadCharDham} />
         <Button title="मेरी चारधाम बुकिंग देखें" color="#4267A5" onPress={loadMyCharDhamBookings} />
-          {tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).length ? tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).map(p => (
+          {tourPackages.filter(p => !/char\s*dham/i.test(String(p.title || ''))).length ? tourPackages.filter(p => !/char\s*dham/i.test(String(p.title || ''))).map(p => (
             <Card key={p.id} title={p.title} subtitle={`वयस्क ₹${p.adult_price ?? p.price ?? '—'} · बच्चा ₹${p.child_price ?? '—'} · ${p.duration_days || '—'} दिन`} icon="🏔️" onPress={() => {
               go('tourPackageDetail');
               setForm({ package_id: p.id, package_title: p.title, adults: '1', children: '0' });
