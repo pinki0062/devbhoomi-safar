@@ -608,6 +608,27 @@ export async function getPartnerDeclarationDocument(partnerType) {
   await currentUser();
   return result(await supabase.from('partner_declaration_documents').select('*').eq('partner_type', partnerType).eq('active', true).single());
 }
+
+export async function getAdminPartnerRuleDocuments() {
+  await currentUser();
+  return result(await supabase.rpc('owner_list_partner_declaration_documents'));
+}
+
+export async function saveAdminPartnerRuleDocument({ partnerType, version, titleHi, bodyHi, titleEn, bodyEn, active = false }) {
+  await currentUser();
+  if (!partnerType || !version || !String(titleHi || '').trim() || !String(bodyHi || '').trim() || !String(titleEn || '').trim() || !String(bodyEn || '').trim()) {
+    throw new Error('Hindi और English दोनों में Version, Title और पूरा नियम जरूरी है।');
+  }
+  return result(await supabase.rpc('owner_save_partner_declaration_document', {
+    p_partner_type: partnerType,
+    p_version: String(version).trim(),
+    p_title_hi: String(titleHi).trim(),
+    p_body_hi: String(bodyHi),
+    p_title_en: String(titleEn).trim(),
+    p_body_en: String(bodyEn),
+    p_active: active === true
+  }));
+}
 export async function registerMyVehicleOwner(fullName) {
   const user = await currentUser();
   if (!String(fullName || '').trim()) throw new Error('वाहन मालिक का नाम जरूरी है।');
