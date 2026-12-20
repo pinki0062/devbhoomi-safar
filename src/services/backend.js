@@ -844,8 +844,8 @@ export async function updateMyPrebookingPresence({ latitude, longitude, accuracy
   const cacheExpired = now - prebookingDistrictCache.resolvedAt >= 120000;
   const userChanged = prebookingDistrictCache.userId !== user.id;
   if (userChanged || !prebookingDistrictCache.district || cacheExpired || gpsMovedEnoughForDistrictRefresh(latitude, longitude)) {
-    const { data: districtData, error: districtError } = await supabase.functions.invoke('google-maps-proxy', {
-      body: { action: 'reverse_geocode_driver', latitude, longitude }
+    const { data: districtData, error: districtError } = await supabase.functions.invoke('driver-gps-district', {
+      body: { latitude, longitude }
     });
     if (districtError) throw new Error(districtError.message || 'Driver का GPS जिला सत्यापित नहीं हो सका।');
     if (districtData?.error) throw new Error(districtData.error);
