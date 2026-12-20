@@ -2240,11 +2240,19 @@ export default function App() {
             <Button title="SOS Safety Center खोलें" color="#C62828" onPress={() => loadAdminSection('safety')} />
           </View>
         </> : null}
-        <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
-        <View style={{ backgroundColor:'#FFF5E8', borderColor:'#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
-          <Text style={{ color:'#7A4A12', fontWeight:'900' }}>SOS और Document Expiry</Text>
-          <Text style={{ color:'#704E2A', fontSize:12, marginTop:5 }}>मौजूदा live schema में अलग SOS incident table और Driver Document expiry-date field उपलब्ध नहीं मिले। इसलिए यहाँ कोई काल्पनिक SOS alert या expiry count नहीं दिखाया जा रहा है। इन workflows के लिए अलग audited implementation आवश्यक है।</Text>
-        </View>
+        {adminSummary?.data_gaps && (
+          adminSummary.data_gaps.sos_incident_table_available === false ||
+          adminSummary.data_gaps.document_expiry_dates_available === false
+        ) ? <>
+          <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
+          <View style={{ backgroundColor:'#FFF5E8', borderColor:'#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#7A4A12', fontWeight:'900' }}>कुछ Admin डेटा फ़ील्ड उपलब्ध नहीं हैं</Text>
+            <Text style={{ color:'#704E2A', fontSize:12, marginTop:5 }}>
+              {adminSummary.data_gaps.sos_incident_table_available === false ? 'SOS incident records उपलब्ध नहीं हैं। ' : ''}
+              {adminSummary.data_gaps.document_expiry_dates_available === false ? 'Partner documents के expiry dates उपलब्ध नहीं हैं।' : ''}
+            </Text>
+          </View>
+        </> : null}
 
         <Text style={styles.sectionTitle}>Admin Tools</Text>
         {adminMenuAllowed('otpVerificationReport') ? <Card title="OTP / Call Verification Report" subtitle="Verification activity और failure audit" icon="🔐" onPress={() => loadAdminSection('otpVerificationReport')} /> : null}
