@@ -174,7 +174,7 @@ const words = {
     supportInbox: 'Help & Support संदेश', support: 'सहायता और शिकायत', subscription: 'ड्राइवर सब्सक्रिप्शन', subscriptionPayments: 'सब्सक्रिप्शन पेमेंट जाँच',
     profile: 'मेरी प्रोफाइल',
     register: 'रजिस्ट्रेशन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन',
-    addVehicle: 'अपना वाहन जोड़ें', driverVehicles: 'मेरे वाहन', serviceAreasDriver: 'मेरे सेवा क्षेत्र',
+    addVehicle: 'अपना वाहन जोड़ें', driverVehicles: 'मेरे वाहन', serviceAreasDriver: 'मेरे जिले',
     publishTrip: 'शेयरिंग ट्रिप डालें',
     publishPersonalRoute: 'पर्सनल आउटस्टेशन रूट / समय डालें',
     rides: 'राइड रिक्वेस्ट', parcelRides: 'पार्सल डिलीवरी',
@@ -249,7 +249,7 @@ const words = {
     support: 'Help & Complaints', subscription: 'Driver Subscription', subscriptionPayments: 'Subscription Payment Review',
     profile: 'My Profile',
     register: 'Registration', tourOperatorDocuments:'Tour Operator Documents', tourOperatorReview:'Tour Operator Verification',
-    addVehicle: 'Add Vehicle', driverVehicles: 'My Vehicles', serviceAreasDriver: 'My Service Areas',
+    addVehicle: 'Add Vehicle', driverVehicles: 'My Vehicles', serviceAreasDriver: 'My Districts',
     publishTrip: 'Publish Sharing Trip',
     publishPersonalRoute: 'Publish Personal Outstation Route',
     rides: 'Ride Requests',
@@ -2487,22 +2487,22 @@ export default function App() {
       </View>)}</>;
     }
     if (page === 'approvalsList') {
-      return <><Text style={styles.cardSub}>Driver Approval के लिए पाँचों latest Approved Documents (Licence, RC, Pollution, Insurance, Live Photo) और कम-से-कम एक Approved Vehicle जरूरी हैं। Service Area चयन अनिवार्य नहीं है। Driver पूरे उत्तराखंड में काम कर सकता है; Local Taxi dispatch verified GPS district और दूरी से तय होगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={styles.record}>
+      return <><Text style={styles.cardSub}>Driver Approval के लिए पाँचों latest Approved Documents (Licence, RC, Pollution, Insurance, Live Photo) और कम-से-कम एक Approved Vehicle जरूरी हैं। District चयन Approval के लिए अनिवार्य नहीं है, लेकिन Online होने और Local Taxi/Sharing eligibility के लिए Driver को कम-से-कम एक जिला Save करना होगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={styles.record}>
         <Text style={styles.cardTitle}>Driver · {item.name || item.user_id || item.id}</Text>
         <Text style={styles.cardSub}>{item.address || item.verification_status || item.approval_status || ''}</Text>
         {item._kind === 'driver' && item._approvalChecklist ? <View style={styles.record}>
           <Text style={styles.cardTitle}>Driver Approval Checklist</Text>
           {['license','rc','pollution','insurance','live_photo'].map(doc => <Text key={doc} style={styles.cardSub}>{doc.toUpperCase()}: {item._approvalChecklist.documents?.[doc] || 'missing'}</Text>)}
           <Text style={styles.cardSub}>Approved Vehicles: {item._approvalChecklist.approved_vehicles || 0} · Pending Vehicles: {item._approvalChecklist.pending_vehicles || 0}</Text>
-          <Text style={styles.cardSub}>Driver द्वारा चुने और Save किए क्षेत्र: {item._approvalChecklist.assigned_service_areas || 0}</Text>
-          {Number(item._approvalChecklist.admin_assigned_service_areas || 0) > 0 ? <Text style={styles.cardSub}>Admin द्वारा अनुमत अधिकतम क्षेत्र: {item._approvalChecklist.admin_assigned_service_areas}</Text> : null}
+          <Text style={styles.cardSub}>Driver द्वारा चुने और Save किए जिले: {(item._approvalChecklist.selected_districts || []).join(' · ') || 'अभी नहीं चुने'}</Text>
+          {Number(item._approvalChecklist.admin_assigned_service_areas || 0) > 0 ? <Text style={styles.cardSub}>Admin द्वारा निर्धारित अधिकृत Service Areas: {item._approvalChecklist.admin_assigned_service_areas}</Text> : null}
           {item._approvalChecklist.driver_review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>पिछला Reject कारण: {item._approvalChecklist.driver_review_note}</Text> : null}
           {Object.entries(item._approvalChecklist.document_review_notes || {}).map(([doc,note]) => <Text key={doc} style={[styles.cardSub,{color:'#B3261E'}]}>{doc.toUpperCase()} कारण: {note}</Text>)}
           {(item._approvalChecklist.vehicle_review_notes || []).map(v => <Text key={v.vehicle_id} style={[styles.cardSub,{color:'#B3261E'}]}>Vehicle {v.category} ({v.registration_number}) कारण: {v.review_note}</Text>)}
-          <Text style={styles.cardSub}>Approval के लिए Licence, RC, Pollution, Insurance और Live Photo पाँचों के latest versions Approved और कम-से-कम एक Vehicle Approved होना जरूरी है। Service Area चयन Approval के लिए अनिवार्य नहीं है।</Text>
+          <Text style={styles.cardSub}>Approval के लिए Licence, RC, Pollution, Insurance और Live Photo पाँचों के latest versions Approved और कम-से-कम एक Vehicle Approved होना जरूरी है। Driver के जिले चुनने का काम Approval के बाद भी किया जा सकता है, लेकिन Online होने से पहले कम-से-कम एक जिला Save करना जरूरी है।</Text>
         </View> : item._kind === 'driver' && item._approvalChecklistError ? <Text style={styles.cardSub}>Approval checklist: {item._approvalChecklistError}</Text> : null}
         {item._kind === 'driver' && adminMenuAllowed('serviceAreas') ? <View style={styles.record}>
-          <Text style={styles.cardSub}>वैकल्पिक Service Area preference (Driver के जिले या काम करने की जगह पर कोई पाबंदी नहीं):</Text>
+          <Text style={styles.cardSub}>Admin द्वारा Driver के लिए अधिकृत Service Areas (इन्हीं के जिलों में Driver को काम करने की अनुमति होगी):</Text>
           {['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'].map(district => {
             const districtAreas = serviceAreaRows.filter(a => a.active && a.district === district);
             return <View key={district} style={styles.record}>
@@ -2515,8 +2515,8 @@ export default function App() {
               })}
             </View>;
           })}
-          <Text style={styles.cardSub}>कुल चुने गए Admin Service Areas: {(driverAreaSelections[item._id] || []).length}</Text>
-          <Button title="Driver के Service Areas सेव करें" onPress={() => runBusy(async () => { await assignAdminDriverServiceAreas(item._id, driverAreaSelections[item._id] || []); const checklist = await getAdminDriverApprovalChecklist(item._id); setRoleItems(old => old.map(row => row._id === item._id ? { ...row, _approvalChecklist: checklist } : row)); Alert.alert('सफल','Driver के Service Areas अपडेट हो गए।'); })} />
+          <Text style={styles.cardSub}>कुल Admin-authorized Service Areas: {(driverAreaSelections[item._id] || []).length}</Text>
+          <Button title="Driver की Admin Service Area सीमा सेव करें" onPress={() => runBusy(async () => { await assignAdminDriverServiceAreas(item._id, driverAreaSelections[item._id] || []); const checklist = await getAdminDriverApprovalChecklist(item._id); setRoleItems(old => old.map(row => row._id === item._id ? { ...row, _approvalChecklist: checklist } : row)); Alert.alert('सफल','Driver की Admin Service Area सीमा अपडेट हो गई।'); })} />
         </View> : null}
         {item._kind === 'driver' || item._kind === 'hotel' ? <View style={styles.fieldWrap}>
           <Text style={styles.fieldLabel}>{item._kind === 'driver' ? 'Driver' : 'Hotel'} Reject करने का कारण (जरूरी)</Text>
@@ -3750,7 +3750,7 @@ export default function App() {
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={styles.record}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Admin वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Admin will link the vehicle to your owner account.'}</Text></View> : null}
           {page === 'register' && role === 'driver' ? <View style={styles.record}>
-            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। Service Area बाद में चुन सकते हैं। Admin Approval के बाद ही Online होकर Ride स्वीकार कर पाएँगे।</Text>
+            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। काम के जिले बाद में चुन सकते हैं। Admin Approval के बाद Online होने से पहले कम-से-कम एक जिला Save करना जरूरी है।</Text>
             {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मोबाइल नंबर: {sessionUser.phone}</Text> : null}
           </View> : null}
           {page === 'addVehicle' && role === 'driver' ? <View style={styles.record}>
@@ -3892,7 +3892,7 @@ export default function App() {
           {page === 'publishTrip' ? <View style={styles.record}>
             <Text style={styles.cardTitle}>अपना Pickup और Drop खुद लिखें</Text>
             <Text style={styles.cardSub}>कोई fixed गाँव, कस्बा या locality list नहीं है। Pickup और Drop दोनों में गाँव/कस्बे/पते का नाम खुद लिखें; Google Maps के सुझाव में सही जगह चुनकर पुष्टि करें। सुझाव न दिखे तो नाम थोड़ा बदलकर खोजें। पुष्टि के बिना Trip प्रकाशित नहीं होगी।</Text>
-            <Text style={styles.cardSub}>Platform की मौजूदा driver-approval/Service Area authorization जाँच backend में बनी रहेगी; यह सूची ग्राहक के सामने route चुनने के लिए नहीं दिखाई जाएगी।</Text>
+            <Text style={styles.cardSub}>Sharing Pickup का जिला Driver के Save किए जिलों में होना चाहिए। Pickup locality और Hilly/Plain Fare Rule के लिए Admin की Active Service Area जाँच भी backend में बनी रहेगी।</Text>
           </View> : null}
           {page === 'publishTrip' && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${v.category} · ${v.registration_number}`} subtitle={`RC Passenger Capacity: ${v.seats} · Trip seats Admin-approved layout से तय · ID: ${v.id}`} icon="🚐" onPress={() => update('vehicle_id', v.id)} />)}
           {page === 'publishTrip' && !ownedVehicles.some(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())) ? <Text style={styles.cardSub}>Sharing Trip प्रकाशित करने के लिए Approved Max / Bolero, Sedan, SUV / MUV, 7 Seater या Tempo Traveller जरूरी है।</Text> : null}
