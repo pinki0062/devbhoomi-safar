@@ -139,7 +139,7 @@ declare v_def text; v_old text; v_new text;
 begin
   select pg_get_functiondef('public.driver_advance_local_taxi_dispatch(uuid)'::regprocedure) into v_def;
   v_old := 'and p.district is not null';
-  v_new := 'and p.district is not null and public.driver_is_eligible_for_district(dp.user_id,v_session.pickup_district)';
+  v_new := 'and p.district is not null and public.driver_is_eligible_for_district(dp.user_id,p.district) and public.driver_is_eligible_for_district(dp.user_id,v_session.pickup_district)';
   if position(v_old in v_def)=0 then
     raise exception 'v403 safety stop: Local Taxi dispatch district filter anchor not found';
   end if;
@@ -148,7 +148,7 @@ begin
 
   select pg_get_functiondef('public.start_local_taxi_dispatch_after_booking()'::regprocedure) into v_def;
   v_old := 'and p.district is not null';
-  v_new := 'and p.district is not null and public.driver_is_eligible_for_district(dp.user_id,v_district)';
+  v_new := 'and p.district is not null and public.driver_is_eligible_for_district(dp.user_id,p.district) and public.driver_is_eligible_for_district(dp.user_id,v_district)';
   if position(v_old in v_def)=0 then
     raise exception 'v403 safety stop: Local Taxi booking-start district filter anchor not found';
   end if;
@@ -166,6 +166,14 @@ begin
       PERFORM 1 FROM public.taxi_local_dispatch_sessions d
 $old$;
   v_new := $new$    IF v_booking_type='local' THEN
+      IF NOT EXISTS (
+        SELECT 1 FROM public.driver_live_presence p
+        WHERE p.driver_id=v_driver_id AND p.updated_at>now()-interval '2 minutes'
+          AND p.district IS NOT NULL
+          AND public.driver_is_eligible_for_district(v_driver_id,p.district)
+      ) THEN
+        RAISE EXCEPTION 'Local Taxi स्वीकार करने से पहले आपका वर्तमान GPS जिला सत्यापित होना चाहिए और आपके चुने हुए जिलों में होना चाहिए।';
+      END IF;
       IF NOT public.driver_is_eligible_for_district(v_driver_id,v_pickup_district) THEN
         RAISE EXCEPTION 'यह Local Taxi Ride आपके चुने हुए जिलों में नहीं आती।';
       END IF;
