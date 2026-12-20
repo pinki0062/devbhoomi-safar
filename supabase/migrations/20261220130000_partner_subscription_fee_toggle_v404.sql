@@ -198,6 +198,58 @@ $new$;
 end;
 $$;
 
+-- Partner-wide subscription checks must also respect the same global OFF switch.
+create or replace function public.partner_subscription_is_valid(p_partner_user_id uuid,p_partner_type text)
+returns boolean
+language sql
+stable
+security definer
+set search_path=public,pg_temp
+as $
+  select not public.get_partner_subscription_fee_enabled()
+    or exists (
+      select 1 from public.partner_subscriptions ps
+       where ps.partner_user_id=p_partner_user_id
+         and ps.partner_type=p_partner_type
+         and (ps.exempt_by_admin
+           or (ps.status='trialing' and ps.trial_ends_at>now())
+           or (ps.status='active' and ps.current_period_end>now()))
+    );
+$;
+
+do $
+declare v_def text; v_old text; v_new text;
+begin
+  select pg_get_functiondef('public.admin_start_partner_subscription_trial(uuid,text)'::regprocedure) into v_def;
+  v_old := $old$BEGIN
+$old$;
+  v_new := $new$BEGIN
+  IF NOT public.get_partner_subscription_fee_enabled() THEN
+    RAISE EXCEPTION 'Subscription Fee OFF है; Partner से कोई payment आवश्यक नहीं है।';
+  END IF;
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'Partner subscription trial entry point not found';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  execute v_def;
+
+  select pg_get_functiondef('public.admin_activate_partner_subscription(uuid,text,text,text)'::regprocedure) into v_def;
+  v_old := $old$BEGIN
+$old$;
+  v_new := $new$BEGIN
+  IF NOT public.get_partner_subscription_fee_enabled() THEN
+    RAISE EXCEPTION 'Subscription Fee OFF है; Partner activation या renewal payment की आवश्यकता नहीं है।';
+  END IF;
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'Partner subscription activation entry point not found';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  execute v_def;
+end;
+$;
+
 revoke all on function public.get_partner_subscription_fee_enabled() from public,anon;
 grant execute on function public.get_partner_subscription_fee_enabled() to authenticated;
 revoke all on function public.admin_set_partner_subscription_fee_enabled(boolean) from public,anon;
