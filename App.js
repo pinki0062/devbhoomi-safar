@@ -1936,9 +1936,16 @@ export default function App() {
         <Text style={styles.fieldLabel}>{label(field)}</Text>
         <TextInput style={styles.input} placeholder={label(field)} placeholderTextColor="#888" value={form[field] || ''} keyboardType={keyboardType}
           onChangeText={(v) => locationFields.includes(field) ? onLocationTextChange(field,v) : update(field,v)}
-          onFocus={() => {
-            // Let Android's native adjustResize/ScrollView keep the focused input visible.
-            // Forcing scrollToEnd here jumps the whole form when any field receives focus.
+          onFocus={(event) => {
+            // Scroll only enough to reveal the focused input above Android's keyboard.
+            // Never jump the entire form to its end.
+            const focusedInputTag = event?.nativeEvent?.target;
+            if (Platform.OS === 'android' && focusedInputTag) {
+              setTimeout(() => {
+                const responder = mainScrollRef.current?.getScrollResponder?.();
+                responder?.scrollResponderScrollNativeHandleToKeyboard?.(focusedInputTag, 112, true);
+              }, 80);
+            }
             if (locationFields.includes(field)) setActiveLocationField(field);
             if (page === 'local' && field === 'pickup' && !String(form.pickup || '').trim()) {
               runBusy(async () => {
