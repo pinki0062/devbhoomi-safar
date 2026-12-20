@@ -25,7 +25,7 @@ import {
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, getAdminPartnerRuleDocuments, saveAdminPartnerRuleDocument, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -158,7 +158,7 @@ const words = {
     vehicleOwnerReview: 'वाहन मालिक सत्यापन',
     hotelLocation: 'होटल का पता बदलें', hotelPhotos: 'होटल की फोटो', hotelDocuments: 'होटल के दस्तावेज़',
     admin: 'एडमिन पैनल',
-    adminUsers: 'ऑपरेटर प्रबंधन', auditLogs: 'ऑडिट लॉग',
+    adminUsers: 'ऑपरेटर प्रबंधन', auditLogs: 'ऑडिट लॉग', rules: 'पार्टनर नियमावली प्रबंधन',
     taxi: 'टैक्सी बुकिंग',
     local: 'लोकल टैक्सी',
     outstation: 'आउटस्टेशन टैक्सी',
@@ -233,7 +233,7 @@ const words = {
     vehicleOwnerReview: 'Vehicle Owner Verification',
     hotelLocation: 'Update Hotel Address', hotelPhotos: 'Hotel Photos', hotelDocuments: 'Hotel Documents',
     admin: 'Admin Panel',
-    adminUsers: 'Operator Management', auditLogs: 'Audit Logs',
+    adminUsers: 'Operator Management', auditLogs: 'Audit Logs', rules: 'Partner Rules Management',
     taxi: 'Taxi Booking',
     local: 'Local Taxi',
     outstation: 'Outstation Taxi',
@@ -304,7 +304,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
+  admin: ['dashboard','rules','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -1659,6 +1659,12 @@ export default function App() {
       if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Owner Admin Subscription Payment approve कर सकता है।');
       setAdminSubscriptionPayments(await getAdminDriverSubscriptionPayments() || []);
       go('subscriptionPayments');
+      return;
+    }
+    if (section === 'rules') {
+      if (adminAccess?.admin_level !== 'owner') throw new Error('Partner Rules बदलने का अधिकार केवल Owner Admin को है।');
+      setRoleItems(await getAdminPartnerRuleDocuments() || []);
+      go('partnerRulesList');
       return;
     }
     if (section !== 'dashboard' && !adminMenuAllowed(section)) {
