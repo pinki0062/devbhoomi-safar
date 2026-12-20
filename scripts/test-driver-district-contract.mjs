@@ -59,6 +59,15 @@ assert.ok(nacaller.includes('const method = "missed_call"'), 'NaCaller start mus
 assert.ok(!nacaller.includes('action === "voice"'), 'NaCaller must not expose a voice-call start action');
 assert.ok(nacaller.includes('Voice OTP is disabled. Use missed-call verification.'), 'NaCaller must explicitly reject the legacy voice-code check action');
 assert.ok(nacaller.includes('Only missed-call verification is supported.'), 'NaCaller consume must reject non-missed-call methods');
+assert.ok(app.includes('startNaCallerMissedCall') && app.includes('getNaCallerMissedCallStatus') && app.includes('completeNaCallerMissedCall'), 'App login must use the NaCaller missed-call session bridge');
+assert.ok(app.includes('SMS OTP Backup'), 'SMS must remain an explicit backup, not the primary login path');
+const startLoginBlock = block(app, 'const sendLoginOtp =', 'const sendSmsBackup =');
+assert.ok(startLoginBlock.includes('startNaCallerMissedCall'), 'Primary login must start NaCaller missed-call verification');
+assert.ok(!startLoginBlock.includes('requestOtp('), 'Primary login must not send SMS OTP');
+const confirmLoginBlock = block(app, 'const confirmLoginOtp =', 'const loadCharDham =');
+assert.ok(confirmLoginBlock.includes('getNaCallerMissedCallStatus') && confirmLoginBlock.includes('completeNaCallerMissedCall'), 'Missed-call login must check provider status and exchange a one-time Supabase Auth session');
+assert.ok(backend.includes('supabase.auth.verifyOtp({ token_hash: tokenHash, type: \'magiclink\' })'), 'NaCaller bridge must exchange the one-time token hash for a Supabase Auth session');
+assert.ok(nacaller.indexOf('const auth = await issueVerifiedPhoneLoginLink(db, phone);') < nacaller.indexOf('const { data: consumed, error: consumeError }'), 'Auth link creation must succeed before the verified challenge is consumed');
 
 assert.ok(charDhamMigration.includes("v_service_key := 'tour_packages'"), 'Char Dham must obey the Admin Tour Packages service switch');
 assert.ok(charDhamMigration.includes('enforce_char_dham_service_on_booking_insert'), 'Char Dham service-switch trigger is missing');
