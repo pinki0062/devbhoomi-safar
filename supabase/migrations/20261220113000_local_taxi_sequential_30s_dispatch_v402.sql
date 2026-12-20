@@ -87,10 +87,68 @@ begin
   loop
     v_driver := v_session.candidate_driver_ids[v_session.current_index+1];
     if v_driver is null then
+      -- The original queue is exhausted. Re-scan the whole state for newly eligible
+      -- Drivers, but never re-offer this booking to a Driver already attempted.
+      select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.driver_id),array[]::uuid[])
+        into v_session.candidate_driver_ids
+      from (
+        select distinct on (dp.user_id)
+          dp.user_id as driver_id,
+          (lower(trim(p.district))=lower(v_session.pickup_district)) as same_district,
+          (6371*2*asin(sqrt(
+            power(sin(radians(p.latitude-v_booking.pickup_latitude)/2),2)
+            + cos(radians(v_booking.pickup_latitude))*cos(radians(p.latitude))
+            * power(sin(radians(p.longitude-v_booking.pickup_longitude)/2),2)
+          ))) as distance_km
+        from public.driver_profiles dp
+        join public.driver_live_presence p on p.driver_id=dp.user_id
+        join public.vehicles v on v.driver_id=dp.user_id
+        join public.driver_subscriptions s on s.driver_id=dp.user_id
+        where dp.verification_status='approved' and dp.online=true
+          and p.updated_at>now()-interval '2 minutes' and p.district is not null
+          and p.latitude between -90 and 90 and p.longitude between -180 and 180
+          and v.active=true and v.verification_status='approved'
+          and lower(v.category)=lower(v_booking.vehicle_category)
+          and (s.exempt_by_admin=true
+            or (s.status='trialing' and s.trial_ends_at>now())
+            or (s.status='active' and s.current_period_end>now()))
+          and not exists (
+            select 1 from public.taxi_local_dispatch_attempts tried
+            where tried.booking_id=p_booking_id and tried.driver_id=dp.user_id
+          )
+          and not exists (
+            select 1 from public.taxi_local_dispatch_sessions other_offer
+            where other_offer.booking_id<>p_booking_id
+              and other_offer.current_driver_id=dp.user_id
+              and other_offer.status='offering' and other_offer.offer_expires_at>now()
+          )
+          and not exists (
+            select 1 from public.bookings busy
+            where busy.driver_id=dp.user_id and busy.id<>p_booking_id
+              and busy.status in ('accepted','driver_arriving','ongoing')
+              and tstzrange(busy.scheduled_at,busy.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(busy.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
+                  && tstzrange(v_booking.scheduled_at,v_booking.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(v_booking.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
+          )
+        order by dp.user_id,
+          (lower(trim(p.district))=lower(v_session.pickup_district)) desc,
+          (6371*2*asin(sqrt(
+            power(sin(radians(p.latitude-v_booking.pickup_latitude)/2),2)
+            + cos(radians(v_booking.pickup_latitude))*cos(radians(p.latitude))
+            * power(sin(radians(p.longitude-v_booking.pickup_longitude)/2),2)
+          ))) asc
+      ) x;
+
+      if coalesce(cardinality(v_session.candidate_driver_ids),0)=0 then
+        update public.taxi_local_dispatch_sessions
+           set status='no_drivers',current_driver_id=null,offer_expires_at=null,updated_at=now()
+         where booking_id=p_booking_id;
+        return 'no_drivers';
+      end if;
       update public.taxi_local_dispatch_sessions
-         set status='no_drivers',current_driver_id=null,offer_expires_at=null,updated_at=now()
-       where booking_id=p_booking_id;
-      return 'no_drivers';
+         set current_index=0,status='queued',updated_at=now()
+       where booking_id=p_booking_id
+       returning * into v_session;
+      v_driver := v_session.candidate_driver_ids[1];
     end if;
 
     select exists (
@@ -161,8 +219,9 @@ declare v_id uuid; v_count integer:=0;
 begin
   for v_id in
     select booking_id from public.taxi_local_dispatch_sessions
-    where status='offering' and offer_expires_at<=now()
-    order by offer_expires_at
+    where (status='offering' and offer_expires_at<=now())
+       or (status='no_drivers' and updated_at<=now()-interval '10 seconds')
+    order by coalesce(offer_expires_at,updated_at)
     limit 100
   loop
     perform public.driver_advance_local_taxi_dispatch(v_id);
@@ -329,8 +388,8 @@ begin
 end;
 $$;
 
--- Server scheduler advances timed-out offers even when no Driver App is actively polling.
--- Run frequently so a timed-out offer advances promptly even if the Driver App is suspended.
+-- Server scheduler advances timed-out offers and periodically rechecks bookings
+-- that previously had no eligible Driver, even if no Driver App is actively polling.
 select cron.schedule(
   'devbhoomi-local-taxi-dispatch-expiry',
   '1 second',
