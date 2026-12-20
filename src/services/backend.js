@@ -911,6 +911,11 @@ export async function getAdminTaxiFinanceReport() {
   return result(await supabase.rpc('admin_list_taxi_finance_report'));
 }
 
+export async function getAdminLocalTaxiDispatchStats() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_local_taxi_dispatch_stats'));
+}
+
 export async function getAdminTaxiDriverLiveLocation(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Booking ID जरूरी है।');
