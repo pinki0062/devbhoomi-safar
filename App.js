@@ -2644,6 +2644,31 @@ export default function App() {
         <Button title="पर्यटन स्थल सेव करें" onPress={submit} />
       </>;
     }
+    if (page === 'sharingBookingsList') {
+      return <>
+        <Text style={styles.sectionTitle}>Outstation Sharing Taxi / बुकिंग निगरानी</Text>
+        <Text style={styles.cardSub}>यहाँ सभी प्रकाशित Sharing Trips और उनसे जुड़ी Customer Bookings दिखती हैं। Seat inventory, fare, Home Pickup advance और refund status read-only monitoring में हैं। Driver/Customer workflows ही booking decisions बदलेंगे।</Text>
+        <Button title="Sharing Bookings Refresh करें" color="#4267A5" onPress={() => loadAdminSection('sharingBookings')} />
+        {(roleItems || []).map((item,index) => <View key={item.trip_id+'-'+(item.booking_id || 'trip')} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.pickup || '—'} → {item.drop_location || '—'}</Text>
+          <Text style={styles.cardSub}>Trip ID: {item.trip_id} · Trip Status: {item.trip_status || '—'}</Text>
+          <Text style={styles.cardSub}>Departure: {item.departure_at ? new Date(item.departure_at).toLocaleString() : '—'} · Booking: {item.booking_status || 'No booking'}</Text>
+          <Text style={styles.cardSub}>Driver: {item.driver_name || '—'} · {item.driver_phone || '—'} · Vehicle: {item.vehicle_model || '—'} / {item.vehicle_registration || '—'}</Text>
+          {item.booking_id ? <>
+            <Text style={styles.cardSub}>Booking ID: {item.booking_id}</Text>
+            <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · {item.customer_phone || '—'}</Text>
+            <Text style={styles.cardSub}>Seats: {item.seats_booked ?? '—'} · Fare: {item.amount == null ? '—' : `₹${Number(item.amount).toLocaleString('en-IN')}`} · Per seat: {item.fare_per_seat == null ? '—' : `₹${item.fare_per_seat}`}</Text>
+            <Text style={styles.cardSub}>Pickup option: {item.pickup_option || '—'} {item.home_pickup_address ? `· ${item.home_pickup_address}` : ''}</Text>
+            <Text style={styles.cardSub}>Home Pickup Advance: {item.home_pickup_advance == null ? '—' : `₹${item.home_pickup_advance}`} · Payment: {item.advance_payment_status || '—'} · Refund: {item.advance_refund_status || '—'} {item.advance_refund_due != null ? `· Due ₹${item.advance_refund_due}` : ''}</Text>
+            {item.customer_phone ? <Button title="Customer Call" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
+          </> : <Text style={styles.cardSub}>अभी इस Trip पर कोई Customer Booking नहीं है।</Text>}
+          <Text style={styles.cardSub}>Seats: {item.available_seats ?? '—'} / {item.total_seats ?? '—'} available · Route Fare: {item.total_route_fare == null ? '—' : `₹${item.total_route_fare}`}</Text>
+          {item.driver_cancellation_reason ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Driver cancellation: {item.driver_cancellation_reason}</Text> : null}
+          {item.driver_phone ? <Button title="Driver Call" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.driver_phone}`)} /> : null}
+        </View>)}
+        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Sharing Trip या Booking record नहीं है।</Text> : null}
+      </>;
+    }
     if (page === 'parcelBookingsList') {
       const nextStatuses = { pending:['quoted','cancelled'], quoted:['accepted','cancelled'], accepted:['cancelled'] };
       return <><Text style={styles.cardSub}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text><Button title="Parcel List Refresh" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminParcelBookings() || []))}/>{roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>Parcel · {item.status}</Text><Text style={styles.cardSub}>{item.pickup} → {item.drop_location}</Text><Text style={styles.cardSub}>{item.parcel_details?.description || ''} · Customer {item.customer_id}</Text><Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
