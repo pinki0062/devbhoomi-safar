@@ -947,7 +947,7 @@ export async function getAdminLocalTaxiDispatchStats() {
 export async function getAdminTaxiDriverLiveLocation(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Booking ID जरूरी है।');
-  const rows = result(await supabase.rpc('admin_get_taxi_driver_location_monitor', { p_booking_id: bookingId }));
+  const rows = result(await supabase.rpc('admin_get_taxi_driver_location', { p_booking_id: bookingId }));
   return Array.isArray(rows) ? rows[0] || null : rows;
 }
 
