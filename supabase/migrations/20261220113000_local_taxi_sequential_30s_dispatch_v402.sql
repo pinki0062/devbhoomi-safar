@@ -89,7 +89,7 @@ begin
     if v_driver is null then
       -- The original queue is exhausted. Re-scan the whole state for newly eligible
       -- Drivers, but never re-offer this booking to a Driver already attempted.
-      select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.driver_id),array[]::uuid[])
+      select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.accepted_count desc,x.driver_id),array[]::uuid[])
         into v_session.candidate_driver_ids
       from (
         select distinct on (dp.user_id)
@@ -99,7 +99,9 @@ begin
             power(sin(radians(p.latitude-v_booking.pickup_latitude)/2),2)
             + cos(radians(v_booking.pickup_latitude))*cos(radians(p.latitude))
             * power(sin(radians(p.longitude-v_booking.pickup_longitude)/2),2)
-          ))) as distance_km
+          ))) as distance_km,
+          coalesce((select count(*) from public.taxi_local_dispatch_attempts accepted
+            where accepted.driver_id=dp.user_id and accepted.response='accepted'),0)::bigint as accepted_count
         from public.driver_profiles dp
         join public.driver_live_presence p on p.driver_id=dp.user_id
         join public.vehicles v on v.driver_id=dp.user_id
@@ -135,7 +137,9 @@ begin
             power(sin(radians(p.latitude-v_booking.pickup_latitude)/2),2)
             + cos(radians(v_booking.pickup_latitude))*cos(radians(p.latitude))
             * power(sin(radians(p.longitude-v_booking.pickup_longitude)/2),2)
-          ))) asc
+          ))) asc,
+          coalesce((select count(*) from public.taxi_local_dispatch_attempts accepted
+            where accepted.driver_id=dp.user_id and accepted.response='accepted'),0) desc
       ) x;
 
       if coalesce(cardinality(v_session.candidate_driver_ids),0)=0 then
@@ -261,7 +265,7 @@ begin
     return new;
   end if;
 
-  select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.driver_id),array[]::uuid[])
+  select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.accepted_count desc,x.driver_id),array[]::uuid[])
     into v_candidates
   from (
     select distinct on (dp.user_id)
@@ -271,7 +275,9 @@ begin
         power(sin(radians(p.latitude-new.pickup_latitude)/2),2)
         + cos(radians(new.pickup_latitude))*cos(radians(p.latitude))
         * power(sin(radians(p.longitude-new.pickup_longitude)/2),2)
-      ))) as distance_km
+      ))) as distance_km,
+      coalesce((select count(*) from public.taxi_local_dispatch_attempts accepted
+        where accepted.driver_id=dp.user_id and accepted.response='accepted'),0)::bigint as accepted_count
     from public.driver_profiles dp
     join public.driver_live_presence p on p.driver_id=dp.user_id
     join public.vehicles v on v.driver_id=dp.user_id
@@ -301,7 +307,9 @@ begin
         power(sin(radians(p.latitude-new.pickup_latitude)/2),2)
         + cos(radians(new.pickup_latitude))*cos(radians(p.latitude))
         * power(sin(radians(p.longitude-new.pickup_longitude)/2),2)
-      ))) asc
+      ))) asc,
+      coalesce((select count(*) from public.taxi_local_dispatch_attempts accepted
+        where accepted.driver_id=dp.user_id and accepted.response='accepted'),0) desc
   ) x;
 
   insert into public.taxi_local_dispatch_sessions(booking_id,pickup_district,candidate_driver_ids)
