@@ -1,0 +1,377 @@
+-- v402: Sequential 30-second local Personal Taxi offers, ordered by verified GPS district then distance.
+-- Branch-only migration. Do not apply to production without explicit approval.
+
+create table if not exists public.taxi_local_dispatch_sessions (
+  booking_id uuid primary key references public.bookings(id) on delete cascade,
+  pickup_district text not null,
+  candidate_driver_ids uuid[] not null default array[]::uuid[],
+  current_index integer not null default 0,
+  current_driver_id uuid,
+  offer_started_at timestamptz,
+  offer_expires_at timestamptz,
+  status text not null default 'queued'
+    check (status in ('queued','offering','accepted','no_drivers','cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.taxi_local_dispatch_attempts (
+  id bigint generated always as identity primary key,
+  booking_id uuid not null references public.bookings(id) on delete cascade,
+  driver_id uuid not null references public.driver_profiles(user_id) on delete cascade,
+  offer_started_at timestamptz not null default now(),
+  offer_expires_at timestamptz not null,
+  response text not null default 'offered'
+    check (response in ('offered','passed','timed_out','accepted','skipped')),
+  responded_at timestamptz
+);
+create index if not exists taxi_local_dispatch_attempts_booking_idx
+  on public.taxi_local_dispatch_attempts(booking_id, id);
+create index if not exists taxi_local_dispatch_sessions_expiry_idx
+  on public.taxi_local_dispatch_sessions(offer_expires_at)
+  where status='offering';
+alter table public.taxi_local_dispatch_sessions enable row level security;
+alter table public.taxi_local_dispatch_attempts enable row level security;
+revoke all on public.taxi_local_dispatch_sessions from anon, authenticated;
+revoke all on public.taxi_local_dispatch_attempts from anon, authenticated;
+
+create or replace function public.driver_advance_local_taxi_dispatch(p_booking_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $$
+declare
+  v_session public.taxi_local_dispatch_sessions%rowtype;
+  v_booking public.bookings%rowtype;
+  v_driver uuid;
+  v_vehicle_ok boolean;
+  v_subscription_ok boolean;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_booking_id::text, 1));
+  select * into v_session
+  from public.taxi_local_dispatch_sessions
+  where booking_id=p_booking_id
+  for update;
+  if not found then return 'missing'; end if;
+
+  select * into v_booking from public.bookings where id=p_booking_id for update;
+  if not found or v_booking.status <> 'pending' or v_booking.driver_id is not null
+     or v_booking.scheduled_at < now()-interval '5 minutes' then
+    update public.taxi_local_dispatch_sessions
+       set status='cancelled',current_driver_id=null,offer_expires_at=null,updated_at=now()
+     where booking_id=p_booking_id;
+    return 'cancelled';
+  end if;
+
+  if v_session.status='accepted' or v_session.status='cancelled' then return v_session.status; end if;
+  if v_session.current_driver_id is not null and v_session.offer_expires_at > now() then
+    return 'offering';
+  end if;
+
+  if v_session.current_driver_id is not null then
+    update public.taxi_local_dispatch_attempts
+       set response='timed_out',responded_at=now()
+     where booking_id=p_booking_id and driver_id=v_session.current_driver_id
+       and response='offered';
+    update public.taxi_local_dispatch_sessions
+       set current_index=current_index+1,current_driver_id=null,
+           offer_started_at=null,offer_expires_at=null,updated_at=now()
+     where booking_id=p_booking_id
+     returning * into v_session;
+  end if;
+
+  loop
+    v_driver := v_session.candidate_driver_ids[v_session.current_index+1];
+    if v_driver is null then
+      update public.taxi_local_dispatch_sessions
+         set status='no_drivers',current_driver_id=null,offer_expires_at=null,updated_at=now()
+       where booking_id=p_booking_id;
+      return 'no_drivers';
+    end if;
+
+    select exists (
+      select 1 from public.driver_profiles dp
+      join public.driver_live_presence p on p.driver_id=dp.user_id
+      where dp.user_id=v_driver and dp.verification_status='approved' and dp.online=true
+        and p.updated_at > now()-interval '2 minutes'
+        and p.district is not null
+    ) into v_vehicle_ok;
+    select exists (
+      select 1 from public.vehicles v
+      where v.driver_id=v_driver and v.active=true and v.verification_status='approved'
+        and (v_booking.vehicle_category is null or lower(v.category)=lower(v_booking.vehicle_category))
+    ) into v_subscription_ok;
+    if v_vehicle_ok and v_subscription_ok and exists (
+      select 1 from public.driver_subscriptions s
+      where s.driver_id=v_driver
+        and (s.exempt_by_admin=true
+          or (s.status='trialing' and s.trial_ends_at>now())
+          or (s.status='active' and s.current_period_end>now()))
+    ) then
+      update public.taxi_local_dispatch_sessions
+         set current_driver_id=v_driver,offer_started_at=now(),
+             offer_expires_at=now()+interval '30 seconds',
+             status='offering',updated_at=now()
+       where booking_id=p_booking_id;
+      insert into public.taxi_local_dispatch_attempts(booking_id,driver_id,offer_expires_at)
+      values(p_booking_id,v_driver,now()+interval '30 seconds');
+      return 'offering';
+    end if;
+
+    update public.taxi_local_dispatch_sessions
+       set current_index=current_index+1,updated_at=now()
+     where booking_id=p_booking_id
+     returning * into v_session;
+  end loop;
+end;
+$$;
+
+create or replace function public.driver_advance_expired_local_taxi_dispatches()
+returns integer
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $$
+declare v_id uuid; v_count integer:=0;
+begin
+  for v_id in
+    select booking_id from public.taxi_local_dispatch_sessions
+    where status='offering' and offer_expires_at<=now()
+    order by offer_expires_at
+    limit 100
+  loop
+    perform public.driver_advance_local_taxi_dispatch(v_id);
+    v_count:=v_count+1;
+  end loop;
+  return v_count;
+end;
+$$;
+
+create or replace function public.start_local_taxi_dispatch_after_booking()
+returns trigger
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $$
+declare
+  v_district text;
+  v_candidates uuid[];
+begin
+  if new.booking_type <> 'local' or new.status <> 'pending' or new.driver_id is not null then
+    return new;
+  end if;
+  v_district := nullif(trim(new.fare_snapshot->>'district'),'');
+  if v_district is null or new.pickup_latitude is null or new.pickup_longitude is null then
+    return new;
+  end if;
+
+  select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.driver_id),array[]::uuid[])
+    into v_candidates
+  from (
+    select distinct on (dp.user_id)
+      dp.user_id as driver_id,
+      (lower(trim(p.district))=lower(v_district)) as same_district,
+      (6371*2*asin(sqrt(
+        power(sin(radians(p.latitude-new.pickup_latitude)/2),2)
+        + cos(radians(new.pickup_latitude))*cos(radians(p.latitude))
+        * power(sin(radians(p.longitude-new.pickup_longitude)/2),2)
+      ))) as distance_km
+    from public.driver_profiles dp
+    join public.driver_live_presence p on p.driver_id=dp.user_id
+    join public.vehicles v on v.driver_id=dp.user_id
+    join public.driver_subscriptions s on s.driver_id=dp.user_id
+    where dp.verification_status='approved' and dp.online=true
+      and p.updated_at>now()-interval '2 minutes'
+      and p.district is not null
+      and v.active=true and v.verification_status='approved'
+      and lower(v.category)=lower(new.vehicle_category)
+      and (s.exempt_by_admin=true
+        or (s.status='trialing' and s.trial_ends_at>now())
+        or (s.status='active' and s.current_period_end>now()))
+    order by dp.user_id,
+      (lower(trim(p.district))=lower(v_district)) desc,
+      (6371*2*asin(sqrt(
+        power(sin(radians(p.latitude-new.pickup_latitude)/2),2)
+        + cos(radians(new.pickup_latitude))*cos(radians(p.latitude))
+        * power(sin(radians(p.longitude-new.pickup_longitude)/2),2)
+      ))) asc
+  ) x;
+
+  insert into public.taxi_local_dispatch_sessions(booking_id,pickup_district,candidate_driver_ids)
+  values(new.id,v_district,v_candidates)
+  on conflict(booking_id) do nothing;
+  perform public.driver_advance_local_taxi_dispatch(new.id);
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_start_local_taxi_dispatch on public.bookings;
+create trigger trg_start_local_taxi_dispatch
+after insert on public.bookings
+for each row execute function public.start_local_taxi_dispatch_after_booking();
+
+create or replace function public.driver_pass_taxi_booking(p_booking_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path=public,pg_temp
+as $$
+declare v_driver uuid:=auth.uid(); v_session public.taxi_local_dispatch_sessions%rowtype;
+begin
+  if v_driver is null then raise exception 'Login required'; end if;
+  select * into v_session from public.taxi_local_dispatch_sessions
+  where booking_id=p_booking_id for update;
+  if not found or v_session.status<>'offering' or v_session.current_driver_id is distinct from v_driver then
+    raise exception 'यह Ride Offer अब आपके लिए सक्रिय नहीं है।';
+  end if;
+  if v_session.offer_expires_at<=now() then
+    perform public.driver_advance_local_taxi_dispatch(p_booking_id);
+    return false;
+  end if;
+  update public.taxi_local_dispatch_attempts
+     set response='passed',responded_at=now()
+   where booking_id=p_booking_id and driver_id=v_driver and response='offered';
+  update public.taxi_local_dispatch_sessions
+     set offer_expires_at=now(),updated_at=now()
+   where booking_id=p_booking_id;
+  perform public.driver_advance_local_taxi_dispatch(p_booking_id);
+  return true;
+end;
+$$;
+
+create or replace function public.driver_list_open_taxi_bookings()
+returns setof public.bookings
+language plpgsql
+volatile
+security definer
+set search_path=public,private,pg_temp
+as $$
+declare v_driver_id uuid:=auth.uid();
+begin
+  perform public.expire_stale_unassigned_taxi_bookings();
+  perform public.driver_advance_expired_local_taxi_dispatches();
+  if v_driver_id is null or not exists (
+    select 1 from public.driver_profiles dp
+    where dp.user_id=v_driver_id and dp.verification_status='approved' and dp.online=true
+  ) then
+    raise exception 'केवल Approved और Online Driver ही Ride देख सकते हैं।';
+  end if;
+  return query
+  select b.* from public.bookings b
+  where b.status='pending' and b.driver_id is null
+    and b.scheduled_at>=now()-interval '5 minutes'
+    and (
+      (b.booking_type='outstation_personal'
+       and b.fare_snapshot->>'driver_id'=v_driver_id::text
+       and exists (
+         select 1 from public.vehicles v
+         where v.id=nullif(b.fare_snapshot->>'vehicle_id','')::uuid
+           and v.driver_id=v_driver_id and v.active=true
+           and v.verification_status='approved'
+           and lower(v.category)=lower(b.vehicle_category)
+       ))
+      or
+      (b.booking_type='local'
+       and exists (
+         select 1 from public.taxi_local_dispatch_sessions d
+         where d.booking_id=b.id and d.status='offering'
+           and d.current_driver_id=v_driver_id and d.offer_expires_at>now()
+       )
+       and exists (
+         select 1 from public.vehicles v
+         where v.driver_id=v_driver_id and v.active=true
+           and v.verification_status='approved'
+           and lower(v.category)=lower(b.vehicle_category)
+       ))
+    )
+  order by b.scheduled_at asc
+  limit 100;
+end;
+$$;
+
+-- Patch the existing acceptance routine rather than replacing its outstation fare lock,
+-- overlap protection, subscription validation, audit trail, and vehicle checks.
+do $$
+declare v_def text; v_old text; v_new text;
+begin
+  select pg_get_functiondef('public.driver_accept_taxi_booking(uuid)'::regprocedure) into v_def;
+  v_old := $old$
+  ELSE
+    IF NOT EXISTS (
+      SELECT 1 FROM public.driver_profiles dp
+      WHERE dp.user_id=v_driver_id
+        AND cardinality(COALESCE(dp.service_areas,ARRAY[]::uuid[]))>0
+        AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0
+             OR COALESCE(dp.service_areas,ARRAY[]::uuid[]) <@ dp.admin_service_areas)
+    ) THEN
+      RAISE EXCEPTION 'Approved online driver with saved and authorized service areas is required';
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1
+      FROM public.driver_profiles dp
+      CROSS JOIN LATERAL unnest(COALESCE(dp.service_areas,ARRAY[]::uuid[])) assigned(area_id)
+      JOIN public.service_areas sa ON sa.id=assigned.area_id AND sa.active=true
+      WHERE dp.user_id=v_driver_id
+        AND (cardinality(COALESCE(dp.admin_service_areas,ARRAY[]::uuid[]))=0 OR assigned.area_id=ANY(dp.admin_service_areas))
+        AND lower(COALESCE(v_pickup_locality,''))=lower(sa.locality)
+        AND (NULLIF(v_pickup_district,'') IS NULL OR lower(v_pickup_district)=lower(sa.district))
+    ) THEN
+      RAISE EXCEPTION 'यह Local Taxi Booking आपके चुने हुए जिले और Service Area में नहीं है।';
+    END IF;
+    SELECT v.id INTO v_vehicle_id
+    FROM public.vehicles v
+    WHERE v.driver_id=v_driver_id AND v.active=true AND v.verification_status='approved'
+      AND (v_category IS NULL OR lower(v.category)=lower(v_category))
+    ORDER BY v.created_at ASC LIMIT 1;
+    IF v_vehicle_id IS NULL THEN RAISE EXCEPTION 'No active approved vehicle matches this booking'; END IF;
+  END IF;
+$old$;
+  v_new := $new$
+  ELSE
+    IF NOT EXISTS (
+      SELECT 1 FROM public.taxi_local_dispatch_sessions d
+      WHERE d.booking_id=p_booking_id AND d.status='offering'
+        AND d.current_driver_id=v_driver_id AND d.offer_expires_at>now()
+    ) THEN
+      RAISE EXCEPTION 'यह 30 सेकंड का Ride Offer अब सक्रिय नहीं है।';
+    END IF;
+    SELECT v.id INTO v_vehicle_id
+    FROM public.vehicles v
+    WHERE v.driver_id=v_driver_id AND v.active=true AND v.verification_status='approved'
+      AND (v_category IS NULL OR lower(v.category)=lower(v_category))
+    ORDER BY v.created_at ASC LIMIT 1;
+    IF v_vehicle_id IS NULL THEN RAISE EXCEPTION 'No active approved vehicle matches this booking'; END IF;
+  END IF;
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'Expected local service-area acceptance block was not found; migration stopped safely';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  v_old := $old$  IF NOT FOUND THEN RAISE EXCEPTION 'Booking was accepted by another driver'; END IF;
+$old$;
+  v_new := $new$  IF NOT FOUND THEN RAISE EXCEPTION 'Booking was accepted by another driver'; END IF;
+  IF v_booking_type='local' THEN
+    UPDATE public.taxi_local_dispatch_attempts
+       SET response='accepted',responded_at=now()
+     WHERE booking_id=p_booking_id AND driver_id=v_driver_id AND response='offered';
+    UPDATE public.taxi_local_dispatch_sessions
+       SET status='accepted',current_driver_id=null,offer_expires_at=null,updated_at=now()
+     WHERE booking_id=p_booking_id AND current_driver_id=v_driver_id;
+  END IF;
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'Could not locate acceptance success block; migration stopped safely';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  execute v_def;
+end $$;
+
+revoke all on function public.driver_advance_local_taxi_dispatch(uuid) from public,anon,authenticated;
+revoke all on function public.driver_advance_expired_local_taxi_dispatches() from public,anon,authenticated;
+revoke all on function public.start_local_taxi_dispatch_after_booking() from public,anon,authenticated;
+revoke all on function public.driver_pass_taxi_booking(uuid) from public,anon;
+grant execute on function public.driver_pass_taxi_booking(uuid) to authenticated;
+revoke all on function public.driver_list_open_taxi_bookings() from public,anon;
+grant execute on function public.driver_list_open_taxi_bookings() to authenticated;
+revoke all on function public.driver_accept_taxi_booking(uuid) from public,anon;
+grant execute on function public.driver_accept_taxi_booking(uuid) to authenticated;
