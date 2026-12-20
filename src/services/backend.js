@@ -1270,6 +1270,11 @@ export async function getAdminSosIncidents(limit = 100) {
   return result(await supabase.rpc('admin_list_sos_incidents', { p_limit: limit }));
 }
 
+export async function getAdminSosIncidentSummary() {
+  await currentUser();
+  return result(await supabase.rpc('admin_get_sos_incident_summary'));
+}
+
 export async function updateAdminSosIncident(incidentId, status, adminNote = '') {
   await currentUser();
   if (!incidentId || !['acknowledged','resolved','false_alarm'].includes(status)) throw new Error('सही SOS incident और status जरूरी है।');
