@@ -65,7 +65,7 @@ begin
   if p_user_id is null or p_user_id = auth.uid() then
     raise exception 'Invalid target account' using errcode = '22023';
   end if;
-  if p_status not in ('active', 'blocked', 'suspended') then
+  if p_status is null or p_status not in ('active', 'blocked', 'suspended') then
     raise exception 'Unsupported account status' using errcode = '22023';
   end if;
   if not exists (
