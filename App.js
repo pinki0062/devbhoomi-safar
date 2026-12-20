@@ -1699,7 +1699,7 @@ export default function App() {
       const feeEnabled = await getPartnerSubscriptionFeeEnabled();
       setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled));
       setAdminPartnerSubscriptionLoadError('');
-      if (feeEnabled) {
+      if (feeEnabled && PAYMENT_FEATURES_ENABLED) {
         try {
           const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
           setAdminPartnerSubscriptionPlans(plans || []);
@@ -3272,10 +3272,10 @@ export default function App() {
 
     if (page === 'partnerSubscriptions' && role === 'admin') {
       const partnerTypes = [{id:'driver',label:'Driver'},{id:'hotel_owner',label:'Hotel Owner'},{id:'vehicle_owner',label:'Vehicle Owner'}];
-      const refreshPlans = () => runBusy(async () => { const feeEnabled = await getPartnerSubscriptionFeeEnabled(); setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled)); if (!feeEnabled) { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); setAdminPartnerSubscriptionLoadError(''); return; } try { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); setAdminPartnerSubscriptionLoadError(''); } catch (error) { setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।'); throw error; } });
-      const toggleSubscriptionFee = () => runBusy(async () => { const next = !partnerSubscriptionFeeEnabled; await setAdminPartnerSubscriptionFeeEnabled(next); setPartnerSubscriptionFeeEnabled(next); setAdminPartnerSubscriptionLoadError(''); if (next) { try { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); } catch (error) { setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।'); } } else { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); } Alert.alert('Subscription Fee अपडेट', next ? 'Subscription Fee ON है। Plan backend उपलब्ध होने के बाद ही payment activation किया जा सकेगा।' : 'Subscription Fee OFF है। Driver से कोई subscription payment नहीं लिया जाएगा और approved Drivers को free exemption मिलेगा।'); });
+      const refreshPlans = () => runBusy(async () => { const feeEnabled = await getPartnerSubscriptionFeeEnabled(); setPartnerSubscriptionFeeEnabled(Boolean(feeEnabled)); if (!feeEnabled || !PAYMENT_FEATURES_ENABLED) { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); setAdminPartnerSubscriptionLoadError(''); return; } try { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); setAdminPartnerSubscriptionLoadError(''); } catch (error) { setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।'); throw error; } });
+      const toggleSubscriptionFee = () => runBusy(async () => { const next = !partnerSubscriptionFeeEnabled; await setAdminPartnerSubscriptionFeeEnabled(next); setPartnerSubscriptionFeeEnabled(next); setAdminPartnerSubscriptionLoadError(''); if (next && PAYMENT_FEATURES_ENABLED) { try { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); } catch (error) { setAdminPartnerSubscriptionLoadError(error?.message || 'Subscription plan backend उपलब्ध नहीं है।'); } } else { setAdminPartnerSubscriptionPlans([]); setAdminPartnerSubscriptions([]); } Alert.alert('Subscription Fee अपडेट', next ? 'Subscription Fee ON है। Plan backend उपलब्ध होने के बाद ही payment activation किया जा सकेगा।' : 'Subscription Fee OFF है। Driver से कोई subscription payment नहीं लिया जाएगा और approved Drivers को free exemption मिलेगा।'); });
       const savePlan = () => runBusy(async () => {
-        if (!partnerSubscriptionFeeEnabled) throw new Error('Subscription Fee OFF है; अभी कोई paid plan save नहीं किया जा सकता।');
+        if (!PAYMENT_FEATURES_ENABLED || !partnerSubscriptionFeeEnabled) throw new Error('Final Testing build में paid plan setup बंद है।');
         if (adminPartnerSubscriptionLoadError) throw new Error('Subscription plan backend उपलब्ध नहीं है।');
         const plan = { id:String(form.partner_plan_id || '').trim(), partner_type:adminPartnerSubscriptionType, name:String(form.partner_plan_name || '').trim(), duration_days:form.partner_plan_duration || 30, price_inr:form.partner_plan_price || 0, trial_days:form.partner_plan_trial || 30, active:form.partner_plan_active !== 'false' };
         if (!plan.id || !plan.name) throw new Error('Plan ID और Plan Name भरें।');
@@ -3306,7 +3306,7 @@ export default function App() {
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Subscription Fee: {partnerSubscriptionFeeEnabled ? 'ON / शुल्क लागू' : 'OFF / निःशुल्क'}</Text>
           <Text style={styles.cardSub}>प्रारंभिक लॉन्च के लिए OFF रखें। OFF होने पर Driver को subscription payment की जरूरत नहीं होगी।</Text>
-          <Button title={partnerSubscriptionFeeEnabled ? 'Subscription Fee OFF करें' : 'Subscription Fee ON करें'} color={partnerSubscriptionFeeEnabled ? '#B3261E' : GREEN} onPress={toggleSubscriptionFee} />
+          <Button title={partnerSubscriptionFeeEnabled ? 'Subscription Fee OFF करें' : 'Subscription Fee OFF (Testing Build)'} color={partnerSubscriptionFeeEnabled ? '#B3261E' : GREEN} disabled={!PAYMENT_FEATURES_ENABLED && !partnerSubscriptionFeeEnabled} onPress={toggleSubscriptionFee} />
           <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
         </View>
           {partnerSubscriptionFeeEnabled && PAYMENT_FEATURES_ENABLED ? (adminPartnerSubscriptionLoadError ? <Text style={styles.error}>Subscription plan backend: {adminPartnerSubscriptionLoadError}</Text> : <>
@@ -4786,7 +4786,7 @@ export default function App() {
             <Header title={label(panelTitle[role])} />
             <Text style={styles.sectionTitle}>{t.choose}</Text>
             {(role === 'admin'
-              ? menu[role].filter(adminMenuAllowed).filter(k => PAYMENT_FEATURES_ENABLED || !['financialManagement','paymentGateway','subscriptionPayments'].includes(k))
+              ? menu[role].filter(adminMenuAllowed).filter(k => PAYMENT_FEATURES_ENABLED || !['reports','financialManagement','paymentGateway','subscriptionPayments'].includes(k))
               : role === 'customer'
                 ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
                 : role === 'driver'
