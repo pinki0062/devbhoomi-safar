@@ -1310,15 +1310,17 @@ export async function getAdminDocumentExpiryAlerts(days = 30) {
   return result(await supabase.rpc('admin_list_partner_document_expiry_alerts', { p_days: days }));
 }
 
-export async function setAdminPartnerDocumentExpiry(partnerType, documentId, expiresOn) {
+export async function setAdminPartnerDocumentExpiry(partnerType, documentId, expiryApplicable, expiresOn) {
   await currentUser();
   if (!['driver','hotel_owner','tour_operator'].includes(partnerType) || !documentId) throw new Error('सही Partner Document चुनें।');
+  const applicable = expiryApplicable === true;
   const date = expiresOn == null || String(expiresOn).trim() === '' ? null : String(expiresOn).trim();
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Expiry Date YYYY-MM-DD format में भरें।');
+  if (applicable && date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Expiry Date YYYY-MM-DD format में भरें।');
   return result(await supabase.rpc('admin_set_partner_document_expiry', {
     p_partner_type: partnerType,
     p_document_id: documentId,
-    p_expires_on: date
+    p_expiry_applicable: applicable,
+    p_expires_on: applicable ? date : null
   }));
 }
 
