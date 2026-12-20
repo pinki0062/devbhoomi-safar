@@ -179,3 +179,32 @@ revoke all on function public.admin_update_sos_incident(uuid,text,text) from pub
 grant execute on function public.create_customer_sos_incident(uuid,double precision,double precision,double precision,text) to authenticated;
 grant execute on function public.admin_list_sos_incidents(integer) to authenticated;
 grant execute on function public.admin_update_sos_incident(uuid,text,text) to authenticated;
+
+
+create or replace function public.admin_get_sos_incident_summary()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public, private, pg_temp
+as $$
+declare
+  v_summary jsonb;
+begin
+  if auth.uid() is null or not private.admin_has_permission('complaints') then
+    raise exception 'Safety management permission required' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'open', count(*) filter (where status = 'open'),
+    'acknowledged', count(*) filter (where status = 'acknowledged'),
+    'resolved', count(*) filter (where status = 'resolved'),
+    'false_alarm', count(*) filter (where status = 'false_alarm'),
+    'total', count(*)
+  ) into v_summary
+  from public.sos_incidents;
+  return v_summary;
+end;
+$$;
+
+revoke all on function public.admin_get_sos_incident_summary() from public, anon;
+grant execute on function public.admin_get_sos_incident_summary() to authenticated;
