@@ -2130,7 +2130,7 @@ export default function App() {
         {drivers ? <>
           <Text style={styles.sectionTitle}>ड्राइवर स्थिति</Text>
           {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','approvals')}
-          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','routeFares')}
+          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','approvals')}
           {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','approvals')}
           {metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals')}
         </> : <Text style={styles.cardSub}>Driver आँकड़ों के लिए Driver Verification अनुमति आवश्यक है।</Text>}
@@ -2157,7 +2157,7 @@ export default function App() {
         {finance ? <>
           <Text style={styles.sectionTitle}>आज की प्राप्त राशि</Text>
           {metricCard('payments-today','Booking Payments',money(finance.paid_booking_amount_today),'केवल status = paid वाले payment records','💳','financialManagement')}
-          {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','subscriptionPayments')}
+          {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','financialManagement')}
         </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
 
         <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
