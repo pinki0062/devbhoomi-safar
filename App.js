@@ -2177,6 +2177,14 @@ export default function App() {
           {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','financialManagement')}
         </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
 
+        {adminSummary?.sos_metrics ? <>
+          <Text style={styles.sectionTitle}>SOS / Emergency Incidents</Text>
+          <View style={{ backgroundColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:Number(adminSummary.sos_metrics.open || 0)>0 ? '#9E2525' : '#23465E', fontWeight:'900', fontSize:16 }}>Open SOS: {adminSummary.sos_metrics.open ?? 0} · Acknowledged: {adminSummary.sos_metrics.acknowledged ?? 0}</Text>
+            <Text style={{ color:'#6B3333', fontSize:12, marginTop:4 }}>Customer SOS taps recorded by the app. Emergency calling to 112 is a separate phone action.</Text>
+            <Button title="SOS Safety Center खोलें" color="#C62828" onPress={() => loadAdminSection('safety')} />
+          </View>
+        </> : null}
         <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
         <View style={{ backgroundColor:'#FFF5E8', borderColor:'#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
           <Text style={{ color:'#7A4A12', fontWeight:'900' }}>SOS और Document Expiry</Text>
