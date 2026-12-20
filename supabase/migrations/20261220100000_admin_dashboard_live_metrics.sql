@@ -81,8 +81,8 @@ begin
       )
     ) else null end,
     'data_gaps', jsonb_build_object(
-      'sos_incident_table_available', false,
-      'document_expiry_dates_available', false
+      'sos_incident_table_available', true,
+      'document_expiry_dates_available', true
     )
   ) into v_result;
 
