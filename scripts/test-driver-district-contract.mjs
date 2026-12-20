@@ -5,6 +5,7 @@ const app = fs.readFileSync('App.js', 'utf8');
 const migration = fs.readFileSync('supabase/migrations/20261220143000_driver_district_selection_eligibility_v403.sql', 'utf8');
 const gps = fs.readFileSync('supabase/functions/driver-gps-district/index.ts', 'utf8');
 const backend = fs.readFileSync('src/services/backend.js', 'utf8');
+const nacaller = fs.readFileSync('supabase/functions/nacaller-phone-verification/index.ts', 'utf8');
 assert.ok(backend.includes("replace(/[^A-Z0-9]/g, '')"), 'Backend must canonicalize registration numbers');
 assert.ok(backend.includes('export async function getMyProfile()'), 'Saved profile reader is missing');
 assert.ok(app.includes('savedProfile?.full_name'), 'Driver/Hotel registration must reuse the saved profile name');
@@ -52,4 +53,9 @@ assert.ok(migration.includes('revoke all on function public.driver_set_my_servic
 assert.ok(migration.includes('revoke all on function public.enforce_platform_service_enabled_on_booking() from public,anon,authenticated'), 'Public execution of the service-switch trigger function must be revoked');
 assert.ok(gps.includes('accuracyMeters === null'), 'GPS district verification must fail closed when accuracy is missing');
 assert.ok(gps.includes('accuracyMeters > 250'), 'GPS district verification must enforce the 250m accuracy ceiling');
-console.log('Driver District, Admin restriction, GPS accuracy, service-switch security and payment-off source contracts: PASS');
+
+assert.ok(nacaller.includes('const method = "missed_call"'), 'NaCaller start must use missed-call verification only');
+assert.ok(!nacaller.includes('action === "voice"'), 'NaCaller must not expose a voice-call start action');
+assert.ok(nacaller.includes('Voice OTP is disabled. Use missed-call verification.'), 'NaCaller must explicitly reject the legacy voice-code check action');
+assert.ok(nacaller.includes('Only missed-call verification is supported.'), 'NaCaller consume must reject non-missed-call methods');
+console.log('Driver District, Admin restriction, GPS accuracy, service-switch security, saved-profile reuse, global vehicle uniqueness, NaCaller missed-call-only and payment-off source contracts: PASS');
