@@ -89,7 +89,7 @@ begin
     if v_driver is null then
       -- The original queue is exhausted. Re-scan the whole state for newly eligible
       -- Drivers, but never re-offer this booking to a Driver already attempted.
-      select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.accepted_count desc,x.driver_id),array[]::uuid[])
+      select coalesce(array_agg(x.driver_id order by x.distance_km asc,x.accepted_count desc,x.driver_id),array[]::uuid[])
         into v_session.candidate_driver_ids
       from (
         select distinct on (dp.user_id)
@@ -132,8 +132,7 @@ begin
                   && tstzrange(v_booking.scheduled_at,v_booking.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(v_booking.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
           )
         order by dp.user_id,
-          (lower(trim(p.district))=lower(v_session.pickup_district)) desc,
-          (6371*2*asin(sqrt(
+              (6371*2*asin(sqrt(
             power(sin(radians(p.latitude-v_booking.pickup_latitude)/2),2)
             + cos(radians(v_booking.pickup_latitude))*cos(radians(p.latitude))
             * power(sin(radians(p.longitude-v_booking.pickup_longitude)/2),2)
@@ -265,7 +264,7 @@ begin
     return new;
   end if;
 
-  select coalesce(array_agg(x.driver_id order by x.same_district desc,x.distance_km asc,x.accepted_count desc,x.driver_id),array[]::uuid[])
+  select coalesce(array_agg(x.driver_id order by x.distance_km asc,x.accepted_count desc,x.driver_id),array[]::uuid[])
     into v_candidates
   from (
     select distinct on (dp.user_id)
@@ -302,7 +301,6 @@ begin
               && tstzrange(new.scheduled_at,new.scheduled_at+make_interval(hours=>greatest(2,ceil(coalesce(nullif(new.fare_snapshot->>'distance_km','')::numeric,35)/35)::integer+1)),'[)')
       )
     order by dp.user_id,
-      (lower(trim(p.district))=lower(v_district)) desc,
       (6371*2*asin(sqrt(
         power(sin(radians(p.latitude-new.pickup_latitude)/2),2)
         + cos(radians(new.pickup_latitude))*cos(radians(p.latitude))
