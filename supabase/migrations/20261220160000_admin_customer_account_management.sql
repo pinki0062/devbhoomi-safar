@@ -167,6 +167,9 @@ as $$
 declare
   v_customer_id uuid;
   v_status text;
+  v_service_key text;
+  v_service_enabled boolean;
+  v_customer_message text;
 begin
   v_customer_id := nullif(to_jsonb(new)->>'customer_id', '')::uuid;
   if v_customer_id is null then
@@ -181,9 +184,41 @@ begin
     raise exception 'This account is not active and cannot create bookings'
       using errcode = '42501';
   end if;
+
+  v_service_key := case tg_table_name
+    when 'bookings' then case lower(coalesce(to_jsonb(new)->>'booking_type',''))
+      when 'local' then 'local_taxi'
+      when 'outstation_personal' then 'outstation_taxi'
+      else null end
+    when 'shared_taxi_bookings' then 'sharing_taxi'
+    when 'hotel_bookings' then 'hotel'
+    when 'hotel_booking_groups' then 'hotel'
+    when 'parcel_bookings' then 'parcel'
+    when 'tour_bookings' then 'tour_packages'
+    when 'char_dham_bookings' then 'tour_packages'
+    else null
+  end;
+
+  if v_service_key is null then
+    raise exception 'Booking service type is not supported by the service guard'
+      using errcode = '22023';
+  end if;
+
+  select ps.enabled, ps.customer_message
+    into v_service_enabled, v_customer_message
+  from public.platform_service_settings ps
+  where ps.service_key = v_service_key;
+
+  if not found or v_service_enabled is distinct from true then
+    raise exception '%', coalesce(
+      nullif(v_customer_message,''),
+      'This service is currently disabled by Admin.'
+    ) using errcode = '42501';
+  end if;
+
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists bookings_require_active_customer on public.bookings;
 create trigger bookings_require_active_customer
@@ -203,6 +238,21 @@ for each row execute function private.guard_active_customer_booking();
 drop trigger if exists shared_taxi_bookings_require_active_customer on public.shared_taxi_bookings;
 create trigger shared_taxi_bookings_require_active_customer
 before insert on public.shared_taxi_bookings
+for each row execute function private.guard_active_customer_booking();
+
+drop trigger if exists hotel_booking_groups_require_active_customer on public.hotel_booking_groups;
+create trigger hotel_booking_groups_require_active_customer
+before insert on public.hotel_booking_groups
+for each row execute function private.guard_active_customer_booking();
+
+drop trigger if exists tour_bookings_require_active_customer on public.tour_bookings;
+create trigger tour_bookings_require_active_customer
+before insert on public.tour_bookings
+for each row execute function private.guard_active_customer_booking();
+
+drop trigger if exists char_dham_bookings_require_active_customer on public.char_dham_bookings;
+create trigger char_dham_bookings_require_active_customer
+before insert on public.char_dham_bookings
 for each row execute function private.guard_active_customer_booking();
 
 revoke all on function public.ensure_my_customer_role() from public, anon;
