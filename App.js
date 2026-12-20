@@ -2186,15 +2186,15 @@ export default function App() {
 
         {drivers ? <>
           <Text style={styles.sectionTitle}>ड्राइवर स्थिति</Text>
-          {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','approvals')}
-          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','approvals')}
-          {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','approvals')}
+          {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','driverManagement')}
+          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','driverManagement')}
+          {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','driverManagement')}
           {metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals')}
         </> : <Text style={styles.cardSub}>Driver आँकड़ों के लिए Driver Verification अनुमति आवश्यक है।</Text>}
 
         {hotels ? <>
           <Text style={styles.sectionTitle}>Hotel / Homestay</Text>
-          {metricCard('hotels-total','कुल होटल',hotels.total,'Registered hotel records','🏨','hotelDocumentReview')}
+          {metricCard('hotels-total','कुल होटल',hotels.total,'Registered hotel records','🏨','hotelManagement')}
           {metricCard('hotels-pending','Approval Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')}
         </> : null}
 
