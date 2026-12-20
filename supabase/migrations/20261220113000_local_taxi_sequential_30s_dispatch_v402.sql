@@ -128,7 +128,7 @@ begin
       begin
         update public.taxi_local_dispatch_sessions
            set current_driver_id=v_driver,offer_started_at=now(),
-               offer_expires_at=now()+interval '1 second',
+               offer_expires_at=now()+interval '30 seconds',
                status='offering',updated_at=now()
          where booking_id=p_booking_id;
         insert into public.taxi_local_dispatch_attempts(booking_id,driver_id,offer_expires_at)
@@ -333,7 +333,7 @@ $$;
 -- Run frequently so a timed-out offer advances promptly even if the Driver App is suspended.
 select cron.schedule(
   'devbhoomi-local-taxi-dispatch-expiry',
-  '30 seconds',
+  '1 second',
   'select public.driver_advance_expired_local_taxi_dispatches();'
 );
 
