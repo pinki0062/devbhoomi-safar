@@ -19,7 +19,7 @@ jobs:
       - name: Checkout exact PR15 branch
         uses: actions/checkout@v4
         with:
-          ref: fix/parcel-sharing-trip-selection-and-remove-dimensions
+          ref: ${{ github.sha }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
