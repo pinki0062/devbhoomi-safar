@@ -97,7 +97,7 @@ begin
       from public.driver_documents d
       left join public.profiles p on p.id=d.driver_id
       where private.admin_has_permission('driver_verification')
-        and d.expires_on is not null and d.expires_on <= current_date + v_days
+        and (d.expires_on is null or d.expires_on <= current_date + v_days)
         and d.review_status <> 'rejected'
       union all
       select 'hotel_owner'::text, d.id, d.owner_id,
@@ -106,7 +106,7 @@ begin
       left join public.hotels h on h.id=d.hotel_id
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('hotel_verification')
-        and d.expires_on is not null and d.expires_on <= current_date + v_days
+        and (d.expires_on is null or d.expires_on <= current_date + v_days)
         and d.review_status <> 'rejected'
       union all
       select 'tour_operator'::text, d.id, d.owner_id,
@@ -114,7 +114,7 @@ begin
       from public.tour_operator_documents d
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('tour_operator_verification')
-        and d.expires_on is not null and d.expires_on <= current_date + v_days
+        and (d.expires_on is null or d.expires_on <= current_date + v_days)
         and d.review_status <> 'rejected'
     ) x
     order by x.expires_on asc, x.partner_type, x.partner_name;
