@@ -158,6 +158,7 @@ const words = {
     vehicleOwnerReview: 'वाहन मालिक सत्यापन',
     hotelLocation: 'होटल का पता बदलें', hotelPhotos: 'होटल की फोटो', hotelDocuments: 'होटल के दस्तावेज़',
     admin: 'एडमिन पैनल',
+    adminUsers: 'ऑपरेटर प्रबंधन', auditLogs: 'ऑडिट लॉग',
     taxi: 'टैक्सी बुकिंग',
     local: 'लोकल टैक्सी',
     outstation: 'आउटस्टेशन टैक्सी',
@@ -232,6 +233,7 @@ const words = {
     vehicleOwnerReview: 'Vehicle Owner Verification',
     hotelLocation: 'Update Hotel Address', hotelPhotos: 'Hotel Photos', hotelDocuments: 'Hotel Documents',
     admin: 'Admin Panel',
+    adminUsers: 'Operator Management', auditLogs: 'Audit Logs',
     taxi: 'Taxi Booking',
     local: 'Local Taxi',
     outstation: 'Outstation Taxi',
@@ -302,7 +304,7 @@ const menu = {
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
+  admin: ['dashboard','partnerSubscriptions','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'financialManagement', 'paymentGateway', 'subscriptionPayments', 'supportInbox']
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -2798,6 +2800,9 @@ export default function App() {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('यात्रा तारीख YYYY-MM-DD में भरें।');
           const parsed = new Date(date+'T00:00:00');
           if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0,10)!==date) throw new Error('यात्रा की सही तारीख भरें।');
+          const serviceSettings = await getPlatformServiceSettings();
+          const charDhamEnabled = (serviceSettings || []).find(row => row.service_key === 'tour_packages')?.enabled === true;
+          if (!charDhamEnabled) throw new Error((serviceSettings || []).find(row => row.service_key === 'tour_packages')?.customer_message || 'चारधाम बुकिंग सेवा अभी Admin द्वारा बंद है।');
           await createCharDhamBooking({dhamOption:form.dham_option,travelDate:date,passengerCount:Number(form.passenger_count||1)});
           Alert.alert('अनुरोध भेज दिया गया','आपकी चारधाम बुकिंग Admin के पास पहुँच गई है। गाड़ी और ड्राइवर Admin द्वारा तय किए जाएँगे।');
           go('tour');
