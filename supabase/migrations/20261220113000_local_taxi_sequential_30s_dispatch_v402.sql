@@ -201,6 +201,17 @@ begin
       end;
     end if;
 
+    -- Mark a candidate skipped if revalidation failed; this prevents a refresh
+    -- from repeatedly cycling the same unavailable Driver.
+    insert into public.taxi_local_dispatch_attempts(
+      booking_id,driver_id,offer_expires_at,response,responded_at
+    )
+    select p_booking_id,v_driver,now(),'skipped',now()
+    where not exists (
+      select 1 from public.taxi_local_dispatch_attempts a
+      where a.booking_id=p_booking_id and a.driver_id=v_driver
+    );
+
     update public.taxi_local_dispatch_sessions
        set current_index=current_index+1,updated_at=now()
      where booking_id=p_booking_id
