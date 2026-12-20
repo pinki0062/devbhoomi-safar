@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: dsafar-admin-final-testing-apk
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-admin-testing-apk:
