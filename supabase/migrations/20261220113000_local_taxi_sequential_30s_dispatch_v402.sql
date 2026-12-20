@@ -89,6 +89,8 @@ begin
       return 'no_drivers';
     end if;
 
+    -- Serialize offers per Driver; the accept RPC takes the same driver lock.
+    perform pg_advisory_xact_lock(hashtextextended(v_driver::text, 0));
     select exists (
       select 1 from public.driver_profiles dp
       join public.driver_live_presence p on p.driver_id=dp.user_id
@@ -399,8 +401,20 @@ $new$;
     raise exception 'Could not locate acceptance success block; migration stopped safely';
   end if;
   v_def:=replace(v_def,v_old,v_new);
+  v_old := $old$  -- Serialize accept attempts per driver to prevent concurrent schedule-overlap races.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_driver_id::text, 0));
+$old$;
+  v_new := $new$  -- Serialize accept attempts per driver to prevent concurrent schedule-overlap races.
+  -- Match dispatch lock order: booking key first, then driver key.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_booking_id::text, 1));
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_driver_id::text, 0));
+$new$;
+  if position(v_old in v_def)=0 then
+    raise exception 'Could not locate acceptance advisory-lock block; migration stopped safely';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
   execute v_def;
-end $$;
+end $;
 
 
 create or replace function public.driver_get_my_local_taxi_offer_details()
