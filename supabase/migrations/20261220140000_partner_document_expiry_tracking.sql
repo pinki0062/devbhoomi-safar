@@ -1,19 +1,23 @@
 -- Add explicit expiry dates to existing partner document records.
 -- No duplicate document tables are created.
 alter table public.driver_documents add column if not exists expires_on date;
+alter table public.driver_documents add column if not exists expiry_applicable boolean not null default false;
 alter table public.hotel_documents add column if not exists expires_on date;
+alter table public.hotel_documents add column if not exists expiry_applicable boolean not null default false;
 alter table public.tour_operator_documents add column if not exists expires_on date;
+alter table public.tour_operator_documents add column if not exists expiry_applicable boolean not null default false;
 
 create index if not exists driver_documents_expiry_idx
-  on public.driver_documents (expires_on) where expires_on is not null;
+  on public.driver_documents (expires_on) where expiry_applicable = true;
 create index if not exists hotel_documents_expiry_idx
-  on public.hotel_documents (expires_on) where expires_on is not null;
+  on public.hotel_documents (expires_on) where expiry_applicable = true;
 create index if not exists tour_operator_documents_expiry_idx
-  on public.tour_operator_documents (expires_on) where expires_on is not null;
+  on public.tour_operator_documents (expires_on) where expiry_applicable = true;
 
 create or replace function public.admin_set_partner_document_expiry(
   p_partner_type text,
   p_document_id uuid,
+  p_expiry_applicable boolean,
   p_expires_on date
 )
 returns void
@@ -33,19 +37,19 @@ begin
     if not private.admin_has_permission('driver_verification') then
       raise exception 'Driver verification permission required' using errcode = '42501';
     end if;
-    update public.driver_documents set expires_on = p_expires_on where id = p_document_id;
+    update public.driver_documents set expiry_applicable = coalesce(p_expiry_applicable,false), expires_on = case when coalesce(p_expiry_applicable,false) then p_expires_on else null end where id = p_document_id;
     v_updated := found;
   elsif v_partner_type = 'hotel_owner' then
     if not private.admin_has_permission('hotel_verification') then
       raise exception 'Hotel verification permission required' using errcode = '42501';
     end if;
-    update public.hotel_documents set expires_on = p_expires_on where id = p_document_id;
+    update public.hotel_documents set expiry_applicable = coalesce(p_expiry_applicable,false), expires_on = case when coalesce(p_expiry_applicable,false) then p_expires_on else null end where id = p_document_id;
     v_updated := found;
   elsif v_partner_type = 'tour_operator' then
     if not private.admin_has_permission('tour_operator_verification') then
       raise exception 'Tour Operator verification permission required' using errcode = '42501';
     end if;
-    update public.tour_operator_documents set expires_on = p_expires_on where id = p_document_id;
+    update public.tour_operator_documents set expiry_applicable = coalesce(p_expiry_applicable,false), expires_on = case when coalesce(p_expiry_applicable,false) then p_expires_on else null end where id = p_document_id;
     v_updated := found;
   else
     raise exception 'Invalid partner document type' using errcode = '22023';
@@ -69,6 +73,7 @@ returns table (
   partner_name text,
   document_type text,
   review_status text,
+  expiry_applicable boolean,
   expires_on date,
   days_remaining integer
 )
@@ -90,39 +95,37 @@ begin
 
   return query
     select x.partner_type,x.document_id,x.owner_id,x.partner_name,x.document_type,x.review_status,
-           x.expires_on,(x.expires_on - current_date)::integer
+           x.expiry_applicable,x.expires_on,(x.expires_on - current_date)::integer
     from (
       select 'driver'::text as partner_type, d.id as document_id, d.driver_id as owner_id,
-             coalesce(p.full_name,'Driver') as partner_name, d.document_type, d.review_status, d.expires_on
+             coalesce(p.full_name,'Driver') as partner_name, d.document_type, d.review_status, d.expiry_applicable, d.expires_on
       from public.driver_documents d
       left join public.profiles p on p.id=d.driver_id
       where private.admin_has_permission('driver_verification')
         and d.document_type <> 'live_photo'
-        and (d.expires_on is null or d.expires_on <= current_date + v_days)
         and d.review_status <> 'rejected'
       union all
       select 'hotel_owner'::text, d.id, d.owner_id,
-             coalesce(h.name,p.full_name,'Hotel Owner'), d.document_type, d.review_status, d.expires_on
+             coalesce(h.name,p.full_name,'Hotel Owner'), d.document_type, d.review_status, d.expiry_applicable, d.expires_on
       from public.hotel_documents d
       left join public.hotels h on h.id=d.hotel_id
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('hotel_verification')
-        and (d.expires_on is null or d.expires_on <= current_date + v_days)
+        and d.document_type <> 'live_photo'
         and d.review_status <> 'rejected'
       union all
       select 'tour_operator'::text, d.id, d.owner_id,
-             coalesce(p.full_name,'Tour Operator'), d.document_type, d.review_status, d.expires_on
+             coalesce(p.full_name,'Tour Operator'), d.document_type, d.review_status, d.expiry_applicable, d.expires_on
       from public.tour_operator_documents d
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('tour_operator_verification')
-        and (d.expires_on is null or d.expires_on <= current_date + v_days)
         and d.review_status <> 'rejected'
     ) x
     order by x.expires_on asc, x.partner_type, x.partner_name;
 end;
 $$;
 
-revoke all on function public.admin_set_partner_document_expiry(text,uuid,date) from public, anon;
+revoke all on function public.admin_set_partner_document_expiry(text,uuid,boolean,date) from public, anon;
 revoke all on function public.admin_list_partner_document_expiry_alerts(integer) from public, anon;
 grant execute on function public.admin_set_partner_document_expiry(text,uuid,date) to authenticated;
 grant execute on function public.admin_list_partner_document_expiry_alerts(integer) to authenticated;
