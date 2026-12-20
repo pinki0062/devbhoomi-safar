@@ -55,6 +55,7 @@ begin
   where booking_id=p_booking_id
   for update;
   if not found then return 'missing'; end if;
+  if v_session.status='accepted' or v_session.status='cancelled' then return v_session.status; end if;
 
   if v_booking.id is null or v_booking.status <> 'pending' or v_booking.driver_id is not null
      or v_booking.scheduled_at < now()-interval '5 minutes' then
@@ -63,8 +64,6 @@ begin
      where booking_id=p_booking_id;
     return 'cancelled';
   end if;
-
-  if v_session.status='accepted' or v_session.status='cancelled' then return v_session.status; end if;
   if v_session.current_driver_id is not null and v_session.offer_expires_at > now() then
     return 'offering';
   end if;
