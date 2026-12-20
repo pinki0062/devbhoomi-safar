@@ -2094,17 +2094,82 @@ export default function App() {
       </>;
     }
     if (page === 'adminDashboard') {
-      const tiles = [
-        ['Pending Drivers', adminSummary?.pendingDrivers ?? '—', 'approvals'],
-        ['Recent Bookings', adminSummary?.recentBookings ?? '—', 'bookings'],
-        ['Open Complaints', adminSummary?.openComplaints ?? '—', 'complaints'],
-        ['OTP / Call Verification Report', 'देखें', 'otpVerificationReport'],
-        ['Audit Logs · Owner Only', 'देखें', 'auditLogs']
-      ];
-      return <><Text style={styles.sectionTitle}>प्रशासन की वर्तमान स्थिति</Text>
-        {tiles.filter(([, , section]) => adminMenuAllowed(section)).map(([title, value, section]) => <Card key={title} title={`${title} · ${value}`} subtitle="सूची खोलने के लिए चुनें" icon="📋" onPress={() => loadAdminSection(section)} />)}
-        <Text style={styles.cardSub}>ये गिनतियाँ मौजूदा backend सूचियों पर आधारित हैं; ये वित्तीय ledger या lifetime totals नहीं हैं।</Text>
-        <Button title="Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
+      const booking = adminSummary?.booking_metrics;
+      const drivers = adminSummary?.driver_metrics;
+      const hotels = adminSummary?.hotel_metrics;
+      const parcels = adminSummary?.parcel_metrics;
+      const complaints = adminSummary?.complaint_metrics;
+      const finance = adminSummary?.finance_metrics;
+      const money = value => value == null ? '—' : `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+      const metricCard = (key, title, value, subtitle, icon, section) => (
+        <Card key={key} title={`${title}: ${value ?? '—'}`} subtitle={subtitle} icon={icon}
+          onPress={section ? () => loadAdminSection(section) : undefined} />
+      );
+      return <>
+        <Text style={styles.sectionTitle}>प्रशासन की लाइव स्थिति / Live Operations</Text>
+        <View style={{ backgroundColor:'#EAF6FF', borderColor:'#9CCFEF', borderWidth:1, borderRadius:16, padding:14, marginBottom:14 }}>
+          <Text style={{ color:'#123B59', fontWeight:'900', fontSize:16 }}>DEV BHOOMI SAFAR (D-SAFAR)</Text>
+          <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>
+            {adminSummary?.generated_at ? `अंतिम अपडेट: ${new Date(adminSummary.generated_at).toLocaleString()}` : 'Live database summary'}
+          </Text>
+          <Text style={{ color:'#31566F', fontSize:12, marginTop:4 }}>दिन की गणना: Asia/Kolkata · Refresh करके नवीनतम आँकड़े देखें।</Text>
+        </View>
+
+        {booking ? <>
+          <Text style={styles.sectionTitle}>टैक्सी बुकिंग</Text>
+          {metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','🚕','bookings')}
+          {metricCard('booking-total','कुल बुकिंग',booking.total,'सभी दर्ज टैक्सी बुकिंग','📊','bookings')}
+          {metricCard('booking-cancelled','रद्द बुकिंग',booking.cancelled,'Status: cancelled','❌','bookings')}
+          <View style={{ backgroundColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#FDECEC' : '#FFF5E8', borderColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#D9534F' : '#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#9E2525', fontSize:16, fontWeight:'900' }}>⚠️ अटकी हुई बुकिंग: {booking.stuck_pending_over_15m ?? '—'}</Text>
+            <Text style={{ color:'#6B3333', fontSize:12, marginTop:4 }}>15 मिनट से अधिक समय से Pending टैक्सी बुकिंग। सूची खोलकर जाँचें।</Text>
+            <Button title="बुकिंग जाँचें" color="#C62828" onPress={() => loadAdminSection('bookings')} />
+          </View>
+        </> : <Text style={styles.cardSub}>टैक्सी आँकड़ों के लिए Booking Management अनुमति आवश्यक है।</Text>}
+
+        {drivers ? <>
+          <Text style={styles.sectionTitle}>ड्राइवर स्थिति</Text>
+          {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','approvals')}
+          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','routeFares')}
+          {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','approvals')}
+          {metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals')}
+        </> : <Text style={styles.cardSub}>Driver आँकड़ों के लिए Driver Verification अनुमति आवश्यक है।</Text>}
+
+        {hotels ? <>
+          <Text style={styles.sectionTitle}>Hotel / Homestay</Text>
+          {metricCard('hotels-total','कुल होटल',hotels.total,'Registered hotel records','🏨','hotelDocumentReview')}
+          {metricCard('hotels-pending','Approval Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')}
+        </> : null}
+
+        {parcels ? <>
+          <Text style={styles.sectionTitle}>Parcel</Text>
+          {metricCard('parcels-total','कुल Parcel Booking',parcels.total,'सभी दर्ज parcel records','📦','parcelBookings')}
+        </> : null}
+
+        {complaints ? <>
+          <Text style={styles.sectionTitle}>शिकायत और सुरक्षा</Text>
+          <View style={{ backgroundColor:Number(complaints.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(complaints.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+            <Text style={{ color:'#9E2525', fontWeight:'900', fontSize:16 }}>शिकायतें खुली: {complaints.open ?? '—'}</Text>
+            <Button title="शिकायतें खोलें" color="#C62828" onPress={() => loadAdminSection('complaints')} />
+          </View>
+        </> : null}
+
+        {finance ? <>
+          <Text style={styles.sectionTitle}>आज की प्राप्त राशि</Text>
+          {metricCard('payments-today','Booking Payments',money(finance.paid_booking_amount_today),'केवल status = paid वाले payment records','💳','financialManagement')}
+          {metricCard('subscriptions-today','Subscription Income',money(finance.paid_subscription_amount_today),'केवल आज paid subscription records','🧾','subscriptionPayments')}
+        </> : <Text style={styles.cardSub}>Finance आँकड़ों के लिए Finance permission आवश्यक है।</Text>}
+
+        <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
+        <View style={{ backgroundColor:'#FFF5E8', borderColor:'#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
+          <Text style={{ color:'#7A4A12', fontWeight:'900' }}>SOS और Document Expiry</Text>
+          <Text style={{ color:'#704E2A', fontSize:12, marginTop:5 }}>मौजूदा live schema में अलग SOS incident table और Driver Document expiry-date field उपलब्ध नहीं मिले। इसलिए यहाँ कोई काल्पनिक SOS alert या expiry count नहीं दिखाया जा रहा है। इन workflows के लिए अलग audited implementation आवश्यक है।</Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>Admin Tools</Text>
+        {adminMenuAllowed('otpVerificationReport') ? <Card title="OTP / Call Verification Report" subtitle="Verification activity और failure audit" icon="🔐" onPress={() => loadAdminSection('otpVerificationReport')} /> : null}
+        {adminMenuAllowed('auditLogs') ? <Card title="Audit Logs · Owner Only" subtitle="Admin activity history" icon="🧾" onPress={() => loadAdminSection('auditLogs')} /> : null}
+        <Button title="↻ Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
       </>;
     }
     if (page === 'otpVerificationReport') {
