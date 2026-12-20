@@ -2287,7 +2287,13 @@ export default function App() {
           <Text style={styles.cardSub}>Mobile: {item.customer_phone || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
           <Text style={styles.cardSub}>Booking: {item.booking_id || 'No booking linked'} · Source: {item.source || 'customer_sos'}</Text>
           {item.user_note ? <Text style={styles.cardSub}>Customer note: {item.user_note}</Text> : null}
-          {item.location_latitude != null && item.location_longitude != null ? <Text style={styles.cardSub}>Location: {item.location_latitude}, {item.location_longitude} · Accuracy: {item.location_accuracy_meters ?? '—'} m</Text> : <Text style={styles.cardSub}>SOS tap पर location capture नहीं की गई।</Text>}
+          {item.location_latitude != null && item.location_longitude != null ? <>
+            <Text style={styles.cardSub}>Location: {item.location_latitude}, {item.location_longitude} · Accuracy: {item.location_accuracy_meters ?? '—'} m</Text>
+            <MapView provider={PROVIDER_GOOGLE} style={{ width:'100%', height:190, borderRadius:12, marginTop:8 }} region={{ latitude:Number(item.location_latitude), longitude:Number(item.location_longitude), latitudeDelta:0.012, longitudeDelta:0.012 }} loadingEnabled showsUserLocation={false} showsMyLocationButton={false}>
+              <Marker coordinate={{ latitude:Number(item.location_latitude), longitude:Number(item.location_longitude) }} title="SOS Location" description={item.customer_name || 'Customer'} />
+            </MapView>
+            <Button title="SOS Location Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${item.location_latitude},${item.location_longitude}`)} />
+          </> : <Text style={styles.cardSub}>SOS tap पर location permission उपलब्ध नहीं थी या location capture नहीं हुई।</Text>}
           {item.admin_note ? <Text style={styles.cardSub}>Admin note: {item.admin_note}</Text> : null}
           {item.customer_phone ? <Button title="Customer को Call करें" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
           {['open','acknowledged'].includes(item.status) ? <>
