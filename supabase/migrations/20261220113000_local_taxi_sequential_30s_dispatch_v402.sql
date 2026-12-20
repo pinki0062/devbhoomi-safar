@@ -243,6 +243,8 @@ as $$
 declare v_driver uuid:=auth.uid(); v_session public.taxi_local_dispatch_sessions%rowtype;
 begin
   if v_driver is null then raise exception 'Login required'; end if;
+  -- Match dispatch/timeout lock order to avoid booking/session deadlocks.
+  perform pg_advisory_xact_lock(hashtextextended(p_booking_id::text, 1));
   perform 1 from public.bookings where id=p_booking_id and status='pending' and driver_id is null for update;
   if not found then raise exception 'Ride is no longer pending'; end if;
   select * into v_session from public.taxi_local_dispatch_sessions
