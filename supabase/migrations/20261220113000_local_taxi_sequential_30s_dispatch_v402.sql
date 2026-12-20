@@ -104,15 +104,11 @@ begin
         from public.driver_profiles dp
         join public.driver_live_presence p on p.driver_id=dp.user_id
         join public.vehicles v on v.driver_id=dp.user_id
-        join public.driver_subscriptions s on s.driver_id=dp.user_id
         where dp.verification_status='approved' and dp.online=true
           and p.updated_at>now()-interval '2 minutes' and p.district is not null
           and p.latitude between -90 and 90 and p.longitude between -180 and 180
           and v.active=true and v.verification_status='approved'
           and lower(v.category)=lower(v_booking.vehicle_category)
-          and (s.exempt_by_admin=true
-            or (s.status='trialing' and s.trial_ends_at>now())
-            or (s.status='active' and s.current_period_end>now()))
           and not exists (
             select 1 from public.taxi_local_dispatch_attempts tried
             where tried.booking_id=p_booking_id and tried.driver_id=dp.user_id
@@ -179,13 +175,7 @@ begin
       where v.driver_id=v_driver and v.active=true and v.verification_status='approved'
         and (v_booking.vehicle_category is null or lower(v.category)=lower(v_booking.vehicle_category))
     ) into v_subscription_ok;
-    if v_vehicle_ok and v_subscription_ok and exists (
-      select 1 from public.driver_subscriptions s
-      where s.driver_id=v_driver
-        and (s.exempt_by_admin=true
-          or (s.status='trialing' and s.trial_ends_at>now())
-          or (s.status='active' and s.current_period_end>now()))
-    ) then
+    if v_vehicle_ok and v_subscription_ok then
       begin
         update public.taxi_local_dispatch_sessions
            set current_driver_id=v_driver,offer_started_at=now(),
@@ -278,7 +268,6 @@ begin
     from public.driver_profiles dp
     join public.driver_live_presence p on p.driver_id=dp.user_id
     join public.vehicles v on v.driver_id=dp.user_id
-    join public.driver_subscriptions s on s.driver_id=dp.user_id
     where dp.verification_status='approved' and dp.online=true
       and p.updated_at>now()-interval '2 minutes'
       and p.district is not null
@@ -504,6 +493,23 @@ $old$;
 $new$;
   if position(v_old in v_def)=0 then
     raise exception 'Could not locate acceptance advisory-lock block; migration stopped safely';
+  end if;
+  v_def:=replace(v_def,v_old,v_new);
+  execute v_def;
+
+  -- Launch policy: subscriptions are disabled; Taxi acceptance must not require a subscription row.
+  select pg_get_functiondef('public.driver_accept_taxi_booking(uuid)'::regprocedure) into v_def;
+  v_old := $old$  SELECT * INTO v_sub FROM public.driver_subscriptions WHERE driver_id=v_driver_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Subscription record missing. Admin must activate the Driver trial or Driver must purchase a plan.'; END IF;
+  IF v_sub.exempt_by_admin IS DISTINCT FROM true
+     AND NOT (v_sub.status='trialing' AND v_sub.trial_ends_at>now())
+     AND NOT (v_sub.status='active' AND v_sub.current_period_end>now()) THEN
+    RAISE EXCEPTION 'Subscription expired or inactive. Renew to accept new rides.';
+  END IF;
+$old$;
+  v_new := '';
+  if position(v_old in v_def)=0 then
+    raise exception 'Subscription-disabled launch gate anchor not found; migration stopped safely';
   end if;
   v_def:=replace(v_def,v_old,v_new);
   execute v_def;
