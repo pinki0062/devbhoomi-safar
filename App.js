@@ -2255,37 +2255,58 @@ export default function App() {
 
         {sectionHeading('📊 मुख्य आँकड़े / Overview')}
         {booking ? metricGrid([
-          metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','🚕','bookings'),
+          metricCard('booking-total','कुल Taxi Bookings',booking.total,'सभी Taxi records','🚕','bookings'),
+          metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','📅','bookings'),
           metricCard('booking-active','Active Bookings',booking.active,'Accepted और Ongoing','🚖','bookings'),
           metricCard('booking-pending','Pending Bookings',booking.pending,'आवंटन / निर्णय बाकी','⏳','bookings'),
-          metricCard('booking-completed','Completed',booking.completed,'सफलतापूर्वक पूरी','✅','bookings')
+          metricCard('booking-completed','Completed',booking.completed,'सफलतापूर्वक पूरी','✅','bookings'),
+          metricCard('booking-cancelled','Cancelled',booking.cancelled,'रद्द की गई बुकिंग','↩️','bookings')
         ]) : <Text style={styles.cardSub}>Booking आँकड़ों के लिए अनुमति आवश्यक है।</Text>}
         {customers ? metricGrid([
           metricCard('customers-total','कुल Customers',customers.total,'Registered profiles','👥','users'),
-          metricCard('customers-active','Active Customers',customers.active,'Active accounts','🟢','users')
+          metricCard('customers-active','Active Customers',customers.active,'Active accounts','🟢','users'),
+          metricCard('customers-blocked','Blocked Customers',customers.blocked,'Block किए गए accounts','⛔','users'),
+          metricCard('customers-suspended','Suspended Customers',customers.suspended,'अस्थायी रूप से रोके गए','⚠️','users')
         ]) : null}
 
         {sectionHeading('🚕 संचालन प्रबंधन / Operations')}
         {drivers ? metricGrid([
           metricCard('drivers-total','कुल Driver',drivers.total,'Registered profiles','🚘','driverManagement'),
           metricCard('drivers-online','Online Driver',drivers.online,'अभी online','🟢','driverManagement'),
-          metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals'),
-          metricCard('drivers-approved','Approved Driver',drivers.approved,'Booking eligible','✅','driverManagement')
+          metricCard('drivers-offline','Offline Driver',drivers.offline,'अभी offline','⚪','driverManagement'),
+          metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','driverManagement'),
+          metricCard('drivers-approved','Approved Driver',drivers.approved,'Booking eligible','✅','driverManagement'),
+          metricCard('drivers-rejected','Rejected Driver',drivers.rejected,'अस्वीकृत आवेदन','❌','driverManagement'),
+          metricCard('drivers-suspended','Suspended Driver',drivers.suspended,'निलंबित accounts','⚠️','driverManagement')
         ]) : null}
         {hotels ? metricGrid([
           metricCard('hotels-total','कुल Hotel',hotels.total,'Registered properties','🏨','hotelManagement'),
-          metricCard('hotels-pending','Hotel Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')
+          metricCard('hotels-approved','Approved Hotels',hotels.approved,'स्वीकृत properties','✅','hotelManagement'),
+          metricCard('hotels-pending','Hotel Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelManagement'),
+          metricCard('hotels-rejected','Rejected Hotels',hotels.rejected,'अस्वीकृत properties','❌','hotelManagement'),
+          metricCard('hotels-suspended','Suspended Hotels',hotels.suspended,'निलंबित properties','⚠️','hotelManagement')
         ]) : null}
-        {parcels ? metricGrid([metricCard('parcels-total','Parcel Bookings',parcels.total,'सभी दर्ज records','📦','parcelBookings')]) : null}
+        {parcels ? metricGrid([
+          metricCard('parcels-total','Parcel Bookings',parcels.total,'सभी दर्ज records','📦','parcelBookings'),
+          metricCard('parcels-pending','Pending Parcels',parcels.pending,'Admin/Driver action बाकी','⏳','parcelBookings')
+        ]) : null}
         {tourPackages ? metricGrid([
           metricCard('tour-packages-total','Tour Packages',tourPackages.total,'कुल packages','🧭','tourPackages'),
-          metricCard('tour-packages-active','Active Packages',tourPackages.active,'Approved और active','✅','tourPackages')
+          metricCard('tour-packages-active','Active Packages',tourPackages.active,'Approved और active','✅','tourPackages'),
+          metricCard('tour-packages-pending','Pending Packages',tourPackages.pending_approval,'Approval बाकी','⏳','tourPackages'),
+          metricCard('tour-packages-inactive','Inactive Packages',tourPackages.inactive,'वर्तमान में inactive','⚪','tourPackages')
         ]) : null}
         {adminSummary?.sharing_metrics ? metricGrid([
           metricCard('sharing-bookings','Sharing Bookings',adminSummary.sharing_metrics.total_bookings,'Customer booking records','🪑','sharingBookings'),
           metricCard('sharing-pending','Pending Sharing',adminSummary.sharing_metrics.pending_bookings,'निर्णय बाकी','⏳','sharingBookings'),
           metricCard('sharing-trips','Published Trips',adminSummary.sharing_metrics.total_trips,'Driver routes','🚐','sharingBookings'),
+          metricCard('sharing-active-trips','Active Trips',adminSummary.sharing_metrics.active_trips,'अभी चल रहे / खुले routes','🟢','sharingBookings'),
           metricCard('sharing-seats','Available Seats',adminSummary.sharing_metrics.available_seats,'वर्तमान seat inventory','💺','sharingBookings')
+        ]) : null}
+        {complaints ? metricGrid([
+          metricCard('complaints-total','कुल शिकायतें',complaints.total,'सभी दर्ज शिकायतें','📣','complaints'),
+          metricCard('complaints-open','Open Complaints',complaints.open,'जिन पर कार्रवाई बाकी है','⏳','complaints'),
+          metricCard('complaints-resolved','Resolved Complaints',complaints.resolved,'समाधान / बंद','✅','complaints')
         ]) : null}
 
         {adminSummary?.finance_metrics ? <>
