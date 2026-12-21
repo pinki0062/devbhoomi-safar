@@ -1884,7 +1884,7 @@ export default function App() {
       parcelBookings: ['booking_management']
     };
     if (key === 'dashboard') return true;
-    if (key === 'subscriptionPayments' || key === 'partnerSubscriptions' || key === 'adminMessages') return adminAccess.admin_level === 'owner';
+    if (key === 'subscriptionPayments' || key === 'partnerSubscriptions' || key === 'adminMessages' || key === 'paymentGateway') return adminAccess.admin_level === 'owner';
     if (key === 'adminUsers' || key === 'auditLogs') return false;
     if (key === 'settings') return adminAccess.admin_level === 'owner';
     return key === 'approvals'
