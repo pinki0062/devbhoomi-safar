@@ -1804,11 +1804,17 @@ export default function App() {
       setActiveFareRuleCount(Number.isFinite(Number(readiness?.fare_rules?.active)) ? Number(readiness.fare_rules.active) : null);
     }
     else if (section === 'tourPackages') {
-      const [packages, rates, bookings, eligibleDrivers] = await Promise.all([getAdminTourPackages(), getCharDhamRates(), getAdminCharDhamBookings(), getAdminEligibleCharDhamDrivers()]);
-      rows = packages || [];
-      setCharDhamRates(rates || []);
-      setAdminCharDhamBookings(bookings || []);
-      setCharDhamEligibleDrivers(eligibleDrivers || []);
+      rows = await getAdminTourPackages() || [];
+      if (adminMenuAllowed('bookings')) {
+        const [rates, bookings, eligibleDrivers] = await Promise.all([getCharDhamRates(), getAdminCharDhamBookings(), getAdminEligibleCharDhamDrivers()]);
+        setCharDhamRates(rates || []);
+        setAdminCharDhamBookings(bookings || []);
+        setCharDhamEligibleDrivers(eligibleDrivers || []);
+      } else {
+        setCharDhamRates([]);
+        setAdminCharDhamBookings([]);
+        setCharDhamEligibleDrivers([]);
+      }
     }
     else if (section === 'tourismDestinations') rows = await getAdminTourismDestinations();
     else if (section === 'tourOperatorReview') rows = await getAdminPendingTourOperators();
@@ -2689,6 +2695,7 @@ export default function App() {
     }
     if (page === 'tourPackagesList') {
       return <>
+        {adminMenuAllowed('bookings') ? <>
         <Text style={styles.sectionTitle}>चारधाम वाहन दरें · Admin</Text>
         <Text style={styles.cardSub}>दरें पूरी गाड़ी के लिए हैं। नई दर केवल नई बुकिंग पर लागू होगी।</Text>
         {charDhamRates.map(rate => <View key={rate.dham_option} style={styles.record}>
@@ -2717,6 +2724,7 @@ export default function App() {
             })}])} />
           )) : <Text style={styles.cardSub}>अभी कोई Approved Driver और Active Approved Vehicle उपलब्ध नहीं है। Approval पूरा होने के बाद यहाँ Assign विकल्प आएगा।</Text>) : null}
         </View>)}
+        </> : null}
         <Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
         {roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text><Text style={styles.cardSub}>{item.approval_status} · {item.active ? 'Active' : 'Inactive'}</Text>
           <Button title="Edit" onPress={() => { setForm({...item, itinerary:Array.isArray(item.itinerary)?item.itinerary.join('\n'):'', inclusions:Array.isArray(item.inclusions)?item.inclusions.join('\n'):'', exclusions:Array.isArray(item.exclusions)?item.exclusions.join('\n'):''}); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
