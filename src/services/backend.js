@@ -369,25 +369,8 @@ export async function adminSetCharDhamRate({ dhamOption, vehiclePrice, durationD
 }
 export async function getAdminEligibleCharDhamDrivers() {
   await currentUser();
-  const drivers = result(await supabase.from('driver_profiles')
-    .select('user_id,verification_status,online')
-    .eq('verification_status','approved'));
-  if (!drivers?.length) return [];
-  const ids = drivers.map(row => row.user_id);
-  const [profiles, vehicles] = await Promise.all([
-    supabase.from('profiles').select('id,full_name').in('id',ids),
-    supabase.from('vehicles').select('id,driver_id,category,make_model,registration_number,seats,active,verification_status')
-      .in('driver_id',ids).eq('active',true).eq('verification_status','approved')
-  ]);
-  if (profiles.error) throw profiles.error;
-  if (vehicles.error) throw vehicles.error;
-  return drivers.map(driver => ({
-    ...driver,
-    profile:(profiles.data || []).find(profile => profile.id===driver.user_id) || null,
-    vehicles:(vehicles.data || []).filter(vehicle => vehicle.driver_id===driver.user_id)
-  })).filter(driver => driver.vehicles.length>0);
+  return result(await supabase.rpc('admin_list_char_dham_eligible_drivers'));
 }
-
 export async function getAdminCharDhamBookings() {
   await currentUser();
   return result(await supabase.from('char_dham_bookings').select('*').order('created_at', { ascending: false }).limit(200));
