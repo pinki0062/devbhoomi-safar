@@ -9,7 +9,7 @@ BEGIN
 END; $$;
 CREATE OR REPLACE FUNCTION public.admin_owner_upsert_operator(p_user_id uuid,p_permission_set jsonb,p_active boolean DEFAULT true)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $$
-DECLARE allowed text[]:=ARRAY['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints','advertisements','fare_management','service_area_management','tourism_management','tour_operator_verification','reports','finance','payment_reports']; requested text[];
+DECLARE allowed text[]:=ARRAY['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints','advertisements','fare_management','service_area_management','tourism_management','tour_operator_verification','reports','finance']; requested text[];
 BEGIN
  IF NOT public.admin_owner_required() THEN RAISE EXCEPTION 'Owner permission required'; END IF;
  IF p_user_id IS NULL OR p_user_id=auth.uid() THEN RAISE EXCEPTION 'A different registered user ID is required'; END IF;
