@@ -4441,7 +4441,7 @@ export default function App() {
                 <Text style={styles.cardSub}>{r.pickup || '—'} → {r.drop_location || '—'}</Text>
                 <Text style={styles.cardSub}>समय: {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'}</Text>
                 <Text style={styles.cardSub}>Final Payable / किराया: {r.fare_quote != null ? `₹${r.fare_quote}` : '—'} · {r.driver_id ? 'Driver assigned' : 'अभी Driver आवंटित नहीं'}</Text>
-                {r.fare_snapshot?.original_fare != null ? <Text style={styles.cardSub}>Original Fare: ₹{Number(r.fare_snapshot.original_fare).toFixed(2)} · Discount: {Number(r.fare_snapshot.discount_percent || 0)}% (₹{Number(r.fare_snapshot.discount_amount || 0).toFixed(2)}) · Final Payable: ₹{Number(r.fare_quote || 0).toFixed(2)}</Text> : null}
+                {(r.fare_snapshot?.final_driver_quote?.original_fare ?? r.fare_snapshot?.original_fare) != null ? <Text style={styles.cardSub}>Original Fare: ₹{Number(r.fare_snapshot?.final_driver_quote?.original_fare ?? r.fare_snapshot?.original_fare).toFixed(2)} · Discount: {Number(r.fare_snapshot?.final_driver_quote?.discount_percent ?? r.fare_snapshot?.discount_percent ?? 0)}% (₹{Number(r.fare_snapshot?.final_driver_quote?.discount_amount ?? r.fare_snapshot?.discount_amount ?? 0).toFixed(2)}) · Final Payable: ₹{Number(r.fare_quote || 0).toFixed(2)}</Text> : null}
                 {r.booking_type==='local' && r.fare_snapshot?.pending_driver_quote ? <View style={styles.record}>
                   <Text style={styles.cardTitle}>Driver के वास्तविक RTO Fare की मंजूरी जरूरी है</Text>
                   <Text style={styles.cardSub}>वाहन का Admin-approved RTO वर्ग: {r.fare_snapshot.pending_driver_quote.rto_fare_category || '—'} · AC Type: {r.fare_snapshot.pending_driver_quote.ac_type || '—'} · क्षेत्र: {r.fare_snapshot.pending_driver_quote.terrain || '—'}</Text>
@@ -4674,6 +4674,7 @@ export default function App() {
           </View>
           <Text style={styles.cardSub}>रूट: {trip.pickup} → {trip.drop_location}</Text>
           <Text style={styles.cardSub}>{trip.pickup_district || ''}{trip.pickup_locality ? ` · ${trip.pickup_locality}` : ''} · {new Date(trip.departure_at).toLocaleString()} · कुल सीट {trip.total_seats} · भरी {Number(trip.booked_seats || 0)} · खाली {trip.available_seats} · पूरी गाड़ी ₹{Number(trip.total_route_fare || 0).toFixed(2)} · प्रति सीट {trip.fare_locked_at ? `₹${trip.fare_per_seat}` : 'कटऑफ पर तय होगा'}</Text>
+          {trip.original_route_fare != null ? <Text style={styles.cardSub}>Original Route Fare: ₹{Number(trip.original_route_fare).toFixed(2)} · Discount: {Number(trip.discount_percent || 0)}% (₹{Number(trip.discount_amount || 0).toFixed(2)}) · Final Route Fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text> : null}
           <Button title={sharingSeatTrip?.id === trip.id ? 'सीट मैप खुला है' : 'गाड़ी चुनें · सीटें देखें'} color={sharingSeatTrip?.id === trip.id ? GREEN : ORANGE} onPress={() => runBusy(async () => {
             const rows = await getSharingTripSeatMap(trip.id);
             if (!Array.isArray(rows) || !rows.length) throw new Error('इस वाहन का Admin-approved physical seat layout अभी उपलब्ध नहीं है। Admin approval और trip seat snapshot के बाद ही सीट नंबर बुक होंगे।');
