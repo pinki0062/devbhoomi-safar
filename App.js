@@ -2212,7 +2212,7 @@ export default function App() {
         <View style={{ backgroundColor:danger?'#FFF0EF':'#FFF7ED', borderColor:danger?'#F2B8B3':'#F4C995', borderWidth:1, borderRadius:15, padding:13, marginBottom:10 }}>
           <Text style={{ color:danger?'#9E2525':'#8A4B12', fontSize:15, fontWeight:'900' }}>{title}</Text>
           <Text style={{ color:'#704E2A', fontSize:11, marginTop:4 }}>{detail}</Text>
-          <Button title={buttonTitle} color={danger?'#C62828':ADMIN_ORANGE} onPress={action} />
+          {!!buttonTitle && <Button title={buttonTitle} color={danger?'#C62828':ADMIN_ORANGE} onPress={action} />}
         </View>
       );
       return <>
