@@ -161,7 +161,7 @@ RETURNS SETOF public.tour_packages
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, private, pg_temp
-AS $
+AS $$
 BEGIN
   IF auth.uid() IS NULL OR NOT (
     private.admin_has_permission('booking_management')
@@ -171,7 +171,7 @@ BEGIN
   END IF;
   RETURN QUERY SELECT * FROM public.tour_packages ORDER BY created_at DESC;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION public.admin_list_tour_packages() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_list_tour_packages() TO authenticated;
