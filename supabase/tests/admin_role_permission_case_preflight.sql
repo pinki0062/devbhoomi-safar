@@ -701,6 +701,22 @@ BEGIN
     RAISE EXCEPTION 'SOS_GRANT_FAILED: customer/Admin SOS RPC grants are not restricted to authenticated';
   END IF;
 
+  -- Customer booking analytics: exact UI signature, reports guard, date bounds and grants.
+  IF to_regprocedure('public.admin_get_customer_booking_analytics(timestamp with time zone,timestamp with time zone)') IS NULL THEN
+    RAISE EXCEPTION 'CUSTOMER_ANALYTICS_RPC_FAILED: customer booking analytics RPC is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_get_customer_booking_analytics(timestamp with time zone,timestamp with time zone)'::regprocedure) INTO v_def;
+  IF position('reports' in lower(v_def))=0
+     OR position('p_to<=p_from' in lower(replace(v_def,' ','')))=0
+     OR position('2 years' in lower(v_def))=0
+     OR position('ur.role=''customer''' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'CUSTOMER_ANALYTICS_GUARD_FAILED: report permission, date validation or customer-role filtering is missing';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.admin_get_customer_booking_analytics(timestamp with time zone,timestamp with time zone)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_get_customer_booking_analytics(timestamp with time zone,timestamp with time zone)','EXECUTE') THEN
+    RAISE EXCEPTION 'CUSTOMER_ANALYTICS_GRANT_FAILED: analytics RPC grants are not restricted to authenticated';
+  END IF;
+
   -- OTP verification report is Reports-scoped and must not be callable by anon.
   IF to_regprocedure('public.admin_get_otp_verification_report()') IS NULL THEN
     RAISE EXCEPTION 'OTP_REPORT_RPC_FAILED: OTP report RPC is missing';
