@@ -1744,10 +1744,7 @@ export default function App() {
     }
     if (section === 'dashboard') {
       const summary = await getAdminDashboardSummary();
-      if (adminMenuAllowed('safety')) {
-        try { summary.sos_metrics = await getAdminSosIncidentSummary(); }
-        catch (_) { summary.sos_metrics = null; }
-      }
+      // SOS remains isolated until the Customer SOS storage/workflow is verified.
       if (adminMenuAllowed('documentExpiry')) {
         try {
           const documentRows = await getAdminDocumentExpiryAlerts(30);
@@ -2337,7 +2334,6 @@ export default function App() {
         {sectionHeading('⚠️ अलर्ट और सुरक्षा / Alerts')}
         {booking && Number(booking.stuck_pending_over_15m || 0)>0 ? alertCard('अटकी हुई बुकिंग: ' + booking.stuck_pending_over_15m,'15 मिनट से अधिक Pending टैक्सी बुकिंग।','बुकिंग जाँचें',() => loadAdminSection('bookings'),true) : null}
         {complaints ? alertCard('खुली शिकायतें: ' + (complaints.open ?? 0),'Customer और partner शिकायतों की समीक्षा करें।','शिकायतें खोलें',() => loadAdminSection('complaints'),Number(complaints.open || 0)>0) : null}
-        {adminSummary?.sos_metrics ? alertCard('Open SOS: ' + (adminSummary.sos_metrics.open ?? 0) + ' · Acknowledged: ' + (adminSummary.sos_metrics.acknowledged ?? 0),'Customer SOS records; 112 calling एक अलग phone action है।','SOS Safety Center',() => loadAdminSection('safety'),Number(adminSummary.sos_metrics.open || 0)>0) : null}
         {Array.isArray(adminSummary?.document_expiry_alerts) ? alertCard('Document Expiry / Missing Dates: ' + adminSummary.document_expiry_alerts.length,'अगले 30 दिनों में समाप्त होने वाले और expiry date missing दस्तावेज़।','Document Review खोलें',() => loadAdminSection('documentExpiry'),adminSummary.document_expiry_alerts.length>0) : null}
         {adminSummary?.data_gaps && (adminSummary.data_gaps.sos_incident_table_available === false || adminSummary.data_gaps.document_expiry_dates_available === false) ? alertCard('कुछ Admin डेटा फ़ील्ड उपलब्ध नहीं हैं',(adminSummary.data_gaps.sos_incident_table_available === false ? 'SOS incident records उपलब्ध नहीं हैं। ' : '') + (adminSummary.data_gaps.document_expiry_dates_available === false ? 'Partner document expiry dates उपलब्ध नहीं हैं।' : ''),'',() => {},false) : null}
 
