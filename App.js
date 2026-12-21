@@ -307,7 +307,8 @@ const ADMIN_MENU_GROUPS = [
   { title: '📊  डैशबोर्ड / Overview', keys: ['dashboard'] },
   { title: '🚕  संचालन प्रबंधन / Operations', keys: ['approvals','driverManagement','vehicleManagement','hotelManagement','sharingBookings','bookings','parcelBookings','tourPackages','tourismDestinations','tourOperatorReview','routeFares','seatLayouts','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview'] },
   { title: '🛡️  सुरक्षा और शिकायतें / Safety & Support', keys: ['safety','documentExpiry','complaints','supportInbox'] },
-  { title: '⚙️  सेवाएँ और नियम / Services & Configuration', keys: ['serviceControls','serviceAreas','fares','rules','ads','aiAds'] },
+  { title: '⚙️  सेवाएँ और नियम / Services & Configuration', keys: ['serviceControls','serviceAreas','fares','rules','ads','aiAds','paymentGateway','settings'] },
+  { title: '💰  वित्त / Finance', keys: ['financialManagement'] },
   { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs','partnerSubscriptions','subscriptionPayments'] },
   { title: '📩  संदेश और सूचनाएँ / Communication', keys: ['adminMessages','notifications'] },
   { title: '📈  रिपोर्ट / Reports', keys: ['reports'] }
@@ -1725,6 +1726,12 @@ export default function App() {
       go('serviceControls');
       return;
     }
+    if (section === 'paymentGateway') { go('paymentGateway'); return; }
+    if (section === 'settings') {
+      if (adminAccess?.admin_level !== 'owner') throw new Error('Settings बदलने का अधिकार केवल Owner Admin को है।');
+      go('settings');
+      return;
+    }
     if (section === 'otpVerificationReport') {
       const report = await getAdminOtpVerificationReport();
       setAdminOtpReport(report || null);
@@ -1872,7 +1879,8 @@ export default function App() {
     };
     if (key === 'dashboard') return true;
     if (key === 'subscriptionPayments' || key === 'partnerSubscriptions' || key === 'adminMessages') return adminAccess.admin_level === 'owner';
-    if (key === 'adminUsers' || key === 'auditLogs' || key === 'settings') return false;
+    if (key === 'adminUsers' || key === 'auditLogs') return false;
+    if (key === 'settings') return adminAccess.admin_level === 'owner';
     return key === 'approvals'
       ? required[key].some(permission => permissions.includes(permission))
       : (required[key] || []).some(permission => permissions.includes(permission));
