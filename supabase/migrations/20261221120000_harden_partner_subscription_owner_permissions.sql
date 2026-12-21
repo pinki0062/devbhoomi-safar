@@ -6,7 +6,7 @@
 CREATE OR REPLACE FUNCTION public.admin_upsert_partner_subscription_plan(
   p_id text, p_partner_type text, p_name text, p_duration_days integer,
   p_price_inr numeric, p_trial_days integer DEFAULT 30,
-  p_active boolean DEFAULT true, p_metadata jsonb DEFAULT '{}'::jsonb
+  p_active boolean DEFAULT false, p_metadata jsonb DEFAULT '{}'::jsonb
 ) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='public','pg_temp' AS $$
 BEGIN
@@ -26,7 +26,7 @@ BEGIN
     (id,partner_type,name,duration_days,price_inr,trial_days,active,metadata,updated_at)
   VALUES
     (btrim(p_id),p_partner_type,btrim(p_name),p_duration_days,p_price_inr,
-     p_trial_days,COALESCE(p_active,true),p_metadata,now())
+     p_trial_days,COALESCE(p_active,false),p_metadata,now())
   ON CONFLICT(id) DO UPDATE SET
     partner_type=excluded.partner_type,name=excluded.name,
     duration_days=excluded.duration_days,price_inr=excluded.price_inr,
