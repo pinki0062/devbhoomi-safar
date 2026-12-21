@@ -5,6 +5,7 @@
 DO $preflight$
 DECLARE
   v_def text;
+  v_compact text;
 BEGIN
   IF to_regclass('public.admin_accounts') IS NULL THEN
     RAISE EXCEPTION 'BASE_SCHEMA_FAILED: public.admin_accounts is missing';
@@ -33,8 +34,9 @@ BEGIN
   END IF;
 
   SELECT pg_get_functiondef('public.owner_upsert_operator(uuid,jsonb,boolean)'::regprocedure) INTO v_def;
-  IF position('values(p_operator_id,''operator''' in lower(v_def)) = 0
-     OR position('set admin_level = ''operator''' in lower(v_def)) = 0 THEN
+  v_compact := regexp_replace(lower(v_def), '\\s+', '', 'g');
+  IF position('values(p_operator_id,''operator''' in v_compact) = 0
+     OR position('setadmin_level=''operator''' in v_compact) = 0 THEN
     RAISE EXCEPTION 'WRITE_CASE_FAILED: Owner Operator RPC does not store canonical lowercase role';
   END IF;
 
