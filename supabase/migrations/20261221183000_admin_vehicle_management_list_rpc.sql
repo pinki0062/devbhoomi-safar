@@ -1,5 +1,8 @@
 -- Admin vehicle inventory listing for the existing vehicle records.
+-- Replace the earlier migration's incompatible RETURNS TABLE contract before recreating it.
 -- Read-only list; approval and RC review continue through the existing secured workflows.
+DROP FUNCTION IF EXISTS public.admin_list_vehicle_management();
+
 create or replace function public.admin_list_vehicle_management()
 returns table (
   vehicle_id uuid,
