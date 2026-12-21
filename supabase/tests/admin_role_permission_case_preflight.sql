@@ -468,13 +468,6 @@ BEGIN
     RAISE EXCEPTION 'HOTEL_MEDIA_RPC_FAILED: one or more Hotel media review RPCs are missing';
   END IF;
 
-  FOREACH v_table IN ARRAY ARRAY[
-    'admin_list_pending_hotel_images()',
-    'admin_list_pending_hotel_documents()'
-  ] LOOP
-    NULL;
-  END LOOP;
-
   SELECT pg_get_functiondef('public.admin_list_pending_hotel_images()'::regprocedure) INTO v_def;
   IF position('hotel_media_review' in lower(v_def))=0 THEN
     RAISE EXCEPTION 'HOTEL_IMAGE_LIST_PERMISSION_FAILED: image list is not guarded by hotel_media_review';
