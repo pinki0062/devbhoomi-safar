@@ -624,6 +624,96 @@ BEGIN
     RAISE EXCEPTION 'CUSTOMER_ACCOUNT_GRANT_FAILED: customer RPC grants are not restricted to authenticated';
   END IF;
 
+
+  -- Dashboard metrics are independently gated by each Operator permission.
+  IF to_regprocedure('public.admin_get_dashboard_summary()') IS NULL THEN
+    RAISE EXCEPTION 'DASHBOARD_RPC_FAILED: Admin dashboard summary RPC is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_get_dashboard_summary()'::regprocedure) INTO v_def;
+  IF position('v_booking_access' in lower(v_def))=0
+     OR position('v_driver_access' in lower(v_def))=0
+     OR position('v_hotel_access' in lower(v_def))=0
+     OR position('v_complaint_access' in lower(v_def))=0
+     OR position('v_finance_access' in lower(v_def))=0
+     OR position('v_reports_access' in lower(v_def))=0
+     OR position('v_tour_access' in lower(v_def))=0
+     OR position('case when v_booking_access' in lower(v_def))=0
+     OR position('case when v_driver_access' in lower(v_def))=0
+     OR position('case when v_hotel_access' in lower(v_def))=0
+     OR position('case when v_complaint_access' in lower(v_def))=0
+     OR position('case when v_finance_access' in lower(v_def))=0
+     OR position('case when v_reports_access' in lower(v_def))=0
+     OR position('is_devboomi_owner()' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'DASHBOARD_PERMISSION_SCOPE_FAILED: dashboard metric sections are not independently permission-scoped or recent activity is not Owner-only';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.admin_get_dashboard_summary()','EXECUTE')
+     OR has_function_privilege('anon','public.admin_get_dashboard_summary()','EXECUTE') THEN
+    RAISE EXCEPTION 'DASHBOARD_GRANT_FAILED: dashboard RPC grants are not restricted to authenticated';
+  END IF;
+
+  -- SOS contract is checked only as the branch's proposed schema/workflow.
+  -- This does not assert that the table is already present in Production.
+  IF to_regclass('public.sos_incidents') IS NULL
+     OR to_regprocedure('public.create_customer_sos_incident(uuid,double precision,double precision,double precision,text)') IS NULL
+     OR to_regprocedure('public.admin_list_sos_incidents(integer)') IS NULL
+     OR to_regprocedure('public.admin_update_sos_incident(uuid,text,text)') IS NULL
+     OR to_regprocedure('public.admin_get_sos_incident_summary()') IS NULL THEN
+    RAISE EXCEPTION 'SOS_BRANCH_CONTRACT_FAILED: proposed SOS table or one of its customer/Admin RPCs is missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='sos_incidents'
+      AND policyname='sos_incidents_customer_read_own'
+      AND cmd='SELECT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(qual,'') LIKE '%customer_id%'
+      AND coalesce(qual,'') LIKE '%auth.uid%'
+  ) THEN
+    RAISE EXCEPTION 'SOS_CUSTOMER_RLS_FAILED: customer-own SOS read policy missing';
+  END IF;
+  SELECT pg_get_functiondef('public.create_customer_sos_incident(uuid,double precision,double precision,double precision,text)'::regprocedure) INTO v_def;
+  IF position('auth.uid()' in lower(v_def))=0
+     OR position('customer_id' in lower(v_def))=0
+     OR position('pg_advisory_xact_lock' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SOS_CUSTOMER_CREATE_GUARD_FAILED: SOS creation lacks authenticated ownership or duplicate-request protection';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_list_sos_incidents(integer)'::regprocedure) INTO v_def;
+  IF position('complaints' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SOS_LIST_PERMISSION_FAILED: SOS list lacks Safety permission guard';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_update_sos_incident(uuid,text,text)'::regprocedure) INTO v_def;
+  IF position('complaints' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0
+     OR position('invalid sos status transition' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SOS_UPDATE_GUARD_FAILED: SOS update lacks permission, transition validation or audit logging';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_get_sos_incident_summary()'::regprocedure) INTO v_def;
+  IF position('complaints' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SOS_SUMMARY_PERMISSION_FAILED: SOS summary lacks Safety permission guard';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.create_customer_sos_incident(uuid,double precision,double precision,double precision,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_list_sos_incidents(integer)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_update_sos_incident(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_get_sos_incident_summary()','EXECUTE')
+     OR has_function_privilege('anon','public.create_customer_sos_incident(uuid,double precision,double precision,double precision,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_list_sos_incidents(integer)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_update_sos_incident(uuid,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_get_sos_incident_summary()','EXECUTE') THEN
+    RAISE EXCEPTION 'SOS_GRANT_FAILED: customer/Admin SOS RPC grants are not restricted to authenticated';
+  END IF;
+
+  -- OTP verification report is Reports-scoped and must not be callable by anon.
+  IF to_regprocedure('public.admin_get_otp_verification_report()') IS NULL THEN
+    RAISE EXCEPTION 'OTP_REPORT_RPC_FAILED: OTP report RPC is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_get_otp_verification_report()'::regprocedure) INTO v_def;
+  IF position('reports' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'OTP_REPORT_PERMISSION_FAILED: OTP report lacks reports permission guard';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.admin_get_otp_verification_report()','EXECUTE')
+     OR has_function_privilege('anon','public.admin_get_otp_verification_report()','EXECUTE') THEN
+    RAISE EXCEPTION 'OTP_REPORT_GRANT_FAILED: OTP report grants are not restricted to authenticated';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;

@@ -45,3 +45,8 @@ begin
   return v_result;
 end;
 $function$;
+
+-- Restrict report execution to authenticated sessions; the function also
+-- enforces the reports permission internally.
+REVOKE ALL ON FUNCTION public.admin_get_otp_verification_report() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_get_otp_verification_report() TO authenticated;
