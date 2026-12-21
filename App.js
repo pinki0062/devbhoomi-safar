@@ -3441,7 +3441,7 @@ export default function App() {
     } else if (page === 'tourismDestinationForm') {
       fields = ['name','slug','district','locality','description','altitude_m','road_access','trek_distance_km','source_url'];
     } else if (page === 'fares' && role === 'admin') {
-      fields = ['area_type', 'vehicle_category', 'base_fare', 'minimum_fare', 'per_km', 'waiting_rate', 'night_rate', 'active_from'];
+      fields = ['area_type', 'vehicle_category', 'base_fare', 'minimum_fare', 'per_km', 'waiting_rate', 'night_rate', 'night_surcharge_percent', 'active_from'];
     } else if (page === 'fares') {
       fields = ['vehicle', 'price', 'message'];
     } else if (page === 'ads') {
@@ -4192,7 +4192,7 @@ export default function App() {
             <Text style={styles.sectionTitle}>Vehicle Category चुनें</Text>
             <Text style={styles.cardSub}>सही प्रकार चुनें। Scooter/Bike केवल Local rides के लिए हैं; Outstation Personal और Sharing में केवल Car/Taxi मान्य हैं। Vehicle Admin की जाँच तक Pending रहेगा।</Text>
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['tempo_traveller','Tempo Traveller']].map(([value,title]) => <Button key={value} title={form.vehicle === value ? `✓ ${title}` : title} color={form.vehicle === value ? GREEN : '#173B8F'} onPress={() => update('vehicle',value)} />)}
+              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['innova_crysta','Innova Crysta'],['tempo_traveller','Tempo Traveller']].map(([value,title]) => <Button key={value} title={form.vehicle === value ? `✓ ${title}` : title} color={form.vehicle === value ? GREEN : '#173B8F'} onPress={() => update('vehicle',value)} />)}
             </View>
             <Text style={styles.cardSub}>{lang === 'hi' ? 'किराया ड्राइवर नहीं भरेगा। वाहन की RTO श्रेणी और AC/Non-AC स्थिति Admin जाँचकर तय करेगा; किराया Admin की दर सूची से निकलेगा।' : 'Admin RTO श्रेणी और AC/Non-AC की पुष्टि करेगा; ड्राइवर किराया नहीं भरता।'}</Text>
             <Text style={styles.sectionTitle}>{lang === 'hi' ? 'ईंधन का प्रकार' : 'Fuel Type'}</Text>
@@ -4238,7 +4238,8 @@ export default function App() {
                   ['sedan', 'सेडान', 'Sedan', require('./assets/vehicle3d/sharing_car.png')],
                   ['suv_muv', 'SUV / MUV', 'SUV / MUV', require('./assets/vehicle3d/suv.png')],
                   ['max_bolero', 'मैक्स / बोलेरो', 'Max / Bolero', require('./assets/vehicle3d/bolero.png')],
-                  ['seven_seater', '7 सीटर', '7 Seater', require('./assets/vehicle3d/ertiga.png')]
+                  ['seven_seater', '7 सीटर', '7 Seater', require('./assets/vehicle3d/ertiga.png')],
+                  ['innova_crysta', 'इनोवा क्रिस्टा', 'Innova Crysta', require('./assets/vehicle3d/suv.png')]
                 ].map(([value, hiTitle, enTitle, vehicleImage]) => {
                   const selected = form.vehicle === value;
                   return <TouchableOpacity key={value} activeOpacity={0.88} onPress={() => update('vehicle', value)}
@@ -4344,9 +4345,11 @@ export default function App() {
               <Button title={form.area_type === 'plain' ? '✓ Plain / मैदानी' : 'Plain / मैदानी'} color={form.area_type === 'plain' ? GREEN : '#173B8F'} onPress={() => update('area_type','plain')} />
             </View>
             <Text style={styles.cardSub}>यह Rule केवल चुने गए terrain के लिए लागू होगा। पहले Service Areas में terrain सही सेट होना जरूरी है।</Text>
-            <Text style={styles.cardTitle}>2. Local Taxi Car Fare Category</Text>
-            <Button title={form.vehicle_category === 'car' ? '✓ Local Car (Sedan / SUV / Max-Bolero / 7-Seater)' : 'Local Car (Sedan / SUV / Max-Bolero / 7-Seater)'} color={form.vehicle_category === 'car' ? GREEN : '#173B8F'} onPress={() => update('vehicle_category','car')} />
-            <Text style={styles.cardSub}>Local Taxi में ग्राहक Sedan, SUV / MUV, Max / Bolero या 7-Seater चुने, तो किराया इसी एक Admin-managed "car" Fare Rule से निकलेगा। Hilly और Plain के लिए अलग-अलग नियम बनाएँ।</Text>
+            <Text style={styles.cardTitle}>2. Local AC Car Fare Category</Text>
+            <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+              {['sedan','max_bolero','suv_muv','innova_crysta'].map(category => <Button key={category} title={(form.vehicle_category === category ? '✓ ' : '') + ({sedan:'Sedan',max_bolero:'Max / Bolero (9 Seater)',suv_muv:'Ertiga / SUV-MUV (7 Seater)',innova_crysta:'Innova Crysta'}[category])} color={form.vehicle_category === category ? GREEN : '#173B8F'} onPress={() => update('vehicle_category',category)} />)}
+            </View>
+            <Text style={styles.cardSub}>Plain/Hilly प्रति km: Sedan ₹20/₹22 · Max/Bolero ₹20/₹22 · Ertiga ₹23/₹25 · Innova Crysta ₹25/₹27. Base ₹50, Minimum ₹150, पहले 5 मिनट Waiting Free फिर ₹2/min, Night 11 PM–5 AM में 20% अतिरिक्त।</Text>
             <Text style={styles.cardTitle}>3. Outstation RTO Vehicle Category</Text>
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
               {['sadharan_non_ac','sadharan_ac','deluxe_non_ac','deluxe_ac','luxury_non_ac','super_luxury_non_ac'].map(category => <Button key={category} title={(form.vehicle_category === category ? '✓ ' : '') + ({sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury',super_luxury_non_ac:'Super Luxury'}[category])} color={form.vehicle_category === category ? GREEN : '#173B8F'} onPress={() => update('vehicle_category',category)} />)}
