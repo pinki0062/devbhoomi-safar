@@ -305,10 +305,10 @@ const words = {
 
 const ADMIN_MENU_GROUPS = [
   { title: '📊  डैशबोर्ड / Overview', keys: ['dashboard'] },
-  { title: '🚕  संचालन प्रबंधन / Operations', keys: ['approvals','driverManagement','vehicleManagement','hotelManagement','sharingBookings','bookings','parcelBookings','routeFares','seatLayouts','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview'] },
+  { title: '🚕  संचालन प्रबंधन / Operations', keys: ['approvals','driverManagement','vehicleManagement','hotelManagement','sharingBookings','bookings','parcelBookings','tourPackages','tourismDestinations','tourOperatorReview','routeFares','seatLayouts','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview'] },
   { title: '🛡️  सुरक्षा और शिकायतें / Safety & Support', keys: ['safety','documentExpiry','complaints','supportInbox'] },
   { title: '⚙️  सेवाएँ और नियम / Services & Configuration', keys: ['serviceControls','serviceAreas','fares','rules','ads','aiAds'] },
-  { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs'] },
+  { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs','subscriptionPayments'] },
   { title: '📩  संदेश और सूचनाएँ / Communication', keys: ['adminMessages','notifications'] },
   { title: '📈  रिपोर्ट / Reports', keys: ['reports'] }
 ];
