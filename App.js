@@ -2111,6 +2111,21 @@ export default function App() {
 
   const renderForm = () => {
     let fields = [];
+    const adminPagePermission = {
+      approvalsList:'approvals', driverDocumentReviewList:'driverDocumentReview', driverVehicleReviewList:'driverVehicleReview',
+      seatLayoutsList:'seatLayouts', vehicleOwnerReviewList:'vehicleOwnerReview', hotelPhotoReviewList:'hotelPhotoReview',
+      hotelDocumentReviewList:'hotelDocumentReview', faresList:'fares', routeFaresList:'routeFares', bookingsList:'bookings',
+      complaintsList:'complaints', usersList:'users', adsList:'ads', adminUsersList:'adminUsers', serviceAreasList:'serviceAreas',
+      tourPackagesList:'tourPackages', tourismDestinationsList:'tourismDestinations', tourOperatorReviewList:'tourOperatorReview',
+      parcelBookingsList:'parcelBookings', safetyList:'safety', documentExpiryList:'documentExpiry',
+      sharingBookingsList:'sharingBookings', driverManagementList:'driverManagement', vehicleManagementList:'vehicleManagement',
+      hotelManagementList:'hotelManagement', partnerRulesList:'rules', tourPackageForm:'tourPackages',
+      tourismDestinationForm:'tourismDestinations', financialManagement:'financialManagement'
+    };
+    const requiredAdminSection = adminPagePermission[page];
+    if (role === 'admin' && requiredAdminSection && !adminMenuAllowed(requiredAdminSection)) {
+      return <View style={styles.infoBox}><Text style={styles.infoText}>इस Admin स्क्रीन को खोलने की अनुमति आपके खाते को नहीं है।</Text></View>;
+    }
     if (page === 'adminMessages') {
       if (role !== 'admin' || !adminMenuAllowed('adminMessages')) return <View style={styles.infoBox}><Text style={styles.infoText}>इस Admin कार्य के लिए केवल Owner Admin को अनुमति है।</Text></View>;
       return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
