@@ -2,6 +2,11 @@ name: D-SAFAR Admin Final Testing APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/admin-skyblue-orange-polish
+    paths:
+      - .github/workflows/admin-final-testing-apk.yml
 
 permissions:
   contents: read
