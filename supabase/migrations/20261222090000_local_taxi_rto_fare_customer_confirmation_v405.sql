@@ -28,7 +28,14 @@ BEGIN
   SELECT pg_get_functiondef('public.driver_advance_local_taxi_dispatch(uuid)'::regprocedure) INTO v_def;
   v_def := replace(v_def,
     'if v_session.status=''accepted'' or v_session.status=''cancelled'' then return v_session.status; end if;',
-    'if v_session.status=''accepted'' or v_session.status=''cancelled'' then return v_session.status; end if;' || chr(10) ||
+    'if v_session.status=''accepted'' or v_session.status=''cancelled'' then return v_session.status; end if;');
+  v_def := replace(v_def,
+    '     where booking_id=p_booking_id;' || chr(10) ||
+    '    return ''cancelled'';' || chr(10) ||
+    '  end if;',
+    '     where booking_id=p_booking_id;' || chr(10) ||
+    '    return ''cancelled'';' || chr(10) ||
+    '  end if;' || chr(10) ||
     '  if v_session.status=''fare_confirmation'' and v_session.offer_expires_at>now() then return ''fare_confirmation''; end if;' || chr(10) ||
     '  if v_session.status=''fare_confirmation'' and v_session.offer_expires_at<=now() then' || chr(10) ||
     '    update public.taxi_local_dispatch_attempts set response=''customer_timeout'',responded_at=now()' || chr(10) ||
