@@ -25,7 +25,7 @@ import {
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminSharingTaxiBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, setAdminCustomerAccountStatus, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminSosIncidents, getAdminSosIncidentSummary, updateAdminSosIncident, createCustomerSosIncident, getAdminDocumentExpiryAlerts, setAdminPartnerDocumentExpiry, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, getAdminParcelOtpStatus, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, getAdminPartnerRuleDocuments, saveAdminPartnerRuleDocument, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, getAdminParcelOtpStatus, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionSettings, setAdminPartnerSubscriptionEnabled, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, getAdminPartnerRuleDocuments, saveAdminPartnerRuleDocument, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -626,6 +626,7 @@ export default function App() {
   const [adminSubscriptionPayments, setAdminSubscriptionPayments] = useState([]);
   const [adminPartnerSubscriptionPlans, setAdminPartnerSubscriptionPlans] = useState([]);
   const [adminPartnerSubscriptions, setAdminPartnerSubscriptions] = useState([]);
+  const [adminPartnerSubscriptionSettings, setAdminPartnerSubscriptionSettings] = useState(null);
   const [adminPartnerSubscriptionType, setAdminPartnerSubscriptionType] = useState('driver');
 
   useEffect(() => () => { Object.values(locationWatchers.current).forEach(watcher => watcher?.remove?.()); }, []);
@@ -1670,7 +1671,8 @@ export default function App() {
     }
     if (section === 'partnerSubscriptions') {
       if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Owner Admin Subscription Plans बदल सकता है।');
-      const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
+      const [settings, plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionSettings(), getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
+      setAdminPartnerSubscriptionSettings(settings || { enabled:false });
       setAdminPartnerSubscriptionPlans(plans || []);
       setAdminPartnerSubscriptions(subscriptions || []);
       go('partnerSubscriptions');
@@ -3690,7 +3692,16 @@ export default function App() {
 
     if (page === 'partnerSubscriptions' && role === 'admin' && adminMenuAllowed('partnerSubscriptions')) {
       const partnerTypes = [{id:'driver',label:'Driver'},{id:'hotel_owner',label:'Hotel Owner'},{id:'vehicle_owner',label:'Vehicle Owner'}];
-      const refreshPlans = () => runBusy(async () => { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); });
+      const refreshPlans = () => runBusy(async () => { const [settings, plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionSettings(), getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionSettings(settings || { enabled:false }); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); });
+      const changeSubscriptionMasterSwitch = (enabled) => runBusy(async () => {
+        if (adminAccess?.admin_level !== 'owner') throw new Error('केवल Active Admin Owner Subscription Master Switch बदल सकता है।');
+        await setAdminPartnerSubscriptionEnabled(enabled);
+        const latest = await getAdminPartnerSubscriptionSettings();
+        setAdminPartnerSubscriptionSettings(latest || { enabled:false });
+        Alert.alert(enabled ? 'Subscription Controls ON' : 'Subscription Controls OFF', enabled
+          ? 'अब Owner plans, free trials और manual subscription activation नियंत्रित कर सकता है। कोई automatic payment, security deposit या receipt नहीं बनेगी।'
+          : 'Subscription controls बंद हैं। Registration और सामान्य partner app use पर कोई रोक नहीं लगेगी।');
+      });
       const savePlan = () => runBusy(async () => {
         const plan = { id:String(form.partner_plan_id || '').trim(), partner_type:adminPartnerSubscriptionType, name:String(form.partner_plan_name || '').trim(), duration_days:form.partner_plan_duration || 30, price_inr:form.partner_plan_price || 0, trial_days:form.partner_plan_trial || 30, active:form.partner_plan_active === 'true' };
         if (!plan.id || !plan.name) throw new Error('Plan ID और Plan Name भरें।');
@@ -3716,6 +3727,14 @@ export default function App() {
       });
       return <>
         <Text style={styles.sectionTitle}>Subscription Management / सदस्यता प्रबंधन</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Subscription Master Switch / सदस्यता मुख्य नियंत्रण</Text>
+          <Text style={styles.cardSub}>वर्तमान स्थिति: {adminPartnerSubscriptionSettings?.enabled ? 'ON / चालू' : 'OFF / बंद'}</Text>
+          <Text style={styles.cardSub}>OFF रहने पर नया trial या manual subscription activation नहीं होगा। Driver, Hotel Owner और Vehicle Owner का सामान्य registration तथा app use बाधित नहीं होगा। ON करने से कोई automatic payment, security deposit या receipt नहीं बनेगी।</Text>
+          {adminAccess?.admin_level === 'owner' ? <Button title={adminPartnerSubscriptionSettings?.enabled ? 'Turn Subscription Controls OFF' : 'Turn Subscription Controls ON'} color={adminPartnerSubscriptionSettings?.enabled ? '#B45309' : '#1769AA'} onPress={() => adminPartnerSubscriptionSettings?.enabled
+            ? Alert.alert('Turn OFF Subscription Controls?', 'Trials और manual subscription activation बंद हो जाएँगे। Existing records delete नहीं होंगे और सामान्य registration/use जारी रहेगा.', [{text:'Cancel',style:'cancel'},{text:'Confirm OFF',style:'destructive',onPress:() => changeSubscriptionMasterSwitch(false)}])
+            : Alert.alert('Turn ON Subscription Controls?', 'यह केवल Owner को plans, trials और manual activation नियंत्रित करने देगा। कोई automatic charge या receipt नहीं बनेगी।', [{text:'Cancel',style:'cancel'},{text:'Confirm ON',onPress:() => changeSubscriptionMasterSwitch(true)}])} /> : <Text style={styles.cardSub}>केवल Active Admin Owner इस setting को बदल सकता है।</Text>}
+        </View>
         <View style={styles.record}>
           <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। यह activation स्वयं payment verify या payment receipt record नहीं करता। भुगतान की जाँच अलग से करें; legacy Driver Payment Review इससे अलग workflow है।</Text>
           <Text style={styles.cardTitle}>Partner Type</Text>
