@@ -39,18 +39,20 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const { data: userData, error: userError } = await supabase.auth.getUser(token);
-    if (userError || !userData.user) return json({ authorized: false }, 401);
+    if (userError || !userData.user) return json({ authorized: false, reason: "auth_user_invalid" }, 401);
 
     const body = await req.json().catch(() => ({}));
     const submitted = typeof body?.code === "string" ? body.code : "";
-    if (!submitted || submitted.length > 32 || !safeEqual(submitted, secret)) return json({ authorized: false }, 403);
+    if (!submitted || submitted.length > 32 || !safeEqual(submitted, secret)) return json({ authorized: false, reason: "secret_code_invalid" }, 403);
 
     const { data: access, error: accessError } = await supabase.rpc("get_my_admin_access");
-    if (accessError || !access || access.active !== true || !["owner", "operator"].includes(access.admin_level)) {
-      return json({ authorized: false }, 403);
+    if (accessError) return json({ authorized: false, reason: "admin_access_rpc_error", error_code: accessError.code || null }, 500);
+    if (!access || access.active !== true || !["owner", "operator"].includes(access.admin_level)) {
+      return json({ authorized: false, reason: "admin_access_not_granted" }, 403);
     }
     return json({ authorized: true, admin_level: access.admin_level });
   } catch (_error) {
-    return json({ authorized: false }, 400);
+    // Do not expose exception text, credentials, tokens, or submitted secret.
+    return json({ authorized: false, reason: "request_processing_error" }, 400);
   }
 });
