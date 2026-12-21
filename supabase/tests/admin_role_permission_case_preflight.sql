@@ -446,6 +446,65 @@ BEGIN
     RAISE EXCEPTION 'PARTNER_LIST_GRANT_FAILED: Driver/Hotel RPC grants are not restricted to authenticated';
   END IF;
 
+
+  -- Driver document review must expose the three-argument contract used by
+  -- Backend.js, including the rejection note.
+  IF to_regprocedure('public.admin_review_driver_document(uuid,text,text)') IS NULL
+     OR to_regprocedure('public.admin_review_driver_document(uuid,text)') IS NOT NULL THEN
+    RAISE EXCEPTION 'DRIVER_DOCUMENT_RPC_FAILED: three-argument review-note contract is missing or legacy overload remains';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_review_driver_document(uuid,text,text)'::regprocedure) INTO v_def;
+  IF position('driver_verification' in lower(v_def))=0
+     OR position('review_note' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'DRIVER_DOCUMENT_GUARD_FAILED: document review permission or rejection note persistence is missing';
+  END IF;
+
+  -- Hotel photos and documents are different Operator permissions. All four
+  -- media RPCs must use the corresponding permission server-side.
+  IF to_regprocedure('public.admin_list_pending_hotel_images()') IS NULL
+     OR to_regprocedure('public.admin_set_hotel_image_status(uuid,text)') IS NULL
+     OR to_regprocedure('public.admin_list_pending_hotel_documents()') IS NULL
+     OR to_regprocedure('public.admin_set_hotel_document_status(uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'HOTEL_MEDIA_RPC_FAILED: one or more Hotel media review RPCs are missing';
+  END IF;
+
+  FOREACH v_table IN ARRAY ARRAY[
+    'admin_list_pending_hotel_images()',
+    'admin_list_pending_hotel_documents()'
+  ] LOOP
+    NULL;
+  END LOOP;
+
+  SELECT pg_get_functiondef('public.admin_list_pending_hotel_images()'::regprocedure) INTO v_def;
+  IF position('hotel_media_review' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'HOTEL_IMAGE_LIST_PERMISSION_FAILED: image list is not guarded by hotel_media_review';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_set_hotel_image_status(uuid,text)'::regprocedure) INTO v_def;
+  IF position('hotel_media_review' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'HOTEL_IMAGE_UPDATE_PERMISSION_FAILED: image update permission or audit logging is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_list_pending_hotel_documents()'::regprocedure) INTO v_def;
+  IF position('hotel_verification' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'HOTEL_DOCUMENT_LIST_PERMISSION_FAILED: document list is not guarded by hotel_verification';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_set_hotel_document_status(uuid,text)'::regprocedure) INTO v_def;
+  IF position('hotel_verification' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'HOTEL_DOCUMENT_UPDATE_PERMISSION_FAILED: document update permission or audit logging is missing';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated','public.admin_list_pending_hotel_images()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_set_hotel_image_status(uuid,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_list_pending_hotel_documents()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_set_hotel_document_status(uuid,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_list_pending_hotel_images()','EXECUTE')
+     OR has_function_privilege('anon','public.admin_set_hotel_image_status(uuid,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_list_pending_hotel_documents()','EXECUTE')
+     OR has_function_privilege('anon','public.admin_set_hotel_document_status(uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'HOTEL_MEDIA_GRANT_FAILED: Hotel media RPC grants are not restricted to authenticated';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
