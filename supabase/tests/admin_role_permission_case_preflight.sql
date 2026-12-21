@@ -189,6 +189,91 @@ BEGIN
     RAISE EXCEPTION 'ADVERTISEMENT_SECURITY_FAILED: save RPC grants are not restricted to authenticated Admin checks';
   END IF;
 
+
+  -- Finance, Reports, Dashboard and Owner-only Audit/Gateway contracts.
+  IF to_regprocedure('public.admin_get_dashboard_summary()') IS NULL
+     OR to_regprocedure('public.admin_list_taxi_finance_report()') IS NULL
+     OR to_regprocedure('public.owner_list_audit_logs(integer)') IS NULL
+     OR to_regprocedure('public.admin_get_payment_gateway_settings()') IS NULL
+     OR to_regprocedure('public.admin_save_payment_gateway_settings(text,text,text,text,text,boolean,boolean,boolean,boolean,text)') IS NULL
+     OR to_regprocedure('public.admin_list_payment_transactions(integer,integer)') IS NULL THEN
+    RAISE EXCEPTION 'FINANCE_REPORT_RPC_FAILED: Dashboard, Reports, Audit or Payment Gateway RPC contract is incomplete';
+  END IF;
+
+  IF to_regclass('public.payments') IS NULL
+     OR to_regclass('public.payment_gateway_settings') IS NULL
+     OR to_regclass('public.payment_transactions') IS NULL THEN
+    RAISE EXCEPTION 'FINANCE_SCHEMA_FAILED: payment reporting or gateway backing tables are missing';
+  END IF;
+
+  -- Partner finance RPCs are part of the Admin Financial Management screen.
+  IF to_regprocedure('public.admin_get_partner_financial_summary()') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+       WHERE n.nspname='public' AND p.proname='admin_get_partner_financial_ledger' AND p.pronargs=4
+     )
+     OR NOT EXISTS (
+       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+       WHERE n.nspname='public' AND p.proname='admin_apply_partner_penalty' AND p.pronargs=5
+     ) THEN
+    RAISE EXCEPTION 'PARTNER_FINANCE_RPC_FAILED: summary, ledger or penalty RPC is missing or has an incompatible argument count';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_get_dashboard_summary()'::regprocedure) INTO v_def;
+  v_compact := lower(v_def);
+  IF position('v_booking_access' in v_compact)=0
+     OR position('v_driver_access' in v_compact)=0
+     OR position('v_hotel_access' in v_compact)=0
+     OR position('v_complaint_access' in v_compact)=0
+     OR position('v_finance_access' in v_compact)=0
+     OR position('v_reports_access' in v_compact)=0 THEN
+    RAISE EXCEPTION 'DASHBOARD_PERMISSION_FAILED: dashboard metrics are not separately permission-gated';
+  END IF;
+
+  -- Dashboard and Reports are permission-scoped; Audit and Gateway are Owner-only.
+  IF NOT has_function_privilege('authenticated',
+       'public.admin_get_dashboard_summary()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_get_dashboard_summary()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_taxi_finance_report()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_taxi_finance_report()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.owner_list_audit_logs(integer)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.owner_list_audit_logs(integer)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_get_payment_gateway_settings()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_get_payment_gateway_settings()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_save_payment_gateway_settings(text,text,text,text,text,boolean,boolean,boolean,boolean,text)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_save_payment_gateway_settings(text,text,text,text,text,boolean,boolean,boolean,boolean,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_payment_transactions(integer,integer)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_payment_transactions(integer,integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'FINANCE_REPORT_GRANT_FAILED: authenticated/anon RPC grants are not aligned';
+  END IF;
+
+  -- The Owner audit reader must retain its server-side Owner guard.
+  SELECT pg_get_functiondef('public.owner_list_audit_logs(integer)'::regprocedure) INTO v_def;
+  IF position('is_devboomi_owner' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'AUDIT_OWNER_GUARD_FAILED: Audit Log RPC is missing its Owner authorization check';
+  END IF;
+
+  -- Partner finance RPCs must not be exposed to anonymous sessions.
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public'
+      AND p.proname IN ('admin_get_partner_financial_summary','admin_get_partner_financial_ledger','admin_apply_partner_penalty')
+      AND has_function_privilege('anon',p.oid,'EXECUTE')
+  ) THEN
+    RAISE EXCEPTION 'PARTNER_FINANCE_SECURITY_FAILED: anon has an unexpected Partner Finance RPC grant';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
