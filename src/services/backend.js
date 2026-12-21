@@ -83,7 +83,7 @@ export async function upsertAdminPartnerSubscriptionPlan(plan) {
   return result(await supabase.rpc('admin_upsert_partner_subscription_plan', {
     p_id: plan.id, p_partner_type: plan.partner_type, p_name: plan.name,
     p_duration_days: Number(plan.duration_days), p_price_inr: Number(plan.price_inr),
-    p_trial_days: Number(plan.trial_days), p_active: plan.active !== false, p_metadata: plan.metadata || {}
+    p_trial_days: Number(plan.trial_days), p_active: plan.active === true, p_metadata: plan.metadata || {}
   }));
 }
 export async function startAdminPartnerSubscriptionTrial(userId, partnerType) {
