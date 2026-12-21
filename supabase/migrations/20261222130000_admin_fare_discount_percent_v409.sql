@@ -134,8 +134,8 @@ BEGIN
     '  v_total_route_fare := round(v_original_route_fare - v_discount_amount,2);';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing fare calculation anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
-  v_old := '''minimum_fare', v_min,'total_route_fare', v_total_route_fare,';
-  v_new := '''minimum_fare', v_min,'original_route_fare',v_original_route_fare,'discount_percent',v_discount_percent,'discount_amount',v_discount_amount,'total_route_fare', v_total_route_fare,';
+  v_old := '''minimum_fare'', v_min,''total_route_fare'', v_total_route_fare,';
+  v_new := '''minimum_fare'', v_min,''original_route_fare'',v_original_route_fare,''discount_percent'',v_discount_percent,''discount_amount'',v_discount_amount,''total_route_fare'', v_total_route_fare,';
   IF position(v_old in v_def)>0 THEN v_def:=replace(v_def,v_old,v_new); END IF;
   EXECUTE v_def;
 END $$;
@@ -164,8 +164,8 @@ BEGIN
     '    v_local_total := round(v_local_original-v_local_discount_amount,2);';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Local accepted fare discount calculation anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
-  v_old := '''minimum_fare',v_local_minimum,'distance_km',v_booking_distance_km,';
-  v_new := '''minimum_fare',v_local_minimum,'original_fare',v_local_original,'discount_percent',v_local_discount_percent,'discount_amount',v_local_discount_amount,'distance_km',v_booking_distance_km,';
+  v_old := '''minimum_fare'',v_local_minimum,''distance_km'',v_booking_distance_km,';
+  v_new := '''minimum_fare'',v_local_minimum,''original_fare'',v_local_original,''discount_percent'',v_local_discount_percent,''discount_amount'',v_local_discount_amount,''distance_km'',v_booking_distance_km,';
   v_def:=replace(v_def,v_old,v_new);
   EXECUTE v_def;
 END $$;
