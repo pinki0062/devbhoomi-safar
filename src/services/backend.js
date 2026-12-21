@@ -202,6 +202,21 @@ export async function quoteNearestDriverTaxiFare({ latitude, longitude, dropLati
   }));
 }
 
+// Local Car estimates use the nearest approved Driver's Admin RTO class.
+export async function quoteLocalTaxiFareEstimate({ latitude, longitude, pickup, vehicleCategory, distanceKm, scheduledAt = new Date().toISOString() }) {
+  await currentUser();
+  if (['scooter','bike','auto'].includes(String(vehicleCategory || '').toLowerCase())) {
+    return quoteTaxiFare({ vehicleCategory, bookingType:'local', pickup, distanceKm, scheduledAt });
+  }
+  if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) throw new Error('Local Car Fare Estimate के लिए Pickup GPS जरूरी है।');
+  if (!pickup || !vehicleCategory || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) <= 0) throw new Error('Pickup, vehicle और सही route distance जरूरी है।');
+  return result(await supabase.rpc('customer_quote_nearest_driver_taxi_fare', {
+    p_pickup_latitude:Number(latitude), p_pickup_longitude:Number(longitude),
+    p_pickup:pickup, p_vehicle_category:String(vehicleCategory).toLowerCase()==='innova_crysta'?'suv_muv':vehicleCategory,
+    p_distance_km:Number(distanceKm), p_terrain:'auto'
+  }));
+}
+
 // Server-side local taxi fare estimate. Terrain and per-km rules are validated in Supabase.
 export async function quoteTaxiFare({ vehicleCategory, bookingType = 'local', pickup, distanceKm, waitingMinutes = 0, scheduledAt = new Date().toISOString(), durationMinutes = 0, toll = 0, parking = 0, permit = 0 }) {
   await currentUser();
@@ -849,9 +864,12 @@ export async function setMyDriverOnline(online) {
 export async function updateMyPrebookingPresence({ latitude, longitude, accuracyMeters = null }) {
   await currentUser();
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error('Valid GPS coordinates जरूरी हैं।');
-  return result(await supabase.rpc('driver_upsert_prebooking_presence', {
-    p_latitude: latitude, p_longitude: longitude, p_accuracy_meters: accuracyMeters
-  }));
+  if (accuracyMeters !== null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 250)) throw new Error('GPS accuracy सत्यापन के लिए पर्याप्त नहीं है।');
+  const { data, error } = await supabase.functions.invoke('driver-gps-district', { body:{ latitude, longitude, accuracyMeters } });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  if (!data?.district || data.verified !== true || data.saved !== true) throw new Error('Google Reverse Geocoding से Driver का जिला सत्यापित नहीं हुआ।');
+  return data;
 }
 export async function clearMyPrebookingPresence() {
   await currentUser();
@@ -867,12 +885,34 @@ export async function findNearestTaxiDrivers({ latitude, longitude, vehicleCateg
 
 export async function getOpenTaxiBookings() {
   await currentUser();
-  return result(await supabase.rpc('driver_list_open_taxi_bookings'));
+  const rides = result(await supabase.rpc('driver_list_open_taxi_bookings')) || [];
+  const offers = result(await supabase.rpc('driver_get_my_local_taxi_offer_details')) || [];
+  const offerByBooking = new Map(offers.map(item => [item.booking_id,item]));
+  return rides.map(ride => {
+    const offer = offerByBooking.get(ride.id);
+    return offer ? { ...ride, offer_started_at:offer.offer_started_at, offer_expires_at:offer.offer_expires_at, pickup_district:offer.pickup_district } : ride;
+  });
 }
 export async function acceptTaxiBooking(bookingId) {
   await currentUser();
   if (!bookingId) throw new Error('Ride booking ID जरूरी है।');
-  return result(await supabase.rpc('driver_accept_taxi_booking', { p_booking_id: bookingId }));
+  result(await supabase.rpc('driver_accept_taxi_booking', { p_booking_id: bookingId }));
+  return result(await supabase.rpc('driver_get_my_local_taxi_acceptance_status', { p_booking_id:bookingId }));
+}
+export async function passTaxiBooking(bookingId) {
+  await currentUser();
+  if (!bookingId) throw new Error('Ride booking ID जरूरी है।');
+  return result(await supabase.rpc('driver_pass_taxi_booking', { p_booking_id:bookingId }));
+}
+export async function getMyLocalTaxiDispatchStats() {
+  await currentUser();
+  const rows = result(await supabase.rpc('driver_get_my_local_taxi_dispatch_stats'));
+  return Array.isArray(rows) ? rows[0] || { accepted_rides:0,passed_offers:0,timed_out_offers:0,total_offers:0 } : rows;
+}
+export async function respondToLocalTaxiFare(bookingId, accept) {
+  await currentUser();
+  if (!bookingId || typeof accept !== 'boolean') throw new Error('Fare confirmation choice जरूरी है।');
+  return result(await supabase.rpc('customer_respond_local_taxi_fare', { p_booking_id:bookingId, p_accept:accept }));
 }
 export async function getMyActiveTaxiRides() {
   await currentUser();
