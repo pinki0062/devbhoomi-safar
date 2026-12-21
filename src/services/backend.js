@@ -1416,7 +1416,7 @@ export async function updateMyRoomInventory({ roomId, stayDate, availableCount, 
 }
 export async function createAdminFareRule(input) {
   await currentUser();
-  return result(await supabase.rpc('admin_save_fare_rule_v2', {
+  return result(await supabase.rpc('admin_save_fare_rule_v3', {
     p_rule_id: input.id || null,
     p_area_type: input.area_type,
     p_vehicle_category: input.vehicle_category,
@@ -1428,6 +1428,7 @@ export async function createAdminFareRule(input) {
     p_night_surcharge_percent: Number(input.night_surcharge_percent || 0),
     p_included_km: Number(input.included_km || 0),
     p_included_fare: Number(input.included_fare || 0),
+    p_discount_percent: Number(input.discount_percent || 0),
     p_active_from: input.active_from ? new Date(input.active_from).toISOString() : new Date().toISOString(),
     p_active: input.active !== false
   }));
