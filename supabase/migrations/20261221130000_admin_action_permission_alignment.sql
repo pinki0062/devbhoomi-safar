@@ -153,3 +153,36 @@ GRANT EXECUTE ON FUNCTION public.admin_save_tour_package(uuid,text,text,numeric,
 GRANT EXECUTE ON FUNCTION public.admin_set_tour_package_status(uuid,text,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_review_driver_subscription_payment(uuid,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_start_driver_subscription_trial(uuid) TO authenticated;
+
+
+-- Keep tour-package image updates aligned with the same Booking OR Tourism
+-- permission accepted by package create/update and approval actions.
+CREATE OR REPLACE FUNCTION public.admin_set_tour_package_image(
+  p_package_id uuid, p_image_path text
+) RETURNS public.tour_packages
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='public','private','pg_temp' AS $$
+DECLARE v_row public.tour_packages;
+BEGIN
+  IF auth.uid() IS NULL OR NOT (
+    private.admin_has_permission('booking_management')
+    OR private.admin_has_permission('tourism_management')
+  ) THEN
+    RAISE EXCEPTION 'Booking or tourism management permission required' USING errcode='42501';
+  END IF;
+  IF p_image_path IS NULL OR length(trim(p_image_path))=0 OR length(p_image_path)>500 THEN
+    RAISE EXCEPTION 'Invalid tour package image path';
+  END IF;
+  IF split_part(p_image_path,'/',1) <> auth.uid()::text THEN
+    RAISE EXCEPTION 'Image path must belong to the current admin';
+  END IF;
+  UPDATE public.tour_packages SET image_path=p_image_path
+  WHERE id=p_package_id RETURNING * INTO v_row;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Tour package not found'; END IF;
+  INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
+  VALUES(auth.uid(),'tour_package_image_updated','tour_package',p_package_id,
+    jsonb_build_object('image_path',p_image_path));
+  RETURN v_row;
+END; $$;
+
+REVOKE ALL ON FUNCTION public.admin_set_tour_package_image(uuid,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.admin_set_tour_package_image(uuid,text) TO authenticated;
