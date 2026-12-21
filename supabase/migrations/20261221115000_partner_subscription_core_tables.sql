@@ -27,6 +27,11 @@ CREATE TABLE IF NOT EXISTS public.partner_subscription_plans (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- This table may already exist from the earlier partner subscription foundation.
+-- CREATE TABLE IF NOT EXISTS does not update its old active=true default.
+ALTER TABLE public.partner_subscription_plans
+  ALTER COLUMN active SET DEFAULT false;
+
 CREATE TABLE IF NOT EXISTS public.partner_subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   partner_user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
