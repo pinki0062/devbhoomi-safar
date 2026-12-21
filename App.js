@@ -1619,6 +1619,11 @@ export default function App() {
           throw new Error(`${label(key)} शून्य या उससे अधिक सही संख्या होनी चाहिए।`);
         }
       }
+      for (const key of ['included_km','included_fare']) {
+        const value = Number(form[key] || 0);
+        if (!Number.isFinite(value) || value < 0) throw new Error(`${label(key)} शून्य या उससे अधिक सही संख्या होनी चाहिए।`);
+      }
+      if (form.vehicle_category === 'auto' && (Number(form.included_km) <= 0 || Number(form.included_fare) <= 0)) throw new Error('Auto Fare Rule के लिए Included KM और Included Fare दोनों शून्य से अधिक भरें।');
       const activeFrom = form.active_from ? new Date(form.active_from) : new Date();
       if (Number.isNaN(activeFrom.getTime())) throw new Error('लागू होने की तारीख सही format में भरें।');
       result = await createAdminFareRule({ ...form, active_from:activeFrom.toISOString(), active:form.active !== false });
@@ -3495,7 +3500,7 @@ export default function App() {
     } else if (page === 'tourismDestinationForm') {
       fields = ['name','slug','district','locality','description','altitude_m','road_access','trek_distance_km','source_url'];
     } else if (page === 'fares' && role === 'admin') {
-      fields = ['area_type', 'vehicle_category', 'base_fare', 'minimum_fare', 'per_km', 'waiting_rate', 'night_rate', 'night_surcharge_percent', 'active_from'];
+      fields = ['area_type', 'vehicle_category', 'base_fare', 'minimum_fare', 'per_km', 'waiting_rate', 'night_rate', 'night_surcharge_percent', 'included_km', 'included_fare', 'active_from'];
     } else if (page === 'fares') {
       fields = ['vehicle', 'price', 'message'];
     } else if (page === 'ads') {
@@ -4400,19 +4405,14 @@ export default function App() {
               <Button title={form.area_type === 'plain' ? '✓ Plain / मैदानी' : 'Plain / मैदानी'} color={form.area_type === 'plain' ? GREEN : '#173B8F'} onPress={() => update('area_type','plain')} />
             </View>
             <Text style={styles.cardSub}>यह Rule केवल चुने गए terrain के लिए लागू होगा। पहले Service Areas में terrain सही सेट होना जरूरी है।</Text>
-            <Text style={styles.cardTitle}>2. Local AC Car Fare Category</Text>
+            <Text style={styles.cardTitle}>2. Admin Fare Category / Admin द्वारा स्वीकृत Fare Class</Text>
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-              {['sedan','max_bolero','suv_muv','innova_crysta'].map(category => <Button key={category} title={(form.vehicle_category === category ? '✓ ' : '') + ({sedan:'Sedan',max_bolero:'Max / Bolero (9 Seater)',suv_muv:'Ertiga / SUV-MUV (7 Seater)',innova_crysta:'Innova Crysta'}[category])} color={form.vehicle_category === category ? GREEN : '#173B8F'} onPress={() => update('vehicle_category',category)} />)}
+              {['scooter','bike','auto','sadharan_non_ac','sadharan_ac','deluxe_non_ac','deluxe_ac','luxury_non_ac','super_luxury_non_ac'].map(category => <Button key={category} title={(form.vehicle_category === category ? '✓ ' : '') + ({scooter:'Scooter',bike:'Bike',auto:'Auto',sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury Non-AC',super_luxury_non_ac:'Super Luxury Non-AC'}[category])} color={form.vehicle_category === category ? GREEN : '#173B8F'} onPress={() => update('vehicle_category',category)} />)}
             </View>
-            <Text style={styles.cardSub}>Plain/Hilly प्रति km: Sedan ₹20/₹22 · Max/Bolero ₹20/₹22 · Ertiga ₹23/₹25 · Innova Crysta ₹25/₹27. Base ₹50, Minimum ₹150, पहले 5 मिनट Waiting Free फिर ₹2/min, Night 11 PM–5 AM में 20% अतिरिक्त।</Text>
-            <Text style={styles.cardTitle}>3. Outstation RTO Vehicle Category</Text>
-            <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-              {['sadharan_non_ac','sadharan_ac','deluxe_non_ac','deluxe_ac','luxury_non_ac','super_luxury_non_ac'].map(category => <Button key={category} title={(form.vehicle_category === category ? '✓ ' : '') + ({sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury',super_luxury_non_ac:'Super Luxury'}[category])} color={form.vehicle_category === category ? GREEN : '#173B8F'} onPress={() => update('vehicle_category',category)} />)}
-            </View>
-            <Text style={styles.cardSub}>Outstation Personal और Sharing की RTO categories अलग हैं। इन्हें Local Car "car" category से न बदलें।</Text>
+            <Text style={styles.cardSub}>Local Car, Outstation Personal और Sharing के लिए वास्तविक Admin-approved Driver Vehicle का RTO वर्ग तथा AC/Non-AC स्थिति इसी Fare Rule से जुड़ेगा। Local Pickup के Hilly/Plain terrain के अनुसार दर चुनी जाएगी। Scooter/Bike/Auto के अपने Admin Fare Rules अलग रहेंगे। Innova Crysta की Local मांग approved SUV-MUV Vehicle से match होगी।</Text>
           </View> : null}
           {page === 'publishTrip' ? <View style={styles.record}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
-          {fields.map((f) => (f === 'area_type' && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate'].includes(f) ? 'numeric' : 'default')))}
+          {fields.map((f) => ((f === 'area_type' || f === 'vehicle_category') && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate','included_km','included_fare'].includes(f) ? 'numeric' : 'default')))}
           {page === 'fares' && role === 'admin' ? <View style={styles.record}><Text style={styles.cardTitle}>Fare Components (₹)</Text><Text style={styles.cardSub}>Base Fare = शुरुआती किराया · Minimum Fare = न्यूनतम कुल किराया सीमा · Per KM = प्रति किलोमीटर · Waiting = प्रतीक्षा दर · Night = रात्रि शुल्क। केवल Admin द्वारा स्वीकृत वास्तविक दरें भरें। शून्य तभी रखें जब वह शुल्क लागू न हो।</Text><TouchableOpacity style={styles.card} onPress={() => setForm(old => ({ ...old, active:old.active === false ? true : false }))}><Text style={styles.cardTitle}>Fare Rule स्थिति: {form.active === false ? 'Inactive' : 'Active'}</Text><Text style={styles.cardSub}>Active नियम ही नई Taxi Fare Quote में इस्तेमाल होगा। Active करने पर उसी terrain और vehicle category का पुराना Active Rule अपने-आप inactive होगा।</Text></TouchableOpacity></View> : null}
           {page === 'register' && role === 'tour_operator' ? <View style={styles.record}>
             <Text style={styles.sectionTitle}>व्यवसाय का प्रकार</Text>
