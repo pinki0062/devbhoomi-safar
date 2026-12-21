@@ -60,6 +60,16 @@ export async function reviewAdminDriverSubscriptionPayment(paymentId, decision, 
 }
 
 
+export async function getAdminPartnerSubscriptionSettings() {
+  await currentUser();
+  const rows = result(await supabase.rpc('admin_get_partner_subscription_settings'));
+  return Array.isArray(rows) ? (rows[0] || null) : rows;
+}
+export async function setAdminPartnerSubscriptionEnabled(enabled) {
+  await currentUser();
+  if (typeof enabled !== 'boolean') throw new Error('Subscription setting must be explicitly ON or OFF.');
+  return result(await supabase.rpc('admin_set_partner_subscription_enabled', { p_enabled: enabled }));
+}
 export async function getAdminPartnerSubscriptions() {
   await currentUser();
   return result(await supabase.rpc('admin_list_partner_subscriptions'));
