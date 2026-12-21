@@ -4972,6 +4972,17 @@ export default function App() {
       const sharingMonthGross = completedSharingRows.filter(row => row.departure_at && new Date(row.departure_at) >= monthStart).reduce((sum,row) => sum + sharingGross(row),0);
       return <>
         <Text style={styles.sectionTitle}>मेरी कमाई / My Earnings</Text>
+        <View style={styles.record}>
+          <Text style={styles.cardTitle}>Local Taxi Dispatch Performance / लोकल टैक्सी ऑफर रिकॉर्ड</Text>
+          <Button title="Dispatch Stats Refresh करें" onPress={() => runBusy(async() => { const stats=await getMyLocalTaxiDispatchStats(); setDriverDispatchStats(stats || null); })} />
+          {driverDispatchStats ? <>
+            <Text style={styles.cardSub}>Accepted Rides: {driverDispatchStats.accepted_rides || 0}</Text>
+            <Text style={styles.cardSub}>Passed Offers: {driverDispatchStats.passed_offers || 0}</Text>
+            <Text style={styles.cardSub}>Timed Out Offers: {driverDispatchStats.timed_out_offers || 0}</Text>
+            <Text style={styles.cardSub}>Total Offers: {driverDispatchStats.total_offers || 0}</Text>
+          </> : <Text style={styles.cardSub}>अपना Local Taxi offer record देखने के लिए Refresh दबाएँ।</Text>}
+          <Text style={styles.cardSub}>ये आँकड़े Local Taxi dispatch के हैं; Sharing और Outstation Personal इसमें शामिल नहीं हैं।</Text>
+        </View>
         <Button title="कमाई का हिसाब देखें / Refresh earnings" onPress={() => runBusy(async () => {
           const [summary, sharingRows] = await Promise.all([getMyDriverEarnings(), getMySharingTrips()]); setRoleItems(summary.rows || []); setSharingDriverTrips(sharingRows || []);
           const completedShared = (sharingRows || []).filter(row => row.trip_status === 'completed');
