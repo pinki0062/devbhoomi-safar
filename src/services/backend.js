@@ -1426,8 +1426,8 @@ export async function createAdminFareRule(input) {
     p_waiting_rate: Number(input.waiting_rate || 0),
     p_night_rate: Number(input.night_rate || 0),
     p_night_surcharge_percent: Number(input.night_surcharge_percent || 0),
-    p_included_km: 0,
-    p_included_fare: 0,
+    p_included_km: Number(input.included_km || 0),
+    p_included_fare: Number(input.included_fare || 0),
     p_active_from: input.active_from ? new Date(input.active_from).toISOString() : new Date().toISOString(),
     p_active: input.active !== false
   }));
