@@ -4344,11 +4344,14 @@ export default function App() {
               <Button title={form.area_type === 'plain' ? '✓ Plain / मैदानी' : 'Plain / मैदानी'} color={form.area_type === 'plain' ? GREEN : '#173B8F'} onPress={() => update('area_type','plain')} />
             </View>
             <Text style={styles.cardSub}>यह Rule केवल चुने गए terrain के लिए लागू होगा। पहले Service Areas में terrain सही सेट होना जरूरी है।</Text>
-            <Text style={styles.cardTitle}>2. Vehicle Category</Text>
+            <Text style={styles.cardTitle}>2. Local Taxi Car Fare Category</Text>
+            <Button title={form.vehicle_category === 'car' ? '✓ Local Car (Sedan / SUV / Max-Bolero / 7-Seater)' : 'Local Car (Sedan / SUV / Max-Bolero / 7-Seater)'} color={form.vehicle_category === 'car' ? GREEN : '#173B8F'} onPress={() => update('vehicle_category','car')} />
+            <Text style={styles.cardSub}>Local Taxi में ग्राहक Sedan, SUV / MUV, Max / Bolero या 7-Seater चुने, तो किराया इसी एक Admin-managed "car" Fare Rule से निकलेगा। Hilly और Plain के लिए अलग-अलग नियम बनाएँ।</Text>
+            <Text style={styles.cardTitle}>3. Outstation RTO Vehicle Category</Text>
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
               {['sadharan_non_ac','sadharan_ac','deluxe_non_ac','deluxe_ac','luxury_non_ac','super_luxury_non_ac'].map(category => <Button key={category} title={(form.vehicle_category === category ? '✓ ' : '') + ({sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury',super_luxury_non_ac:'Super Luxury'}[category])} color={form.vehicle_category === category ? GREEN : '#173B8F'} onPress={() => update('vehicle_category',category)} />)}
             </View>
-            <Text style={styles.cardSub}>ऊपर Quick Select है। नीचे Category का नाम Driver के Vehicle Registration में दर्ज नाम से बिल्कुल मिलाएँ; जरूरत हो तो manually बदलें।</Text>
+            <Text style={styles.cardSub}>Outstation Personal और Sharing की RTO categories अलग हैं। इन्हें Local Car "car" category से न बदलें।</Text>
           </View> : null}
           {page === 'publishTrip' ? <View style={styles.record}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
           {fields.map((f) => (f === 'area_type' && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate'].includes(f) ? 'numeric' : 'default')))}
