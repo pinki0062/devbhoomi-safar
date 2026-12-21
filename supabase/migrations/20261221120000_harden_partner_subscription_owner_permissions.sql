@@ -45,19 +45,22 @@ CREATE OR REPLACE FUNCTION public.admin_start_partner_subscription_trial(
   p_partner_user_id uuid,p_partner_type text
 ) RETURNS timestamptz
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='public','pg_temp' AS $$
-DECLARE v_days integer:=30; v_end timestamptz; v_id uuid; v_role text;
+DECLARE v_days integer:=30; v_end timestamptz; v_id uuid;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
     RAISE EXCEPTION 'Only the active Owner can start partner trials';
   END IF;
-  v_role := CASE p_partner_type WHEN 'driver' THEN 'driver'
-    WHEN 'hotel_owner' THEN 'hotel' WHEN 'vehicle_owner' THEN 'vehicle_owner' END;
-  IF v_role IS NULL OR p_partner_user_id IS NULL THEN
+  IF p_partner_type NOT IN ('driver','hotel_owner','vehicle_owner') OR p_partner_user_id IS NULL THEN
     RAISE EXCEPTION 'Invalid partner identity';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.user_roles
-    WHERE user_id=p_partner_user_id AND role=v_role) THEN
-    RAISE EXCEPTION 'Partner account role not found';
+  IF (p_partner_type='driver' AND NOT EXISTS (
+        SELECT 1 FROM public.driver_profiles WHERE user_id=p_partner_user_id
+      )) OR (p_partner_type='hotel_owner' AND NOT EXISTS (
+        SELECT 1 FROM public.hotels WHERE owner_id=p_partner_user_id
+      )) OR (p_partner_type='vehicle_owner' AND NOT EXISTS (
+        SELECT 1 FROM public.vehicles WHERE owner_id=p_partner_user_id
+      )) THEN
+    RAISE EXCEPTION 'Partner account not found for selected partner type';
   END IF;
   SELECT COALESCE(MAX(trial_days),30) INTO v_days
   FROM public.partner_subscription_plans
@@ -86,19 +89,22 @@ CREATE OR REPLACE FUNCTION public.admin_activate_partner_subscription(
 ) RETURNS timestamptz
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='public','pg_temp' AS $$
 DECLARE v_plan public.partner_subscription_plans%ROWTYPE;
-  v_sub_id uuid; v_end timestamptz; v_role text;
+  v_sub_id uuid; v_end timestamptz;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
     RAISE EXCEPTION 'Only the active Owner can activate partner subscriptions';
   END IF;
-  v_role := CASE p_partner_type WHEN 'driver' THEN 'driver'
-    WHEN 'hotel_owner' THEN 'hotel' WHEN 'vehicle_owner' THEN 'vehicle_owner' END;
-  IF v_role IS NULL OR p_partner_user_id IS NULL THEN
+  IF p_partner_type NOT IN ('driver','hotel_owner','vehicle_owner') OR p_partner_user_id IS NULL THEN
     RAISE EXCEPTION 'Invalid partner identity';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM public.user_roles
-    WHERE user_id=p_partner_user_id AND role=v_role) THEN
-    RAISE EXCEPTION 'Partner account role not found';
+  IF (p_partner_type='driver' AND NOT EXISTS (
+        SELECT 1 FROM public.driver_profiles WHERE user_id=p_partner_user_id
+      )) OR (p_partner_type='hotel_owner' AND NOT EXISTS (
+        SELECT 1 FROM public.hotels WHERE owner_id=p_partner_user_id
+      )) OR (p_partner_type='vehicle_owner' AND NOT EXISTS (
+        SELECT 1 FROM public.vehicles WHERE owner_id=p_partner_user_id
+      )) THEN
+    RAISE EXCEPTION 'Partner account not found for selected partner type';
   END IF;
   SELECT * INTO v_plan FROM public.partner_subscription_plans
   WHERE id=p_plan_id AND partner_type=p_partner_type AND active=true;
@@ -165,6 +171,10 @@ CREATE OR REPLACE FUNCTION public.partner_subscription_is_valid(
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='public','pg_temp' AS $$
   SELECT auth.uid() IS NOT NULL AND auth.uid()=p_partner_user_id
     AND p_partner_type IN ('driver','hotel_owner','vehicle_owner')
+    AND EXISTS (
+      SELECT 1 FROM public.partner_subscription_settings cfg
+      WHERE cfg.id=true AND cfg.enabled=true
+    )
     AND EXISTS (
       SELECT 1 FROM public.partner_subscriptions ps
       WHERE ps.partner_user_id=auth.uid() AND ps.partner_type=p_partner_type
