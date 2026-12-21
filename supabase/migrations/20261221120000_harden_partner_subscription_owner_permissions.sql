@@ -226,3 +226,59 @@ GRANT EXECUTE ON FUNCTION public.admin_start_partner_subscription_trial(uuid,tex
 GRANT EXECUTE ON FUNCTION public.admin_activate_partner_subscription(uuid,text,text,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_list_partner_subscriptions() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.partner_subscription_is_valid(uuid,text) TO authenticated;
+
+
+-- Owner-only master switch. OFF is the launch default and must not block
+-- registration or ordinary partner app use. This setting controls only the
+-- future partner-subscription feature; no payment/deposit/receipt is created.
+CREATE OR REPLACE FUNCTION public.admin_get_partner_subscription_settings()
+RETURNS TABLE(enabled boolean, updated_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path='public','pg_temp'
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
+    RAISE EXCEPTION 'Only the active Owner can view subscription settings'
+      USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY
+    SELECT s.enabled,s.updated_at
+    FROM public.partner_subscription_settings s
+    WHERE s.id=true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.admin_set_partner_subscription_enabled(
+  p_enabled boolean
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path='public','pg_temp'
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
+    RAISE EXCEPTION 'Only the active Owner can change subscription settings'
+      USING ERRCODE='42501';
+  END IF;
+  IF p_enabled IS NULL THEN
+    RAISE EXCEPTION 'Subscription setting must be explicitly ON or OFF';
+  END IF;
+
+  INSERT INTO public.partner_subscription_settings(id,enabled,updated_by,updated_at)
+  VALUES(true,p_enabled,auth.uid(),now())
+  ON CONFLICT(id) DO UPDATE
+    SET enabled=EXCLUDED.enabled,updated_by=EXCLUDED.updated_by,updated_at=now();
+
+  INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
+  VALUES(auth.uid(),'partner_subscription_master_switch_updated',
+    'partner_subscription_settings',NULL,
+    jsonb_build_object('enabled',p_enabled,
+      'note','Master switch only; no payment, deposit or receipt was created'));
+
+  RETURN p_enabled;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_get_partner_subscription_settings() FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.admin_set_partner_subscription_enabled(boolean) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.admin_get_partner_subscription_settings() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_set_partner_subscription_enabled(boolean) TO authenticated;
