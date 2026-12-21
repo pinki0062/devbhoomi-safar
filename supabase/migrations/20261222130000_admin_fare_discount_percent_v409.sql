@@ -128,8 +128,26 @@ BEGIN
     '  INTO v_fare_rule_id, v_rate, v_base, v_min, v_discount_percent';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing fare rule select anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
-  v_old := '  v_total_route_fare := greatest(v_min, v_base + (p_distance_km * v_rate));';
-  v_new := '  v_original_route_fare := greatest(v_min, v_base + (p_distance_km * v_rate));' || chr(10) ||
+  v_old := '  v_total_route_fare := greatest(' || chr(10) ||
+    '    v_min,' || chr(10) ||
+    '    v_base + (p_distance_km * v_rate),' || chr(10) ||
+    '    CASE' || chr(10) ||
+    '      WHEN lower(v_area.area_type)=''hilly''' || chr(10) ||
+    '       AND GREATEST(v_vehicle_seats,v_rc_passenger_capacity)>=9' || chr(10) ||
+    '      THEN 2800::numeric' || chr(10) ||
+    '      ELSE 0::numeric' || chr(10) ||
+    '    END' || chr(10) ||
+    '  );';
+  v_new := '  v_original_route_fare := greatest(' || chr(10) ||
+    '    v_min,' || chr(10) ||
+    '    v_base + (p_distance_km * v_rate),' || chr(10) ||
+    '    CASE' || chr(10) ||
+    '      WHEN lower(v_area.area_type)=''hilly''' || chr(10) ||
+    '       AND GREATEST(v_vehicle_seats,v_rc_passenger_capacity)>=9' || chr(10) ||
+    '      THEN 2800::numeric' || chr(10) ||
+    '      ELSE 0::numeric' || chr(10) ||
+    '    END' || chr(10) ||
+    '  );' || chr(10) ||
     '  v_discount_amount := round(v_original_route_fare * v_discount_percent / 100,2);' || chr(10) ||
     '  v_total_route_fare := round(v_original_route_fare - v_discount_amount,2);';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing fare calculation anchor not found'; END IF;
