@@ -2125,8 +2125,10 @@ export default function App() {
       tourPackagesList:'tourPackages', tourismDestinationsList:'tourismDestinations', tourOperatorReviewList:'tourOperatorReview',
       parcelBookingsList:'parcelBookings', safetyList:'safety', documentExpiryList:'documentExpiry',
       sharingBookingsList:'sharingBookings', driverManagementList:'driverManagement', vehicleManagementList:'vehicleManagement',
-      hotelManagementList:'hotelManagement', partnerRulesList:'rules', tourPackageForm:'tourPackages',
-      tourismDestinationForm:'tourismDestinations', financialManagement:'financialManagement', fares:'fares', ads:'ads', serviceControls:'serviceControls'
+      hotelManagementList:'hotelManagement', auditLogsList:'auditLogs', partnerRulesList:'rules', tourPackageForm:'tourPackages',
+      tourismDestinationForm:'tourismDestinations', financialManagement:'financialManagement',
+      paymentGateway:'paymentGateway', partnerSubscriptions:'partnerSubscriptions', subscriptionPayments:'subscriptionPayments',
+      settings:'settings', fares:'fares', ads:'ads', serviceControls:'serviceControls'
     };
     const requiredAdminSection = adminPagePermission[page];
     if (role === 'admin' && requiredAdminSection && !adminMenuAllowed(requiredAdminSection)) {
