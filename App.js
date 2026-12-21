@@ -2196,144 +2196,96 @@ export default function App() {
       const complaints = adminSummary?.complaint_metrics;
       const metricCard = (key, title, value, subtitle, icon, section) => (
         <TouchableOpacity key={key} activeOpacity={0.84} onPress={section ? () => loadAdminSection(section) : undefined}
-          style={{ backgroundColor:'#FFFFFF', borderRadius:16, borderWidth:1, borderColor:'#D7EAF7', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, paddingHorizontal:14, paddingVertical:12, marginBottom:9, minHeight:78, flexDirection:'row', alignItems:'center', elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.07, shadowRadius:5, shadowOffset:{width:0,height:2} }}>
-          <View style={{ width:42, height:42, borderRadius:13, backgroundColor:'#E8F5FD', alignItems:'center', justifyContent:'center', marginRight:12 }}>
-            <Text style={{ fontSize:23 }}>{icon || '📊'}</Text>
+          style={{ width:'48.5%', minHeight:108, backgroundColor:'#FFFFFF', borderRadius:15, borderWidth:1, borderColor:'#D7EAF7', borderTopWidth:3, borderTopColor:ADMIN_ORANGE, padding:11, marginBottom:9, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }}>
+          <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
+            <View style={{ width:34, height:34, borderRadius:11, backgroundColor:'#E8F5FD', alignItems:'center', justifyContent:'center' }}><Text style={{ fontSize:19 }}>{icon || '📊'}</Text></View>
+            <Text style={{ color:ADMIN_ORANGE, fontSize:22, fontWeight:'900' }}>›</Text>
           </View>
-          <View style={{ flex:1 }}>
-            <Text style={{ color:'#426176', fontSize:12, fontWeight:'700' }}>{title}</Text>
-            <Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900', marginTop:2 }}>{value ?? '—'}</Text>
-            {!!subtitle && <Text style={{ color:'#718596', fontSize:10, marginTop:2 }}>{subtitle}</Text>}
-          </View>
-          <Text style={{ color:ADMIN_ORANGE, fontSize:25, fontWeight:'900', marginLeft:6 }}>›</Text>
+          <Text style={{ color:'#426176', fontSize:11, fontWeight:'700', marginTop:8 }}>{title}</Text>
+          <Text style={{ color:ADMIN_DEEP, fontSize:23, fontWeight:'900', marginTop:1 }}>{value ?? '—'}</Text>
+          {!!subtitle && <Text numberOfLines={2} style={{ color:'#718596', fontSize:9, marginTop:2 }}>{subtitle}</Text>}
         </TouchableOpacity>
+      );
+      const metricGrid = items => <View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between', alignItems:'stretch' }}>{items}</View>;
+      const sectionHeading = title => <Text style={[styles.sectionTitle,{fontSize:16,marginTop:12,marginBottom:9}]}>{title}</Text>;
+      const alertCard = (title, detail, buttonTitle, action, danger=false) => (
+        <View style={{ backgroundColor:danger?'#FFF0EF':'#FFF7ED', borderColor:danger?'#F2B8B3':'#F4C995', borderWidth:1, borderRadius:15, padding:13, marginBottom:10 }}>
+          <Text style={{ color:danger?'#9E2525':'#8A4B12', fontSize:15, fontWeight:'900' }}>{title}</Text>
+          <Text style={{ color:'#704E2A', fontSize:11, marginTop:4 }}>{detail}</Text>
+          <Button title={buttonTitle} color={danger?'#C62828':ADMIN_ORANGE} onPress={action} />
+        </View>
       );
       return <>
         <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
           <View style={{ flex:1 }}>
-            <Text style={{ color:ADMIN_DEEP, fontSize:20, fontWeight:'900' }}>Admin Dashboard</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:21, fontWeight:'900' }}>Admin Dashboard</Text>
             <Text style={{ color:'#607D91', fontSize:12, marginTop:2 }}>प्रशासन की लाइव स्थिति / Live Operations</Text>
           </View>
-          <View style={{ backgroundColor:'#FFF1E5', borderRadius:20, paddingHorizontal:11, paddingVertical:6 }}><Text style={{ color:'#B65A16', fontSize:11, fontWeight:'900' }}>LIVE</Text></View>
+          <TouchableOpacity accessibilityRole="button" onPress={() => loadAdminSection('dashboard')} style={{ backgroundColor:'#E8F5FD', borderRadius:12, paddingHorizontal:12, paddingVertical:9 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'900' }}>↻ Refresh</Text>
+          </TouchableOpacity>
         </View>
-        <View style={{ backgroundColor:ADMIN_SKY, borderColor:'#FDBA74', borderBottomWidth:5, borderWidth:1, borderRadius:20, padding:17, marginBottom:16, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.14, shadowRadius:8, shadowOffset:{width:0,height:3} }}>
-          <Text style={{ color:'#FFFFFF', fontWeight:'900', fontSize:19 }}>🏔️ DEV BHOOMI SAFAR (D-SAFAR)</Text>
-          <Text style={{ color:'#E0F2FE', fontSize:13, marginTop:5, fontWeight:'700' }}>
-            {adminSummary?.generated_at ? `अंतिम अपडेट: ${new Date(adminSummary.generated_at).toLocaleString('en-IN')}` : 'Live database summary'}
-          </Text>
-          <Text style={{ color:'#FFFFFF', fontSize:12, marginTop:5 }}>दिन की गणना: Asia/Kolkata · Refresh करके नवीनतम आँकड़े देखें।</Text>
+        <View style={{ backgroundColor:ADMIN_SKY, borderColor:'#FDBA74', borderBottomWidth:4, borderWidth:1, borderRadius:19, padding:16, marginBottom:12, elevation:4, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:7, shadowOffset:{width:0,height:3} }}>
+          <Text style={{ color:'#FFFFFF', fontWeight:'900', fontSize:18 }}>🏔️ DEV BHOOMI SAFAR</Text>
+          <Text style={{ color:'#E0F2FE', fontSize:12, marginTop:5, fontWeight:'700' }}>{adminSummary?.generated_at ? 'अंतिम अपडेट: ' + new Date(adminSummary.generated_at).toLocaleString('en-IN') : 'Live database summary'}</Text>
+          <Text style={{ color:'#FFFFFF', fontSize:11, marginTop:4 }}>दिन की गणना: Asia/Kolkata</Text>
         </View>
 
-        {customers ? <>
-          <Text style={styles.sectionTitle}>Customer Accounts</Text>
-          {metricCard('customers-total','कुल Customers',customers.total,'Customer role वाले verified profile records','👥','users')}
-          {metricCard('customers-active','Active Customers',customers.active,'Active account status','🟢','users')}
-          {metricCard('customers-blocked','Blocked Customers',customers.blocked,'नई booking पर रोक','⛔','users')}
-          {metricCard('customers-suspended','Suspended Customers',customers.suspended,'Suspended account status','⚠️','users')}
-        </> : <Text style={styles.cardSub}>Customer metrics के लिए Reports permission आवश्यक है।</Text>}
+        {sectionHeading('📊 मुख्य आँकड़े / Overview')}
+        {booking ? metricGrid([
+          metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','🚕','bookings'),
+          metricCard('booking-active','Active Bookings',booking.active,'Accepted और Ongoing','🚖','bookings'),
+          metricCard('booking-pending','Pending Bookings',booking.pending,'आवंटन / निर्णय बाकी','⏳','bookings'),
+          metricCard('booking-completed','Completed',booking.completed,'सफलतापूर्वक पूरी','✅','bookings')
+        ]) : <Text style={styles.cardSub}>Booking आँकड़ों के लिए अनुमति आवश्यक है।</Text>}
+        {customers ? metricGrid([
+          metricCard('customers-total','कुल Customers',customers.total,'Registered profiles','👥','users'),
+          metricCard('customers-active','Active Customers',customers.active,'Active accounts','🟢','users')
+        ]) : null}
 
-        {booking ? <>
-          <Text style={styles.sectionTitle}>टैक्सी बुकिंग</Text>
-          {metricCard('booking-today','आज की बुकिंग',booking.today,'आज 00:00 से अभी तक','🚕','bookings')}
-          {metricCard('booking-total','कुल बुकिंग',booking.total,'सभी दर्ज टैक्सी बुकिंग','📊','bookings')}
-          {metricCard('booking-active','Active Bookings',booking.active,'Accepted, Driver Arriving और Ongoing','🚖','bookings')}
-          {metricCard('booking-completed','Completed Bookings',booking.completed,'सफलतापूर्वक पूरी हुई','✅','bookings')}
-          {metricCard('booking-pending','Pending Bookings',booking.pending,'अभी निर्णय/आवंटन बाकी','⏳','bookings')}
-          {metricCard('booking-cancelled','रद्द बुकिंग',booking.cancelled,'Status: cancelled','❌','bookings')}
-          <View style={{ backgroundColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#FDECEC' : '#FFF5E8', borderColor:Number(booking.stuck_pending_over_15m || 0)>0 ? '#D9534F' : '#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
-            <Text style={{ color:'#9E2525', fontSize:16, fontWeight:'900' }}>⚠️ अटकी हुई बुकिंग: {booking.stuck_pending_over_15m ?? '—'}</Text>
-            <Text style={{ color:'#6B3333', fontSize:12, marginTop:4 }}>15 मिनट से अधिक समय से Pending टैक्सी बुकिंग। सूची खोलकर जाँचें।</Text>
-            <Button title="बुकिंग जाँचें" color="#C62828" onPress={() => loadAdminSection('bookings')} />
-          </View>
-        </> : <Text style={styles.cardSub}>टैक्सी आँकड़ों के लिए Booking Management अनुमति आवश्यक है।</Text>}
+        {sectionHeading('🚕 संचालन प्रबंधन / Operations')}
+        {drivers ? metricGrid([
+          metricCard('drivers-total','कुल Driver',drivers.total,'Registered profiles','🚘','driverManagement'),
+          metricCard('drivers-online','Online Driver',drivers.online,'अभी online','🟢','driverManagement'),
+          metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals'),
+          metricCard('drivers-approved','Approved Driver',drivers.approved,'Booking eligible','✅','driverManagement')
+        ]) : null}
+        {hotels ? metricGrid([
+          metricCard('hotels-total','कुल Hotel',hotels.total,'Registered properties','🏨','hotelManagement'),
+          metricCard('hotels-pending','Hotel Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')
+        ]) : null}
+        {parcels ? metricGrid([metricCard('parcels-total','Parcel Bookings',parcels.total,'सभी दर्ज records','📦','parcelBookings')]) : null}
+        {tourPackages ? metricGrid([
+          metricCard('tour-packages-total','Tour Packages',tourPackages.total,'कुल packages','🧭','tourPackages'),
+          metricCard('tour-packages-active','Active Packages',tourPackages.active,'Approved और active','✅','tourPackages')
+        ]) : null}
+        {adminSummary?.sharing_metrics ? metricGrid([
+          metricCard('sharing-bookings','Sharing Bookings',adminSummary.sharing_metrics.total_bookings,'Customer booking records','🪑','sharingBookings'),
+          metricCard('sharing-pending','Pending Sharing',adminSummary.sharing_metrics.pending_bookings,'निर्णय बाकी','⏳','sharingBookings'),
+          metricCard('sharing-trips','Published Trips',adminSummary.sharing_metrics.total_trips,'Driver routes','🚐','sharingBookings'),
+          metricCard('sharing-seats','Available Seats',adminSummary.sharing_metrics.available_seats,'वर्तमान seat inventory','💺','sharingBookings')
+        ]) : null}
 
-        {drivers ? <>
-          <Text style={styles.sectionTitle}>ड्राइवर स्थिति</Text>
-          {metricCard('drivers-total','कुल ड्राइवर',drivers.total,'Registered driver profiles','🚘','driverManagement')}
-          {metricCard('drivers-approved','Approved Drivers',drivers.approved,'Booking eligibility के लिए approved','✅','driverManagement')}
-          {metricCard('drivers-online','Online',drivers.online,'अभी online','🟢','driverManagement')}
-          {metricCard('drivers-offline','Offline',drivers.offline,'अभी offline','⚪','driverManagement')}
-          {metricCard('drivers-pending','Approval Pending',drivers.pending_approval,'Admin verification बाकी','📄','approvals')}
-          {metricCard('drivers-rejected','Rejected Drivers',drivers.rejected,'Rejected registration records','❌','driverManagement')}
-        </> : <Text style={styles.cardSub}>Driver आँकड़ों के लिए Driver Verification अनुमति आवश्यक है।</Text>}
-
-        {hotels ? <>
-          <Text style={styles.sectionTitle}>Hotel / Homestay</Text>
-          {metricCard('hotels-total','कुल होटल',hotels.total,'Registered hotel records','🏨','hotelManagement')}
-          {metricCard('hotels-approved','Approved Hotels',hotels.approved,'Approved and listed hotels','✅','hotelManagement')}
-          {metricCard('hotels-pending','Approval Pending',hotels.pending_approval,'Admin review बाकी','📑','hotelDocumentReview')}
-          {metricCard('hotels-rejected','Rejected Hotels',hotels.rejected,'Rejected registration records','❌','hotelManagement')}
-        </> : null}
-
-        {parcels ? <>
-          <Text style={styles.sectionTitle}>Parcel</Text>
-          {metricCard('parcels-total','कुल Parcel Booking',parcels.total,'सभी दर्ज parcel records','📦','parcelBookings')}
-        </> : null}
-        {tourPackages ? <>
-          <Text style={styles.sectionTitle}>Tour Packages</Text>
-          {metricCard('tour-packages-total','कुल Tour Packages',tourPackages.total,'मौजूदा package records','🧭','tourPackages')}
-          {metricCard('tour-packages-active','Active Packages',tourPackages.active,'Approved और active','✅','tourPackages')}
-          {metricCard('tour-packages-pending','Pending Approval',tourPackages.pending_approval,'Admin approval बाकी','📄','tourPackages')}
-        </> : null}
-        {adminSummary?.sharing_metrics ? <>
-          <Text style={styles.sectionTitle}>Outstation Sharing Taxi</Text>
-          {metricCard('sharing-bookings','कुल Sharing Bookings',adminSummary.sharing_metrics.total_bookings,'Shared taxi customer booking records','🪑','sharingBookings')}
-          {metricCard('sharing-pending','Pending Sharing Bookings',adminSummary.sharing_metrics.pending_bookings,'Driver decision / confirmation pending','⏳','sharingBookings')}
-          {metricCard('sharing-trips','Published Sharing Trips',adminSummary.sharing_metrics.total_trips,'Driver published trips','🚐','sharingBookings')}
-          {metricCard('sharing-seats','Available Sharing Seats',adminSummary.sharing_metrics.available_seats,'Current seat inventory on non-terminal trips','💺','sharingBookings')}
-        </> : null}
-
-        {complaints ? <>
-          <Text style={styles.sectionTitle}>शिकायत और सुरक्षा</Text>
-          <View style={{ backgroundColor:Number(complaints.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(complaints.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
-            <Text style={{ color:'#9E2525', fontWeight:'900', fontSize:16 }}>शिकायतें खुली: {complaints.open ?? '—'}</Text>
-            <Button title="शिकायतें खोलें" color="#C62828" onPress={() => loadAdminSection('complaints')} />
-          </View>
-        </> : null}
+        {sectionHeading('⚠️ अलर्ट और सुरक्षा / Alerts')}
+        {booking && Number(booking.stuck_pending_over_15m || 0)>0 ? alertCard('अटकी हुई बुकिंग: ' + booking.stuck_pending_over_15m,'15 मिनट से अधिक Pending टैक्सी बुकिंग।','बुकिंग जाँचें',() => loadAdminSection('bookings'),true) : null}
+        {complaints ? alertCard('खुली शिकायतें: ' + (complaints.open ?? 0),'Customer और partner शिकायतों की समीक्षा करें।','शिकायतें खोलें',() => loadAdminSection('complaints'),Number(complaints.open || 0)>0) : null}
+        {adminSummary?.sos_metrics ? alertCard('Open SOS: ' + (adminSummary.sos_metrics.open ?? 0) + ' · Acknowledged: ' + (adminSummary.sos_metrics.acknowledged ?? 0),'Customer SOS records; 112 calling एक अलग phone action है।','SOS Safety Center',() => loadAdminSection('safety'),Number(adminSummary.sos_metrics.open || 0)>0) : null}
+        {Array.isArray(adminSummary?.document_expiry_alerts) ? alertCard('Document Expiry / Missing Dates: ' + adminSummary.document_expiry_alerts.length,'अगले 30 दिनों में समाप्त होने वाले और expiry date missing दस्तावेज़।','Document Review खोलें',() => loadAdminSection('documentExpiry'),adminSummary.document_expiry_alerts.length>0) : null}
+        {adminSummary?.data_gaps && (adminSummary.data_gaps.sos_incident_table_available === false || adminSummary.data_gaps.document_expiry_dates_available === false) ? alertCard('कुछ Admin डेटा फ़ील्ड उपलब्ध नहीं हैं',(adminSummary.data_gaps.sos_incident_table_available === false ? 'SOS incident records उपलब्ध नहीं हैं। ' : '') + (adminSummary.data_gaps.document_expiry_dates_available === false ? 'Partner document expiry dates उपलब्ध नहीं हैं।' : ''),'',() => {},false) : null}
 
         {Array.isArray(adminSummary?.recent_activities) && adminAccess?.admin_level === 'owner' ? <>
-          <Text style={styles.sectionTitle}>Recent Admin Activities · Owner Only</Text>
-          {adminSummary.recent_activities.map((activity, index) => <View key={activity.target_id || activity.created_at || index} style={styles.record}>
-            <Text style={styles.cardTitle}>{String(activity.action || 'Activity').replace(/_/g, ' ')}</Text>
+          {sectionHeading('🧾 Recent Admin Activities · Owner Only')}
+          {adminSummary.recent_activities.slice(0,5).map((activity,index) => <View key={activity.target_id || activity.created_at || index} style={styles.record}>
+            <Text style={styles.cardTitle}>{String(activity.action || 'Activity').replace(/_/g,' ')}</Text>
             <Text style={styles.cardSub}>किसने किया: {activity.actor_name || activity.actor_id || 'Unknown'} · Target: {activity.target_type || '—'}</Text>
             <Text style={styles.cardSub}>समय: {activity.created_at ? new Date(activity.created_at).toLocaleString() : '—'}</Text>
           </View>)}
           {!adminSummary.recent_activities.length ? <Text style={styles.empty}>अभी कोई Admin activity दर्ज नहीं है।</Text> : null}
         </> : null}
-        {Array.isArray(adminSummary?.document_expiry_alerts) ? <>
-          <Text style={styles.sectionTitle}>Document Expiry / Missing Dates</Text>
-          <View style={{ backgroundColor:adminSummary.document_expiry_alerts.length ? '#FFF5E8' : '#F2F7FB', borderColor:adminSummary.document_expiry_alerts.length ? '#F0B56A' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
-            <Text style={{ color:'#7A4A12', fontWeight:'900', fontSize:16 }}>Expiring / Date Missing: {adminSummary.document_expiry_alerts.length}</Text>
-            <Text style={{ color:'#704E2A', fontSize:12, marginTop:4 }}>अगले 30 दिनों में समाप्त होने वाले और जिनका expiry date दर्ज नहीं है, दोनों शामिल हैं।</Text>
-            <Button title="Document Expiry Review खोलें" color={ORANGE} onPress={() => loadAdminSection('documentExpiry')} />
-          </View>
-        </> : null}
-        {adminSummary?.sos_metrics ? <>
-          <Text style={styles.sectionTitle}>SOS / Emergency Incidents</Text>
-          <View style={{ backgroundColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#FDECEC' : '#F2F7FB', borderColor:Number(adminSummary.sos_metrics.open || 0)>0 ? '#D9534F' : '#D8E5EF', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
-            <Text style={{ color:Number(adminSummary.sos_metrics.open || 0)>0 ? '#9E2525' : '#23465E', fontWeight:'900', fontSize:16 }}>Open SOS: {adminSummary.sos_metrics.open ?? 0} · Acknowledged: {adminSummary.sos_metrics.acknowledged ?? 0}</Text>
-            <Text style={{ color:'#6B3333', fontSize:12, marginTop:4 }}>Customer SOS taps recorded by the app. Emergency calling to 112 is a separate phone action.</Text>
-            <Button title="SOS Safety Center खोलें" color="#C62828" onPress={() => loadAdminSection('safety')} />
-          </View>
-        </> : null}
-        {adminSummary?.data_gaps && (
-          adminSummary.data_gaps.sos_incident_table_available === false ||
-          adminSummary.data_gaps.document_expiry_dates_available === false
-        ) ? <>
-          <Text style={styles.sectionTitle}>डेटा उपलब्धता / System Notices</Text>
-          <View style={{ backgroundColor:'#FFF5E8', borderColor:'#F0B56A', borderWidth:1, borderRadius:14, padding:13, marginBottom:12 }}>
-            <Text style={{ color:'#7A4A12', fontWeight:'900' }}>कुछ Admin डेटा फ़ील्ड उपलब्ध नहीं हैं</Text>
-            <Text style={{ color:'#704E2A', fontSize:12, marginTop:5 }}>
-              {adminSummary.data_gaps.sos_incident_table_available === false ? 'SOS incident records उपलब्ध नहीं हैं। ' : ''}
-              {adminSummary.data_gaps.document_expiry_dates_available === false ? 'Partner documents के expiry dates उपलब्ध नहीं हैं।' : ''}
-            </Text>
-          </View>
-        </> : null}
 
-        <Text style={styles.sectionTitle}>Admin Tools</Text>
+        {sectionHeading('⚙️ Admin Tools')}
         {adminMenuAllowed('otpVerificationReport') ? <Card title="OTP / Call Verification Report" subtitle="Verification activity और failure audit" icon="🔐" onPress={() => loadAdminSection('otpVerificationReport')} /> : null}
         {adminMenuAllowed('auditLogs') ? <Card title="Audit Logs · Owner Only" subtitle="Admin activity history" icon="🧾" onPress={() => loadAdminSection('auditLogs')} /> : null}
-        <Button title="↻ Refresh Dashboard" onPress={() => loadAdminSection('dashboard')} />
       </>;
     }
     if (page === 'documentExpiryList') {
