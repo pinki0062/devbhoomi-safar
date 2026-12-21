@@ -3642,7 +3642,7 @@ export default function App() {
       </>;
     }
 
-    if (page === 'partnerSubscriptions' && role === 'admin') {
+    if (page === 'partnerSubscriptions' && role === 'admin' && adminMenuAllowed('partnerSubscriptions')) {
       const partnerTypes = [{id:'driver',label:'Driver'},{id:'hotel_owner',label:'Hotel Owner'},{id:'vehicle_owner',label:'Vehicle Owner'}];
       const refreshPlans = () => runBusy(async () => { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); });
       const savePlan = () => runBusy(async () => {
@@ -4585,7 +4585,7 @@ export default function App() {
         <Button title="स्थिति Refresh करें" onPress={() => runBusy(async () => setDriverSubscriptionData(await getDriverSubscriptionOverview()))} />
       </>;
     }
-    if (page === 'subscriptionPayments' && role === 'admin') {
+    if (page === 'subscriptionPayments' && role === 'admin' && adminMenuAllowed('subscriptionPayments')) {
       return <>
         <Text style={styles.sectionTitle}>Driver Subscription Payment Review</Text>
         <Text style={styles.cardSub}>Driver से प्राप्त payment को अपने payment records/UPI statement से जाँचने के बाद ही Paid करें। यह स्क्रीन अपने-आप payment collect नहीं करती।</Text>
