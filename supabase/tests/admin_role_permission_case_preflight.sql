@@ -292,6 +292,86 @@ BEGIN
     RAISE EXCEPTION 'PARTNER_FINANCE_GRANT_FAILED: authenticated Partner Finance RPC grant is missing';
   END IF;
 
+
+  -- Complaints UI uses these exact RPC signatures. Both RPCs must enforce
+  -- the complaints permission in the database, not only in App.js.
+  IF to_regprocedure('public.admin_list_complaints()') IS NULL
+     OR to_regprocedure('public.admin_update_complaint_status(uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'COMPLAINT_RPC_FAILED: list or status-update RPC signature is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_list_complaints()'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('complaints' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'COMPLAINT_LIST_PERMISSION_FAILED: complaint list RPC is missing its server-side permission guard';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_update_complaint_status(uuid,text)'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('complaints' in lower(v_def))=0
+     OR position('in_progress' in lower(v_def))=0
+     OR position('resolved' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'COMPLAINT_UPDATE_PERMISSION_FAILED: complaint update RPC guard or supported statuses are missing';
+  END IF;
+
+  -- Backend.saveAdminServiceArea sends all six named parameters, including
+  -- p_area_type. Reject the older five-argument RPC contract.
+  IF to_regprocedure('public.admin_save_service_area(uuid,text,text,boolean,boolean,text)') IS NULL
+     OR to_regprocedure('public.admin_list_service_areas()') IS NULL
+     OR to_regprocedure('public.admin_owner_set_service_area_boundary(uuid,jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'SERVICE_AREA_RPC_FAILED: six-argument save, list or polygon boundary RPC is missing';
+  END IF;
+
+  IF to_regprocedure('public.admin_save_service_area(uuid,text,text,boolean,boolean)') IS NOT NULL THEN
+    RAISE EXCEPTION 'SERVICE_AREA_LEGACY_OVERLOAD_FAILED: obsolete five-argument save RPC remains exposed';
+  END IF;
+
+  SELECT pg_get_functiondef(
+    'public.admin_save_service_area(uuid,text,text,boolean,boolean,text)'::regprocedure
+  ) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('service_area_management' in lower(v_def))=0
+     OR position('area_type' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SERVICE_AREA_SAVE_PERMISSION_FAILED: save RPC is missing permission guard or terrain persistence';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',
+       'public.admin_list_complaints()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_update_complaint_status(uuid,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_save_service_area(uuid,text,text,boolean,boolean,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_service_areas()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_complaints()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_update_complaint_status(uuid,text)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_save_service_area(uuid,text,text,boolean,boolean,text)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_service_areas()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'COMPLAINT_SERVICE_AREA_GRANT_FAILED: authenticated/anon RPC grants are not aligned';
+  END IF;
+
+  -- Driver and Hotel approval actions require the exact permission checks
+  -- and must retain their review-note and approval-readiness safeguards.
+  SELECT pg_get_functiondef('public.admin_set_driver_status(uuid,text,text)'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('driver_verification' in lower(v_def))=0
+     OR position('review_note' in lower(v_def))=0
+     OR position('approved_vehicle' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'DRIVER_APPROVAL_GUARD_FAILED: Driver approval permission, review note or approved-vehicle gate is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_set_hotel_status(uuid,text,text)'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('hotel_verification' in lower(v_def))=0
+     OR position('review_note' in lower(v_def))=0
+     OR position('security_deposit_required' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'HOTEL_APPROVAL_GUARD_FAILED: Hotel approval permission, review note or no-deposit rule is missing';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
