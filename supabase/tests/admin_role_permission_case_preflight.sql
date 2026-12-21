@@ -156,6 +156,39 @@ BEGIN
     RAISE EXCEPTION 'ADMIN_MODULE_SECURITY_FAILED: anon has an unexpected Admin RPC grant';
   END IF;
 
+
+  -- Advertisement UI sends p_placement; require the matching eight-argument
+  -- RPC and the three placements consumed by the Customer home feed.
+  IF to_regclass('public.ads') IS NULL
+     OR to_regprocedure('public.admin_save_ad(uuid,text,text,text,text,timestamptz,timestamptz,text)') IS NULL
+     OR to_regprocedure('public.admin_list_ads()') IS NULL
+     OR to_regprocedure('public.admin_set_ad_status(uuid,text,boolean)') IS NULL THEN
+    RAISE EXCEPTION 'ADVERTISEMENT_RPC_FAILED: Admin advertisement RPC contract is incomplete';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='public' AND table_name='ads' AND column_name='placement'
+  ) THEN
+    RAISE EXCEPTION 'ADVERTISEMENT_PLACEMENT_FAILED: public.ads.placement is missing';
+  END IF;
+
+  SELECT pg_get_functiondef(
+    'public.admin_save_ad(uuid,text,text,text,text,timestamptz,timestamptz,text)'::regprocedure
+  ) INTO v_def;
+  IF position('placement' in lower(v_def)) = 0
+     OR position('devbhoomi_ticker' in lower(v_def)) = 0
+     OR position('partner_ticker' in lower(v_def)) = 0 THEN
+    RAISE EXCEPTION 'ADVERTISEMENT_PLACEMENT_FAILED: save RPC does not persist all supported placement values';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',
+       'public.admin_save_ad(uuid,text,text,text,text,timestamptz,timestamptz,text)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_save_ad(uuid,text,text,text,text,timestamptz,timestamptz,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ADVERTISEMENT_SECURITY_FAILED: save RPC grants are not restricted to authenticated Admin checks';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
