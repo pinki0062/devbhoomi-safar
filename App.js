@@ -3752,9 +3752,10 @@ export default function App() {
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Trial / Activation / Renewal</Text>
+          <Text style={styles.cardSub}>{adminPartnerSubscriptionSettings?.enabled ? 'Subscription controls ON हैं।' : 'Subscription controls OFF हैं। Trial और manual activation master switch ON होने तक बंद रहेंगे।'}</Text>
           {renderField('partner_subscription_user_id')}{renderField('partner_subscription_note')}
-          <Button title="Start One-Time Free Trial" onPress={startTrial} />
-          <Button title="Manual Activate / Renew (payment not verified)" onPress={() => Alert.alert('Payment Verification','यह action payment gateway या bank/UPI से payment verify नहीं करता और payment_verified=false ही रहेगा। क्या आप अलग से जाँच पूरी करने के बाद manual activation करना चाहते हैं?', [{text:'Cancel',style:'cancel'},{text:'Verified — Activate',onPress:activatePlan}])} />
+          <Button title="Start One-Time Free Trial" disabled={!adminPartnerSubscriptionSettings?.enabled} onPress={startTrial} />
+          <Button title="Manual Activate / Renew (payment not verified)" disabled={!adminPartnerSubscriptionSettings?.enabled} onPress={() => Alert.alert('Payment Verification','यह action payment gateway या bank/UPI से payment verify नहीं करता और payment_verified=false ही रहेगा। क्या आप अलग से जाँच पूरी करने के बाद manual activation करना चाहते हैं?', [{text:'Cancel',style:'cancel'},{text:'Verified — Activate',onPress:activatePlan}])} />
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Subscription Register / सदस्यता स्थिति</Text>
