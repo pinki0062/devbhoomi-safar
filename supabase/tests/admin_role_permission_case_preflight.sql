@@ -372,6 +372,80 @@ BEGIN
     RAISE EXCEPTION 'HOTEL_APPROVAL_GUARD_FAILED: Hotel approval permission, review note or no-deposit rule is missing';
   END IF;
 
+
+  -- App.js currently reads pending Driver/Hotel rows directly from the
+  -- tables. Confirm their SELECT RLS policies are permission-scoped.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='driver_profiles'
+      AND cmd='SELECT'
+      AND lower(coalesce(qual,'')) LIKE '%admin_has_permission%'
+      AND lower(coalesce(qual,'')) LIKE '%driver_verification%'
+  ) THEN
+    RAISE EXCEPTION 'DRIVER_PENDING_RLS_FAILED: driver_profiles SELECT policy is not scoped to driver_verification';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='hotels'
+      AND cmd='SELECT'
+      AND lower(coalesce(qual,'')) LIKE '%admin_has_permission%'
+      AND lower(coalesce(qual,'')) LIKE '%hotel_verification%'
+  ) THEN
+    RAISE EXCEPTION 'HOTEL_PENDING_RLS_FAILED: hotels SELECT policy is not scoped to hotel_verification';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public'
+      AND tablename IN ('driver_profiles','hotels')
+      AND cmd='SELECT'
+      AND lower(policyname)='devboomi active admins view all'
+  ) THEN
+    RAISE EXCEPTION 'LEGACY_ADMIN_RLS_FAILED: broad legacy Admin SELECT policy remains on Driver/Hotel tables';
+  END IF;
+
+  -- Full management lists and approval checklist are SECURITY DEFINER RPCs;
+  -- assert their exact signatures, server-side permission gates and grants.
+  IF to_regprocedure('public.admin_list_driver_management()') IS NULL
+     OR to_regprocedure('public.admin_list_hotel_management()') IS NULL
+     OR to_regprocedure('public.admin_get_driver_approval_checklist(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'PARTNER_LIST_RPC_FAILED: Driver/Hotel management or Driver checklist RPC is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_list_driver_management()'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('driver_verification' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'DRIVER_LIST_PERMISSION_FAILED: Driver management list lacks its permission guard';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_list_hotel_management()'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('hotel_verification' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'HOTEL_LIST_PERMISSION_FAILED: Hotel management list lacks its permission guard';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_get_driver_approval_checklist(uuid)'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('driver_verification' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'DRIVER_CHECKLIST_PERMISSION_FAILED: Driver approval checklist lacks its permission guard';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',
+       'public.admin_list_driver_management()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_hotel_management()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_get_driver_approval_checklist(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_driver_management()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_hotel_management()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_get_driver_approval_checklist(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'PARTNER_LIST_GRANT_FAILED: Driver/Hotel RPC grants are not restricted to authenticated';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
