@@ -1,4 +1,4 @@
-name: Devbhoomi Safar v373 Startup Test APK (API 34 retry)
+name: Devbhoomi Safar v375 Startup Test APK (API 34 retry)
 on:
   workflow_dispatch:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: devbhoomi-v373-test-apk
+  group: devbhoomi-v375-test-apk
   cancel-in-progress: false
 jobs:
   build:
@@ -46,7 +46,7 @@ jobs:
           const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
           if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
           const code=app.expo?.android?.versionCode;
-          if(code!==373) throw Error('Expected Android versionCode 373, got '+code);
+          if(code!==375) throw Error('Expected Android versionCode 375, got '+code);
           if(!pkg.dependencies?.expo || lock.lockfileVersion<1) throw Error('Expo dependency or lockfile invalid');
           console.log('Package:',app.expo.android.package,'versionCode:',code);
           NODE
@@ -72,7 +72,7 @@ jobs:
           AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -F "package: name='com.devbhoomisafar.app' versionCode='373'"
+          printf '%s\n' "$BADGING" | grep -F "package: name='com.devbhoomisafar.app' versionCode='375'"
           sha256sum "$APK" | tee apk-sha256.txt
       - name: Free runner disk space for Android Emulator
         run: |
@@ -120,7 +120,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v373-Android-Startup-Logs
+          name: Devbhoomi-Safar-v375-Android-Startup-Logs
           path: |
             android-startup-logcat.txt
             android-startup-activities.txt
@@ -131,7 +131,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Devbhoomi-Safar-v373-Test-APK
+          name: Devbhoomi-Safar-v375-Test-APK
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             apk-sha256.txt
