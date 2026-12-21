@@ -339,6 +339,8 @@ export default function App() {
   const [page, setPage] = useState('home');
   const [role, setRole] = useState('customer');
   const [adminSecretCode, setAdminSecretCode] = useState('');
+  const [adminTestEmail, setAdminTestEmail] = useState('');
+  const [adminTestPassword, setAdminTestPassword] = useState('');
   const adminLogoTapRef = useRef({ count: 0, lastAt: 0 });
   const [form, setForm] = useState({});
   const [dateTimePicker, setDateTimePicker] = useState(null);
@@ -5285,42 +5287,21 @@ export default function App() {
         ) : page === 'adminSecret' ? (
           <View style={styles.record}>
             <Header title={lang === 'hi' ? 'सुरक्षित Admin प्रवेश' : 'Secure Admin Access'} />
-            <Text style={styles.cardSub}>{lang === 'hi' ? 'अपने अधिकृत Admin मोबाइल नंबर से OTP प्राप्त करें। OTP सत्यापन के बाद Secret Code और Server पर Admin अनुमति जाँची जाएगी।' : 'Request an OTP on your authorized Admin mobile number. After OTP verification, the secret code and server-side Admin permission will be checked.'}</Text>
-            <View style={{ flexDirection:'row', alignItems:'center', borderWidth:1, borderColor:'#D6DEE8', borderRadius:10, backgroundColor:'#FFFFFF', marginTop:14, marginBottom:10, minHeight:50 }}>
-              <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
-                <Text style={{ color:'#172B4D', fontSize:16, fontWeight:'800' }}>🇮🇳 +91</Text>
-              </View>
-              <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="Admin का 10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} editable={!otpSent} onChangeText={changeLoginPhone} />
-            </View>
+            <Text style={styles.cardSub}>{lang === 'hi' ? 'अधिकृत Admin ईमेल और पासवर्ड से लॉगिन करें। इसके बाद Secret Code और Server Admin अनुमति जाँची जाएगी।' : 'Sign in with an authorized Admin email and password. The secret code and server-side Admin authorization will then be checked.'}</Text>
+            <TextInput value={adminTestEmail} onChangeText={setAdminTestEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Admin Email" placeholderTextColor="#7A8795" style={[styles.input, { marginTop:14, marginBottom:10 }]} />
+            <TextInput value={adminTestPassword} onChangeText={setAdminTestPassword} secureTextEntry autoCapitalize="none" placeholder="Admin Password" placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:10 }]} />
             <TextInput value={adminSecretCode} onChangeText={setAdminSecretCode} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang === 'hi' ? 'Admin Secret Code' : 'Admin Secret Code'} placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:14 }]} />
-            {!otpSent ? (
-              <Button title={lang === 'hi' ? 'Admin OTP भेजें' : 'Send Admin OTP'} disabled={authPhone.replace(/\D/g,'').length !== 10 || busy} onPress={sendLoginOtp} />
-            ) : (
-              <>
-                <Text style={styles.cardSub}>OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
-                <TextInput value={authCode} onChangeText={setAuthCode} keyboardType="number-pad" maxLength={8} placeholder="SMS OTP दर्ज करें" placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:10 }]} />
-                <Button title={lang === 'hi' ? 'OTP सत्यापित करें और Admin Login' : 'Verify OTP & Admin Login'} disabled={!authCode.trim() || !adminSecretCode.trim() || busy} onPress={() => runBusy(async () => {
-                  const verified = await verifyOtp(validateLoginPhone(), authCode.trim());
-                  const verifiedUser = verified?.user || null;
-                  const verifiedSession = verified?.session || null;
-                  if (!verifiedUser || !verifiedSession?.access_token) throw new Error(lang === 'hi' ? 'OTP सत्यापन के बाद सुरक्षित Login Session नहीं मिला।' : 'Secure login session was not created after OTP verification.');
-                  setSessionUser(verifiedUser);
-                  const result = await verifyAdminSecretEntry(adminSecretCode.trim());
-                  if (!result?.authorized) throw new Error(lang === 'hi' ? 'Secret Code या Admin अनुमति सही नहीं है।' : 'Secret code or Admin authorization is invalid.');
-                  const access = await loadMyAdminAccess();
-                  if (!access || access.active !== true || !['owner','operator'].includes(String(access.admin_level || '').toLowerCase())) throw new Error(lang === 'hi' ? 'इस मोबाइल खाते को Active Admin Panel की अनुमति नहीं है।' : 'This mobile account does not have active Admin Panel access.');
-                  setAdminAccess(access);
-                  setAdminSecretCode('');
-                  setAuthCode('');
-                  setOtpSent(false);
-                  setRole('admin');
-                  go('panel');
-                })} />
-                <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : (lang === 'hi' ? 'OTP दोबारा भेजें' : 'Resend OTP')} disabled={otpCooldown > 0 || busy} color="#64748B" onPress={resendLoginOtp} />
-                <Button title={lang === 'hi' ? 'मोबाइल नंबर बदलें' : 'Change mobile number'} color="#64748B" onPress={() => changeLoginPhone(authPhone)} />
-              </>
-            )}
-            <Button title={lang === 'hi' ? 'वापस जाएँ' : 'Back'} color="#64748B" onPress={() => { setAdminSecretCode(''); setAuthPhone(''); setAuthCode(''); setOtpSent(false); setOtpCooldown(0); go('home'); }} />
+            <Button title={lang === 'hi' ? 'Admin Login और सत्यापन' : 'Admin Login & Verify'} disabled={!adminTestEmail.trim() || !adminTestPassword || !adminSecretCode.trim() || busy} onPress={() => runBusy(async () => {
+              const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: adminTestEmail.trim(), password: adminTestPassword });
+              if (signInError) throw signInError;
+              if (!signInData?.session?.user) throw new Error(lang === 'hi' ? 'Admin Login Session नहीं बना।' : 'Admin login session could not be created.');
+              const result = await verifyAdminSecretEntry(adminSecretCode.trim());
+              if (!result?.authorized) throw new Error(lang === 'hi' ? 'Secret Code या Admin अनुमति सही नहीं है।' : 'Secret code or Admin authorization is invalid.');
+              const access = await loadMyAdminAccess();
+              if (!access || access.active !== true || !['owner','operator'].includes(String(access.admin_level || '').toLowerCase())) throw new Error(lang === 'hi' ? 'इस खाते को Admin Panel की अनुमति नहीं है।' : 'This account is not authorized for the Admin Panel.');
+              setAdminAccess(access); setAdminSecretCode(''); setAdminTestPassword(''); setRole('admin'); go('panel');
+            })} />
+            <Button title={lang === 'hi' ? 'वापस जाएँ' : 'Back'} color="#64748B" onPress={() => { setAdminSecretCode(''); setAdminTestPassword(''); setAdminTestEmail(''); go('home'); }} />
           </View>
         ) : page === 'declaration' ? (
           <View style={styles.record}>
