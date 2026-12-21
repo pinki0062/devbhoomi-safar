@@ -58,14 +58,14 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
   SELECT auth.uid() IS NOT NULL AND EXISTS (
     SELECT 1 FROM public.admin_accounts aa
     WHERE aa.user_id = auth.uid()
       AND aa.active = true
       AND lower(aa.admin_level::text) = 'owner'
   );
-$;
+$$;
 REVOKE ALL ON FUNCTION public.is_devboomi_owner() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_devboomi_owner() TO authenticated;
 
@@ -76,7 +76,7 @@ LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 BEGIN
   IF auth.uid() IS NULL OR NOT EXISTS (
     SELECT 1 FROM public.admin_accounts owner_account
@@ -92,7 +92,7 @@ BEGIN
     WHERE lower(aa.admin_level::text) = 'operator'
     ORDER BY aa.created_at, aa.user_id;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.owner_list_operator_accounts() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.owner_list_operator_accounts() TO authenticated;
 
@@ -265,6 +265,6 @@ BEGIN
     jsonb_build_object('active',p_active));
   RETURN true;
 END;
-$;
+$$;
 REVOKE ALL ON FUNCTION public.owner_set_operator_active(uuid,boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.owner_set_operator_active(uuid,boolean) TO authenticated;
