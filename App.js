@@ -1872,7 +1872,7 @@ export default function App() {
       subscriptionPayments: ['finance'],
       serviceAreas: ['service_area_management'],
       serviceControls: ['service_area_management'],
-      tourPackages: ['booking_management'],
+      tourPackages: ['booking_management','tourism_management'],
       tourismDestinations: ['tourism_management'],
       tourOperatorReview: ['tour_operator_verification'],
       parcelBookings: ['booking_management']
@@ -2265,6 +2265,16 @@ export default function App() {
           metricCard('sharing-trips','Published Trips',adminSummary.sharing_metrics.total_trips,'Driver routes','🚐','sharingBookings'),
           metricCard('sharing-seats','Available Seats',adminSummary.sharing_metrics.available_seats,'वर्तमान seat inventory','💺','sharingBookings')
         ]) : null}
+
+        {adminSummary?.finance_metrics ? <>
+          {sectionHeading('💳 वित्तीय स्थिति / Finance')}
+          {metricGrid([
+            metricCard('finance-booking-today','आज का Paid Booking Amount','₹' + Number(adminSummary.finance_metrics.paid_booking_amount_today || 0).toLocaleString('en-IN',{maximumFractionDigits:2}),'आज प्राप्त booking payments','💰','financialManagement'),
+            metricCard('finance-subscription-today','आज की Subscription आय','₹' + Number(adminSummary.finance_metrics.paid_subscription_amount_today || 0).toLocaleString('en-IN',{maximumFractionDigits:2}),'आज दर्ज paid subscriptions','🧾','financialManagement'),
+            metricCard('finance-pending','Pending Payments',adminSummary.finance_metrics.pending_payment_count ?? 0,'Payment reconciliation बाकी','⏳','financialManagement'),
+            metricCard('finance-failed','Failed Payments',adminSummary.finance_metrics.failed_payment_count ?? 0,'Payment status जाँचें','⚠️','financialManagement')
+          ])}
+        </> : null}
 
         {sectionHeading('⚠️ अलर्ट और सुरक्षा / Alerts')}
         {booking && Number(booking.stuck_pending_over_15m || 0)>0 ? alertCard('अटकी हुई बुकिंग: ' + booking.stuck_pending_over_15m,'15 मिनट से अधिक Pending टैक्सी बुकिंग।','बुकिंग जाँचें',() => loadAdminSection('bookings'),true) : null}
