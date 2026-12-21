@@ -52,6 +52,23 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_admin_access() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_admin_access() TO authenticated;
 
+CREATE OR REPLACE FUNCTION public.is_devboomi_owner()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+  SELECT auth.uid() IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.admin_accounts aa
+    WHERE aa.user_id = auth.uid()
+      AND aa.active = true
+      AND lower(aa.admin_level::text) = 'owner'
+  );
+$;
+REVOKE ALL ON FUNCTION public.is_devboomi_owner() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_devboomi_owner() TO authenticated;
+
 -- Canonical Owner-only list RPC used by the Admin Operator management UI.
 CREATE OR REPLACE FUNCTION public.owner_list_operator_accounts()
 RETURNS TABLE(user_id uuid, admin_level text, active boolean, permission_set jsonb)
@@ -219,7 +236,7 @@ CREATE OR REPLACE FUNCTION public.owner_set_operator_active(
   p_operator_id uuid,
   p_active boolean
 )
-RETURNS void
+RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
@@ -246,7 +263,8 @@ BEGIN
   INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
   VALUES(auth.uid(),'operator_active_status_updated','admin_account',p_operator_id,
     jsonb_build_object('active',p_active));
+  RETURN true;
 END;
-$$;
+$;
 REVOKE ALL ON FUNCTION public.owner_set_operator_active(uuid,boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.owner_set_operator_active(uuid,boolean) TO authenticated;
