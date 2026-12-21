@@ -5201,7 +5201,7 @@ export default function App() {
                       setAdminLocalTaxiDispatchStats(dispatchStats || []);
                       go('reports');
                     });
-                  } else if (role === 'admin' && ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments'].includes(k)) {
+                  } else if (role === 'admin' && ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments','partnerSubscriptions','financialManagement','paymentGateway','settings'].includes(k)) {
                     loadAdminSection(k);
                   } else if (role === 'hotel' && k === 'bookings') {
                     runBusy(async () => { const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); go('hotelOwnerBookings'); });
