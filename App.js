@@ -308,7 +308,7 @@ const ADMIN_MENU_GROUPS = [
   { title: '🚕  संचालन प्रबंधन / Operations', keys: ['approvals','driverManagement','vehicleManagement','hotelManagement','sharingBookings','bookings','parcelBookings','tourPackages','tourismDestinations','tourOperatorReview','routeFares','seatLayouts','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview'] },
   { title: '🛡️  सुरक्षा और शिकायतें / Safety & Support', keys: ['safety','documentExpiry','complaints','supportInbox'] },
   { title: '⚙️  सेवाएँ और नियम / Services & Configuration', keys: ['serviceControls','serviceAreas','fares','rules','ads','aiAds'] },
-  { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs','subscriptionPayments'] },
+  { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs','partnerSubscriptions','subscriptionPayments'] },
   { title: '📩  संदेश और सूचनाएँ / Communication', keys: ['adminMessages','notifications'] },
   { title: '📈  रिपोर्ट / Reports', keys: ['reports'] }
 ];
@@ -1871,7 +1871,7 @@ export default function App() {
       parcelBookings: ['booking_management']
     };
     if (key === 'dashboard') return true;
-    if (key === 'subscriptionPayments' || key === 'adminMessages') return adminAccess.admin_level === 'owner';
+    if (key === 'subscriptionPayments' || key === 'partnerSubscriptions' || key === 'adminMessages') return adminAccess.admin_level === 'owner';
     if (key === 'adminUsers' || key === 'auditLogs' || key === 'settings') return false;
     return key === 'approvals'
       ? required[key].some(permission => permissions.includes(permission))
@@ -3700,7 +3700,7 @@ export default function App() {
       return <>
         <Text style={styles.sectionTitle}>Subscription Management / सदस्यता प्रबंधन</Text>
         <View style={styles.record}>
-          <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। Payment activation केवल वास्तविक payment verify करने के बाद करें।</Text>
+          <Text style={styles.cardSub}>Driver, Hotel Owner और Vehicle Owner के लिए plans, free trial और renewal। Security Deposit जमा नहीं होगा। यह activation स्वयं payment verify या payment receipt record नहीं करता। भुगतान की जाँच अलग से करें; legacy Driver Payment Review इससे अलग workflow है।</Text>
           <Text style={styles.cardTitle}>Partner Type</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{partnerTypes.map(item => <Button key={item.id} title={(adminPartnerSubscriptionType===item.id?'✓ ':'')+item.label} onPress={() => setAdminPartnerSubscriptionType(item.id)} />)}</View>
           <Text style={styles.cardTitle}>Plan Setup</Text>
@@ -3713,7 +3713,7 @@ export default function App() {
           <Text style={styles.cardTitle}>Partner Trial / Activation / Renewal</Text>
           {renderField('partner_subscription_user_id')}{renderField('partner_subscription_note')}
           <Button title="Start One-Time Free Trial" onPress={startTrial} />
-          <Button title="Verify Payment Then Activate / Renew" onPress={() => Alert.alert('Payment Verification','क्या आपने बैंक/UPI में payment वास्तव में प्राप्त होने की पुष्टि कर ली है?', [{text:'Cancel',style:'cancel'},{text:'Verified — Activate',onPress:activatePlan}])} />
+          <Button title="Manual Activate / Renew (payment not verified)" onPress={() => Alert.alert('Payment Verification','यह action payment gateway या bank/UPI से payment verify नहीं करता और payment_verified=false ही रहेगा। क्या आप अलग से जाँच पूरी करने के बाद manual activation करना चाहते हैं?', [{text:'Cancel',style:'cancel'},{text:'Verified — Activate',onPress:activatePlan}])} />
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Subscription Register / सदस्यता स्थिति</Text>
