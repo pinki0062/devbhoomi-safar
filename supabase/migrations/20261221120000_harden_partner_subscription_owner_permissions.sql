@@ -37,7 +37,7 @@ BEGIN
   VALUES(auth.uid(),'partner_subscription_plan_upserted','subscription_plan',NULL,
     jsonb_build_object('plan_id',btrim(p_id),'partner_type',p_partner_type,
       'duration_days',p_duration_days,'price_inr',p_price_inr,
-      'trial_days',p_trial_days,'active',COALESCE(p_active,true)));
+      'trial_days',p_trial_days,'active',COALESCE(p_active,false)));
   RETURN btrim(p_id);
 END; $$;
 
