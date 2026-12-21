@@ -66,3 +66,30 @@ BEGIN
   v_def:=replace(v_def,v_old,v_new);
   EXECUTE v_def;
 END $$;
+
+
+-- Expose the saved Sharing fare breakdown to Customer listing RPC.
+DO $$
+DECLARE v_def text; v_old text; v_new text;
+BEGIN
+  SELECT pg_get_functiondef('public.customer_list_available_sharing_trips()'::regprocedure) INTO v_def;
+  v_old := 'pickup_locality text, total_route_fare numeric,' || chr(10) ||
+    '  fare_cutoff_at timestamptz, fare_locked_at timestamptz, booked_seats integer';
+  v_new := 'pickup_locality text, total_route_fare numeric, original_route_fare numeric,' || chr(10) ||
+    '  discount_percent numeric, discount_amount numeric,' || chr(10) ||
+    '  fare_cutoff_at timestamptz, fare_locked_at timestamptz, booked_seats integer';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing customer RPC return columns anchor not found'; END IF;
+  v_def:=replace(v_def,v_old,v_new);
+
+  v_old := 't.fare_per_seat, t.pickup_district, t.pickup_locality, t.total_route_fare,' || chr(10) ||
+    '    t.fare_cutoff_at, t.fare_locked_at,';
+  v_new := 't.fare_per_seat, t.pickup_district, t.pickup_locality, t.total_route_fare,' || chr(10) ||
+    '    t.original_route_fare, t.discount_percent, t.discount_amount,' || chr(10) ||
+    '    t.fare_cutoff_at, t.fare_locked_at,';
+  IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing customer RPC select anchor not found'; END IF;
+  v_def:=replace(v_def,v_old,v_new);
+  DROP FUNCTION public.customer_list_available_sharing_trips();
+  EXECUTE v_def;
+  REVOKE ALL ON FUNCTION public.customer_list_available_sharing_trips() FROM PUBLIC,anon;
+  GRANT EXECUTE ON FUNCTION public.customer_list_available_sharing_trips() TO authenticated;
+END $$;
