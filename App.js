@@ -1668,6 +1668,9 @@ export default function App() {
   });
 
   const loadAdminSection = (section) => runBusy(async () => {
+    if (section === 'safety') {
+      throw new Error('Customer SOS storage और workflow अभी verify नहीं हैं। SOS Management फिलहाल disabled है।');
+    }
     if (section !== 'dashboard' && !adminMenuAllowed(section)) {
       throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
     }
@@ -1855,6 +1858,9 @@ export default function App() {
   };
 
   const adminMenuAllowed = (key) => {
+    // Keep SOS hidden for every Admin role until the real Customer SOS
+    // storage and workflow have been identified and verified.
+    if (key === 'safety') return false;
     if (!adminAccess || adminAccess.active === false) return false;
     if (adminAccess.admin_level === 'owner') return true;
     const permissions = Array.isArray(adminAccess.permissions) ? adminAccess.permissions : [];
