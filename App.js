@@ -2158,6 +2158,11 @@ export default function App() {
           <Text style={styles.cardTitle}>{serviceLabels[service.service_key] || service.service_key}</Text>
           <Text style={[styles.cardSub,{fontWeight:'700',color:service.enabled ? SUCCESS : '#B3261E'}]}>{service.enabled ? 'चालू / ON' : 'बंद / OFF'}</Text>
           <TextInput style={styles.input} value={service.customer_message || ''} placeholder="ग्राहक को दिखने वाला संदेश" onChangeText={value => setPlatformServices(old => old.map(row => row.service_key === service.service_key ? {...row,customer_message:value} : row))} />
+          <Button title="संदेश सेव करें / Save Message" color={ADMIN_SKY} onPress={() => runBusy(async () => {
+            const updated = await setAdminPlatformService(service.service_key,service.enabled,service.customer_message || '');
+            setPlatformServices(old => old.map(row => row.service_key === service.service_key ? updated : row));
+            Alert.alert('सेव हो गया','ग्राहक संदेश अपडेट हो गया।');
+          })} />
           <Button title={service.enabled ? 'सेवा बंद करें / Turn OFF' : 'सेवा चालू करें / Turn ON'} color={service.enabled ? '#B3261E' : GREEN} onPress={() => {
             const next = !service.enabled;
             Alert.alert(next ? 'सेवा चालू करें?' : 'सेवा बंद करें?', `${serviceLabels[service.service_key] || service.service_key} ${next ? 'चालू' : 'बंद'} होगी।`, [
