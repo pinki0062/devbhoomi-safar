@@ -274,6 +274,24 @@ BEGIN
     RAISE EXCEPTION 'PARTNER_FINANCE_SECURITY_FAILED: anon has an unexpected Partner Finance RPC grant';
   END IF;
 
+
+  SELECT pg_get_functiondef('public.admin_list_taxi_finance_report()'::regprocedure) INTO v_def;
+  IF position('admin_has_permission' in lower(v_def))=0
+     OR position('reports' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'REPORTS_PERMISSION_FAILED: Taxi Finance Report RPC is missing its Reports permission guard';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',
+       'public.admin_get_partner_financial_summary()', 'EXECUTE')
+     OR EXISTS (
+       SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+       WHERE n.nspname='public'
+         AND p.proname IN ('admin_get_partner_financial_ledger','admin_apply_partner_penalty')
+         AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE')
+     ) THEN
+    RAISE EXCEPTION 'PARTNER_FINANCE_GRANT_FAILED: authenticated Partner Finance RPC grant is missing';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
