@@ -15,13 +15,13 @@ import {
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
-  createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
+  createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminSharingTaxiBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, setAdminCustomerAccountStatus, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminSosIncidents, getAdminSosIncidentSummary, updateAdminSosIncident, createCustomerSosIncident, getAdminDocumentExpiryAlerts, setAdminPartnerDocumentExpiry, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -393,7 +393,7 @@ export default function App() {
   const [authCode, setAuthCode] = useState('');
   const [ownedVehicles, setOwnedVehicles] = useState([]);
   const [driverProfile, setDriverProfile] = useState(null);
-  const [driverOnline, setDriverOnline] = useState(false);
+  const [driverOnline, setDriverOnline] = useState(false);\n  const [driverDispatchStats, setDriverDispatchStats] = useState(null);\n  const [dispatchNow, setDispatchNow] = useState(Date.now());\n  const lastNotifiedLocalOfferRef = useRef(null);
   const [autoRouteStatus, setAutoRouteStatus] = useState('');
 
   // Fill Pickup from GPS when a taxi booking screen opens; keep it editable.
@@ -450,7 +450,7 @@ export default function App() {
     setTaxiFarePreviewStatus(lang === 'hi' ? 'किराया निकाला जा रहा है…' : 'Calculating fare…');
     farePreviewTimer.current = setTimeout(async () => {
       try {
-        const quote = page === 'personal' ? await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), dropLatitude: Number(form.drop_latitude), dropLongitude: Number(form.drop_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: Number(form.distance_km), scheduledAt: scheduled.toISOString(), terrain: 'auto' }) : await quoteTaxiFare({ vehicleCategory: form.vehicle, bookingType: 'local', pickup: form.pickup, distanceKm: Number(form.distance_km), durationMinutes: Number(form.route_duration_minutes || 0), scheduledAt: scheduled.toISOString() });
+        const quote = page === 'personal' ? await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), dropLatitude: Number(form.drop_latitude), dropLongitude: Number(form.drop_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: Number(form.distance_km), scheduledAt: scheduled.toISOString(), terrain: 'auto' }) : await quoteLocalTaxiFareEstimate({ latitude:Number(form.pickup_latitude), longitude:Number(form.pickup_longitude), pickup:form.pickup, vehicleCategory:form.vehicle, distanceKm:Number(form.distance_km), scheduledAt:scheduled.toISOString() });
         if (!active) return;
         setTaxiFarePreview(quote);
         setTaxiFarePreviewStatus('');
@@ -820,6 +820,60 @@ export default function App() {
       clearMyPrebookingPresence().catch(() => {});
     };
   }, [role, driverOnline, sessionUser?.id]);
+
+  // Local Taxi sequential offers expire server-side after 30 seconds; poll frequently
+  // so a Driver sees the active offer and can pass it before the next Driver is notified.
+  useEffect(() => {
+    if (role !== 'driver' || !driverOnline || !sessionUser?.id) return undefined;
+    let active = true;
+    let inFlight = false;
+    const refreshOffers = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const rows = await getOpenTaxiBookings();
+        if (!active) return;
+        if (page === 'rides') setRoleItems(rows || []);
+        const localOffer = (rows || []).find(item => item.booking_type === 'local' && item.offer_expires_at);
+        if (page !== 'rides' && localOffer && lastNotifiedLocalOfferRef.current !== localOffer.id) {
+          lastNotifiedLocalOfferRef.current = localOffer.id;
+          Alert.alert('नई Local Taxi Ride', `${localOffer.pickup} → ${localOffer.drop_location}\\n30 सेकंड के भीतर Accept या Pass करें।`, [
+            { text:'Rides खोलें', onPress:() => setPage('rides') },
+            { text:'Pass / छोड़ें', style:'destructive', onPress:() => runBusy(async() => { await passTaxiBooking(localOffer.id); await refreshOffers(); }) }
+          ]);
+        }
+        if (!localOffer) lastNotifiedLocalOfferRef.current = null;
+      } catch (error) {
+        if (active) console.warn('Local Taxi sequential offer refresh failed:',error?.message || error);
+      } finally { inFlight = false; }
+    };
+    refreshOffers();
+    const timer = setInterval(refreshOffers,3000);
+    return () => { active=false; clearInterval(timer); };
+  }, [role,page,driverOnline,sessionUser?.id]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setDispatchNow(Date.now()),1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Customer History polls only Taxi rows so a newly proposed Driver-specific fare
+  // appears without requiring the Customer to leave and reopen the screen.
+  useEffect(() => {
+    if (role !== 'customer' || page !== 'history' || !sessionUser?.id) return undefined;
+    let active = true;
+    const refreshTaxiHistory = async () => {
+      try {
+        const rows = await getMyTaxiBookings();
+        if (!active) return;
+        const byId = new Map((rows || []).map(item => [item.id,{ ...item,_kind:'Taxi' }]));
+        setRemoteItems(old => old.map(item => item._kind === 'Taxi' ? (byId.get(item.id) || item) : item));
+      } catch (error) { if (active) console.warn('Taxi fare confirmation refresh failed:',error?.message || error); }
+    };
+    const timer = setInterval(refreshTaxiHistory,5000);
+    refreshTaxiHistory();
+    return () => { active=false; clearInterval(timer); };
+  }, [role,page,sessionUser?.id]);
 
   // Keep an approved online driver's open and active taxi rides fresh while the Rides screen is visible.
   // The server RPC remains the authority for approval, service-area, vehicle and expiry checks.
@@ -1299,7 +1353,7 @@ export default function App() {
       }
       if (!calculatedDistance || !['google_maps', 'openrouteservice'].includes(form.route_provider)) throw new Error('पहले Route दूरी की गणना करें।');
       try {
-        taxiFareEstimate = await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), dropLatitude: Number(form.drop_latitude), dropLongitude: Number(form.drop_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: calculatedDistance, scheduledAt: scheduled.toISOString(), terrain: 'auto' });
+        taxiFareEstimate = page === 'local' ? await quoteLocalTaxiFareEstimate({ latitude:Number(form.pickup_latitude), longitude:Number(form.pickup_longitude), pickup:form.pickup, vehicleCategory:form.vehicle, distanceKm:calculatedDistance, scheduledAt:scheduled.toISOString() }) : await quoteNearestDriverTaxiFare({ latitude: Number(form.pickup_latitude), longitude: Number(form.pickup_longitude), dropLatitude: Number(form.drop_latitude), dropLongitude: Number(form.drop_longitude), pickup: form.pickup, vehicleCategory: form.vehicle, distanceKm: calculatedDistance, scheduledAt: scheduled.toISOString(), terrain: 'auto' });
       } catch (fareError) {
         const reason = fareError?.message || 'Fare estimate उपलब्ध नहीं है।';
         throw new Error(`अभी Taxi booking नहीं भेजी गई। पहले Admin को Pickup क्षेत्र का Hilly/Plain प्रकार और इस Vehicle का सक्रिय Fare Rule सेट करना होगा। विवरण: ${reason}`);
@@ -4386,6 +4440,14 @@ export default function App() {
                 <Text style={styles.cardSub}>{r.pickup || '—'} → {r.drop_location || '—'}</Text>
                 <Text style={styles.cardSub}>समय: {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'}</Text>
                 <Text style={styles.cardSub}>किराया अनुमान: {r.fare_quote != null ? `₹${r.fare_quote}` : '—'} · {r.driver_id ? 'Driver assigned' : 'अभी Driver आवंटित नहीं'}</Text>
+                {r.booking_type==='local' && r.fare_snapshot?.pending_driver_quote ? <View style={styles.record}>
+                  <Text style={styles.cardTitle}>Driver के वास्तविक RTO Fare की मंजूरी जरूरी है</Text>
+                  <Text style={styles.cardSub}>वाहन का Admin-approved RTO वर्ग: {r.fare_snapshot.pending_driver_quote.rto_fare_category || '—'} · AC Type: {r.fare_snapshot.pending_driver_quote.ac_type || '—'} · क्षेत्र: {r.fare_snapshot.pending_driver_quote.terrain || '—'}</Text>
+                  <Text style={styles.cardSub}>पहले अनुमानित किराया: ₹{Number(r.fare_quote || 0).toFixed(2)} · Driver का अंतिम प्रस्ताव: ₹{Number(r.fare_snapshot.pending_driver_quote.total_fare || 0).toFixed(2)}</Text>
+                  <Text style={styles.cardSub}>यह नया किराया स्वीकार करने पर ही Driver assign होगा। समय सीमा: {r.fare_snapshot.pending_driver_quote.expires_at ? new Date(r.fare_snapshot.pending_driver_quote.expires_at).toLocaleTimeString() : '—'}</Text>
+                  <Button title="नया किराया स्वीकार करें" color={GREEN} onPress={() => runBusy(async() => { const answer=await respondToLocalTaxiFare(r.id,true); const rows=await getMyTaxiBookings(); const byId=new Map((rows||[]).map(item=>[item.id,{...item,_kind:'Taxi'}])); setRemoteItems(old=>old.map(item=>item._kind==='Taxi'?(byId.get(item.id)||item):item)); Alert.alert('Fare Confirmed',`अब आपका अंतिम किराया ₹${answer?.fare_quote ?? r.fare_snapshot.pending_driver_quote.total_fare} है।`); })} />
+                  <Button title="नया किराया अस्वीकार करें" color="#B42318" onPress={() => runBusy(async() => { await respondToLocalTaxiFare(r.id,false); const rows=await getMyTaxiBookings(); const byId=new Map((rows||[]).map(item=>[item.id,{...item,_kind:'Taxi'}])); setRemoteItems(old=>old.map(item=>item._kind==='Taxi'?(byId.get(item.id)||item):item)); Alert.alert('अगला Driver खोजा जा रहा है','आपने नया किराया स्वीकार नहीं किया। अगला उपलब्ध Driver offer किया जाएगा।'); })} />
+                </View> : null}
                 {['accepted','driver_arriving'].includes(r.status) && r.driver_id ? <>
                   <Text style={styles.cardSub}>Driver के आने पर Ride शुरू करने के लिए अपना OTP बनाएँ। यह OTP केवल अपने assigned Driver को बताएँ। 5 मिनट तक मान्य रहेगा।</Text>
                   {form[`ride_customer_otp_${r.id}`] ? <Text style={[styles.cardTitle,{letterSpacing:5,fontSize:24,color:ORANGE}]}> {form[`ride_customer_otp_${r.id}`]} </Text> : null}
@@ -4750,7 +4812,7 @@ export default function App() {
       const statusLabel = { accepted: 'Driver Arriving', ongoing: 'Complete Ride' };
       return <>
         <Text style={styles.sectionTitle}>Driver status: {driverOnline ? 'ONLINE' : 'OFFLINE'}</Text>
-        {driverOnline ? <><Text style={styles.cardSub}>नई Rides अपने-आप हर 15 सेकंड में Refresh होंगी{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}</> : <Text style={styles.cardSub}>Ride Requests देखने के लिए Online हों।</Text>}
+        {driverOnline ? <><Text style={styles.cardSub}>नई Rides और Local Taxi Offers हर 3 सेकंड में Refresh होंगे{driverRideRefreshAt ? ` · Last check: ${driverRideRefreshAt.toLocaleTimeString()}` : ' · Refreshing…'}</Text>{driverRideRefreshError ? <Text style={styles.error}>{driverRideRefreshError}</Text> : null}</> : <Text style={styles.cardSub}>Ride Requests देखने के लिए Online हों।</Text>}
         <Button title={driverOnline ? 'Go Offline' : 'Go Online'} color={driverOnline ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { const next = !driverOnline; await setMyDriverOnline(next); setDriverOnline(next); if (next) await refreshDriverRides(); else { setRoleItems([]); setActiveDriverRides([]); setDriverRideRefreshError(''); } })} />
         <Button title="Refresh ride requests" onPress={() => runBusy(refreshDriverRides)} disabled={!driverOnline} />
         <Text style={styles.sectionTitle}>Sharing Seat Requests / शेयरिंग सीट रिक्वेस्ट</Text>
@@ -4820,7 +4882,21 @@ export default function App() {
           <Text style={styles.cardTitle}>{ride.pickup} → {ride.drop_location}</Text>
           <Text style={styles.cardSub}>{ride.booking_type} · {ride.vehicle_category || 'Any matching vehicle'} · {ride.scheduled_at}</Text>
           <Text style={styles.cardSub}>Fare estimate: ₹{ride.fare_quote ?? '—'}</Text>
-          <Button title="Accept Ride" onPress={() => runBusy(async () => { await acceptTaxiBooking(ride.id); await refreshDriverRides(); try { await startTaxiLocationSharing(ride.id); } catch(locationError) { Alert.alert('Ride स्वीकार हुई', `Ride assign हो गई है, लेकिन Live Location permission नहीं मिली: ${locationError?.message || locationError}`); return; } Alert.alert('Ride accepted','यह ride assign हुई और Live Location चालू है।'); })} />
+          {ride.booking_type==='local' && ride.offer_expires_at ? <Text style={styles.cardSub}>आपका 30-second offer · समय शेष: {Math.max(0,Math.ceil((Date.parse(ride.offer_expires_at)-dispatchNow)/1000))} सेकंड · Pickup जिला: {ride.pickup_district || ride.fare_snapshot?.district || '—'}</Text> : null}
+          <View style={{flexDirection:'row',gap:8}}>
+            <View style={{flex:1}}><Button title="Accept Ride" onPress={() => runBusy(async () => {
+              const acceptance = await acceptTaxiBooking(ride.id);
+              await refreshDriverRides();
+              if (acceptance?.fare_confirmation_required) {
+                Alert.alert('Customer Fare Confirmation Pending',`आपका RTO Fare ₹${acceptance.proposed_fare} Customer को भेजा गया है। Customer की मंजूरी मिलने तक Ride final नहीं होगी।`);
+                return;
+              }
+              try { await startTaxiLocationSharing(ride.id); }
+              catch(locationError) { Alert.alert('Ride स्वीकार हुई',`Ride assign हो गई है, लेकिन Live Location permission नहीं मिली: ${locationError?.message || locationError}`); return; }
+              Alert.alert('Ride accepted','यह ride assign हुई और Live Location चालू है।');
+            })} /></View>
+            {ride.booking_type==='local' ? <View style={{flex:1}}><Button title="Pass / छोड़ें" color="#B3261E" onPress={() => runBusy(async() => { await passTaxiBooking(ride.id); await refreshDriverRides(); })} /></View> : null}
+          </View>
         </View>)}
         {!roleItems.length && !activeDriverRides.length ? <Text style={styles.empty}>अभी कोई उपलब्ध या Active ride नहीं है।</Text> : null}
       </>;
