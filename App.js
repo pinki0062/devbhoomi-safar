@@ -2182,12 +2182,28 @@ export default function App() {
       const tourPackages = adminSummary?.tour_package_metrics;
       const complaints = adminSummary?.complaint_metrics;
       const metricCard = (key, title, value, subtitle, icon, section) => (
-        <Card key={key} admin title={`${title}: ${value ?? '—'}`} subtitle={subtitle} icon={icon}
-          onPress={section ? () => loadAdminSection(section) : undefined} />
+        <TouchableOpacity key={key} activeOpacity={0.84} onPress={section ? () => loadAdminSection(section) : undefined}
+          style={{ backgroundColor:'#FFFFFF', borderRadius:16, borderWidth:1, borderColor:'#D7EAF7', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, paddingHorizontal:14, paddingVertical:12, marginBottom:9, minHeight:78, flexDirection:'row', alignItems:'center', elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.07, shadowRadius:5, shadowOffset:{width:0,height:2} }}>
+          <View style={{ width:42, height:42, borderRadius:13, backgroundColor:'#E8F5FD', alignItems:'center', justifyContent:'center', marginRight:12 }}>
+            <Text style={{ fontSize:23 }}>{icon || '📊'}</Text>
+          </View>
+          <View style={{ flex:1 }}>
+            <Text style={{ color:'#426176', fontSize:12, fontWeight:'700' }}>{title}</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900', marginTop:2 }}>{value ?? '—'}</Text>
+            {!!subtitle && <Text style={{ color:'#718596', fontSize:10, marginTop:2 }}>{subtitle}</Text>}
+          </View>
+          <Text style={{ color:ADMIN_ORANGE, fontSize:25, fontWeight:'900', marginLeft:6 }}>›</Text>
+        </TouchableOpacity>
       );
       return <>
-        <Text style={styles.sectionTitle}>प्रशासन की लाइव स्थिति / Live Operations</Text>
-        <View style={{ backgroundColor:ADMIN_SKY, borderColor:ADMIN_ORANGE, borderBottomWidth:6, borderWidth:1, borderRadius:20, padding:17, marginBottom:16, elevation:6, shadowColor:ADMIN_DEEP, shadowOpacity:0.18, shadowRadius:9, shadowOffset:{width:0,height:4} }}>
+        <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
+          <View style={{ flex:1 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:20, fontWeight:'900' }}>Admin Dashboard</Text>
+            <Text style={{ color:'#607D91', fontSize:12, marginTop:2 }}>प्रशासन की लाइव स्थिति / Live Operations</Text>
+          </View>
+          <View style={{ backgroundColor:'#FFF1E5', borderRadius:20, paddingHorizontal:11, paddingVertical:6 }}><Text style={{ color:'#B65A16', fontSize:11, fontWeight:'900' }}>LIVE</Text></View>
+        </View>
+        <View style={{ backgroundColor:ADMIN_SKY, borderColor:'#FDBA74', borderBottomWidth:5, borderWidth:1, borderRadius:20, padding:17, marginBottom:16, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.14, shadowRadius:8, shadowOffset:{width:0,height:3} }}>
           <Text style={{ color:'#FFFFFF', fontWeight:'900', fontSize:19 }}>🏔️ DEV BHOOMI SAFAR (D-SAFAR)</Text>
           <Text style={{ color:'#E0F2FE', fontSize:13, marginTop:5, fontWeight:'700' }}>
             {adminSummary?.generated_at ? `अंतिम अपडेट: ${new Date(adminSummary.generated_at).toLocaleString('en-IN')}` : 'Live database summary'}
