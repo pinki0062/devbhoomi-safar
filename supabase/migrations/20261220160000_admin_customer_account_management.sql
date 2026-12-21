@@ -193,9 +193,11 @@ begin
   end if;
 
   v_service_key := case tg_table_name
-    when 'bookings' then case lower(coalesce(to_jsonb(new)->>'booking_type',''))
+    when 'bookings' then case lower(trim(coalesce(to_jsonb(new)->>'booking_type','')))
       when 'local' then 'local_taxi'
       when 'outstation_personal' then 'outstation_taxi'
+      when 'personal' then 'outstation_taxi'
+      when 'outstation' then 'outstation_taxi'
       when 'outstation_sharing' then 'sharing_taxi'
       else null end
     when 'shared_taxi_bookings' then 'sharing_taxi'
