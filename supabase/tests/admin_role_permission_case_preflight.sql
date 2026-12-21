@@ -498,6 +498,55 @@ BEGIN
     RAISE EXCEPTION 'HOTEL_MEDIA_GRANT_FAILED: Hotel media RPC grants are not restricted to authenticated';
   END IF;
 
+
+  -- Private Storage access: Driver documents are owner-readable and Admin
+  -- readable only with driver_verification. Hotel media uses separate
+  -- hotel_media_review and hotel_verification permissions.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='storage' AND tablename='objects'
+      AND policyname='Drivers upload own private documents'
+      AND cmd='INSERT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(with_check,'') LIKE '%driver-documents%'
+      AND coalesce(with_check,'') LIKE '%auth.uid()%'
+  ) THEN
+    RAISE EXCEPTION 'DRIVER_STORAGE_UPLOAD_POLICY_FAILED: own-driver private document upload policy missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='storage' AND tablename='objects'
+      AND policyname='Drivers read own private documents'
+      AND cmd='SELECT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(qual,'') LIKE '%driver-documents%'
+      AND coalesce(qual,'') LIKE '%driver_verification%'
+      AND coalesce(qual,'') LIKE '%auth.uid()%'
+  ) THEN
+    RAISE EXCEPTION 'DRIVER_STORAGE_READ_POLICY_FAILED: own-driver/Admin-scoped private document read policy missing';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='storage' AND tablename='objects'
+      AND policyname='Scoped admins view hotel image files'
+      AND cmd='SELECT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(qual,'') LIKE '%hotel-images%'
+      AND coalesce(qual,'') LIKE '%hotel_media_review%'
+  ) THEN
+    RAISE EXCEPTION 'HOTEL_IMAGE_STORAGE_POLICY_FAILED: hotel image storage is not scoped to media review permission';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='storage' AND tablename='objects'
+      AND policyname='Scoped admins view hotel document files'
+      AND cmd='SELECT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(qual,'') LIKE '%hotel-documents%'
+      AND coalesce(qual,'') LIKE '%hotel_verification%'
+  ) THEN
+    RAISE EXCEPTION 'HOTEL_DOCUMENT_STORAGE_POLICY_FAILED: hotel document storage is not scoped to hotel verification permission';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
