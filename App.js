@@ -393,7 +393,10 @@ export default function App() {
   const [authCode, setAuthCode] = useState('');
   const [ownedVehicles, setOwnedVehicles] = useState([]);
   const [driverProfile, setDriverProfile] = useState(null);
-  const [driverOnline, setDriverOnline] = useState(false);\n  const [driverDispatchStats, setDriverDispatchStats] = useState(null);\n  const [dispatchNow, setDispatchNow] = useState(Date.now());\n  const lastNotifiedLocalOfferRef = useRef(null);
+  const [driverOnline, setDriverOnline] = useState(false);
+  const [driverDispatchStats, setDriverDispatchStats] = useState(null);
+  const [dispatchNow, setDispatchNow] = useState(Date.now());
+  const lastNotifiedLocalOfferRef = useRef(null);
   const [autoRouteStatus, setAutoRouteStatus] = useState('');
 
   // Fill Pickup from GPS when a taxi booking screen opens; keep it editable.
@@ -1624,7 +1627,9 @@ export default function App() {
         if (!Number.isFinite(value) || value < 0) throw new Error(`${label(key)} शून्य या उससे अधिक सही संख्या होनी चाहिए।`);
       }
       if (form.vehicle_category === 'auto' && (Number(form.included_km) <= 0 || Number(form.included_fare) <= 0)) throw new Error('Auto Fare Rule के लिए Included KM और Included Fare दोनों शून्य से अधिक भरें।');
-      const discountPercent = Number(form.discount_percent ?? 0);\n      if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) throw new Error('Discount Percentage 0 से 100 के बीच रखें।');\n      const activeFrom = form.active_from ? new Date(form.active_from) : new Date();
+      const discountPercent = Number(form.discount_percent ?? 0);
+      if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) throw new Error('Discount Percentage 0 से 100 के बीच रखें।');
+      const activeFrom = form.active_from ? new Date(form.active_from) : new Date();
       if (Number.isNaN(activeFrom.getTime())) throw new Error('लागू होने की तारीख सही format में भरें।');
       result = await createAdminFareRule({ ...form, active_from:activeFrom.toISOString(), active:form.active !== false });
       Alert.alert('Fare rule सेव', form.id ? 'पुराना Fare Rule अपडेट हो गया।' : 'नया Fare Rule सुरक्षित कर दिया गया।');
@@ -3242,17 +3247,21 @@ export default function App() {
       if (!driverProfile) return <><Text style={styles.cardSub}>पहले Driver Registration पूरा करें।</Text><Button title="Driver Registration" onPress={() => go('register')} /></>;
       const uttarakhandDistricts = ['अल्मोड़ा','बागेश्वर','चमोली','चंपावत','देहरादून','हरिद्वार','नैनीताल','पौड़ी गढ़वाल','पिथौरागढ़','रुद्रप्रयाग','टिहरी गढ़वाल','ऊधम सिंह नगर','उत्तरकाशी'];
       const normalizedDriverAreaSearch = driverAreaSearch.trim().toLocaleLowerCase('hi');
+      const allAvailableDriverAreaIds = driverAreaRows.map(area => area.id);
+      const allAvailableAreasSelected = allAvailableDriverAreaIds.length > 0 && allAvailableDriverAreaIds.every(id => selectedDriverAreaIds.includes(id));
       const driverAreaGroups = uttarakhandDistricts.map(district => ({
         district,
         areas: driverAreaRows.filter(area => area.district === district && (!normalizedDriverAreaSearch || `${area.district} ${area.locality}`.toLocaleLowerCase('hi').includes(normalizedDriverAreaSearch)))
       })).filter(group => !normalizedDriverAreaSearch || group.areas.length > 0 || group.district.toLocaleLowerCase('hi').includes(normalizedDriverAreaSearch));
       return <>
-        <Text style={styles.cardSub}>यह Service Area चयन Local Taxi की जिले/locality आधारित Ride Matching के लिए है। Outstation Personal और Sharing Taxi में 91 Active Service Areas की whitelist लागू नहीं होगी। Driver Google Maps से valid Pickup और Destination चुनकर अपनी Sharing Trip प्रकाशित कर सकता है।</Text>
+        <Text style={styles.cardSub}>यह चयन Local Taxi और Sharing Trip के Pickup क्षेत्र की पात्रता तय करेगा। आप उत्तराखंड के सभी उपलब्ध Active क्षेत्रों या एक/अधिक जिलों के सभी Active क्षेत्रों को चुन सकते हैं। Outstation Personal Taxi पर यह क्षेत्र whitelist लागू नहीं होगी।</Text>
         <Text style={styles.cardSub}>Driver Approval के लिए Service Area अनिवार्य नहीं है। Approval के लिए पाँचों latest Approved Documents (Licence, RC, Pollution, Insurance, Live Photo) और कम-से-कम एक Approved Vehicle जरूरी हैं।</Text>
         <TextInput style={styles.input} value={driverAreaSearch} onChangeText={setDriverAreaSearch} placeholder="13 जिलों या locality में खोजें…" placeholderTextColor="#888" />
-        <Text style={styles.cardSub}>चुने गए क्षेत्र: {selectedDriverAreaIds.length} · जिले: 13</Text>
+        <Text style={styles.cardSub}>चुने गए क्षेत्र: {selectedDriverAreaIds.length} · उत्तराखंड के 13 जिलों में उपलब्ध Active क्षेत्र</Text>
+        <Button title={allAvailableAreasSelected ? 'सभी Active क्षेत्र हटाएँ' : 'All Uttarakhand · सभी उपलब्ध Active क्षेत्र चुनें'} color={allAvailableAreasSelected ? '#B3261E' : GREEN} onPress={() => setSelectedDriverAreaIds(old => allAvailableAreasSelected ? old.filter(id => !allAvailableDriverAreaIds.includes(id)) : [...new Set([...old,...allAvailableDriverAreaIds])])} />
         {driverAreaGroups.map(group => <View key={group.district} style={styles.record}>
           <Text style={styles.cardTitle}>{group.district} ({group.areas.length})</Text>
+          {driverAreaRows.some(area => area.district === group.district) ? <Button title={driverAreaRows.filter(area => area.district === group.district).every(area => selectedDriverAreaIds.includes(area.id)) ? 'इस जिले का चयन हटाएँ' : 'इस जिले के सभी Active क्षेत्र चुनें'} color="#4267A5" onPress={() => setSelectedDriverAreaIds(old => { const ids=driverAreaRows.filter(area => area.district === group.district).map(area => area.id); const all=ids.length>0 && ids.every(id => old.includes(id)); return all ? old.filter(id => !ids.includes(id)) : [...new Set([...old,...ids])]; })} /> : null}
           {group.areas.length === 0 ? <Text style={styles.cardSub}>इस जिले में अभी कोई Active locality उपलब्ध नहीं है। Admin से Service Area सक्रिय करवाएँ।</Text> : group.areas.map(area => {
             const checked = selectedDriverAreaIds.includes(area.id);
             return <TouchableOpacity key={area.id} style={styles.card} onPress={() => setSelectedDriverAreaIds(old => checked ? old.filter(id => id !== area.id) : [...old, area.id])}>
@@ -4868,7 +4877,7 @@ export default function App() {
         {sharingDriverTrips.map(trip => <View key={`sharing-${trip.trip_id}`} style={styles.record}>
           <Text style={styles.cardTitle}>{trip.pickup} → {trip.drop_location}</Text>
           <Text style={styles.cardSub}>Pickup Area: {trip.pickup_district || '—'} · {trip.pickup_locality || '—'} · Departure: {new Date(trip.departure_at).toLocaleString()} · Status: {trip.trip_status}</Text>
-          <Text style={styles.cardSub}>कुल सीट: {trip.total_seats} · भरी: {trip.total_seats - trip.available_seats} · खाली: {trip.available_seats} · Whole route fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text>
+          <Text style={styles.cardSub}>कुल सीट: {trip.total_seats} · भरी: {trip.total_seats - trip.available_seats} · खाली: {trip.available_seats} · Whole route fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text>{trip.original_route_fare != null ? <Text style={styles.cardSub}>Original Route Fare: ₹{Number(trip.original_route_fare).toFixed(2)} · Discount: {Number(trip.discount_percent || 0)}% (₹{Number(trip.discount_amount || 0).toFixed(2)}) · Final Route Fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text> : null}
           <Text style={styles.cardSub}>Fare cutoff: {trip.fare_cutoff_at ? new Date(trip.fare_cutoff_at).toLocaleString() : '—'} · {trip.fare_locked_at ? `Final: ₹${trip.fare_per_seat}/seat (${trip.fare_locked_seats || 0} seats)` : 'Final per-seat fare will be locked using confirmed seats at cutoff.'}</Text>
           <Text style={styles.cardSub}>Confirmed passengers: {trip.confirmed_bookings || 0} · Cancelled bookings: {trip.cancelled_bookings || 0} · Released seats: {trip.cancelled_seats || 0}</Text>
           {Number(trip.driver_cancellation_penalty || 0) > 0 ? <Text style={styles.cardSub}>Emergency cancellation penalty: ₹{Number(trip.driver_cancellation_penalty).toFixed(2)} · अगली Payout से बाकी: ₹{Number(trip.driver_penalty_outstanding || 0).toFixed(2)} · कारण: {trip.driver_cancellation_reason || '—'}</Text> : null}

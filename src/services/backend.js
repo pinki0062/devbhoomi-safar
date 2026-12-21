@@ -210,7 +210,7 @@ export async function quoteLocalTaxiFareEstimate({ latitude, longitude, pickup, 
   }
   if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) throw new Error('Local Car Fare Estimate के लिए Pickup GPS जरूरी है।');
   if (!pickup || !vehicleCategory || !Number.isFinite(Number(distanceKm)) || Number(distanceKm) <= 0) throw new Error('Pickup, vehicle और सही route distance जरूरी है।');
-  return result(await supabase.rpc('customer_quote_nearest_driver_taxi_fare', {
+  return result(await supabase.rpc('customer_quote_nearest_local_taxi_driver_fare', {
     p_pickup_latitude:Number(latitude), p_pickup_longitude:Number(longitude),
     p_pickup:pickup, p_vehicle_category:String(vehicleCategory).toLowerCase()==='innova_crysta'?'suv_muv':vehicleCategory,
     p_distance_km:Number(distanceKm), p_terrain:'auto'
