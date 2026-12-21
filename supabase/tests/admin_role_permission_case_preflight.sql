@@ -98,6 +98,64 @@ BEGIN
     RAISE EXCEPTION 'PARTNER_SUBSCRIPTION_RPC_FAILED: one or more Partner subscription Admin RPCs are missing';
   END IF;
 
-  RAISE NOTICE 'PASS: Admin role normalization, Owner Operator RPCs, Owner helper, subscription schema and Admin RPC signatures verified.';
+
+  -- Additional Admin module RPC contracts and backing tables.
+  IF to_regprocedure('public.admin_set_driver_status(uuid,text,text)') IS NULL
+     OR to_regprocedure('public.admin_set_hotel_status(uuid,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'APPROVAL_RPC_FAILED: review-note Driver/Hotel status RPC signatures are missing';
+  END IF;
+
+  IF to_regprocedure('public.admin_list_char_dham_eligible_drivers()') IS NULL
+     OR to_regprocedure('public.admin_list_parcel_otp_status()') IS NULL
+     OR to_regprocedure('public.admin_owner_set_service_area_boundary(uuid,jsonb)') IS NULL
+     OR to_regprocedure('public.admin_list_vehicle_management()') IS NULL THEN
+    RAISE EXCEPTION 'ADMIN_MODULE_RPC_FAILED: Char Dham, Parcel OTP, Service Area or Vehicle RPC is missing';
+  END IF;
+
+  FOREACH v_table IN ARRAY ARRAY[
+    'driver_profiles','driver_documents','vehicles','hotels','hotel_documents',
+    'hotel_images','hotel_rooms','room_inventory','notifications',
+    'parcel_otp_challenges','service_areas'
+  ] LOOP
+    IF to_regclass('public.' || v_table) IS NULL THEN
+      RAISE EXCEPTION 'ADMIN_MODULE_SCHEMA_FAILED: public.% is missing', v_table;
+    END IF;
+  END LOOP;
+
+  IF to_regprocedure('public.service_area_polygon_is_valid(jsonb)') IS NULL THEN
+    RAISE EXCEPTION 'SERVICE_AREA_VALIDATOR_FAILED: GeoJSON Polygon validator is missing';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated',
+       'public.admin_set_driver_status(uuid,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_set_hotel_status(uuid,text,text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_char_dham_eligible_drivers()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_parcel_otp_status()', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_owner_set_service_area_boundary(uuid,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated',
+       'public.admin_list_vehicle_management()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ADMIN_MODULE_GRANT_FAILED: authenticated RPC grant missing';
+  END IF;
+
+  IF has_function_privilege('anon',
+       'public.admin_set_driver_status(uuid,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_set_hotel_status(uuid,text,text)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_char_dham_eligible_drivers()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_parcel_otp_status()', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_owner_set_service_area_boundary(uuid,jsonb)', 'EXECUTE')
+     OR has_function_privilege('anon',
+       'public.admin_list_vehicle_management()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'ADMIN_MODULE_SECURITY_FAILED: anon has an unexpected Admin RPC grant';
+  END IF;
+
+  RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
