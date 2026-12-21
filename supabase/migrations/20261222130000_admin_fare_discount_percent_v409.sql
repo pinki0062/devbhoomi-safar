@@ -79,7 +79,8 @@ BEGIN
   v_new := '  v_original_total := greatest(v_rule.minimum_fare, v_subtotal + v_gst) + v_waiting + v_night_charge' || chr(10) ||
     '           + coalesce(p_toll,0) + coalesce(p_parking,0) + coalesce(p_permit,0);' || chr(10) ||
     '  v_discount_amount := round(v_original_total * v_rule.discount_percent / 100,2);' || chr(10) ||
-    '  v_total := round(v_original_total - v_discount_amount,2);';
+    '  v_total := greatest(v_rule.minimum_fare,round(v_original_total-v_discount_amount,2));' || chr(10) ||
+    '  v_discount_amount := round(v_original_total-v_total,2);';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Generic quote discount calculation anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
   v_old := '''subtotal'',round(v_subtotal,2),''total_fare'',round(v_total,2),''fare_rule_id'',v_rule.id';
@@ -102,8 +103,8 @@ BEGIN
   v_old := '''total_fare'',greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km)),';
   v_new := '''original_fare'',greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km)),' ||
     '''discount_percent'',v_driver.discount_percent,' ||
-    '''discount_amount'',round(greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km))*v_driver.discount_percent/100,2),' ||
-    '''total_fare'',round(greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km))*(1-v_driver.discount_percent/100),2),';
+    '''discount_amount'',round(greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km))-greatest(v_driver.minimum_fare,round(greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km))*(1-v_driver.discount_percent/100),2)),2),' ||
+    '''total_fare'',greatest(v_driver.minimum_fare,round(greatest(v_driver.minimum_fare,v_driver.base_fare+(v_driver.rate_per_km*p_distance_km))*(1-v_driver.discount_percent/100),2)),';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Nearest Driver quote JSON anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
   EXECUTE v_def;
@@ -149,7 +150,8 @@ BEGIN
     '    END' || chr(10) ||
     '  );' || chr(10) ||
     '  v_discount_amount := round(v_original_route_fare * v_discount_percent / 100,2);' || chr(10) ||
-    '  v_total_route_fare := round(v_original_route_fare - v_discount_amount,2);';
+    '  v_total_route_fare := greatest(v_min,CASE WHEN lower(v_area.area_type)=''hilly'' AND GREATEST(v_vehicle_seats,v_rc_passenger_capacity)>=9 THEN 2800::numeric ELSE 0::numeric END,round(v_original_route_fare-v_discount_amount,2));' || chr(10) ||
+    '  v_discount_amount := round(v_original_route_fare-v_total_route_fare,2);';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing fare calculation anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
   v_old := '''minimum_fare'', v_min,''total_route_fare'', v_total_route_fare,';
@@ -179,7 +181,8 @@ BEGIN
   v_old := '    v_local_total := round(greatest(v_local_minimum,v_local_base+(coalesce(v_booking_distance_km,0)*v_local_rate)),2);';
   v_new := '    v_local_original := round(greatest(v_local_minimum,v_local_base+(coalesce(v_booking_distance_km,0)*v_local_rate)),2);' || chr(10) ||
     '    v_local_discount_amount := round(v_local_original*v_local_discount_percent/100,2);' || chr(10) ||
-    '    v_local_total := round(v_local_original-v_local_discount_amount,2);';
+    '    v_local_total := greatest(v_local_minimum,round(v_local_original-v_local_discount_amount,2));' || chr(10) ||
+    '    v_local_discount_amount := round(v_local_original-v_local_total,2);';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Local accepted fare discount calculation anchor not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
   v_old := '''minimum_fare'',v_local_minimum,''distance_km'',v_booking_distance_km,';
