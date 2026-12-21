@@ -5292,13 +5292,13 @@ export default function App() {
               </View>
               <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder="Admin का 10 अंकों का मोबाइल नंबर" keyboardType="number-pad" maxLength={10} value={authPhone} editable={!otpSent} onChangeText={changeLoginPhone} />
             </View>
+            <TextInput value={adminSecretCode} onChangeText={setAdminSecretCode} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang === 'hi' ? 'Admin Secret Code' : 'Admin Secret Code'} placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:14 }]} />
             {!otpSent ? (
-              <Button title={lang === 'hi' ? 'Admin OTP भेजें' : 'Send Admin OTP'} disabled={authPhone.replace(/\\D/g,'').length !== 10 || busy} onPress={sendLoginOtp} />
+              <Button title={lang === 'hi' ? 'Admin OTP भेजें' : 'Send Admin OTP'} disabled={authPhone.replace(/\D/g,'').length !== 10 || busy} onPress={sendLoginOtp} />
             ) : (
               <>
                 <Text style={styles.cardSub}>OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
                 <TextInput value={authCode} onChangeText={setAuthCode} keyboardType="number-pad" maxLength={8} placeholder="SMS OTP दर्ज करें" placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:10 }]} />
-                <TextInput value={adminSecretCode} onChangeText={setAdminSecretCode} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang === 'hi' ? 'Admin Secret Code' : 'Admin Secret Code'} placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:14 }]} />
                 <Button title={lang === 'hi' ? 'OTP सत्यापित करें और Admin Login' : 'Verify OTP & Admin Login'} disabled={!authCode.trim() || !adminSecretCode.trim() || busy} onPress={() => runBusy(async () => {
                   const verified = await verifyOtp(validateLoginPhone(), authCode.trim());
                   const verifiedUser = verified?.user || null;
@@ -5320,7 +5320,6 @@ export default function App() {
                 <Button title={lang === 'hi' ? 'मोबाइल नंबर बदलें' : 'Change mobile number'} color="#64748B" onPress={() => changeLoginPhone(authPhone)} />
               </>
             )}
-            <TextInput value={otpSent ? undefined : adminSecretCode} onChangeText={otpSent ? undefined : setAdminSecretCode} style={otpSent ? { display:'none' } : [styles.input, { marginTop:10, marginBottom:14 }]} editable={!otpSent} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang === 'hi' ? 'Admin Secret Code' : 'Admin Secret Code'} placeholderTextColor="#7A8795" />
             <Button title={lang === 'hi' ? 'वापस जाएँ' : 'Back'} color="#64748B" onPress={() => { setAdminSecretCode(''); setAuthPhone(''); setAuthCode(''); setOtpSent(false); setOtpCooldown(0); go('home'); }} />
           </View>
         ) : page === 'declaration' ? (
