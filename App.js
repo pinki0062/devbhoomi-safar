@@ -2120,7 +2120,7 @@ export default function App() {
       parcelBookingsList:'parcelBookings', safetyList:'safety', documentExpiryList:'documentExpiry',
       sharingBookingsList:'sharingBookings', driverManagementList:'driverManagement', vehicleManagementList:'vehicleManagement',
       hotelManagementList:'hotelManagement', partnerRulesList:'rules', tourPackageForm:'tourPackages',
-      tourismDestinationForm:'tourismDestinations', financialManagement:'financialManagement'
+      tourismDestinationForm:'tourismDestinations', financialManagement:'financialManagement', fares:'fares', ads:'ads', serviceControls:'serviceControls'
     };
     const requiredAdminSection = adminPagePermission[page];
     if (role === 'admin' && requiredAdminSection && !adminMenuAllowed(requiredAdminSection)) {
