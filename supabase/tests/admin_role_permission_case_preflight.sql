@@ -709,7 +709,7 @@ BEGIN
   IF position('reports' in lower(v_def))=0
      OR position('p_to<=p_from' in lower(replace(v_def,' ','')))=0
      OR position('2 years' in lower(v_def))=0
-     OR position('ur.role=''customer''' in lower(v_def))=0 THEN
+     OR position('ur.role=''customer''' in lower(replace(v_def,' ','')))=0 THEN
     RAISE EXCEPTION 'CUSTOMER_ANALYTICS_GUARD_FAILED: report permission, date validation or customer-role filtering is missing';
   END IF;
   IF NOT has_function_privilege('authenticated','public.admin_get_customer_booking_analytics(timestamp with time zone,timestamp with time zone)','EXECUTE')
