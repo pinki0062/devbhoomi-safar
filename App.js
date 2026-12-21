@@ -3701,8 +3701,8 @@ export default function App() {
           {renderField('partner_plan_id')}{renderField('partner_plan_name')}{renderField('partner_plan_duration','numeric')}{renderField('partner_plan_price','numeric')}{renderField('partner_plan_trial','numeric')}
           <Text style={styles.cardSub}>नया Plan डिफ़ॉल्ट रूप से OFF रहेगा। इसे Active करने के लिए Owner को स्पष्ट रूप से चुनना होगा।</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-            <Button title={form.partner_plan_active === 'true' ? '✓ Plan Active' : 'Plan OFF (Default)'} onPress={() => setForm(old => ({...old,partner_plan_active:'false'}))} />
-            <Button title={form.partner_plan_active === 'true' ? '✓ Enable Plan' : 'Enable Plan'} onPress={() => setForm(old => ({...old,partner_plan_active:'true'}))} />
+            <Button title={form.partner_plan_active === 'true' ? 'Disable Plan' : '✓ Keep Plan OFF'} onPress={() => setForm(old => ({...old,partner_plan_active:'false'}))} />
+            <Button title={form.partner_plan_active === 'true' ? '✓ Plan Enabled' : 'Enable Plan'} onPress={() => setForm(old => ({...old,partner_plan_active:'true'}))} />
           </View>
           <Button title="Save / Update Plan" onPress={savePlan} />
           <Button title="Refresh Plans" onPress={refreshPlans} />
