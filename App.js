@@ -303,13 +303,23 @@ const words = {
   }
 };
 
+const ADMIN_MENU_GROUPS = [
+  { title: '📊  डैशबोर्ड / Overview', keys: ['dashboard'] },
+  { title: '🚕  संचालन प्रबंधन / Operations', keys: ['approvals','driverManagement','vehicleManagement','hotelManagement','sharingBookings','bookings','parcelBookings','routeFares','seatLayouts','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview'] },
+  { title: '🛡️  सुरक्षा और शिकायतें / Safety & Support', keys: ['safety','documentExpiry','complaints','supportInbox'] },
+  { title: '⚙️  सेवाएँ और नियम / Services & Configuration', keys: ['serviceControls','serviceAreas','fares','rules','ads','aiAds'] },
+  { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs'] },
+  { title: '📩  संदेश और सूचनाएँ / Communication', keys: ['adminMessages','notifications'] },
+  { title: '📈  रिपोर्ट / Reports', keys: ['reports'] }
+];
+
 const menu = {
   customer: ['taxi', 'tour', 'parcel', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
   vehicle_owner: [],
   tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
-  admin: ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls', 'approvals', 'driverDocumentReview', 'driverVehicleReview', 'vehicleOwnerReview', 'hotelPhotoReview', 'hotelDocumentReview', 'seatLayouts', 'fares', 'routeFares', 'ads', 'aiAds', 'bookings', 'parcelBookings', 'complaints', 'users', 'reports', 'serviceAreas', 'adminUsers', 'auditLogs', 'adminMessages', 'notifications', 'supportInbox']
+  admin: ADMIN_MENU_GROUPS.flatMap(group => group.keys)
 };
 
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
@@ -5129,6 +5139,12 @@ export default function App() {
                   : role === 'hotel'
                     ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
                     : menu[role]).map(k => (
+              <React.Fragment key={k}>
+              {role === 'admin' && ADMIN_MENU_GROUPS.find(group => group.keys.filter(adminMenuAllowed)[0] === k) ? (
+                <View style={{ marginTop: 18, marginBottom: 9, paddingHorizontal: 4, paddingVertical: 9, borderBottomWidth: 2, borderBottomColor: '#FED7AA' }}>
+                  <Text style={{ color: ADMIN_DEEP, fontSize: 15, fontWeight: '900' }}>{ADMIN_MENU_GROUPS.find(group => group.keys.filter(adminMenuAllowed)[0] === k).title}</Text>
+                </View>
+              ) : null}
               <Card
                 key={k}
                 admin={role === 'admin'}
@@ -5211,6 +5227,7 @@ export default function App() {
                   }
                 }}
               />
+              </React.Fragment>
             ))}
             {role === 'customer' && (
               <TouchableOpacity
