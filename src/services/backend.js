@@ -1917,7 +1917,25 @@ export async function getAdminDriverRcDocumentUrl(driverId) {
 export async function verifyAdminSecretEntry(code) {
   await currentUser();
   const { data, error } = await supabase.functions.invoke('admin-secret-entry', { body: { code } });
-  if (error) throw error;
+  if (error) {
+    let details = null;
+    try {
+      if (error.context && typeof error.context.json === 'function') details = await error.context.json();
+    } catch (_ignored) {}
+    const reason = typeof details?.reason === 'string' ? details.reason : 'edge_function_request_failed';
+    const safeReasons = {
+      auth_user_invalid: 'Auth session was not accepted by the Admin verification function.',
+      secret_code_invalid: 'Admin Secret Code was rejected.',
+      admin_access_rpc_error: 'Server-side Admin permission lookup failed.',
+      admin_access_not_granted: 'This Auth account does not have active Owner/Operator permission.',
+      request_processing_error: 'Admin verification request could not be processed.',
+      edge_function_request_failed: 'Admin verification function returned an error.'
+    };
+    const diagnostic = new Error(safeReasons[reason] || safeReasons.edge_function_request_failed);
+    diagnostic.code = details?.error_code || reason;
+    throw diagnostic;
+  }
+  if (data?.authorized !== true) throw new Error('Admin verification was not authorized.');
   return data;
 }
 
