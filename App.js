@@ -2112,6 +2112,7 @@ export default function App() {
   const renderForm = () => {
     let fields = [];
     if (page === 'adminMessages') {
+      if (role !== 'admin' || !adminMenuAllowed('adminMessages')) return <View style={styles.infoBox}><Text style={styles.infoText}>इस Admin कार्य के लिए केवल Owner Admin को अनुमति है।</Text></View>;
       return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
         <Text style={styles.sectionTitle}>{lang === 'hi' ? 'Admin Message Center' : 'Admin Message Center'}</Text>
         <Text style={styles.cardSub}>{lang === 'hi' ? 'Driver या Hotel Owner को निजी संदेश भेजें, या पूरी टीम को एक साथ संदेश भेजें।' : 'Send a private message to a Driver or Hotel Owner, or message an entire group.'}</Text>
@@ -4903,23 +4904,23 @@ export default function App() {
       return <View style={styles.infoBox}><Text style={styles.infoText}>{t.coming}</Text></View>;
     }
 
-    if (page === 'reports' && role === 'admin') {
-      const loadFinance = () => runBusy(async () => {
+    if (page === 'reports' && role === 'admin' && adminMenuAllowed('reports')) {
+      const loadFinance = () => { if (!adminMenuAllowed('reports')) { Alert.alert('अनुमति नहीं', 'Reports देखने का अधिकार आपके खाते को नहीं है।'); return; } return runBusy(async () => {
         const [rows, dispatchStats] = await Promise.all([
           getAdminTaxiFinanceReport(),
           getAdminLocalTaxiDispatchStats()
         ]);
         setRoleItems(rows || []);
         setAdminLocalTaxiDispatchStats(dispatchStats || []);
-      });
+      }); };
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
-      const loadAnalytics = () => runBusy(async () => {
+      const loadAnalytics = () => { if (!adminMenuAllowed('reports')) { Alert.alert('अनुमति नहीं', 'Reports देखने का अधिकार आपके खाते को नहीं है।'); return; } return runBusy(async () => {
         const from = new Date(`${analyticsFrom}T00:00:00+05:30`).toISOString();
         const to = new Date(`${analyticsTo}T00:00:00+05:30`).toISOString();
         const data = await getAdminCustomerBookingAnalytics(from, to);
         setAdminAnalytics(data || null);
-      });
+      }); };
       const analytics = adminAnalytics || {};
       return <>
         <Text style={styles.sectionTitle}>Customer & Booking Analytics / ग्राहक और बुकिंग रिपोर्ट</Text>
@@ -5148,12 +5149,12 @@ export default function App() {
                   } else if (k === 'tourismExplorer') {
                     loadTourismDestinations();
                   } else if (k === 'adminMessages') {
-                    go('adminMessages');
+                    if (adminMenuAllowed('adminMessages')) go('adminMessages');
                   } else if (k === 'supportInbox') {
                     openUnifiedSupport();
                   } else if (k === 'notifications') {
                     runBusy(async () => { const rows = await getMyNotifications(); setNotificationRows(rows || []); go('notifications'); });
-                  } else if (role === 'admin' && k === 'reports') {
+                  } else if (role === 'admin' && k === 'reports' && adminMenuAllowed('reports')) {
                     runBusy(async () => {
                       const [rows, dispatchStats] = await Promise.all([
                         getAdminTaxiFinanceReport(),
