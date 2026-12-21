@@ -44,8 +44,11 @@ returns table (
   account_status text,
   created_at timestamptz,
   taxi_booking_count bigint,
+  sharing_booking_count bigint,
   parcel_booking_count bigint,
-  hotel_booking_count bigint
+  hotel_booking_count bigint,
+  tour_booking_count bigint,
+  char_dham_booking_count bigint
 )
 language plpgsql
 stable
@@ -60,8 +63,12 @@ begin
   return query
   select p.id, p.full_name, p.phone, p.email, p.account_status, p.created_at,
     (select count(*) from public.bookings b where b.customer_id = p.id),
+    (select count(*) from public.shared_taxi_bookings sb where sb.customer_id = p.id),
     (select count(*) from public.parcel_bookings pb where pb.customer_id = p.id),
-    (select count(*) from public.hotel_bookings hb where hb.customer_id = p.id)
+    (select count(*) from public.hotel_booking_groups hbg where hbg.customer_id = p.id)
+      + (select count(*) from public.hotel_bookings hb where hb.customer_id = p.id),
+    (select count(*) from public.tour_bookings tb where tb.customer_id = p.id),
+    (select count(*) from public.char_dham_bookings cdb where cdb.customer_id = p.id)
   from public.profiles p
   where exists (
     select 1 from public.user_roles ur
