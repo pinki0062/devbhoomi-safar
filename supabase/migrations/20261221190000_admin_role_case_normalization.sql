@@ -52,6 +52,33 @@ $$;
 REVOKE ALL ON FUNCTION public.get_my_admin_access() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.get_my_admin_access() TO authenticated;
 
+-- Canonical Owner-only list RPC used by the Admin Operator management UI.
+CREATE OR REPLACE FUNCTION public.owner_list_operator_accounts()
+RETURNS TABLE(user_id uuid, admin_level text, active boolean, permission_set jsonb)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_accounts owner_account
+    WHERE owner_account.user_id = auth.uid()
+      AND owner_account.active = true
+      AND lower(owner_account.admin_level::text) = 'owner'
+  ) THEN
+    RAISE EXCEPTION 'Only Owner can list admin accounts' USING ERRCODE = '42501';
+  END IF;
+  RETURN QUERY
+    SELECT aa.user_id, lower(aa.admin_level::text), aa.active, aa.permission_set
+    FROM public.admin_accounts aa
+    WHERE lower(aa.admin_level::text) = 'operator'
+    ORDER BY aa.created_at, aa.user_id;
+END;
+$;
+REVOKE ALL ON FUNCTION public.owner_list_operator_accounts() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.owner_list_operator_accounts() TO authenticated;
+
 -- The app's canonical Owner RPC. Keep role storage lowercase consistently.
 CREATE OR REPLACE FUNCTION public.owner_upsert_operator(
   p_operator_id uuid,
@@ -73,7 +100,12 @@ DECLARE
   ];
   v_item text;
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_accounts owner_account
+    WHERE owner_account.user_id = auth.uid()
+      AND owner_account.active = true
+      AND lower(owner_account.admin_level::text) = 'owner'
+  ) THEN
     RAISE EXCEPTION 'Only Owner can manage Operator accounts' USING ERRCODE = '42501';
   END IF;
   IF p_operator_id IS NULL OR NOT EXISTS (
@@ -142,7 +174,12 @@ DECLARE
   ];
   v_requested text[];
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_accounts owner_account
+    WHERE owner_account.user_id = auth.uid()
+      AND owner_account.active = true
+      AND lower(owner_account.admin_level::text) = 'owner'
+  ) THEN
     RAISE EXCEPTION 'Owner permission required' USING ERRCODE = '42501';
   END IF;
   IF p_user_id IS NULL OR p_user_id = auth.uid() THEN
@@ -188,7 +225,12 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1 FROM public.admin_accounts owner_account
+    WHERE owner_account.user_id = auth.uid()
+      AND owner_account.active = true
+      AND lower(owner_account.admin_level::text) = 'owner'
+  ) THEN
     RAISE EXCEPTION 'Only Owner can manage Operator accounts' USING ERRCODE = '42501';
   END IF;
   IF p_operator_id IS NULL OR p_active IS NULL THEN
