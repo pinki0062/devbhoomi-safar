@@ -6,6 +6,8 @@ DO $preflight$
 DECLARE
   v_def text;
   v_compact text;
+  v_owner_helper text;
+  v_table text;
 BEGIN
   IF to_regclass('public.admin_accounts') IS NULL THEN
     RAISE EXCEPTION 'BASE_SCHEMA_FAILED: public.admin_accounts is missing';
@@ -58,6 +60,44 @@ BEGIN
     RAISE EXCEPTION 'SECURITY_FAILED: anon has an unexpected Admin permission RPC grant';
   END IF;
 
-  RAISE NOTICE 'PASS: Admin role normalization, Owner Operator RPC signatures and grants verified.';
+
+  -- Owner-only subscription RPCs still rely on this shared helper.
+  IF to_regprocedure('public.is_devboomi_owner()') IS NULL THEN
+    RAISE EXCEPTION 'OWNER_HELPER_FAILED: public.is_devboomi_owner() is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.is_devboomi_owner()'::regprocedure)
+    INTO v_owner_helper;
+  IF position('lower(' in lower(v_owner_helper)) = 0
+     OR position('admin_level' in lower(v_owner_helper)) = 0
+     OR position('active' in lower(v_owner_helper)) = 0 THEN
+    RAISE EXCEPTION 'OWNER_HELPER_CASE_FAILED: shared Owner helper must check active status and normalize admin role casing';
+  END IF;
+
+  -- The legacy Driver subscription review workflow must have its backing
+  -- tables before the Admin RPCs can be considered compatible.
+  FOREACH v_table IN ARRAY ARRAY[
+    'subscription_payments','subscription_plans',
+    'driver_subscriptions','subscription_events'
+  ] LOOP
+    IF to_regclass('public.' || v_table) IS NULL THEN
+      RAISE EXCEPTION 'DRIVER_SUBSCRIPTION_SCHEMA_FAILED: public.% is missing', v_table;
+    END IF;
+  END LOOP;
+  IF to_regprocedure('public.admin_list_driver_subscription_payments()') IS NULL
+     OR to_regprocedure('public.admin_review_driver_subscription_payment(uuid,text,text)') IS NULL
+     OR to_regprocedure('public.admin_start_driver_subscription_trial(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'DRIVER_SUBSCRIPTION_RPC_FAILED: one or more Driver subscription Admin RPCs are missing';
+  END IF;
+
+  IF to_regprocedure('public.admin_get_partner_subscription_settings()') IS NULL
+     OR to_regprocedure('public.admin_set_partner_subscription_enabled(boolean)') IS NULL
+     OR to_regprocedure('public.admin_list_partner_subscriptions()') IS NULL
+     OR to_regprocedure('public.admin_upsert_partner_subscription_plan(text,text,text,integer,numeric,integer,boolean,jsonb)') IS NULL
+     OR to_regprocedure('public.admin_start_partner_subscription_trial(uuid,text)') IS NULL
+     OR to_regprocedure('public.admin_activate_partner_subscription(uuid,text,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'PARTNER_SUBSCRIPTION_RPC_FAILED: one or more Partner subscription Admin RPCs are missing';
+  END IF;
+
+  RAISE NOTICE 'PASS: Admin role normalization, Owner Operator RPCs, Owner helper, subscription schema and Admin RPC signatures verified.';
 END
 $preflight$;
