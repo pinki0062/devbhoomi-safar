@@ -2518,7 +2518,7 @@ export default function App() {
     }
 
     if (page === 'adminUsersList') {
-      const options = ['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints','advertisements','fare_management','service_area_management','tourism_management','tour_operator_verification','reports','finance','payment_reports'];
+      const options = ['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints','advertisements','fare_management','service_area_management','tourism_management','tour_operator_verification','reports','finance'];
       return <><Text style={styles.sectionTitle}>Owner द्वारा Operator account जोड़ें</Text>
         <Text style={styles.cardSub}>पहले उस व्यक्ति का मोबाइल OTP से account बनना चाहिए। फिर उसका Supabase Auth User ID यहाँ डालें।</Text>
         {renderField('operator_user_id')}
