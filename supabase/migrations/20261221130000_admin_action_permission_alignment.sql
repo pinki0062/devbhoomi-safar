@@ -76,56 +76,43 @@ END; $$;
 -- This replaces the legacy user_roles role test with the canonical active Owner
 -- check used by Admin Panel access and other Owner-only administration RPCs.
 CREATE OR REPLACE FUNCTION public.admin_review_driver_subscription_payment(
-  p_payment_id uuid, p_decision text, p_admin_note text
+  p_payment_id uuid, p_decision text, p_admin_note text DEFAULT NULL
 ) RETURNS timestamptz
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,private,pg_temp AS $$
-DECLARE
-  v_payment public.subscription_payments%ROWTYPE;
-  v_plan public.subscription_plans%ROWTYPE;
-  v_end timestamptz;
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='public','pg_temp' AS $$
+DECLARE v_payment public.subscription_payments%ROWTYPE; v_plan public.subscription_plans%ROWTYPE; v_end timestamptz;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
     RAISE EXCEPTION 'Active Owner permission required' USING errcode='42501';
   END IF;
-  IF p_decision NOT IN('paid','failed') THEN
-    RAISE EXCEPTION 'Decision must be paid or failed';
-  END IF;
-  SELECT * INTO v_payment FROM public.subscription_payments
-  WHERE id=p_payment_id FOR UPDATE;
+  IF p_decision NOT IN('paid','failed') THEN RAISE EXCEPTION 'Decision must be paid or failed'; END IF;
+  SELECT * INTO v_payment FROM public.subscription_payments WHERE id=p_payment_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Payment request not found'; END IF;
-  IF v_payment.status NOT IN('pending','under_review') THEN
-    RAISE EXCEPTION 'Payment request has already been reviewed';
-  END IF;
+  IF v_payment.status NOT IN('pending','under_review') THEN RAISE EXCEPTION 'Payment request has already been reviewed'; END IF;
   IF p_decision='failed' THEN
     UPDATE public.subscription_payments SET status='failed',
-      metadata=metadata||jsonb_build_object('admin_note',coalesce(p_admin_note,''),
-        'reviewed_by',auth.uid(),'reviewed_at',now())
+      metadata=metadata||jsonb_build_object('admin_note',COALESCE(p_admin_note,''),'reviewed_by',auth.uid(),'reviewed_at',now())
     WHERE id=p_payment_id;
     INSERT INTO public.subscription_events(driver_id,subscription_id,event_type,details)
     VALUES(v_payment.driver_id,v_payment.subscription_id,'payment_rejected',
-      jsonb_build_object('payment_id',p_payment_id,'admin_note',coalesce(p_admin_note,'')));
+      jsonb_build_object('payment_id',p_payment_id,'admin_note',COALESCE(p_admin_note,'')));
     RETURN NULL;
   END IF;
-  SELECT * INTO v_plan FROM public.subscription_plans
-  WHERE id=v_payment.plan_id AND active=true;
+  SELECT * INTO v_plan FROM public.subscription_plans WHERE id=v_payment.plan_id AND active=true;
   IF NOT FOUND THEN RAISE EXCEPTION 'Plan is no longer active'; END IF;
   UPDATE public.driver_subscriptions SET plan_id=v_plan.id,status='active',
     current_period_start=CASE WHEN current_period_end>now() THEN current_period_start ELSE now() END,
-    current_period_end=greatest(coalesce(current_period_end,now()),now())
-      +(v_plan.duration_days||' days')::interval,updated_at=now()
+    current_period_end=GREATEST(COALESCE(current_period_end,now()),now())+(v_plan.duration_days||' days')::interval,
+    updated_at=now()
   WHERE driver_id=v_payment.driver_id RETURNING current_period_end INTO v_end;
-  IF v_end IS NULL THEN RAISE EXCEPTION 'Driver subscription record not found'; END IF;
   UPDATE public.subscription_payments SET status='paid',paid_at=now(),
-    metadata=metadata||jsonb_build_object('admin_note',coalesce(p_admin_note,''),
-      'reviewed_by',auth.uid(),'reviewed_at',now())
+    metadata=metadata||jsonb_build_object('admin_note',COALESCE(p_admin_note,''),'reviewed_by',auth.uid(),'reviewed_at',now())
   WHERE id=p_payment_id;
   INSERT INTO public.subscription_events(driver_id,subscription_id,event_type,details)
   VALUES(v_payment.driver_id,v_payment.subscription_id,'subscription_activated',
     jsonb_build_object('payment_id',p_payment_id,'plan_id',v_plan.id,'period_end',v_end));
   INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
   VALUES(auth.uid(),'driver_subscription_payment_approved','driver',v_payment.driver_id,
-    jsonb_build_object('payment_id',p_payment_id,'plan_id',v_plan.id,
-      'amount_inr',v_payment.amount_inr,'period_end',v_end));
+    jsonb_build_object('payment_id',p_payment_id,'plan_id',v_plan.id,'amount_inr',v_payment.amount_inr,'period_end',v_end));
   RETURN v_end;
 END; $$;
 
