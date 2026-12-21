@@ -413,7 +413,7 @@ $$;
 -- that previously had no eligible Driver, even if no Driver App is actively polling.
 select cron.schedule(
   'devbhoomi-local-taxi-dispatch-expiry',
-  '1 second',
+  '* * * * *',
   'select public.driver_advance_expired_local_taxi_dispatches();'
 );
 
