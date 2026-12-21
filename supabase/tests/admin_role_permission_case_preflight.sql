@@ -547,6 +547,83 @@ BEGIN
     RAISE EXCEPTION 'HOTEL_DOCUMENT_STORAGE_POLICY_FAILED: hotel document storage is not scoped to hotel verification permission';
   END IF;
 
+
+  -- Booking monitor RPCs must use booking_management on the server.
+  IF to_regprocedure('public.admin_list_taxi_bookings()') IS NULL
+     OR to_regprocedure('public.admin_list_sharing_taxi_bookings()') IS NULL THEN
+    RAISE EXCEPTION 'BOOKING_MONITOR_RPC_FAILED: Taxi or Sharing Admin list RPC is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_list_taxi_bookings()'::regprocedure) INTO v_def;
+  IF position('booking_management' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'TAXI_BOOKING_PERMISSION_FAILED: Taxi booking monitor lacks booking_management guard';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_list_sharing_taxi_bookings()'::regprocedure) INTO v_def;
+  IF position('booking_management' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SHARING_BOOKING_PERMISSION_FAILED: Sharing booking monitor lacks booking_management guard';
+  END IF;
+  IF NOT has_function_privilege('authenticated','public.admin_list_taxi_bookings()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_list_sharing_taxi_bookings()','EXECUTE')
+     OR has_function_privilege('anon','public.admin_list_taxi_bookings()','EXECUTE')
+     OR has_function_privilege('anon','public.admin_list_sharing_taxi_bookings()','EXECUTE') THEN
+    RAISE EXCEPTION 'BOOKING_MONITOR_GRANT_FAILED: booking monitor RPC grants are not restricted to authenticated';
+  END IF;
+
+  -- Complaint workflow RPCs are separate from booking monitoring.
+  IF to_regprocedure('public.admin_list_complaints()') IS NULL
+     OR to_regprocedure('public.admin_update_complaint_status(uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'COMPLAINT_RPC_FAILED: complaint list or status RPC is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_list_complaints()'::regprocedure) INTO v_def;
+  IF position('complaints' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'COMPLAINT_LIST_PERMISSION_FAILED: complaint list lacks complaints permission guard';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_update_complaint_status(uuid,text)'::regprocedure) INTO v_def;
+  IF position('complaints' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'COMPLAINT_UPDATE_PERMISSION_FAILED: complaint update lacks permission guard or audit logging';
+  END IF;
+
+  -- Customer profile search is Reports-scoped; account status changes are
+  -- Owner-only. Both are called through Backend.js with these exact signatures.
+  IF to_regprocedure('public.admin_list_customer_profiles(text,integer)') IS NULL
+     OR to_regprocedure('public.admin_set_customer_account_status(uuid,text)') IS NULL THEN
+    RAISE EXCEPTION 'CUSTOMER_ACCOUNT_RPC_FAILED: customer list or account status RPC is missing';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_list_customer_profiles(text,integer)'::regprocedure) INTO v_def;
+  IF position('reports' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'CUSTOMER_LIST_PERMISSION_FAILED: customer list lacks reports permission guard';
+  END IF;
+  SELECT pg_get_functiondef('public.admin_set_customer_account_status(uuid,text)'::regprocedure) INTO v_def;
+  IF position('is_devboomi_owner' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'CUSTOMER_STATUS_OWNER_GUARD_FAILED: account status change must be Owner-only and audited';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='profiles'
+      AND policyname='Devboomi admins with reports permission view profiles'
+      AND cmd='SELECT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(qual,'') LIKE '%reports%'
+  ) THEN
+    RAISE EXCEPTION 'CUSTOMER_PROFILE_RLS_FAILED: Reports-scoped profile SELECT policy missing';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid='public.profiles'::regclass
+      AND tgname='profiles_guard_account_status_change'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'CUSTOMER_STATUS_TRIGGER_FAILED: Owner-only profile account status trigger missing';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated','public.admin_list_customer_profiles(text,integer)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_set_customer_account_status(uuid,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_list_customer_profiles(text,integer)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_set_customer_account_status(uuid,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'CUSTOMER_ACCOUNT_GRANT_FAILED: customer RPC grants are not restricted to authenticated';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
