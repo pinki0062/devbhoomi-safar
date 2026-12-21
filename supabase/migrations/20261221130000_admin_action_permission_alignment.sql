@@ -155,6 +155,27 @@ GRANT EXECUTE ON FUNCTION public.admin_review_driver_subscription_payment(uuid,t
 GRANT EXECUTE ON FUNCTION public.admin_start_driver_subscription_trial(uuid) TO authenticated;
 
 
+-- Allow either Booking or Tourism Operators to load the Admin tour-package list.
+CREATE OR REPLACE FUNCTION public.admin_list_tour_packages()
+RETURNS SETOF public.tour_packages
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, private, pg_temp
+AS $
+BEGIN
+  IF auth.uid() IS NULL OR NOT (
+    private.admin_has_permission('booking_management')
+    OR private.admin_has_permission('tourism_management')
+  ) THEN
+    RAISE EXCEPTION 'Booking or tourism management permission required' USING errcode='42501';
+  END IF;
+  RETURN QUERY SELECT * FROM public.tour_packages ORDER BY created_at DESC;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.admin_list_tour_packages() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_tour_packages() TO authenticated;
+
 -- Keep tour-package image updates aligned with the same Booking OR Tourism
 -- permission accepted by package create/update and approval actions.
 CREATE OR REPLACE FUNCTION public.admin_set_tour_package_image(
