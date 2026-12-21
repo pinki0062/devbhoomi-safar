@@ -366,6 +366,7 @@ export default function App() {
   const [adminCharDhamBookings, setAdminCharDhamBookings] = useState([]);
   const [myCharDhamBookings, setMyCharDhamBookings] = useState([]);
   const [charDhamEligibleDrivers, setCharDhamEligibleDrivers] = useState([]);
+  const [charDhamAdminLoadError, setCharDhamAdminLoadError] = useState('');
   const [driverCharDhamBookings, setDriverCharDhamBookings] = useState([]);
   const [tourismDestinations, setTourismDestinations] = useState([]);
   const [selectedTourismDestination, setSelectedTourismDestination] = useState(null);
@@ -589,6 +590,7 @@ export default function App() {
   const [adminAnalytics, setAdminAnalytics] = useState(null);
   const [adminLocalTaxiDispatchStats, setAdminLocalTaxiDispatchStats] = useState([]);
   const [adminParcelOtpRows, setAdminParcelOtpRows] = useState([]);
+  const [adminParcelOtpLoadError, setAdminParcelOtpLoadError] = useState('');
   const [adminVehicleCategoryFilter, setAdminVehicleCategoryFilter] = useState('all');
   const [analyticsFrom, setAnalyticsFrom] = useState('2026-12-18');
   const [analyticsTo, setAnalyticsTo] = useState('2026-12-19');
@@ -1808,22 +1810,31 @@ export default function App() {
     else if (section === 'tourPackages') {
       rows = await getAdminTourPackages() || [];
       if (adminMenuAllowed('bookings')) {
-        const [rates, bookings, eligibleDrivers] = await Promise.all([getCharDhamRates(), getAdminCharDhamBookings(), getAdminEligibleCharDhamDrivers()]);
-        setCharDhamRates(rates || []);
-        setAdminCharDhamBookings(bookings || []);
-        setCharDhamEligibleDrivers(eligibleDrivers || []);
+        const [ratesResult, bookingsResult, eligibleResult] = await Promise.allSettled([getCharDhamRates(), getAdminCharDhamBookings(), getAdminEligibleCharDhamDrivers()]);
+        setCharDhamRates(ratesResult.status === 'fulfilled' ? ratesResult.value || [] : []);
+        setAdminCharDhamBookings(bookingsResult.status === 'fulfilled' ? bookingsResult.value || [] : []);
+        setCharDhamEligibleDrivers(eligibleResult.status === 'fulfilled' ? eligibleResult.value || [] : []);
+        const failed = [ratesResult, bookingsResult, eligibleResult].some(result => result.status === 'rejected');
+        setCharDhamAdminLoadError(failed ? 'चारधाम की कुछ जानकारी लोड नहीं हो सकी। Refresh करें या Admin RPC/Permission की जाँच करें।' : '');
       } else {
         setCharDhamRates([]);
         setAdminCharDhamBookings([]);
         setCharDhamEligibleDrivers([]);
+        setCharDhamAdminLoadError('');
       }
     }
     else if (section === 'tourismDestinations') rows = await getAdminTourismDestinations();
     else if (section === 'tourOperatorReview') rows = await getAdminPendingTourOperators();
     else if (section === 'parcelBookings') {
-      const [parcels, otpRows] = await Promise.all([getAdminParcelBookings(), getAdminParcelOtpStatus()]);
-      rows = parcels || [];
-      setAdminParcelOtpRows(otpRows || []);
+      rows = await getAdminParcelBookings() || [];
+      try {
+        setAdminParcelOtpRows(await getAdminParcelOtpStatus() || []);
+        setAdminParcelOtpLoadError('');
+      } catch (otpError) {
+        setAdminParcelOtpRows([]);
+        setAdminParcelOtpLoadError('Parcel सूची लोड हो गई, लेकिन OTP Audit रिपोर्ट उपलब्ध नहीं है। Admin RPC/Permission की जाँच करें।');
+        console.warn('Admin Parcel OTP report unavailable:', otpError?.message || otpError);
+      }
     }
     else if (section === 'auditLogs') rows = await getOwnerAuditLogs(200);
     else if (section === 'financialManagement') {
@@ -2735,6 +2746,7 @@ export default function App() {
             Alert.alert('दर अपडेट','चारधाम की नई वाहन दर सेव हो गई।');
           })} />
         </View>)}
+        {charDhamAdminLoadError ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{charDhamAdminLoadError}</Text> : null}
         <Text style={styles.sectionTitle}>चारधाम बुकिंग अनुरोध ({adminCharDhamBookings.length})</Text>
         {adminCharDhamBookings.map(item=><View key={item.id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.package_title || item.dham_option}</Text>
@@ -2743,8 +2755,10 @@ export default function App() {
           {!item.assigned_driver_id ? (charDhamEligibleDrivers.length ? charDhamEligibleDrivers.map(driver => driver.vehicles.map(vehicle =>
             <Button key={item.id+'-'+vehicle.id} title={`Assign ${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`} onPress={()=>Alert.alert('चारधाम ड्राइवर असाइन करें?',`${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`,[{text:'रद्द',style:'cancel'},{text:'Assign',onPress:()=>runBusy(async()=>{
               await adminAssignCharDhamDriver({bookingId:item.id,driverId:driver.user_id,vehicleId:vehicle.id});
-              const [bookings,eligible]=await Promise.all([getAdminCharDhamBookings(),getAdminEligibleCharDhamDrivers()]);
-              setAdminCharDhamBookings(bookings||[]);setCharDhamEligibleDrivers(eligible||[]);
+              const [bookingsResult,eligibleResult]=await Promise.allSettled([getAdminCharDhamBookings(),getAdminEligibleCharDhamDrivers()]);
+              if(bookingsResult.status==='fulfilled') setAdminCharDhamBookings(bookingsResult.value||[]);
+              if(eligibleResult.status==='fulfilled') setCharDhamEligibleDrivers(eligibleResult.value||[]);
+              setCharDhamAdminLoadError(bookingsResult.status==='rejected'||eligibleResult.status==='rejected'?'चारधाम असाइनमेंट सेव हुआ, लेकिन कुछ सूची अपडेट नहीं हुई। Refresh करें।':'');
               Alert.alert('असाइन हो गया','ड्राइवर और गाड़ी बुकिंग में जोड़ दिए गए।');
             })}])} />
           )) : <Text style={styles.cardSub}>अभी कोई Approved Driver और Active Approved Vehicle उपलब्ध नहीं है। Approval पूरा होने के बाद यहाँ Assign विकल्प आएगा।</Text>) : null}
@@ -2873,9 +2887,10 @@ export default function App() {
     }
     if (page === 'parcelBookingsList') {
       const nextStatuses = { pending:['quoted','cancelled'], quoted:['accepted','cancelled'], accepted:['cancelled'] };
-      return <><Text style={styles.cardSub}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text><Button title="Parcel List Refresh" color="#4267A5" onPress={() => runBusy(async () => { const [parcels,otpRows] = await Promise.all([getAdminParcelBookings(),getAdminParcelOtpStatus()]); setRoleItems(parcels || []); setAdminParcelOtpRows(otpRows || []); })}/>{roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>Parcel · {item.status}</Text><Text style={styles.cardSub}>{item.pickup} → {item.drop_location}</Text><Text style={styles.cardSub}>{item.parcel_details?.description || ''} · Customer {item.customer_id}</Text><Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
+      return <><Text style={styles.cardSub}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text><Button title="Parcel List Refresh" color="#4267A5" onPress={() => runBusy(async () => { setRoleItems(await getAdminParcelBookings() || []); try { setAdminParcelOtpRows(await getAdminParcelOtpStatus() || []); setAdminParcelOtpLoadError(''); } catch (otpError) { setAdminParcelOtpRows([]); setAdminParcelOtpLoadError('Parcel सूची लोड हो गई, लेकिन OTP Audit रिपोर्ट उपलब्ध नहीं है। Admin RPC/Permission की जाँच करें।'); console.warn('Admin Parcel OTP report unavailable:', otpError?.message || otpError); } })}/>{roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>Parcel · {item.status}</Text><Text style={styles.cardSub}>{item.pickup} → {item.drop_location}</Text><Text style={styles.cardSub}>{item.parcel_details?.description || ''} · Customer {item.customer_id}</Text><Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
         <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:10, marginVertical:8 }}>
           <Text style={styles.cardTitle}>Pickup / Delivery OTP Audit</Text>
+          {adminParcelOtpLoadError ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{adminParcelOtpLoadError}</Text> : null}
           {adminParcelOtpRows.filter(challenge => challenge.parcel_booking_id === item.id).map((challenge,index) => <Text key={challenge.challenge_type+'-'+index} style={styles.cardSub}>
             {challenge.challenge_type}: {challenge.is_verified ? 'Verified' : challenge.is_expired ? 'Expired' : 'Pending'} · Attempts: {challenge.attempts ?? 0} · Expires: {challenge.expires_at ? new Date(challenge.expires_at).toLocaleString() : '—'} · Verified: {challenge.verified_at ? new Date(challenge.verified_at).toLocaleString() : '—'}
           </Text>)}
