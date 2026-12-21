@@ -3669,7 +3669,7 @@ export default function App() {
       const partnerTypes = [{id:'driver',label:'Driver'},{id:'hotel_owner',label:'Hotel Owner'},{id:'vehicle_owner',label:'Vehicle Owner'}];
       const refreshPlans = () => runBusy(async () => { const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]); setAdminPartnerSubscriptionPlans(plans || []); setAdminPartnerSubscriptions(subscriptions || []); });
       const savePlan = () => runBusy(async () => {
-        const plan = { id:String(form.partner_plan_id || '').trim(), partner_type:adminPartnerSubscriptionType, name:String(form.partner_plan_name || '').trim(), duration_days:form.partner_plan_duration || 30, price_inr:form.partner_plan_price || 0, trial_days:form.partner_plan_trial || 30, active:form.partner_plan_active !== 'false' };
+        const plan = { id:String(form.partner_plan_id || '').trim(), partner_type:adminPartnerSubscriptionType, name:String(form.partner_plan_name || '').trim(), duration_days:form.partner_plan_duration || 30, price_inr:form.partner_plan_price || 0, trial_days:form.partner_plan_trial || 30, active:form.partner_plan_active === 'true' };
         if (!plan.id || !plan.name) throw new Error('Plan ID और Plan Name भरें।');
         await upsertAdminPartnerSubscriptionPlan(plan);
         const [plans, subscriptions] = await Promise.all([getAdminPartnerSubscriptionPlans(), getAdminPartnerSubscriptions()]);
@@ -3699,9 +3699,14 @@ export default function App() {
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{partnerTypes.map(item => <Button key={item.id} title={(adminPartnerSubscriptionType===item.id?'✓ ':'')+item.label} onPress={() => setAdminPartnerSubscriptionType(item.id)} />)}</View>
           <Text style={styles.cardTitle}>Plan Setup</Text>
           {renderField('partner_plan_id')}{renderField('partner_plan_name')}{renderField('partner_plan_duration','numeric')}{renderField('partner_plan_price','numeric')}{renderField('partner_plan_trial','numeric')}
+          <Text style={styles.cardSub}>नया Plan डिफ़ॉल्ट रूप से OFF रहेगा। इसे Active करने के लिए Owner को स्पष्ट रूप से चुनना होगा।</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+            <Button title={form.partner_plan_active === 'true' ? '✓ Plan Active' : 'Plan OFF (Default)'} onPress={() => setForm(old => ({...old,partner_plan_active:'false'}))} />
+            <Button title={form.partner_plan_active === 'true' ? '✓ Enable Plan' : 'Enable Plan'} onPress={() => setForm(old => ({...old,partner_plan_active:'true'}))} />
+          </View>
           <Button title="Save / Update Plan" onPress={savePlan} />
           <Button title="Refresh Plans" onPress={refreshPlans} />
-          {(adminPartnerSubscriptionPlans || []).filter(x=>x.partner_type===adminPartnerSubscriptionType).map(plan => <View key={plan.id} style={styles.card}><Text style={styles.cardTitle}>{plan.name} · {plan.id}</Text><Text style={styles.cardSub}>₹{plan.price_inr} · {plan.duration_days} दिन · Trial {plan.trial_days} दिन · {plan.active?'Active':'Inactive'}</Text><Button title="इस Plan ID को चुनें" onPress={() => setForm(old=>({...old,partner_plan_id:plan.id,partner_plan_name:plan.name,partner_plan_duration:String(plan.duration_days),partner_plan_price:String(plan.price_inr),partner_plan_trial:String(plan.trial_days)}))} /></View>)}
+          {(adminPartnerSubscriptionPlans || []).filter(x=>x.partner_type===adminPartnerSubscriptionType).map(plan => <View key={plan.id} style={styles.card}><Text style={styles.cardTitle}>{plan.name} · {plan.id}</Text><Text style={styles.cardSub}>₹{plan.price_inr} · {plan.duration_days} दिन · Trial {plan.trial_days} दिन · {plan.active?'Active':'Inactive'}</Text><Button title="इस Plan ID को चुनें" onPress={() => setForm(old=>({...old,partner_plan_id:plan.id,partner_plan_name:plan.name,partner_plan_duration:String(plan.duration_days),partner_plan_price:String(plan.price_inr),partner_plan_trial:String(plan.trial_days),partner_plan_active:String(plan.active)}))} /></View>)}
         </View>
         <View style={styles.record}>
           <Text style={styles.cardTitle}>Partner Trial / Activation / Renewal</Text>
