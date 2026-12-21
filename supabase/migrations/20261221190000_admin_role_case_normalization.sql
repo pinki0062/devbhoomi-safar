@@ -174,3 +174,37 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.admin_owner_upsert_operator(uuid,jsonb,boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_owner_upsert_operator(uuid,jsonb,boolean) TO authenticated;
+
+
+-- Canonical UI RPC name used by src/services/backend.js.
+-- Keep this alias Owner-only and normalize the role comparison.
+CREATE OR REPLACE FUNCTION public.owner_set_operator_active(
+  p_operator_id uuid,
+  p_active boolean
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
+    RAISE EXCEPTION 'Only Owner can manage Operator accounts' USING ERRCODE = '42501';
+  END IF;
+  IF p_operator_id IS NULL OR p_active IS NULL THEN
+    RAISE EXCEPTION 'Valid Operator ID and active status are required';
+  END IF;
+  UPDATE public.admin_accounts
+     SET active = p_active
+   WHERE user_id = p_operator_id
+     AND lower(admin_level::text) = 'operator';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Operator account not found';
+  END IF;
+  INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
+  VALUES(auth.uid(),'operator_active_status_updated','admin_account',p_operator_id,
+    jsonb_build_object('active',p_active));
+END;
+$$;
+REVOKE ALL ON FUNCTION public.owner_set_operator_active(uuid,boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.owner_set_operator_active(uuid,boolean) TO authenticated;
