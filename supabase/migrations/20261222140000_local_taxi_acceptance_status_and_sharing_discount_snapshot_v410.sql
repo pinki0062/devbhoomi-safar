@@ -31,20 +31,18 @@ BEGIN
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing fare snapshot insert columns not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
 
-  v_old := 'v_area.district, v_area.locality, v_total_route_fare,' || chr(10) ||
-    '    v_cutoff, NULL, NULL';
-  v_new := 'v_area.district, v_area.locality, v_total_route_fare, v_original_route_fare, v_discount_percent, v_discount_amount,' || chr(10) ||
-    '    v_cutoff, NULL, NULL';
+  v_old := 'v_area.district, v_area.locality, v_total_route_fare, v_cutoff, NULL, NULL';
+  v_new := 'v_area.district, v_area.locality, v_total_route_fare, v_original_route_fare, v_discount_percent, v_discount_amount, v_cutoff, NULL, NULL';
   IF position(v_old in v_def)=0 THEN RAISE EXCEPTION 'Sharing fare snapshot insert values not found'; END IF;
   v_def:=replace(v_def,v_old,v_new);
 
-  v_old := '''minimum_fare'', v_min,' || chr(10) ||
-    '      ''total_route_fare'', v_total_route_fare,';
-  v_new := '''minimum_fare'', v_min,' || chr(10) ||
+  v_old := '''base_fare'', v_base, ''minimum_fare'', v_min,' || chr(10) ||
+    '      ''nine_seater_hill_minimum_applied'',';
+  v_new := '''base_fare'', v_base, ''minimum_fare'', v_min,' || chr(10) ||
     '      ''original_route_fare'',v_original_route_fare,' || chr(10) ||
     '      ''discount_percent'',v_discount_percent,' || chr(10) ||
     '      ''discount_amount'',v_discount_amount,' || chr(10) ||
-    '      ''total_route_fare'', v_total_route_fare,';
+    '      ''nine_seater_hill_minimum_applied'',';
   IF position(v_old in v_def)>0 THEN v_def:=replace(v_def,v_old,v_new); END IF;
   EXECUTE v_def;
 END $$;
