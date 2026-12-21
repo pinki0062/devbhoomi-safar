@@ -50,6 +50,12 @@ BEGIN
   IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
     RAISE EXCEPTION 'Only the active Owner can start partner trials';
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.partner_subscription_settings
+    WHERE id=true AND enabled=true
+  ) THEN
+    RAISE EXCEPTION 'Partner subscription system is disabled; enable it before starting trials';
+  END IF;
   IF p_partner_type NOT IN ('driver','hotel_owner','vehicle_owner') OR p_partner_user_id IS NULL THEN
     RAISE EXCEPTION 'Invalid partner identity';
   END IF;
@@ -93,6 +99,12 @@ DECLARE v_plan public.partner_subscription_plans%ROWTYPE;
 BEGIN
   IF auth.uid() IS NULL OR NOT public.is_devboomi_owner() THEN
     RAISE EXCEPTION 'Only the active Owner can activate partner subscriptions';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.partner_subscription_settings
+    WHERE id=true AND enabled=true
+  ) THEN
+    RAISE EXCEPTION 'Partner subscription system is disabled; enable it before activation';
   END IF;
   IF p_partner_type NOT IN ('driver','hotel_owner','vehicle_owner') OR p_partner_user_id IS NULL THEN
     RAISE EXCEPTION 'Invalid partner identity';
