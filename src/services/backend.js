@@ -1241,13 +1241,17 @@ export async function getAdminPendingHotels() {
 export async function setAdminDriverStatus(driverId, status, reviewNote = null) {
   await currentUser();
   if (!driverId || !['approved','rejected','suspended'].includes(status)) throw new Error('Driver और सही status जरूरी है।');
-  if (status === 'rejected' && !String(reviewNote || '').trim()) throw new Error('Driver Reject करने का कारण लिखें।');
+  if (['rejected','suspended'].includes(status) && !String(reviewNote || '').trim()) {
+    throw new Error(status === 'suspended' ? 'Driver Suspend करने का कारण लिखें।' : 'Driver Reject करने का कारण लिखें।');
+  }
   return result(await supabase.rpc('admin_set_driver_status', { p_driver_id: driverId, p_status: status, p_review_note: reviewNote || null }));
 }
 export async function setAdminHotelStatus(hotelId, status, reviewNote = null) {
   await currentUser();
   if (!hotelId || !['approved','rejected','suspended'].includes(status)) throw new Error('Hotel और सही status जरूरी है।');
-  if (status === 'rejected' && !String(reviewNote || '').trim()) throw new Error('Hotel Reject करने का कारण लिखें।');
+  if (['rejected','suspended'].includes(status) && !String(reviewNote || '').trim()) {
+    throw new Error(status === 'suspended' ? 'Hotel Suspend करने का कारण लिखें।' : 'Hotel Reject करने का कारण लिखें।');
+  }
   return result(await supabase.rpc('admin_set_hotel_status', { p_hotel_id: hotelId, p_status: status, p_review_note: reviewNote || null }));
 }
 export async function getAdminBookings() {
