@@ -1,4 +1,5 @@
 name: D-SAFAR Admin Final Testing APK
+# Branch-scoped validation trigger; no build behavior changed.
 
 on:
   workflow_dispatch:
