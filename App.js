@@ -3697,9 +3697,6 @@ export default function App() {
             {item.account_status !== 'suspended' ? <Button title="Suspend" color="#8A5A00" onPress={() => Alert.alert('Customer Suspend करें?', 'इस account से नई booking रोक दी जाएगी।', [{ text:'Cancel', style:'cancel' }, { text:'Suspend', style:'destructive', onPress:() => runBusy(async () => { await setAdminCustomerAccountStatus(item.id, 'suspended'); setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []); }) }])} /> : null}
           </View> : null}
         </> : <Text style={styles.cardSub}>{item.created_at || item.scheduled_at || ''}</Text>}
-        {page === 'usersList' && roleItems.length === 0 ? <Text style={styles.empty}>अभी Profiles सूची में कोई रिकॉर्ड नहीं है। Refresh करके दोबारा जाँचें।</Text> : null}
-        {page === 'usersList' && roleItems.length > 0 && !visibleRows.length ? <Text style={styles.empty}>इस Account Status Filter में कोई Customer नहीं मिला।</Text> : null}
-        {page === 'bookingsList' && roleItems.length > 0 && !visibleRows.length ? <Text style={styles.empty}>इस Search और Status Filter में कोई Booking नहीं मिली।</Text> : null}
         {page === 'complaintsList' ? <>
           <Text style={styles.cardSub}>शिकायत: {item.description || 'विवरण उपलब्ध नहीं'} </Text>
           <Text style={styles.cardSub}>शिकायत की स्थिति: {item.status || 'pending'} · शिकायतकर्ता: {item.submitted_by || '—'}</Text>
@@ -3756,7 +3753,11 @@ export default function App() {
           <Button title="Confirm" onPress={() => runBusy(async () => { await confirmHotelOwnerBooking(item.id); const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); })} />
           {item.payment_method === 'pay_at_hotel' && item.payment_status === 'pending' ? <Button title="Reject" color="#B3261E" onPress={() => runBusy(async () => { await rejectHotelOwnerBooking(item.id); const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); })} /> : null}
         </View> : item.booking_status === 'pending' && item.payment_method === 'online' && item.payment_status !== 'paid' ? <Text style={styles.cardSub}>Online payment confirmation का इंतज़ार है। Payment verified होने पर ही booking confirm की जा सकती है।</Text> : null}</> : null}
-      </View>)}</>;
+      </View>)}
+      {page === 'usersList' && roleItems.length === 0 ? <Text style={styles.empty}>अभी Profiles सूची में कोई रिकॉर्ड नहीं है। Refresh करके दोबारा जाँचें।</Text> : null}
+      {page === 'usersList' && roleItems.length > 0 && !visibleRows.length ? <Text style={styles.empty}>इस Account Status Filter में कोई Customer नहीं मिला।</Text> : null}
+      {page === 'bookingsList' && roleItems.length > 0 && !visibleRows.length ? <Text style={styles.empty}>इस Search और Status Filter में कोई Booking नहीं मिली।</Text> : null}
+      </>;
     }
     if (page === 'serviceAreasDriver') {
       if (!driverProfile) return <><Text style={styles.cardSub}>पहले Driver Registration पूरा करें।</Text><Button title="Driver Registration" onPress={() => go('register')} /></>;
