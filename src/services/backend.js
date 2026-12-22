@@ -591,15 +591,16 @@ export async function getAdminSecurityDepositSettings() {
   const rows = result(await supabase.rpc('admin_get_security_deposit_settings'));
   return rows?.[0] || null;
 }
-export async function saveAdminSecurityDepositSettings({ enabled, driverAmount, hotelAmount }) {
+export async function saveAdminSecurityDepositSettings({ enabled, driverAmount, hotelAmount, vehicleOwnerAmount = 0 }) {
   await currentUser();
-  if (typeof enabled !== 'boolean' || !Number.isFinite(Number(driverAmount)) || !Number.isFinite(Number(hotelAmount)) || Number(driverAmount) < 0 || Number(hotelAmount) < 0) {
+  if (typeof enabled !== 'boolean' || ![driverAmount, hotelAmount, vehicleOwnerAmount].every(value => Number.isFinite(Number(value)) && Number(value) >= 0)) {
     throw new Error('Security Money settings सही भरें।');
   }
   return result(await supabase.rpc('admin_set_security_deposit_settings', {
     p_enabled: enabled,
     p_driver_amount: Number(driverAmount),
-    p_hotel_owner_amount: Number(hotelAmount)
+    p_hotel_owner_amount: Number(hotelAmount),
+    p_vehicle_owner_amount: Number(vehicleOwnerAmount)
   }));
 }
 export async function getAdminPaymentTransactions({ limit = 100, offset = 0 } = {}) {
