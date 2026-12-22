@@ -1777,7 +1777,7 @@ export default function App() {
       if (!startAt || !endAt || endAt <= startAt) throw new Error('शुरू और समाप्ति की सही तारीख चुनें। समाप्ति तारीख शुरू होने के बाद या उसी दिन हो सकती है।');
       let imagePath = adForm.image_path || null;
       const uploadedMedia = [];
-      validateAdVideoDuration(selectedAdMedia);
+      await validateAdVideoDuration(selectedAdMedia);
       for (const asset of selectedAdMedia) {
         const uploaded = await uploadAdminAdMedia({ uri: asset.uri, fileName: asset.name || asset.fileName || asset.uri.split('/').pop(), mimeType: asset.mimeType || asset.type, size: asset.size });
         uploadedMedia.push(uploaded);
