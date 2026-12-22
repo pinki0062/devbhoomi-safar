@@ -4284,7 +4284,7 @@ export default function App() {
             Alert.alert('Security Money Settings', 'राशि सेव होगी। मौजूदा OFF/ON स्थिति नहीं बदलेगी।', [
               {text:'रद्द करें',style:'cancel'},
               {text:'सेव करें',onPress:()=>runBusy(async()=>{
-                await saveAdminSecurityDepositSettings({enabled,driverAmount,hotelAmount});
+                await saveAdminSecurityDepositSettings({enabled,driverAmount,hotelAmount,vehicleOwnerAmount:Number(securityDepositSettings?.vehicle_owner_amount ?? 0)});
                 const latest=await getAdminSecurityDepositSettings();
                 setSecurityDepositSettings(latest);
                 Alert.alert('Settings सुरक्षित','Security Money की राशि अपडेट हो गई। ON/OFF स्थिति नहीं बदली।');
