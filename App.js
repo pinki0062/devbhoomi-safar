@@ -2629,14 +2629,14 @@ export default function App() {
       return <>
         <View style={{ backgroundColor:ADMIN_SKY, borderRadius:18, padding:16, marginBottom:12, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE, elevation:3 }}>
           <Text style={{ color:'#FFFFFF', fontSize:21, fontWeight:'900' }}>🔐 Admin Audit Logs</Text>
-          <Text style={{ color:'#F4F0E5', fontSize:12, marginTop:5, lineHeight:18 }}>प्रशासनिक गतिविधियों का सुरक्षित रिकॉर्ड · केवल Admin Owner</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:5, lineHeight:18 }}>प्रशासनिक गतिविधियों का सुरक्षित रिकॉर्ड · केवल Admin Owner</Text>
           <View style={{ flexDirection:'row', gap:8, marginTop:12 }}>
             <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}>
               <Text style={{ color:'#526B7D', fontSize:11, fontWeight:'700' }}>कुल लोड रिकॉर्ड</Text>
               <Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{auditRows.length}</Text>
             </View>
             <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}>
-              <Text style={{ color:'#687568', fontSize:11, fontWeight:'700' }}>फ़िल्टर के बाद</Text>
+              <Text style={{ color:'#526B7D', fontSize:11, fontWeight:'700' }}>फ़िल्टर के बाद</Text>
               <Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{filteredAuditRows.length}</Text>
             </View>
           </View>
