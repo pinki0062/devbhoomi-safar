@@ -2936,74 +2936,96 @@ export default function App() {
           <Button title="विज्ञापन Delete करें" color="#B3261E" onPress={() => Alert.alert('विज्ञापन हटाएँ?', `“${ad.title || 'यह विज्ञापन'}” स्थायी रूप से हट जाएगा।`, [{ text:'रद्द करें', style:'cancel' }, { text:'Delete करें', style:'destructive', onPress:() => runBusy(async () => { await deleteAdminAd(ad.id); const rows = await getAdminAds(); setRoleItems(rows || []); setActiveAds(current => current.filter(item => item.id !== ad.id)); setActiveAdIndex(0); Alert.alert('हटा दिया गया','विज्ञापन हट गया है।'); }) }])} />
         </View>)}</>;
     }
+
     if (page === 'tourPackagesList') {
+      const packageQuery = String(form.admin_tour_package_search || '').trim().toLowerCase();
+      const packageStatus = form.admin_tour_package_status || 'all';
+      const packageActive = form.admin_tour_package_active || 'all';
+      const visiblePackages = roleItems.filter(item => {
+        const matchesQuery = !packageQuery || [item.title,item.description,item.approval_status,item.id].some(value => String(value || '').toLowerCase().includes(packageQuery));
+        const matchesStatus = packageStatus === 'all' || String(item.approval_status || '').toLowerCase() === packageStatus;
+        const matchesActive = packageActive === 'all' || (packageActive === 'active' ? !!item.active : !item.active);
+        return matchesQuery && matchesStatus && matchesActive;
+      });
+      const packageCount = status => roleItems.filter(item => String(item.approval_status || '').toLowerCase() === status).length;
       return <>
         {adminMenuAllowed('bookings') ? <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>चारधाम वाहन दरें · Admin</Text>
-        <Text style={styles.cardSub}>दरें पूरी गाड़ी के लिए हैं। नई दर केवल नई बुकिंग पर लागू होगी।</Text>
-        {charDhamRates.map(rate => <View key={rate.dham_option} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{rate.dham_option==='four_dham'?'चारों धाम':rate.dham_option==='two_dham'?'2 धाम':'1 धाम'}</Text>
-          <TextInput style={styles.input} keyboardType="number-pad" defaultValue={String(Number(rate.vehicle_price))} onChangeText={value=>setCharDhamRates(current=>current.map(x=>x.dham_option===rate.dham_option?{...x,_editPrice:value}:x))} />
-          <TextInput style={styles.input} keyboardType="number-pad" defaultValue={String(rate.duration_days)} onChangeText={value=>setCharDhamRates(current=>current.map(x=>x.dham_option===rate.dham_option?{...x,_editDays:value}:x))} />
-          <Button title="दर सेव करें" onPress={()=>runBusy(async()=>{
-            const price=Number(rate._editPrice ?? rate.vehicle_price), days=Number(rate._editDays ?? rate.duration_days);
-            if(!Number.isFinite(price)||price<1||!Number.isInteger(days)||days<1||days>30) throw new Error('किराया और दिन सही भरें।');
-            await adminSetCharDhamRate({dhamOption:rate.dham_option,vehiclePrice:price,durationDays:days,active:rate.active});
-            setCharDhamRates(await getCharDhamRates() || []);
-            Alert.alert('दर अपडेट','चारधाम की नई वाहन दर सेव हो गई।');
-          })} />
-        </View>)}
-        {charDhamAdminLoadError ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{charDhamAdminLoadError}</Text> : null}
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>चारधाम बुकिंग अनुरोध ({adminCharDhamBookings.length})</Text>
-        {adminCharDhamBookings.map(item=><View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{item.package_title || item.dham_option}</Text>
-          <Text style={styles.cardSub}>तारीख: {item.travel_date} · यात्री: {item.passenger_count} · ₹{Number(item.vehicle_price).toLocaleString('en-IN')} पूरी गाड़ी</Text>
-          <Text style={styles.cardSub}>स्थिति: {item.booking_status} · Driver: {item.assigned_driver_id || 'अभी assign नहीं'}</Text>
-          {!item.assigned_driver_id ? (charDhamEligibleDrivers.length ? charDhamEligibleDrivers.map(driver => driver.vehicles.map(vehicle =>
-            <Button key={item.id+'-'+vehicle.id} title={`Assign ${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`} onPress={()=>Alert.alert('चारधाम ड्राइवर असाइन करें?',`${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`,[{text:'रद्द',style:'cancel'},{text:'Assign',onPress:()=>runBusy(async()=>{
-              await adminAssignCharDhamDriver({bookingId:item.id,driverId:driver.user_id,vehicleId:vehicle.id});
-              const [bookingsResult,eligibleResult]=await Promise.allSettled([getAdminCharDhamBookings(),getAdminEligibleCharDhamDrivers()]);
-              if(bookingsResult.status==='fulfilled') setAdminCharDhamBookings(bookingsResult.value||[]);
-              if(eligibleResult.status==='fulfilled') setCharDhamEligibleDrivers(eligibleResult.value||[]);
-              setCharDhamAdminLoadError(bookingsResult.status==='rejected'||eligibleResult.status==='rejected'?'चारधाम असाइनमेंट सेव हुआ, लेकिन कुछ सूची अपडेट नहीं हुई। Refresh करें।':'');
-              Alert.alert('असाइन हो गया','ड्राइवर और गाड़ी बुकिंग में जोड़ दिए गए।');
-            })}])} />
-          )) : <Text style={styles.cardSub}>अभी कोई Approved Driver और Active Approved Vehicle उपलब्ध नहीं है। Approval पूरा होने के बाद यहाँ Assign विकल्प आएगा।</Text>) : null}
-        </View>)}
+          <View style={{ backgroundColor:'#E7F4FB', borderRadius:16, padding:14, marginBottom:12, borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:19, fontWeight:'900' }}>चारधाम वाहन दरें · Admin</Text>
+            <Text style={{ color:'#426176', fontSize:12, marginTop:4 }}>दरें पूरी गाड़ी के लिए हैं। नई दर केवल नई बुकिंग पर लागू होगी।</Text>
+          </View>
+          {charDhamRates.map(rate => <View key={rate.dham_option} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+            <Text style={styles.cardTitle}>{rate.dham_option==='four_dham'?'चारों धाम':rate.dham_option==='two_dham'?'2 धाम':'1 धाम'}</Text>
+            <Text style={styles.fieldLabel}>पूरी गाड़ी का किराया (₹)</Text>
+            <TextInput style={styles.input} keyboardType="number-pad" defaultValue={String(Number(rate.vehicle_price))} onChangeText={value=>setCharDhamRates(current=>current.map(x=>x.dham_option===rate.dham_option?{...x,_editPrice:value}:x))} />
+            <Text style={styles.fieldLabel}>अवधि (दिन)</Text>
+            <TextInput style={styles.input} keyboardType="number-pad" defaultValue={String(rate.duration_days)} onChangeText={value=>setCharDhamRates(current=>current.map(x=>x.dham_option===rate.dham_option?{...x,_editDays:value}:x))} />
+            <Button title="दर सेव करें" onPress={()=>runBusy(async()=>{
+              const price=Number(rate._editPrice ?? rate.vehicle_price), days=Number(rate._editDays ?? rate.duration_days);
+              if(!Number.isFinite(price)||price<1||!Number.isInteger(days)||days<1||days>30) throw new Error('किराया और दिन सही भरें।');
+              await adminSetCharDhamRate({dhamOption:rate.dham_option,vehiclePrice:price,durationDays:days,active:rate.active});
+              setCharDhamRates(await getCharDhamRates() || []);
+              Alert.alert('दर अपडेट','चारधाम की नई वाहन दर सेव हो गई।');
+            })} />
+          </View>)}
+          {charDhamAdminLoadError ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{charDhamAdminLoadError}</Text> : null}
+          <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>चारधाम बुकिंग अनुरोध ({adminCharDhamBookings.length})</Text>
+          {adminCharDhamBookings.map(item=><View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+            <Text style={styles.cardTitle}>{item.package_title || item.dham_option}</Text>
+            <Text style={styles.cardSub}>तारीख: {item.travel_date} · यात्री: {item.passenger_count} · ₹{Number(item.vehicle_price).toLocaleString('en-IN')} पूरी गाड़ी</Text>
+            <Text style={styles.cardSub}>स्थिति: {item.booking_status} · Driver: {item.assigned_driver_id || 'अभी assign नहीं'}</Text>
+            {!item.assigned_driver_id ? (charDhamEligibleDrivers.length ? charDhamEligibleDrivers.map(driver => driver.vehicles.map(vehicle =>
+              <Button key={item.id+'-'+vehicle.id} title={`Assign ${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`} onPress={()=>Alert.alert('चारधाम ड्राइवर असाइन करें?',`${driver.profile?.full_name || 'Driver'} · ${vehicle.registration_number || vehicle.make_model || vehicle.category}`,[{text:'रद्द',style:'cancel'},{text:'Assign',onPress:()=>runBusy(async()=>{
+                await adminAssignCharDhamDriver({bookingId:item.id,driverId:driver.user_id,vehicleId:vehicle.id});
+                const [bookingsResult,eligibleResult]=await Promise.allSettled([getAdminCharDhamBookings(),getAdminEligibleCharDhamDrivers()]);
+                if(bookingsResult.status==='fulfilled') setAdminCharDhamBookings(bookingsResult.value||[]);
+                if(eligibleResult.status==='fulfilled') setCharDhamEligibleDrivers(eligibleResult.value||[]);
+                setCharDhamAdminLoadError(bookingsResult.status==='rejected'||eligibleResult.status==='rejected'?'चारधाम असाइनमेंट सेव हुआ, लेकिन कुछ सूची अपडेट नहीं हुई। Refresh करें।':'');
+                Alert.alert('असाइन हो गया','ड्राइवर और गाड़ी बुकिंग में जोड़ दिए गए।');
+              })}])} />
+            )) : <Text style={styles.cardSub}>अभी कोई Approved Driver और Active Approved Vehicle उपलब्ध नहीं है। Approval पूरा होने के बाद यहाँ Assign विकल्प आएगा।</Text>) : null}
+          </View>)}
         </> : null}
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Tour Package Management / पैकेज सूची</Text>
-        <Text style={styles.cardSub}>कुल पैकेज: {roleItems.length} · फ़िल्टर के बाद: {roleItems.filter(item => {
-          const query = String(form.admin_tour_package_search || '').trim().toLowerCase();
-          const status = form.admin_tour_package_status || 'all';
-          const active = form.admin_tour_package_active || 'all';
-          const matchesQuery = !query || [item.title,item.description,item.approval_status,item.id].some(value => String(value || '').toLowerCase().includes(query));
-          const matchesStatus = status === 'all' || String(item.approval_status || '').toLowerCase() === status;
-          const matchesActive = active === 'all' || (active === 'active' ? !!item.active : !item.active);
-          return matchesQuery && matchesStatus && matchesActive;
-        }).length}</Text>
-        <TextInput style={styles.input} value={form.admin_tour_package_search || ''} onChangeText={v => update('admin_tour_package_search',v)} placeholder="Package title, विवरण या ID खोजें" />
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
-          {['all','pending','approved','rejected'].map(value => <Button key={value} title={(form.admin_tour_package_status || 'all')===value ? '✓ '+(value==='all'?'सभी':value) : (value==='all'?'सभी':value)} color={(form.admin_tour_package_status || 'all')===value ? '#1769AA' : '#667788'} onPress={() => update('admin_tour_package_status',value)} />)}
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:18, padding:15, marginTop:8, marginBottom:12, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE }}>
+          <Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900' }}>Tour Package Management</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:4 }}>पैकेज, कीमत, अवधि और Publish Status एक जगह manage करें।</Text>
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginTop:12 }}>
+            {[{label:'TOTAL',value:roleItems.length},{label:'PENDING',value:packageCount('pending')},{label:'APPROVED',value:packageCount('approved')},{label:'REJECTED',value:packageCount('rejected')}].map(stat => <View key={stat.label} style={{ flexGrow:1, flexBasis:'21%', backgroundColor:'#FFFFFF', borderRadius:10, padding:9 }}>
+              <Text style={{ color:'#607789', fontSize:9, fontWeight:'900' }}>{stat.label}</Text><Text style={{ color:ADMIN_DEEP, fontSize:19, fontWeight:'900', marginTop:2 }}>{stat.value}</Text>
+            </View>)}
+          </View>
         </View>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
-          {['all','active','inactive'].map(value => <Button key={value} title={(form.admin_tour_package_active || 'all')===value ? '✓ '+(value==='all'?'सभी':value) : (value==='all'?'सभी':value)} color={(form.admin_tour_package_active || 'all')===value ? '#1769AA' : '#667788'} onPress={() => update('admin_tour_package_active',value)} />)}
+        <View style={{ backgroundColor:'#F5F9FC', borderWidth:1, borderColor:'#DCE7EF', borderRadius:14, padding:12, marginBottom:12 }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:13, fontWeight:'900', marginBottom:4 }}>SEARCH & FILTER</Text>
+          <TextInput style={styles.input} value={form.admin_tour_package_search || ''} onChangeText={v => update('admin_tour_package_search',v)} placeholder="Package title, विवरण या ID खोजें" />
+          <Text style={styles.fieldLabel}>Approval Status</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
+            {['all','pending','approved','rejected'].map(value => <Button key={value} title={(packageStatus===value ? '✓ ' : '')+(value==='all'?'सभी':value)} color={packageStatus===value ? ADMIN_SKY : '#667788'} onPress={() => update('admin_tour_package_status',value)} />)}
+          </View>
+          <Text style={styles.fieldLabel}>Package Availability</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>
+            {['all','active','inactive'].map(value => <Button key={value} title={(packageActive===value ? '✓ ' : '')+(value==='all'?'सभी':value)} color={packageActive===value ? ADMIN_SKY : '#667788'} onPress={() => update('admin_tour_package_active',value)} />)}
+          </View>
+          <Text style={[styles.cardSub,{marginTop:8}]}>कुल पैकेज: {roleItems.length} · फ़िल्टर के बाद: {visiblePackages.length}</Text>
         </View>
         <Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
-        {roleItems.filter(item => {
-          const query = String(form.admin_tour_package_search || '').trim().toLowerCase();
-          const status = form.admin_tour_package_status || 'all';
-          const active = form.admin_tour_package_active || 'all';
-          const matchesQuery = !query || [item.title,item.description,item.approval_status,item.id].some(value => String(value || '').toLowerCase().includes(query));
-          const matchesStatus = status === 'all' || String(item.approval_status || '').toLowerCase() === status;
-          const matchesActive = active === 'all' || (active === 'active' ? !!item.active : !item.active);
-          return matchesQuery && matchesStatus && matchesActive;
-        }).map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text><Text style={styles.cardSub}>{item.approval_status} · {item.active ? 'Active' : 'Inactive'}</Text>
-          <Button title="Edit" onPress={() => { setForm({...item, itinerary:Array.isArray(item.itinerary)?item.itinerary.join('\n'):'', inclusions:Array.isArray(item.inclusions)?item.inclusions.join('\n'):'', exclusions:Array.isArray(item.exclusions)?item.exclusions.join('\n'):''}); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
-          {item.approval_status !== 'approved' ? <Button title="Approve & Publish" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',true); setRoleItems(await getAdminTourPackages() || []); })} /> : <Button title="Pause" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',false); setRoleItems(await getAdminTourPackages() || []); })} />}
-          <Button title="Reject" color="#777" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'rejected',false); setRoleItems(await getAdminTourPackages() || []); })} />
+        {visiblePackages.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+          <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8 }}>
+            <Text style={styles.cardTitle}>{item.title}</Text>
+            <View style={{ backgroundColor:item.approval_status === 'approved' ? '#E8F5EC' : item.approval_status === 'rejected' ? '#FCE8E6' : '#FFF2E5', paddingHorizontal:10, paddingVertical:5, borderRadius:18 }}>
+              <Text style={{ color:item.approval_status === 'approved' ? '#24734B' : item.approval_status === 'rejected' ? '#B3261E' : '#99530D', fontSize:10, fontWeight:'900' }}>{String(item.approval_status || 'pending').toUpperCase()}</Text>
+            </View>
+          </View>
+          <Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text>
+          <Text style={styles.cardSub}>Availability: {item.active ? 'Active' : 'Inactive'} · Package ID: {item.id}</Text>
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginTop:8 }}>
+            <Button title="Edit" onPress={() => { setForm({...item, itinerary:Array.isArray(item.itinerary)?item.itinerary.join('\n'):'', inclusions:Array.isArray(item.inclusions)?item.inclusions.join('\n'):'', exclusions:Array.isArray(item.exclusions)?item.exclusions.join('\n'):''}); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
+            {item.approval_status !== 'approved' ? <Button title="Approve & Publish" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',true); setRoleItems(await getAdminTourPackages() || []); })} /> : <Button title="Pause" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',false); setRoleItems(await getAdminTourPackages() || []); })} />}
+            <Button title="Reject" color="#777" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'rejected',false); setRoleItems(await getAdminTourPackages() || []); })} />
+          </View>
         </View>)}
-        {roleItems.length === 0 ? <Text style={styles.empty}>अभी कोई Tour Package उपलब्ध नहीं है।</Text> : null}
-        <Button title="Tour Package सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminTourPackages() || []))} />
+        {!visiblePackages.length ? <Text style={styles.empty}>{roleItems.length ? 'इन फ़िल्टर से कोई Tour Package नहीं मिला।' : 'अभी कोई Tour Package उपलब्ध नहीं है।'}</Text> : null}
+        <Button title="Tour Package सूची Refresh करें" color={ADMIN_SKY} onPress={() => runBusy(async () => setRoleItems(await getAdminTourPackages() || []))} />
       </>;
     }
     if (page === 'tourismDestinationsList') {
