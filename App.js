@@ -2686,21 +2686,54 @@ export default function App() {
 
     if (page === 'adminUsersList') {
       const options = ['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints','advertisements','fare_management','service_area_management','tourism_management','tour_operator_verification','reports','finance'];
-      return <><Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Owner द्वारा Operator account जोड़ें</Text>
-        <Text style={styles.cardSub}>पहले उस व्यक्ति का मोबाइल OTP से account बनना चाहिए। फिर उसका Supabase Auth User ID यहाँ डालें।</Text>
-        {renderField('operator_user_id')}
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Operator permissions</Text>
-        {options.map(key => <TouchableOpacity key={key} style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]} onPress={() => setOperatorPermissions(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key])}>
-          <Text style={styles.cardTitle}>{operatorPermissions.includes(key) ? '☑' : '□'}  {key}</Text>
-        </TouchableOpacity>)}
-        <Button title="Operator सेव करें" onPress={() => runBusy(async () => { await saveAdminOperator({ userId: form.operator_user_id, permissions: operatorPermissions, active: true }); const rows = await getAdminOperatorAccounts(); setOperatorAccounts(rows || []); setForm({}); Alert.alert('सफल', 'Operator account सेव हो गया।'); })} />
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>मौजूदा Admin / Operator</Text>
-        {operatorAccounts.map(a => <View key={a.user_id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{a.admin_level} · {a.user_id}</Text>
-          <Text style={styles.cardSub}>स्थिति: {a.active ? 'Active' : 'Inactive'} · अधिकार: {(a.permission_set || []).join(', ') || 'कोई नहीं'}</Text>
-          {String(a.admin_level).toLowerCase() === 'operator' ? <Button title={a.active ? 'Deactivate Operator' : 'Activate Operator'} color={a.active ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { await setAdminOperatorActive(a.user_id, !a.active); const rows = await getAdminOperatorAccounts(); setOperatorAccounts(rows || []); })} /> : null}
-        </View>)}
-        <Text style={styles.cardSub}>Operator permissions server-side database functions से जाँची जाती हैं। Owner सभी अधिकार रखता है; Operator केवल चुनी हुई permissions इस्तेमाल कर सकता है।</Text>
+      return <>
+        <View style={{ backgroundColor:'#F3F9FD', borderRadius:20, borderWidth:1, borderColor:'#D8E8F3', padding:15, marginBottom:16 }}>
+          <View style={{ flexDirection:'row', alignItems:'center', marginBottom:10 }}>
+            <View style={{ width:42, height:42, borderRadius:13, backgroundColor:'#DDF1FC', alignItems:'center', justifyContent:'center', marginRight:11 }}>
+              <Text style={{ fontSize:22 }}>🛡️</Text>
+            </View>
+            <View style={{ flex:1 }}>
+              <Text style={{ color:ADMIN_DEEP, fontSize:17, fontWeight:'900' }}>Owner द्वारा Operator account जोड़ें</Text>
+              <Text style={{ color:'#6B8293', fontSize:11, marginTop:2 }}>DEV BHOOMI SAFAR · ADMIN ACCESS</Text>
+            </View>
+          </View>
+          <Text style={[styles.cardSub,{lineHeight:19,marginBottom:9}]}>पहले उस व्यक्ति का मोबाइल OTP से account बनना चाहिए। फिर उसका Supabase Auth User ID यहाँ डालें।</Text>
+          {renderField('operator_user_id')}
+        </View>
+        <View style={{ backgroundColor:'#FFFFFF', borderRadius:20, borderWidth:1, borderColor:'#DCE7EF', padding:15, marginBottom:16 }}>
+          <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginBottom:12 }}>
+            <Text style={[styles.sectionTitle,{marginTop:0,marginBottom:0}]}>Operator permissions</Text>
+            <View style={{ backgroundColor:'#FFF1E5', borderRadius:10, paddingHorizontal:9, paddingVertical:5 }}>
+              <Text style={{ color:'#B85C16', fontSize:11, fontWeight:'800' }}>{operatorPermissions.length} SELECTED</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between' }}>
+            {options.map(key => {
+              const selected = operatorPermissions.includes(key);
+              return <TouchableOpacity key={key} activeOpacity={0.82} style={{ width:'48.5%', minHeight:56, borderRadius:13, paddingHorizontal:10, paddingVertical:10, marginBottom:9, borderWidth:1, borderColor:selected?ADMIN_SKY:'#DCE7EF', backgroundColor:selected?'#EAF6FD':'#FFFFFF', flexDirection:'row', alignItems:'center' }} onPress={() => setOperatorPermissions(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key])}>
+                <View style={{ width:22, height:22, borderRadius:7, borderWidth:1.5, borderColor:selected?ADMIN_SKY:'#AABBC8', backgroundColor:selected?ADMIN_SKY:'#FFFFFF', alignItems:'center', justifyContent:'center', marginRight:7 }}>
+                  {selected ? <Text style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900' }}>✓</Text> : null}
+                </View>
+                <Text style={{ color:ADMIN_DEEP, fontSize:11, fontWeight:'700', flex:1 }}>{key}</Text>
+              </TouchableOpacity>;
+            })}
+          </View>
+          <Button title="Operator सेव करें" onPress={() => runBusy(async () => { await saveAdminOperator({ userId: form.operator_user_id, permissions: operatorPermissions, active: true }); const rows = await getAdminOperatorAccounts(); setOperatorAccounts(rows || []); setForm({}); Alert.alert('सफल', 'Operator account सेव हो गया।'); })} />
+        </View>
+        <View style={{ backgroundColor:'#F8FBFD', borderRadius:20, borderWidth:1, borderColor:'#DCE7EF', padding:15, marginBottom:12 }}>
+          <Text style={[styles.sectionTitle,{marginTop:0}]}>मौजूदा Admin / Operator</Text>
+          {operatorAccounts.map(a => <View key={a.user_id} style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderRadius:15, padding:13, marginBottom:10 }}>
+            <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginBottom:7 }}>
+              <Text style={[styles.cardTitle,{flex:1,fontSize:14}]}>{a.admin_level} · {a.user_id}</Text>
+              <View style={{ backgroundColor:a.active?'#E7F6ED':'#FCECEC', borderRadius:9, paddingHorizontal:9, paddingVertical:5 }}>
+                <Text style={{ color:a.active?'#247747':'#B3261E', fontSize:10, fontWeight:'900' }}>{a.active ? 'Active' : 'Inactive'}</Text>
+              </View>
+            </View>
+            <Text style={[styles.cardSub,{lineHeight:18}]}>स्थिति: {a.active ? 'Active' : 'Inactive'} · अधिकार: {(a.permission_set || []).join(', ') || 'कोई नहीं'}</Text>
+            {String(a.admin_level).toLowerCase() === 'operator' ? <Button title={a.active ? 'Deactivate Operator' : 'Activate Operator'} color={a.active ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { await setAdminOperatorActive(a.user_id, !a.active); const rows = await getAdminOperatorAccounts(); setOperatorAccounts(rows || []); })} /> : null}
+          </View>)}
+          <Text style={[styles.cardSub,{lineHeight:18}]}>Operator permissions server-side database functions से जाँची जाती हैं। Owner सभी अधिकार रखता है; Operator केवल चुनी हुई permissions इस्तेमाल कर सकता है।</Text>
+        </View>
       </>;
     }
     if (page === 'serviceAreasList') {
