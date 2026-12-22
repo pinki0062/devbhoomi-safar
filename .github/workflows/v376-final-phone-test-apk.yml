@@ -1,6 +1,11 @@
 name: Devbhoomi Safar v376 Final Phone Testing APK
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/admin-skyblue-orange-polish
+    paths:
+      - .github/workflows/v376-final-phone-test-apk.yml
 permissions:
   contents: read
 concurrency:
