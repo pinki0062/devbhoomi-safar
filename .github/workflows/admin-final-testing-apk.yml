@@ -1,0 +1,107 @@
+name: D-SAFAR Admin Final Testing APK
+# Branch-scoped validation trigger; no build behavior changed.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/admin-skyblue-orange-polish
+    paths:
+      - .github/workflows/admin-final-testing-apk.yml
+      - src/services/backend.js
+      - supabase/functions/admin-secret-entry/index.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dsafar-admin-final-testing-apk
+  cancel-in-progress: false
+
+jobs:
+  build-admin-testing-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout selected Admin source branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/admin-skyblue-orange-polish
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
+      - name: Verify source identity and locked dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          if (app.expo?.android?.package !== 'com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
+          if (app.expo?.android?.versionCode !== 375) throw new Error('Expected Android versionCode 375');
+          for (const [name, version] of Object.entries(pkg.dependencies || {})) {
+            if (lock.packages?.['']?.dependencies?.[name] !== version) throw new Error('Lockfile mismatch: ' + name);
+          }
+          if (!fs.existsSync('App.js') || !fs.existsSync('src/services/backend.js')) throw new Error('Required application source missing');
+          console.log('Source identity and dependency lock checks passed.');
+          NODE
+
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo configuration and JavaScript syntax
+        run: |
+          set -euo pipefail
+          npx expo config --type public
+          node -e "const fs=require('fs');const p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});p.parse(fs.readFileSync('src/services/backend.js','utf8'),{sourceType:'unambiguous'});console.log('JavaScript syntax checks passed.')"
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify APK package, version and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -Eq "^package: name='com\\.devbhoomisafar\\.app' versionCode='375'([[:space:]]|$)"
+          mkdir -p verified
+          cp "$APK" verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk
+          sha256sum verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk | tee verified/SHA256.txt
+          stat -c 'APK size: %s bytes' verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk
+
+      - name: Upload verified testing APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375
+          path: |
+            verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk
+            verified/SHA256.txt
+          if-no-files-found: error
+          retention-days: 14
