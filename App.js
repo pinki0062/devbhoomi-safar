@@ -3199,7 +3199,8 @@ export default function App() {
       </>;
     }
     if (page === 'hotelManagementList') {
-      const hotelRows = (roleItems || []).filter(item => {
+      const allHotels = Array.isArray(roleItems) ? roleItems : [];
+      const hotelRows = allHotels.filter(item => {
         const query = adminHotelSearch.trim().toLowerCase();
         const status = String(item.approval_status || 'pending').toLowerCase();
         const category = String(item.category || '').toLowerCase();
@@ -3208,40 +3209,60 @@ export default function App() {
         const matchesCategory = adminHotelCategoryFilter === 'all' || (adminHotelCategoryFilter === 'homestay' ? category.includes('homestay') : category.includes('hotel') && !category.includes('homestay'));
         return matchesSearch && matchesStatus && matchesCategory;
       });
-      const hotelFilterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const hotelCount = status => allHotels.filter(item => String(item.approval_status || 'pending').toLowerCase() === status).length;
+      const hotelFilterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_SKY:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:7}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Hotel / Homestay Management</Text>
-        <Text style={styles.cardSub}>सभी होटल और होमस्टे रिकॉर्ड की approval स्थिति। Approve करने पर मौजूदा backend document, photo और inventory requirements दोबारा जाँचेगा।</Text>
-        <TextInput style={[styles.input,{marginTop:12,marginBottom:10}]} value={adminHotelSearch} onChangeText={setAdminHotelSearch} placeholder="होटल, पता, मालिक, मोबाइल या Registration खोजें" placeholderTextColor="#718096" accessibilityLabel="Search hotels by name, address, owner, mobile or registration" />
-        <Text style={styles.fieldLabel}>Approval Status / मंजूरी स्थिति</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
-          {hotelFilterButton('सभी','all',adminHotelStatusFilter,setAdminHotelStatusFilter)}
-          {hotelFilterButton('Pending','pending',adminHotelStatusFilter,setAdminHotelStatusFilter)}
-          {hotelFilterButton('Approved','approved',adminHotelStatusFilter,setAdminHotelStatusFilter)}
-          {hotelFilterButton('Rejected','rejected',adminHotelStatusFilter,setAdminHotelStatusFilter)}
-          {hotelFilterButton('Suspended','suspended',adminHotelStatusFilter,setAdminHotelStatusFilter)}
+        <View style={{backgroundColor:ADMIN_SKY,borderRadius:20,padding:16,marginBottom:14,borderBottomWidth:5,borderBottomColor:ADMIN_ORANGE}}>
+          <Text style={{color:'#FFFFFF',fontSize:20,fontWeight:'900'}}>🏨 Hotel / Homestay Management</Text>
+          <Text style={{color:'#EAF5FB',fontSize:12,marginTop:4}}>Property Registration · Verification · Approval</Text>
+          <Text style={{color:'#FFFFFF',fontSize:12,lineHeight:18,marginTop:9}}>सभी होटल और होमस्टे रिकॉर्ड की approval स्थिति। Approve करने पर मौजूदा backend document, photo और inventory requirements दोबारा जाँचेगा।</Text>
+          <View style={{flexDirection:'row',gap:7,marginTop:12}}>
+            <View style={{flex:1,backgroundColor:'#FFFFFF',borderRadius:12,padding:9}}><Text style={{color:'#587184',fontSize:10,fontWeight:'700'}}>कुल रिकॉर्ड</Text><Text style={{color:ADMIN_DEEP,fontSize:22,fontWeight:'900'}}>{allHotels.length}</Text></View>
+            <View style={{flex:1,backgroundColor:'#FFFFFF',borderRadius:12,padding:9}}><Text style={{color:'#247747',fontSize:10,fontWeight:'700'}}>Approved</Text><Text style={{color:ADMIN_DEEP,fontSize:22,fontWeight:'900'}}>{hotelCount('approved')}</Text></View>
+            <View style={{flex:1,backgroundColor:'#FFFFFF',borderRadius:12,padding:9}}><Text style={{color:'#A65B16',fontSize:10,fontWeight:'700'}}>Pending</Text><Text style={{color:ADMIN_DEEP,fontSize:22,fontWeight:'900'}}>{hotelCount('pending')}</Text></View>
+          </View>
         </View>
-        <Text style={styles.fieldLabel}>Property Type / संपत्ति प्रकार</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
-          {hotelFilterButton('सभी','all',adminHotelCategoryFilter,setAdminHotelCategoryFilter)}
-          {hotelFilterButton('Hotel','hotel',adminHotelCategoryFilter,setAdminHotelCategoryFilter)}
-          {hotelFilterButton('Homestay','homestay',adminHotelCategoryFilter,setAdminHotelCategoryFilter)}
+        <View style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderRadius:17,padding:13,marginBottom:13}}>
+          <Text style={{color:ADMIN_DEEP,fontSize:15,fontWeight:'900',marginBottom:8}}>🔎 Hotel / Homestay खोजें</Text>
+          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:12}]} value={adminHotelSearch} onChangeText={setAdminHotelSearch} placeholder="होटल, पता, मालिक, मोबाइल या Registration खोजें" placeholderTextColor="#718096" accessibilityLabel="Search hotels by name, address, owner, mobile or registration" />
+          <Text style={styles.fieldLabel}>Approval Status / मंजूरी स्थिति</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+            {hotelFilterButton('सभी','all',adminHotelStatusFilter,setAdminHotelStatusFilter)}
+            {hotelFilterButton('Pending','pending',adminHotelStatusFilter,setAdminHotelStatusFilter)}
+            {hotelFilterButton('Approved','approved',adminHotelStatusFilter,setAdminHotelStatusFilter)}
+            {hotelFilterButton('Rejected','rejected',adminHotelStatusFilter,setAdminHotelStatusFilter)}
+            {hotelFilterButton('Suspended','suspended',adminHotelStatusFilter,setAdminHotelStatusFilter)}
+          </View>
+          <Text style={[styles.fieldLabel,{marginTop:7}]}>Property Type / संपत्ति प्रकार</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+            {hotelFilterButton('सभी','all',adminHotelCategoryFilter,setAdminHotelCategoryFilter)}
+            {hotelFilterButton('Hotel','hotel',adminHotelCategoryFilter,setAdminHotelCategoryFilter)}
+            {hotelFilterButton('Homestay','homestay',adminHotelCategoryFilter,setAdminHotelCategoryFilter)}
+          </View>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
+            <Text style={{color:ADMIN_DEEP,fontSize:13,fontWeight:'900'}}>Filter के बाद: {hotelRows.length}</Text>
+            <Button title="↻ List Refresh करें" color={ADMIN_SKY} onPress={() => loadAdminSection('hotelManagement')} />
+          </View>
         </View>
-        <Text style={[styles.cardSub,{marginVertical:8}]}>कुल रिकॉर्ड: {(roleItems || []).length} · Filter के बाद: {hotelRows.length}</Text>
-        <Button title="Hotel List Refresh करें" color="#4267A5" onPress={() => loadAdminSection('hotelManagement')} />
-        {hotelRows.map(item => <View key={item.hotel_id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{item.hotel_name || 'Hotel'} · {item.approval_status || 'pending'}</Text>
-          <Text style={styles.cardSub}>{item.category || 'Hotel / Homestay'} · {item.address || '—'}</Text>
-          <Text style={styles.cardSub}>Owner: {item.owner_name || '—'} · Mobile: {item.owner_phone || '—'}</Text>
-          <Text style={styles.cardSub}>Registration: {item.registration_number || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
-          <TextInput style={styles.input} value={form[`hotel_admin_note_${item.hotel_id}`] || ''} onChangeText={value => update(`hotel_admin_note_${item.hotel_id}`,value)} placeholder="Review / Reject / Suspend reason (Reject और Suspend के लिए जरूरी)" />
-          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
+        {hotelRows.map(item => <View key={item.hotel_id} style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderLeftWidth:4,borderLeftColor:ADMIN_ORANGE,borderRadius:17,padding:14,marginBottom:12,elevation:2,shadowColor:ADMIN_DEEP,shadowOpacity:0.05,shadowRadius:4,shadowOffset:{width:0,height:2}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
+            <View style={{flex:1,paddingRight:8}}><Text style={{color:ADMIN_DEEP,fontSize:16,fontWeight:'900'}}>{item.hotel_name || 'Hotel'}</Text><Text style={{color:'#718596',fontSize:10,marginTop:3}}>PROPERTY PROFILE · {item.category || 'Hotel / Homestay'}</Text></View>
+            <View style={{backgroundColor:item.approval_status==='approved'?'#E7F6ED':item.approval_status==='rejected'||item.approval_status==='suspended'?'#FCECEC':'#FFF4E8',borderRadius:10,paddingHorizontal:9,paddingVertical:6}}><Text style={{fontSize:10,fontWeight:'900',color:item.approval_status==='approved'?'#247747':item.approval_status==='rejected'||item.approval_status==='suspended'?'#B3261E':'#A65B16'}}>{String(item.approval_status || 'pending').toUpperCase()}</Text></View>
+          </View>
+          <View style={{backgroundColor:'#F6FAFD',borderRadius:12,padding:10,marginBottom:9}}>
+            <Text style={styles.cardSub}>पता: {item.address || '—'}</Text>
+            <Text style={styles.cardSub}>Owner: {item.owner_name || '—'} · Mobile: {item.owner_phone || '—'}</Text>
+            <Text style={styles.cardSub}>Registration: {item.registration_number || '—'}</Text>
+            <Text style={styles.cardSub}>Hotel ID: {item.hotel_id || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          </View>
+          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:8}]} value={form[`hotel_admin_note_${item.hotel_id}`] || ''} onChangeText={value => update(`hotel_admin_note_${item.hotel_id}`,value)} placeholder="Review / Reject / Suspend reason (Reject और Suspend के लिए जरूरी)" />
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
             {item.approval_status !== 'approved' ? <Button title="Approve" color={GREEN} onPress={() => runBusy(async () => { await setAdminHotelStatus(item.hotel_id,'approved',form[`hotel_admin_note_${item.hotel_id}`] || null); setRoleItems(await getAdminHotelManagementList() || []); })} /> : <Button title="Suspend" color="#B3261E" onPress={() => runBusy(async () => { await setAdminHotelStatus(item.hotel_id,'suspended',form[`hotel_admin_note_${item.hotel_id}`] || null); setRoleItems(await getAdminHotelManagementList() || []); })} />}
             {item.approval_status !== 'rejected' ? <Button title="Reject" color="#777" onPress={() => runBusy(async () => { const note=String(form[`hotel_admin_note_${item.hotel_id}`] || '').trim(); if(note.length<5) throw new Error('Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminHotelStatus(item.hotel_id,'rejected',note); setRoleItems(await getAdminHotelManagementList() || []); })} /> : null}
           </View>
         </View>)}
-        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Hotel / Homestay record नहीं है।</Text> : null}
-        {!!roleItems?.length && !hotelRows.length ? <Text style={styles.empty}>इन Search और Filters में कोई Hotel / Homestay record नहीं मिला।</Text> : null}
+        {!allHotels.length ? <Text style={styles.empty}>अभी कोई Hotel / Homestay record नहीं है।</Text> : null}
+        {!!allHotels.length && !hotelRows.length ? <Text style={styles.empty}>इन Search और Filters में कोई Hotel / Homestay record नहीं मिला।</Text> : null}
       </>;
     }
     if (page === 'sharingBookingsList') {
