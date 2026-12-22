@@ -595,6 +595,9 @@ export default function App() {
   const [adminParcelOtpRows, setAdminParcelOtpRows] = useState([]);
   const [adminParcelOtpLoadError, setAdminParcelOtpLoadError] = useState('');
   const [adminVehicleCategoryFilter, setAdminVehicleCategoryFilter] = useState('all');
+  const [adminVehicleSearch, setAdminVehicleSearch] = useState('');
+  const [adminVehicleStatusFilter, setAdminVehicleStatusFilter] = useState('all');
+  const [adminVehicleActiveFilter, setAdminVehicleActiveFilter] = useState('all');
   const [adminDriverSearch, setAdminDriverSearch] = useState('');
   const [adminDriverStatusFilter, setAdminDriverStatusFilter] = useState('all');
   const [adminDriverOnlineFilter, setAdminDriverOnlineFilter] = useState('all');
@@ -2865,29 +2868,57 @@ export default function App() {
         {renderField('name')}{renderField('slug')}{choices('mandal',[['garhwal','गढ़वाल'],['kumaon','कुमाऊँ']])}
         {renderField('district')}{renderField('locality')}{choices('category',[['temple','मंदिर'],['religious','धार्मिक स्थल'],['lake','झील'],['waterfall','झरना'],['trek','ट्रेक'],['glacier','ग्लेशियर'],['valley','घाटी'],['wildlife','वन्यजीव'],['heritage','ऐतिहासिक'],['village','गाँव'],['viewpoint','दृश्य स्थल'],['adventure','एडवेंचर'],['other','अन्य']])}
         {choices('terrain',[['plain','Plain'],['hilly','Hilly']])}
-        {renderField('description')}{renderField('altitude_m','numeric')}{renderField('road_access')}{renderField('trek_distance_km','numeric')}{renderField('source_url')}
-        <Button title="पर्यटन स्थल सेव करें" onPress={submit} />
-      </>;
-    }
-    if (page === 'vehicleManagementList') {
+        {renderField    if (page === 'vehicleManagementList') {
       const filters = [{id:'all',label:'All Vehicles'},{id:'scooter',label:'Scooter / Scooty'},{id:'bike',label:'Bike'},{id:'auto',label:'Auto'},{id:'car',label:'Car'}];
-      const visibleVehicles = (roleItems || []).filter(item => { const category = String(item.category || '').toLowerCase(); if (adminVehicleCategoryFilter === 'all') return true; if (adminVehicleCategoryFilter === 'car') return !['scooter','bike','auto'].includes(category); return category === adminVehicleCategoryFilter || category.includes(adminVehicleCategoryFilter); });
+      const visibleVehicles = (roleItems || []).filter(item => {
+        const category = String(item.category || '').toLowerCase();
+        const query = adminVehicleSearch.trim().toLowerCase();
+        const matchesSearch = !query || [item.registration_number,item.make_model,item.driver_name,item.driver_phone,item.category,item.vehicle_id].some(value => String(value || '').toLowerCase().includes(query));
+        const matchesCategory = adminVehicleCategoryFilter === 'all' || (adminVehicleCategoryFilter === 'car' ? category === 'car' || category.includes('car') : category === adminVehicleCategoryFilter || category.includes(adminVehicleCategoryFilter));
+        const status = String(item.verification_status || 'pending').toLowerCase();
+        const matchesStatus = adminVehicleStatusFilter === 'all' || status === adminVehicleStatusFilter;
+        const matchesActive = adminVehicleActiveFilter === 'all' || (adminVehicleActiveFilter === 'active' ? item.active === true : item.active !== true);
+        return matchesSearch && matchesCategory && matchesStatus && matchesActive;
+      });
+      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBD5E1',backgroundColor:current===value?'#E0F2FE':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Vehicle / Scooter / Bike Management</Text>
-        <Text style={styles.cardSub}>सभी registered vehicles का inventory, RC passenger capacity, verification और active status। Approval और rejection के लिए मौजूदा RC/document verification workflow लागू रहेगा।</Text>
-        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginVertical:8 }}>
-          {filters.map(filter => <Button key={filter.id} title={adminVehicleCategoryFilter === filter.id ? '✓ '+filter.label : filter.label} color={adminVehicleCategoryFilter === filter.id ? GREEN : '#4267A5'} onPress={() => setAdminVehicleCategoryFilter(filter.id)} />)}
+        <Text style={styles.cardSub}>सभी registered vehicles का inventory, Driver, RC passenger capacity, verification और active status। Pending RC approval के लिए अलग सुरक्षित verification workflow लागू रहेगा।</Text>
+        <TextInput style={[styles.input,{marginTop:12,marginBottom:10}]} value={adminVehicleSearch} onChangeText={setAdminVehicleSearch} placeholder="Registration, Model, Driver या Mobile खोजें" placeholderTextColor="#718096" accessibilityLabel="Search vehicles by registration, model, driver or mobile" />
+        <Text style={styles.fieldLabel}>Vehicle Category / वाहन श्रेणी</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+          {filters.map(filter => filterButton(filter.label,filter.id,adminVehicleCategoryFilter,setAdminVehicleCategoryFilter))}
         </View>
-        <Button title="Vehicle Inventory Refresh करें" color="#4267A5" onPress={() => loadAdminSection('vehicleManagement')} />
+        <Text style={[styles.fieldLabel,{marginTop:8}]}>Verification Status / जाँच स्थिति</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+          {filterButton('सभी','all',adminVehicleStatusFilter,setAdminVehicleStatusFilter)}
+          {filterButton('Pending','pending',adminVehicleStatusFilter,setAdminVehicleStatusFilter)}
+          {filterButton('Approved','approved',adminVehicleStatusFilter,setAdminVehicleStatusFilter)}
+          {filterButton('Rejected','rejected',adminVehicleStatusFilter,setAdminVehicleStatusFilter)}
+        </View>
+        <Text style={[styles.fieldLabel,{marginTop:8}]}>Vehicle Active Status</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+          {filterButton('सभी','all',adminVehicleActiveFilter,setAdminVehicleActiveFilter)}
+          {filterButton('Active','active',adminVehicleActiveFilter,setAdminVehicleActiveFilter)}
+          {filterButton('Inactive','inactive',adminVehicleActiveFilter,setAdminVehicleActiveFilter)}
+        </View>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:8,marginBottom:8}}>
+          <Text style={styles.cardTitle}>कुल परिणाम: {visibleVehicles.length}</Text>
+          <Button title="Refresh" color="#4267A5" onPress={() => loadAdminSection('vehicleManagement')} />
+        </View>
         {visibleVehicles.map(item => <View key={item.vehicle_id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.category || 'Vehicle'} · {item.make_model || 'Model not set'}</Text>
-          <Text style={styles.cardSub}>Registration: {item.registration_number || '—'} · Driver: {item.driver_name || '—'} · {item.driver_phone || '—'}</Text>
-          <Text style={styles.cardSub}>Verification: {item.verification_status || '—'} · Active: {item.active ? 'Yes' : 'No'}</Text>
-          <Text style={styles.cardSub}>Seats entered: {item.seats ?? '—'} · RC passenger capacity: {item.rc_passenger_capacity ?? 'Not verified'} · Fuel: {item.fuel_type || '—'}</Text>
+          <Text style={[styles.cardSub,{fontWeight:'800',color:item.verification_status==='approved'?SUCCESS:item.verification_status==='rejected'?'#B3261E':ADMIN_DEEP}]}>Verification: {item.verification_status || 'pending'} · {item.active ? 'Active' : 'Inactive'}</Text>
+          <Text style={styles.cardSub}>Registration Number: {item.registration_number || '—'}</Text>
+          <Text style={styles.cardSub}>Driver: {item.driver_name || '—'} · Mobile: {item.driver_phone || '—'}</Text>
+          <View style={{marginTop:9,padding:10,backgroundColor:'#F3F8FC',borderRadius:9}}>
+            <Text style={styles.cardSub}>Driver-entered Seats: {item.seats ?? '—'} · RC Passenger Capacity: {item.rc_passenger_capacity ?? 'Not verified'}</Text>
+            <Text style={styles.cardSub}>Fuel Type: {item.fuel_type || '—'}</Text>
+          </View>
           {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Review Note: {item.review_note}</Text> : null}
           {item.verification_status === 'pending' ? <Button title="Open Pending RC / Vehicle Review" color={ORANGE} onPress={() => loadAdminSection('driverVehicleReview')} /> : null}
         </View>)}
-        {!visibleVehicles.length ? <Text style={styles.empty}>इस Filter में कोई Vehicle record नहीं मिला।</Text> : null}
+        {!visibleVehicles.length ? <Text style={styles.empty}>{(roleItems || []).length ? 'इन Search और Filters में कोई Vehicle नहीं मिला।' : 'अभी कोई Vehicle record नहीं है।'}</Text> : null}
       </>;
     }
     if (page === 'driverManagementList') {
