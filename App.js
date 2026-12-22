@@ -5292,13 +5292,31 @@ export default function App() {
       }); };
       const completed = (roleItems || []).filter(row => row.booking_status === 'completed');
       const gross = completed.reduce((sum, row) => sum + Number(row.gross_fare || 0), 0);
-      const loadAnalytics = () => { if (!adminMenuAllowed('reports')) { Alert.alert('अनुमति नहीं', 'Reports देखने का अधिकार आपके खाते को नहीं है।'); return; } return runBusy(async () => {
-        const from = new Date(`${analyticsFrom}T00:00:00+05:30`).toISOString();
-        const to = new Date(`${analyticsTo}T00:00:00+05:30`).toISOString();
-        const data = await getAdminCustomerBookingAnalytics(from, to);
-        setAdminAnalytics(data || null);
-      }); };
+      const loadAnalytics = () => {
+        if (!adminMenuAllowed('reports')) { Alert.alert('अनुमति नहीं', 'Reports देखने का अधिकार आपके खाते को नहीं है।'); return; }
+        const isValidDate = value => {
+          if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(value || ''))) return false;
+          const date = new Date(`${value}T00:00:00+05:30`);
+          return Number.isFinite(date.getTime()) && date.toISOString().slice(0,10) === value;
+        };
+        if (!isValidDate(analyticsFrom) || !isValidDate(analyticsTo) || analyticsTo <= analyticsFrom) {
+          Alert.alert('तारीख जाँचें', 'From Date और To Date YYYY-MM-DD में भरें। To Date, From Date से आगे होनी चाहिए।');
+          return;
+        }
+        return runBusy(async () => {
+          const from = new Date(`${analyticsFrom}T00:00:00+05:30`).toISOString();
+          const to = new Date(`${analyticsTo}T00:00:00+05:30`).toISOString();
+          const data = await getAdminCustomerBookingAnalytics(from, to);
+          setAdminAnalytics(data || null);
+        });
+      };
       const analytics = adminAnalytics || {};
+      const dispatchTotals = (adminLocalTaxiDispatchStats || []).reduce((totals, row) => ({
+        accepted: totals.accepted + Number(row.accepted_rides || 0),
+        passed: totals.passed + Number(row.passed_offers || 0),
+        timedOut: totals.timedOut + Number(row.timed_out_offers || 0),
+        offers: totals.offers + Number(row.total_offers || 0)
+      }), { accepted:0, passed:0, timedOut:0, offers:0 });
       return <>
         <Text style={styles.sectionTitle}>Customer & Booking Analytics / ग्राहक और बुकिंग रिपोर्ट</Text>
         <Text style={styles.cardSub}>तारीख के अनुसार नए ग्राहक और होटल/टैक्सी बुकिंग देखें। तारीख भारत के समय (IST) के अनुसार है।</Text>
@@ -5319,6 +5337,8 @@ export default function App() {
         <Text style={styles.sectionTitle}>Local Taxi Dispatch Performance / लोकल टैक्सी ऑफर रिपोर्ट</Text>
         <Text style={styles.cardSub}>Admin report permission के अंतर्गत प्रत्येक Driver के accepted rides, pass और timeout offers। ये आँकड़े dispatch attempt records से आते हैं।</Text>
         <View style={styles.record}>
+          <Text style={styles.cardTitle}>Dispatch Summary / कुल ऑफर आँकड़े</Text>
+          <Text style={styles.cardSub}>कुल ऑफर: {dispatchTotals.offers} · Accepted: {dispatchTotals.accepted} · Passed: {dispatchTotals.passed} · Timeout: {dispatchTotals.timedOut}</Text>
           <Text style={styles.cardTitle}>Driver-wise Dispatch Statistics</Text>
           {(adminLocalTaxiDispatchStats || []).map(row => <View key={row.driver_id} style={{ paddingVertical:8, borderBottomWidth:1, borderBottomColor:'#E4EBF1' }}>
             <Text style={styles.cardTitle}>{row.driver_name || 'Driver'} · {row.driver_id}</Text>
