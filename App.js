@@ -306,14 +306,14 @@ const words = {
 const ADMIN_MENU_GROUPS = [
   { title: '📊  डैशबोर्ड / Overview', keys: ['dashboard'] },
   { title: '🚕  ड्राइवर प्रबंधन / Driver Management', keys: ['approvals','driverManagement','vehicleManagement','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','seatLayouts','documentExpiry'] },
-  { title: '📖  बुकिंग प्रबंधन / Booking Management', keys: ['bookings','sharingBookings','routeFares'] },
+  { title: '📖  बुकिंग प्रबंधन / Booking Management', keys: ['bookings','sharingBookings'] },
+  { title: '💵  किराया और सेवा क्षेत्र / Fare & Service Areas', keys: ['fares','routeFares','serviceAreas','serviceControls'] },
+  { title: '💰  पैसा और भुगतान / Finance & Payments', keys: ['financialManagement','paymentGateway','partnerSubscriptions','subscriptionPayments'] },
   { title: '📦  पार्सल प्रबंधन / Parcel Management', keys: ['parcelBookings'] },
   { title: '🏨  होटल प्रबंधन / Hotel Management', keys: ['hotelManagement','hotelPhotoReview','hotelDocumentReview'] },
   { title: '🏔️  पर्यटन प्रबंधन / Tourism Management', keys: ['tourPackages','tourismDestinations','tourOperatorReview'] },
-  { title: '💵  किराया और सेवा क्षेत्र / Fare & Service Areas', keys: ['fares','serviceAreas','serviceControls'] },
-  { title: '💰  पैसा और भुगतान / Finance & Payments', keys: ['financialManagement','paymentGateway','partnerSubscriptions','subscriptionPayments'] },
-  { title: '👥  यूजर और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs'] },
-  { title: '🛡️  सुरक्षा और सहायता / Safety & Support', keys: ['safety','complaints','supportInbox'] },
+  { title: '👥  यूजर और अधिकार / Users & Access', keys: ['users','adminUsers'] },
+  { title: '🛡️  सुरक्षा और सहायता / Safety & Support', keys: ['auditLogs','safety','complaints','supportInbox'] },
   { title: '📢  विज्ञापन और संदेश / Ads & Communication', keys: ['ads','aiAds','adminMessages','notifications'] },
   { title: '📈  रिपोर्ट और सेटिंग / Reports & Settings', keys: ['reports','rules','settings'] }
 ];
