@@ -738,6 +738,7 @@ BEGIN
 
   SELECT pg_get_functiondef('public.admin_review_driver_subscription_payment(uuid,text,text)'::regprocedure) INTO v_def;
   IF position('is_devboomi_owner' in lower(v_def))=0
+     OR position('p_decision is null' in lower(v_def))=0
      OR position('driver_subscription_payment_approved' in lower(v_def))=0
      OR position('driver_subscription_payment_rejected' in lower(v_def))=0
      OR position('audit_logs' in lower(v_def))=0 THEN
@@ -746,6 +747,8 @@ BEGIN
 
   SELECT pg_get_functiondef('public.admin_set_vehicle_fare_class(uuid,text,text)'::regprocedure) INTO v_def;
   IF position('driver_verification' in lower(v_def))=0
+     OR position('p_fare_category is null' in lower(v_def))=0
+     OR position('p_ac_type is null' in lower(v_def))=0
      OR position('vehicle_fare_class_updated' in lower(v_def))=0
      OR position('audit_logs' in lower(v_def))=0
      OR position('old' in lower(v_def))=0
