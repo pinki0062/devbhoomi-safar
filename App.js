@@ -3853,7 +3853,7 @@ export default function App() {
         <>
           {localEnabled ? <Card title={label('local')} icon="🚖" onPress={() => go('local')} /> : null}
           {(outstationEnabled || sharingEnabled) ? <Card title={label('outstation')} icon="🚙" onPress={() => go('outstation')} /> : null}
-          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'टैक्सी की सभी सेवाएँ अभी Admin द्वारा बंद हैं।' : 'Taxi services will be available soon on Devbhoomi Safar.'}</Text> : null}
+          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'टैक्सी सेवाएँ Devbhoomi Safar पर शीघ्र शुरू होंगी।' : 'Taxi services will be available soon on Devbhoomi Safar.'}</Text> : null}
         </>
       );
     } else if (page === 'outstation') {
