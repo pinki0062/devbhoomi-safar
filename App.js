@@ -1353,7 +1353,7 @@ export default function App() {
       if (Array.isArray(liveSettings) && liveSettings.length) setPlatformServices(liveSettings);
       const service = (liveSettings || []).find(row => row.service_key === requiredServiceKey);
       if (!service || service.enabled !== true) {
-        throw new Error(service?.customer_message || 'यह सेवा अभी Admin द्वारा बंद है। सेवा चालू होने पर ही आगे बढ़ सकेंगे।');
+        throw new Error(service?.customer_message || 'यह सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।');
       }
     }
     if (page === 'declaration') {
@@ -1381,7 +1381,7 @@ export default function App() {
       if (Array.isArray(liveServiceSettings)) setPlatformServices(liveServiceSettings);
       const requiredServiceKey = page === 'local' ? 'local_taxi' : 'outstation_taxi';
       const requiredService = (liveServiceSettings || []).find(row => row.service_key === requiredServiceKey);
-      if (!requiredService || requiredService.enabled !== true) throw new Error(requiredService?.customer_message || 'यह सेवा अभी Admin द्वारा बंद है।');
+      if (!requiredService || requiredService.enabled !== true) throw new Error(requiredService?.customer_message || 'यह सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।');
       if (!form.pickup || !form.drop) throw new Error('Pickup और Drop भरें।');
       const scheduled = page === 'local'
         ? new Date()
@@ -1421,7 +1421,7 @@ export default function App() {
       return;
     } else if (page === 'parcel') {
       const parcelServiceEnabled = platformServices.some(row => row.service_key === 'parcel' && row.enabled === true);
-      if (!parcelServiceEnabled) throw new Error('पार्सल सेवा अभी Admin द्वारा बंद है। सेवा चालू होने पर ही बुकिंग होगी।');
+      if (!parcelServiceEnabled) throw new Error('पार्सल सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।');
       if (!form.pickup || !form.drop) throw new Error('पार्सल pickup और drop भरें।');
       if (!form.shared_trip_id) throw new Error('पार्सल के लिए उपलब्ध Scheduled Outstation Trip चुनें।');
       const parcelTrip = (remoteItems || []).find(trip => trip.id === form.shared_trip_id);
@@ -3853,7 +3853,7 @@ export default function App() {
         <>
           {localEnabled ? <Card title={label('local')} icon="🚖" onPress={() => go('local')} /> : null}
           {(outstationEnabled || sharingEnabled) ? <Card title={label('outstation')} icon="🚙" onPress={() => go('outstation')} /> : null}
-          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'टैक्सी की सभी सेवाएँ अभी Admin द्वारा बंद हैं।' : 'All taxi services are currently disabled by Admin.'}</Text> : null}
+          {!localEnabled && !outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'टैक्सी की सभी सेवाएँ अभी Admin द्वारा बंद हैं।' : 'Taxi services will be available soon on Devbhoomi Safar.'}</Text> : null}
         </>
       );
     } else if (page === 'outstation') {
@@ -3863,7 +3863,7 @@ export default function App() {
         <>
           {outstationEnabled ? <Card title={label('personal')} subtitle={lang === 'hi' ? 'पूरी गाड़ी का फिक्स रूट किराया' : 'Fixed route fare for the whole vehicle'} icon="🚗" onPress={() => go('personal')} /> : null}
           {sharingEnabled ? <Card title={label('sharing')} subtitle={lang === 'hi' ? 'कुल रूट किराया confirmed सीटों में बाँटा जाएगा' : 'Route total is divided by confirmed seats'} icon="🚐" onPress={() => go('sharing')} /> : null}
-          {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'आउटस्टेशन और शेयरिंग सेवाएँ अभी Admin द्वारा बंद हैं।' : 'Outstation and Sharing services are currently disabled by Admin.'}</Text> : null}
+          {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'आउटस्टेशन और शेयरिंग सेवाएँ Devbhoomi Safar पर शीघ्र शुरू होंगी।' : 'Outstation and Sharing services will be available soon on Devbhoomi Safar.'}</Text> : null}
         </>
       );
     } else if (page === 'charDham') {
@@ -3888,7 +3888,7 @@ export default function App() {
           if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0,10)!==date) throw new Error('यात्रा की सही तारीख भरें।');
           const serviceSettings = await getPlatformServiceSettings();
           const charDhamEnabled = (serviceSettings || []).find(row => row.service_key === 'tour_packages')?.enabled === true;
-          if (!charDhamEnabled) throw new Error((serviceSettings || []).find(row => row.service_key === 'tour_packages')?.customer_message || 'चारधाम बुकिंग सेवा अभी Admin द्वारा बंद है।');
+          if (!charDhamEnabled) throw new Error((serviceSettings || []).find(row => row.service_key === 'tour_packages')?.customer_message || 'चारधाम बुकिंग सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।');
           await createCharDhamBooking({dhamOption:form.dham_option,travelDate:date,passengerCount:Number(form.passenger_count||1)});
           Alert.alert('अनुरोध भेज दिया गया','आपकी चारधाम बुकिंग Admin के पास पहुँच गई है। गाड़ी और ड्राइवर Admin द्वारा तय किए जाएँगे।');
           go('tour');
@@ -5756,7 +5756,7 @@ export default function App() {
             </View>
             {/* Taxi promotion is hidden when all taxi services are OFF; it opens the filtered taxi menu, never Local directly. */}
             {(
-              <TouchableOpacity activeOpacity={0.9} onPress={async () => { try { const rows = await getPlatformServiceSettings(); setPlatformServices(rows || []); if (!Array.isArray(rows) || !rows.some(row => ['local_taxi','outstation_taxi','sharing_taxi'].includes(row.service_key) && row.enabled === true)) { Alert.alert(lang === 'hi' ? 'टैक्सी सेवा बंद है' : 'Taxi service unavailable', lang === 'hi' ? 'टैक्सी बुकिंग अभी Admin द्वारा बंद है।' : 'Taxi booking is currently disabled by Admin.'); return; } setRole('customer'); setForm({}); go('taxi'); } catch (e) { Alert.alert(lang === 'hi' ? 'सेवा की स्थिति उपलब्ध नहीं' : 'Service status unavailable', e?.message || 'Could not verify service status.'); } }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
+              <TouchableOpacity activeOpacity={0.9} onPress={async () => { try { const rows = await getPlatformServiceSettings(); setPlatformServices(rows || []); if (!Array.isArray(rows) || !rows.some(row => ['local_taxi','outstation_taxi','sharing_taxi'].includes(row.service_key) && row.enabled === true)) { Alert.alert(lang === 'hi' ? 'टैक्सी सेवा बंद है' : 'Taxi service unavailable', lang === 'hi' ? 'टैक्सी बुकिंग Devbhoomi Safar पर शीघ्र शुरू होगी।' : 'Taxi booking will be available soon on Devbhoomi Safar.'); return; } setRole('customer'); setForm({}); go('taxi'); } catch (e) { Alert.alert(lang === 'hi' ? 'सेवा की स्थिति उपलब्ध नहीं' : 'Service status unavailable', e?.message || 'Could not verify service status.'); } }} style={{ backgroundColor:'#0B3550', borderRadius:18, borderWidth:1, borderColor:'#2C6687', paddingHorizontal:12, paddingVertical:7, marginBottom:14, minHeight:68, flexDirection:'row', alignItems:'center', justifyContent:'space-between', elevation:4, overflow:'hidden' }}>
                 <View style={{ flex:1, paddingRight:8 }}>
                   <Text style={{ color:'#D9EAF5', fontSize:10, fontWeight:'900', letterSpacing:1 }}>UTTARAKHAND · DEV BHOOMI SAFAR</Text>
                   <Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'900', marginTop:1 }}>{lang === 'hi' ? 'टैक्सी बुक करें' : 'Book a Taxi'}</Text>
