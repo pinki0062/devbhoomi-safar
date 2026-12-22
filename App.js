@@ -5,7 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { VideoView, useVideoPlayer } from 'expo-video';
+import { VideoView, useVideoPlayer, createVideoPlayer } from 'expo-video';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
 import { getCurrentPickupAddress, getDrivingRoute, searchGooglePlaces, getGooglePlaceDetails } from './src/services/maps';
@@ -1338,13 +1338,41 @@ export default function App() {
     ]);
   };
 
-  const validateAdVideoDuration = (assets) => {
-    const tooLong = (assets || []).find((asset) => {
+  const validateAdVideoDuration = async (assets) => {
+    const videos = (assets || []).filter((asset) => {
       const name = String(asset.name || asset.fileName || asset.uri || '').toLowerCase();
-      const isVideo = /\.(mp4|mov|webm|3gp|m4v)$/i.test(name) || String(asset.mimeType || asset.type || '').startsWith('video/');
-      return isVideo && Number.isFinite(Number(asset.duration)) && Number(asset.duration) > 20000;
+      return /\.(mp4|mov|webm|3gp|m4v)$/i.test(name) || String(asset.mimeType || asset.type || '').startsWith('video/');
     });
-    if (tooLong) throw new Error('विज्ञापन वीडियो अधिकतम 20 सेकंड का हो सकता है। कृपया छोटा वीडियो चुनें।');
+    for (const asset of videos) {
+      if (Number.isFinite(Number(asset.duration)) && Number(asset.duration) > 0) {
+        if (Number(asset.duration) > 20) throw new Error('विज्ञापन वीडियो अधिकतम 20 सेकंड का हो सकता है। कृपया छोटा वीडियो चुनें।');
+        continue;
+      }
+      if (!asset.uri) throw new Error('वीडियो की अवधि जाँची नहीं जा सकी। कृपया दूसरी वीडियो फाइल चुनें।');
+      const player = createVideoPlayer(asset.uri);
+      try {
+        const duration = await new Promise((resolve, reject) => {
+          let settled = false;
+          const finish = (callback, value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timeout);
+            sourceSubscription.remove();
+            statusSubscription.remove();
+            callback(value);
+          };
+          const sourceSubscription = player.addListener('sourceLoad', event => finish(resolve, Number(event.duration)));
+          const statusSubscription = player.addListener('statusChange', event => {
+            if (event.status === 'error') finish(reject, new Error('वीडियो फाइल पढ़ी नहीं जा सकी। कृपया दूसरी फाइल चुनें।'));
+          });
+          const timeout = setTimeout(() => finish(reject, new Error('वीडियो की अवधि जाँचने में समय लग गया। कृपया छोटी या दूसरी वीडियो चुनें।')), 15000);
+        });
+        if (!Number.isFinite(duration) || duration <= 0) throw new Error('वीडियो की अवधि जाँची नहीं जा सकी। कृपया दूसरी वीडियो फाइल चुनें।');
+        if (duration > 20) throw new Error('विज्ञापन वीडियो अधिकतम 20 सेकंड का हो सकता है। कृपया छोटा वीडियो चुनें।');
+      } finally {
+        player.release();
+      }
+    }
   };
 
   const submit = (overrides = {}) => runBusy(async () => {
@@ -4229,7 +4257,7 @@ export default function App() {
           copyToCacheDirectory:true, multiple:true
         });
         if (!picked.canceled && picked.assets?.length) {
-          validateAdVideoDuration(picked.assets);
+          await validateAdVideoDuration(picked.assets);
           const combined = [...selectedAdMedia, ...picked.assets];
           if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster में अधिकतम 4 फोटो/वीडियो फाइलें चुन सकते हैं।'); return; }
           setSelectedAdMedia(combined);
