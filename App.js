@@ -2791,9 +2791,19 @@ export default function App() {
         { label: 'Approved Drivers', done: readinessApprovedDrivers > 0, detail: `${readinessApprovedDrivers} Approved Driver` },
         { label: 'Approved & Active Vehicles', done: readinessApprovedVehicles > 0, detail: `${readinessApprovedVehicles} Approved & Active Vehicle` },
       ];
-      return <><Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>जिला और स्थानीय क्षेत्र की सेवा सेटिंग</Text>
-        <View style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>Taxi Setup Readiness / टैक्सी तैयारी</Text>
+      return <>
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:20, padding:16, marginBottom:14, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE }}>
+          <Text style={{ color:'#FFFFFF', fontSize:19, fontWeight:'900' }}>📍 जिला और स्थानीय क्षेत्र</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:4 }}>Service Area Management · Taxi Setup</Text>
+          <Text style={{ color:'#FFFFFF', fontSize:12, lineHeight:19, marginTop:9 }}>जिलों और Locality के सेवा क्षेत्र, Terrain, Hill Driving Time तथा स्थानीय वाहन सीमाओं का प्रबंधन।</Text>
+          <View style={{ flexDirection:'row', gap:8, marginTop:12 }}>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}><Text style={{ color:'#587184', fontSize:10, fontWeight:'700' }}>Active Areas</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{activeAreas.length}</Text></View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}><Text style={{ color:'#247747', fontSize:10, fontWeight:'700' }}>Terrain Set</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{classifiedAreas.length}</Text></View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}><Text style={{ color:'#B3261E', fontSize:10, fontWeight:'700' }}>Pending</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{unclassifiedAreas}</Text></View>
+          </View>
+        </View>
+        <View style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderRadius:18, padding:15, marginBottom:14 }}>
+          <Text style={[styles.cardTitle,{fontSize:16,marginBottom:8}]}>Taxi Setup Readiness / टैक्सी तैयारी</Text>
           <Text style={styles.cardSub}>Active Service Areas: {readinessAreas.active ?? activeAreas.length}</Text>
           <Text style={styles.cardSub}>Terrain configured: {readinessAreas.terrain_configured ?? classifiedAreas.length}</Text>
           <Text style={styles.cardSub}>Terrain pending: {readinessAreas.terrain_pending ?? unclassifiedAreas}</Text>
@@ -2805,7 +2815,7 @@ export default function App() {
           <Text style={styles.cardSub}>Vehicles: {readinessVehicles.total ?? '—'} · Approved & Active: {readinessVehicles.approved_active ?? '—'}</Text>
           <Text style={styles.cardSub}>Taxi Bookings: {readinessBookings.total ?? '—'} · Pending: {readinessBookings.pending ?? '—'} · Active Rides: {readinessBookings.active ?? '—'}</Text>
           <Text style={styles.cardSub}>{(readinessAreas.terrain_pending ?? unclassifiedAreas) > 0 ? 'पहले हर Active क्षेत्र में Hilly या Plain चुनें।' : 'सभी Active क्षेत्रों का Terrain सेट है।'}{readinessFarePending > 0 ? ' फिर Fare Management में बाकी Active किराया नियम जोड़ें।' : ''}</Text>
-          <Text style={styles.cardTitle}>Taxi Launch Checklist / सेवा शुरू करने से पहले</Text>
+          <View style={{ backgroundColor:'#F1F8FC', borderRadius:12, padding:11, marginTop:10, marginBottom:5 }}><Text style={{ color:ADMIN_DEEP, fontSize:14, fontWeight:'900' }}>✓ Taxi Launch Checklist / सेवा शुरू करने से पहले</Text></View>
           {readinessChecks.map((check, index) => <View key={check.label} style={{ paddingVertical: 6, borderBottomWidth: 0.5, borderBottomColor: '#DDDDDD' }}>
             <Text style={[styles.cardSub, { fontWeight: '700', color: check.done ? SUCCESS : '#B3261E' }]}>{check.done ? '✓' : '•'} {index + 1}. {check.label}</Text>
             <Text style={styles.cardSub}>{check.detail}</Text>
@@ -2814,16 +2824,16 @@ export default function App() {
           <Button title="Fare Coverage देखें / Refresh करें" onPress={() => runBusy(async () => { const rules = await getAdminFareRules(); setTaxiSetupFareRules(rules || []); setActiveFareRuleCount((rules || []).filter(rule => rule.active).length); })} />
           <Button title="Taxi Readiness Refresh करें" onPress={() => runBusy(async () => { const [areas, summary, rules] = await Promise.all([getAdminServiceAreas(), getAdminTaxiSetupReadiness(), getAdminFareRules()]); setServiceAreaRows(areas || []); setTaxiSetupReadiness(summary || null); setTaxiSetupFareRules(rules || []); setActiveFareRuleCount(Number.isFinite(Number(summary?.fare_rules?.active)) ? Number(summary.fare_rules.active) : (rules || []).filter(rule => rule.active).length); })} />
         </View>
-        <Text style={styles.cardSub}>यह Service Area सेटिंग केवल Local Taxi के Auto, Hilly/Plain Terrain और स्थानीय सुरक्षा नियमों के लिए है। Driver के Outstation Pickup और Destination पर इसकी कोई whitelist सीमा लागू नहीं होगी।</Text>
+        <Text style={[styles.cardSub,{backgroundColor:'#FFF5EC',borderRadius:12,padding:11,lineHeight:18,marginBottom:12}]}>यह Service Area सेटिंग केवल Local Taxi के Auto, Hilly/Plain Terrain और स्थानीय सुरक्षा नियमों के लिए है। Driver के Outstation Pickup और Destination पर इसकी कोई whitelist सीमा लागू नहीं होगी।</Text>
         <View style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>Service Area खोजें / Pending Terrain Filter</Text>
+          <Text style={[styles.cardTitle,{fontSize:15}]}>🔎 Service Area खोजें / Pending Terrain Filter</Text>
           <TextInput style={styles.input} value={serviceAreaSearch} onChangeText={setServiceAreaSearch} placeholder="जिला या locality खोजें…" placeholderTextColor="#888" autoCapitalize="none" />
           <Button title={pendingTerrainOnly ? '✓ केवल Pending Terrain दिखाएँ' : 'केवल Pending Terrain दिखाएँ'} color={pendingTerrainOnly ? GREEN : undefined} onPress={() => setPendingTerrainOnly(value => !value)} />
           <Button title="सभी Service Areas दिखाएँ" color={!pendingTerrainOnly && !serviceAreaSearch ? GREEN : '#666666'} onPress={() => { setPendingTerrainOnly(false); setServiceAreaSearch(''); }} />
           <Text style={styles.cardSub}>दिख रहे क्षेत्र: {visibleServiceAreas.length} · कुल Active Pending Terrain: {unclassifiedAreas}</Text>
         </View>
         <View style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>एक साथ Terrain सेट करें / Bulk Terrain</Text>
+          <Text style={[styles.cardTitle,{fontSize:15}]}>🗺️ एक साथ Terrain सेट करें / Bulk Terrain</Text>
           <Text style={styles.cardSub}>नीचे जिन Active क्षेत्रों को चुना है, केवल उन्हीं पर चुना हुआ Terrain लागू होगा। पहले स्थानीय भूगोल की पुष्टि करें।</Text>
           <Text style={styles.cardSub}>चुने हुए क्षेत्र: {selectedTerrainAreaIds.length}</Text>
           <Text style={styles.cardSub}>Bulk बदलाव से पहले पुष्टि खुलेगी। बिना स्थानीय पुष्टि के Hilly/Plain लागू न करें।</Text>
@@ -2847,11 +2857,11 @@ export default function App() {
           const districtIds = activeInDistrict.map(area => area.id);
           const allDistrictSelected = districtIds.length > 0 && districtIds.every(id => selectedTerrainAreaIds.includes(id));
           return <View key={group.district} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-            <Text style={styles.cardTitle}>{group.district} · {activeInDistrict.length} Active क्षेत्र</Text>
+            <Text style={[styles.cardTitle,{fontSize:16,color:ADMIN_DEEP}]}>{group.district} · {activeInDistrict.length} Active क्षेत्र</Text>
             <Text style={styles.cardSub}>Hilly: {hillyInDistrict} · Plain: {plainInDistrict} · पुष्टि बाकी: {pendingInDistrict} · Inactive: {group.rows.length - activeInDistrict.length}</Text>
             {districtIds.length > 0 ? <Button title={allDistrictSelected ? '✓ जिले के सभी Active क्षेत्र चयनित' : 'इस जिले के सभी Active क्षेत्र चुनें'} color={allDistrictSelected ? GREEN : undefined} onPress={() => setSelectedTerrainAreaIds(old => allDistrictSelected ? old.filter(id => !districtIds.includes(id)) : [...new Set([...old, ...districtIds])])} /> : null}
             {group.rows.map(area => <View key={area.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-              <Text style={styles.cardTitle}>{area.locality}</Text>
+              <Text style={[styles.cardTitle,{fontSize:15,color:ADMIN_DEEP}]}>{area.locality}</Text>
               <Text style={styles.cardSub}>Terrain: {area.area_type || 'अभी सेट नहीं'} · Auto: {area.local_auto_enabled ? 'चालू' : 'बंद'} · {area.active ? 'Active' : 'Inactive'}</Text>
               {area.active && area.area_type === 'hilly' ? (() => {
                 const morningKey = `hill_time_morning_${area.id}`;
