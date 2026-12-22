@@ -2839,12 +2839,40 @@ export default function App() {
           )) : <Text style={styles.cardSub}>अभी कोई Approved Driver और Active Approved Vehicle उपलब्ध नहीं है। Approval पूरा होने के बाद यहाँ Assign विकल्प आएगा।</Text>) : null}
         </View>)}
         </> : null}
+        <Text style={styles.sectionTitle}>Tour Package Management / पैकेज सूची</Text>
+        <Text style={styles.cardSub}>कुल पैकेज: {roleItems.length} · फ़िल्टर के बाद: {roleItems.filter(item => {
+          const query = String(form.admin_tour_package_search || '').trim().toLowerCase();
+          const status = form.admin_tour_package_status || 'all';
+          const active = form.admin_tour_package_active || 'all';
+          const matchesQuery = !query || [item.title,item.description,item.approval_status,item.id].some(value => String(value || '').toLowerCase().includes(query));
+          const matchesStatus = status === 'all' || String(item.approval_status || '').toLowerCase() === status;
+          const matchesActive = active === 'all' || (active === 'active' ? !!item.active : !item.active);
+          return matchesQuery && matchesStatus && matchesActive;
+        }).length}</Text>
+        <TextInput style={styles.input} value={form.admin_tour_package_search || ''} onChangeText={v => update('admin_tour_package_search',v)} placeholder="Package title, विवरण या ID खोजें" />
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
+          {['all','pending','approved','rejected'].map(value => <Button key={value} title={(form.admin_tour_package_status || 'all')===value ? '✓ '+(value==='all'?'सभी':value) : (value==='all'?'सभी':value)} color={(form.admin_tour_package_status || 'all')===value ? '#1769AA' : '#667788'} onPress={() => update('admin_tour_package_status',value)} />)}
+        </View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
+          {['all','active','inactive'].map(value => <Button key={value} title={(form.admin_tour_package_active || 'all')===value ? '✓ '+(value==='all'?'सभी':value) : (value==='all'?'सभी':value)} color={(form.admin_tour_package_active || 'all')===value ? '#1769AA' : '#667788'} onPress={() => update('admin_tour_package_active',value)} />)}
+        </View>
         <Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
-        {roleItems.map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text><Text style={styles.cardSub}>{item.approval_status} · {item.active ? 'Active' : 'Inactive'}</Text>
+        {roleItems.filter(item => {
+          const query = String(form.admin_tour_package_search || '').trim().toLowerCase();
+          const status = form.admin_tour_package_status || 'all';
+          const active = form.admin_tour_package_active || 'all';
+          const matchesQuery = !query || [item.title,item.description,item.approval_status,item.id].some(value => String(value || '').toLowerCase().includes(query));
+          const matchesStatus = status === 'all' || String(item.approval_status || '').toLowerCase() === status;
+          const matchesActive = active === 'all' || (active === 'active' ? !!item.active : !item.active);
+          return matchesQuery && matchesStatus && matchesActive;
+        }).map(item => <View key={item.id} style={styles.record}><Text style={styles.cardTitle}>{item.title}</Text><Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text><Text style={styles.cardSub}>{item.approval_status} · {item.active ? 'Active' : 'Inactive'}</Text>
           <Button title="Edit" onPress={() => { setForm({...item, itinerary:Array.isArray(item.itinerary)?item.itinerary.join('\n'):'', inclusions:Array.isArray(item.inclusions)?item.inclusions.join('\n'):'', exclusions:Array.isArray(item.exclusions)?item.exclusions.join('\n'):''}); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
           {item.approval_status !== 'approved' ? <Button title="Approve & Publish" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',true); setRoleItems(await getAdminTourPackages() || []); })} /> : <Button title="Pause" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',false); setRoleItems(await getAdminTourPackages() || []); })} />}
           <Button title="Reject" color="#777" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'rejected',false); setRoleItems(await getAdminTourPackages() || []); })} />
-        </View>)}</>;
+        </View>)}
+        {roleItems.length === 0 ? <Text style={styles.empty}>अभी कोई Tour Package उपलब्ध नहीं है।</Text> : null}
+        <Button title="Tour Package सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminTourPackages() || []))} />
+      </>;
     }
     if (page === 'tourismDestinationsList') {
       return <><Text style={styles.sectionTitle}>Tourism Destinations / पर्यटन स्थल</Text>
