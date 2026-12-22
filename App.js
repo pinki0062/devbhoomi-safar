@@ -25,7 +25,7 @@ import {
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminSharingTaxiBookings, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, setAdminCustomerAccountStatus, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminSosIncidents, getAdminSosIncidentSummary, updateAdminSosIncident, createCustomerSosIncident, getAdminDocumentExpiryAlerts, setAdminPartnerDocumentExpiry, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
-  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, getAdminParcelOtpStatus, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, saveMyTourOperatorProfile, getMyTourOperatorProfile, uploadMyTourOperatorDocument, getAdminPendingTourOperators, getAdminTourOperatorDocuments, setAdminTourOperatorStatus, setAdminTourOperatorDocumentStatus, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionSettings, setAdminPartnerSubscriptionEnabled, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, getAdminPartnerRuleDocuments, saveAdminPartnerRuleDocument, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
+  getCharDhamRates, createCharDhamBooking, getMyCharDhamBookings, getAdminCharDhamBookings, getAdminEligibleCharDhamDrivers, adminAssignCharDhamDriver, getDriverCharDhamBookings, adminSetCharDhamRate, getAdminParcelBookings, getAdminParcelOtpStatus, updateAdminParcelBooking, getMyNotifications, getMyUnreadNotificationCount, markMyNotificationRead, adminSendPartnerMessage, getMyPartnerDeclarationStatus, acceptMyPartnerDeclaration, getPartnerDeclarationDocument, registerMyVehicleOwner, getAdminPendingVehicleOwners, reviewAdminVehicleOwner, getPlatformServiceSettings, setAdminPlatformService, getMyPersonalOutstationRoutes, deactivateMyPersonalOutstationRoute, getDriverSubscriptionOverview, requestDriverSubscription, getAdminDriverSubscriptionPayments, reviewAdminDriverSubscriptionPayment, startAdminDriverSubscriptionTrial, getAdminPartnerSubscriptionSettings, setAdminPartnerSubscriptionEnabled, getAdminPartnerSubscriptionPlans, getAdminPartnerSubscriptions, getAdminPartnerRuleDocuments, saveAdminPartnerRuleDocument, upsertAdminPartnerSubscriptionPlan, startAdminPartnerSubscriptionTrial, activateAdminPartnerSubscription, verifyAdminSecretEntry
 } from './src/services/backend';
 
 const TAXI_BACKGROUND_LOCATION_TASK = 'devbhoomi-taxi-background-location';
@@ -158,7 +158,6 @@ const words = {
     customer: 'ग्राहक पैनल',
     driver: 'ड्राइवर पैनल',
     hotel: 'होटल मालिक पैनल',
-    tour_operator: 'टूर ऑपरेटर पैनल',
     vehicle_owner: 'कार / वाहन मालिक पैनल',
     vehicleOwnerReview: 'वाहन मालिक सत्यापन',
     hotelLocation: 'होटल का पता बदलें', hotelPhotos: 'होटल की फोटो', hotelDocuments: 'होटल के दस्तावेज़',
@@ -175,7 +174,7 @@ const words = {
     history: 'बुकिंग हिस्ट्री', adminMessages: 'मैसेज सेंटर', notifications: 'सूचनाएँ / Notifications',
     supportInbox: 'Help & Support संदेश', support: 'सहायता और शिकायत', subscription: 'ड्राइवर सब्सक्रिप्शन', subscriptionPayments: 'सब्सक्रिप्शन पेमेंट जाँच',
     profile: 'मेरी प्रोफाइल',
-    register: 'रजिस्ट्रेशन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन', tourOperatorDocuments:'Tour Operator दस्तावेज़', tourOperatorReview:'Tour Operator सत्यापन',
+    register: 'रजिस्ट्रेशन',
     addVehicle: 'अपना वाहन जोड़ें', driverVehicles: 'मेरे वाहन', serviceAreasDriver: 'मेरे सेवा क्षेत्र',
     publishTrip: 'शेयरिंग ट्रिप डालें',
     publishPersonalRoute: 'पर्सनल आउटस्टेशन रूट / समय डालें',
@@ -234,7 +233,6 @@ const words = {
     driver: 'Driver Panel',
     hotel: 'Hotel Owner Panel',
     vehicle_owner: 'Car / Vehicle Owner Panel',
-    tour_operator: 'Tour Operator Panel',
     vehicleOwnerReview: 'Vehicle Owner Verification',
     hotelLocation: 'Update Hotel Address', hotelPhotos: 'Hotel Photos', hotelDocuments: 'Hotel Documents',
     admin: 'Admin Panel',
@@ -250,7 +248,7 @@ const words = {
     history: 'Booking History', adminMessages: 'Message Center', notifications: 'Notifications',
     support: 'Help & Complaints', subscription: 'Driver Subscription', subscriptionPayments: 'Subscription Payment Review',
     profile: 'My Profile',
-    register: 'Registration', tourOperatorDocuments:'Tour Operator Documents', tourOperatorReview:'Tour Operator Verification',
+    register: 'Registration',
     addVehicle: 'Add Vehicle', driverVehicles: 'My Vehicles', serviceAreasDriver: 'My Service Areas',
     publishTrip: 'Publish Sharing Trip',
     publishPersonalRoute: 'Publish Personal Outstation Route',
@@ -311,7 +309,7 @@ const ADMIN_MENU_GROUPS = [
   { title: '💰  पैसा और भुगतान / Finance & Payments', keys: ['financialManagement','paymentGateway','partnerSubscriptions','subscriptionPayments'] },
   { title: '📦  पार्सल प्रबंधन / Parcel Management', keys: ['parcelBookings'] },
   { title: '🏨  होटल प्रबंधन / Hotel Management', keys: ['hotelManagement','hotelPhotoReview','hotelDocumentReview'] },
-  { title: '🏔️  पर्यटन प्रबंधन / Tourism Management', keys: ['tourPackages','tourismDestinations','tourOperatorReview'] },
+  { title: '🏔️  पर्यटन प्रबंधन / Tourism Management', keys: ['tourPackages','tourismDestinations'] },
   { title: '👥  यूजर और अधिकार / Users & Access', keys: ['users','adminUsers'] },
   { title: '🛡️  सुरक्षा और सहायता / Safety & Support', keys: ['auditLogs','safety','complaints','supportInbox'] },
   { title: '📢  विज्ञापन और संदेश / Ads & Communication', keys: ['ads','aiAds','adminMessages','notifications'] },
@@ -321,7 +319,6 @@ const ADMIN_MENU_GROUPS = [
 const menu = {
   customer: ['taxi', 'tour', 'parcel', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
   vehicle_owner: [],
-  tour_operator: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
   admin: ADMIN_MENU_GROUPS.flatMap(group => group.keys)
@@ -331,11 +328,11 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   taxi: '🚕', local: '🚖', outstation: '🚙',
   hotelLocation: '📍', hotelService: '🏨', tour: '🏔️', tourismExplorer: '🗺️', parcel: '📦',
   history: '📋', support: '☎️', profile: '👤',
-  register: '📝', tourOperatorDocuments: '📄', documents: '📄', rides: '🚘',
+  register: '📝', documents: '📄', rides: '🚘',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
   dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
-  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', tourOperatorReview: '🧳', parcelBookings: '📦'
+  paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', parcelBookings: '📦'
 };
 
 export default function App() {
@@ -618,7 +615,6 @@ export default function App() {
   const [platformServices, setPlatformServices] = useState([
     { service_key:'hotel', enabled:true, customer_message:'' },
     { service_key:'tour_packages', enabled:true, customer_message:'' },
-    { service_key:'tour_operator', enabled:true, customer_message:'' },
     { service_key:'local_taxi', enabled:false, customer_message:'टैक्सी सेवा अभी शुरू नहीं हुई है।' },
     { service_key:'outstation_taxi', enabled:false, customer_message:'टैक्सी सेवा अभी शुरू नहीं हुई है।' },
     { service_key:'sharing_taxi', enabled:false, customer_message:'शेयरिंग टैक्सी सेवा अभी शुरू नहीं हुई है।' },
@@ -636,12 +632,6 @@ export default function App() {
   const [selectedDriverAreaIds, setSelectedDriverAreaIds] = useState([]);
   const [driverAreaSearch, setDriverAreaSearch] = useState('');
   const [driverAreaSelections, setDriverAreaSelections] = useState({});
-  const [tourOperatorProfile, setTourOperatorProfile] = useState(null);
-  const [tourOperatorDocuments, setTourOperatorDocuments] = useState([]);
-  const [selectedTourOperatorDocument, setSelectedTourOperatorDocument] = useState(null);
-  const [adminTourOperatorDocProfile, setAdminTourOperatorDocProfile] = useState(null);
-  const [adminTourOperatorDocRows, setAdminTourOperatorDocRows] = useState([]);
-  const [tourOperatorDocumentType, setTourOperatorDocumentType] = useState('pan');
   const [operatorPermissions, setOperatorPermissions] = useState(['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints']);
   const [driverSubscriptionData, setDriverSubscriptionData] = useState({ plans: [], subscription: null, payments: [] });
   const [adminSubscriptionPayments, setAdminSubscriptionPayments] = useState([]);
@@ -1580,13 +1570,6 @@ export default function App() {
       if (!String(form.name || '').trim()) throw new Error('वाहन मालिक का नाम जरूरी है।');
       result = await registerMyVehicleOwner(form.name);
       Alert.alert(lang === 'hi' ? 'वाहन मालिक पंजीकरण जमा' : 'Vehicle owner registration submitted', lang === 'hi' ? 'आपका आवेदन Admin सत्यापन के लिए Pending है।' : 'Your application is pending Admin verification.');
-    } else if (page === 'register' && role === 'tour_operator') {
-      if (!String(form.business_name || '').trim() || !String(form.business_address || '').trim() || !String(form.district || '').trim()) throw new Error('व्यवसाय का नाम, पूरा पता और जिला भरें।');
-      result = await saveMyTourOperatorProfile({ ...form, contact_phone: form.contact_phone || sessionUser?.phone });
-      setTourOperatorProfile(await getMyTourOperatorProfile());
-      setForm({});
-      Alert.alert('आवेदन जमा हुआ', 'Tour Operator आवेदन Admin verification के लिए Pending में सेव हो गया है। अब आवश्यक दस्तावेज़ अपलोड करें।');
-      go('tourOperatorDocuments');
     } else if (page === 'register' && role === 'hotel') {
       if (!String(form.name || '').trim() || !String(form.address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
       if (!form.hotel_category) throw new Error('होटल की Category चुनें।');
@@ -1904,7 +1887,6 @@ export default function App() {
       }
     }
     else if (section === 'tourismDestinations') rows = await getAdminTourismDestinations();
-    else if (section === 'tourOperatorReview') rows = await getAdminPendingTourOperators();
     else if (section === 'parcelBookings') {
       rows = await getAdminParcelBookings() || [];
       try {
@@ -1926,7 +1908,7 @@ export default function App() {
     const pageBySection = {
       approvals: 'approvalsList', routeFares: 'routeFaresList', driverDocumentReview: 'driverDocumentReviewList', driverVehicleReview: 'driverVehicleReviewList', seatLayouts: 'seatLayoutsList', vehicleOwnerReview: 'vehicleOwnerReviewList', hotelPhotoReview: 'hotelPhotoReviewList',
       hotelDocumentReview: 'hotelDocumentReviewList', fares: 'faresList',
-      bookings: 'bookingsList', complaints: 'complaintsList', users: 'usersList', ads: 'adsList', adminUsers: 'adminUsersList', tourPackages: 'tourPackagesList', tourismDestinations: 'tourismDestinationsList', tourOperatorReview: 'tourOperatorReviewList', parcelBookings: 'parcelBookingsList', auditLogs: 'auditLogsList', financialManagement: 'financialManagement'
+      bookings: 'bookingsList', complaints: 'complaintsList', users: 'usersList', ads: 'adsList', adminUsers: 'adminUsersList', tourPackages: 'tourPackagesList', tourismDestinations: 'tourismDestinationsList', parcelBookings: 'parcelBookingsList', auditLogs: 'auditLogsList', financialManagement: 'financialManagement'
     };
     go(pageBySection[section] || (section + 'List'));
   });
@@ -1960,7 +1942,7 @@ export default function App() {
       bookings: ['booking_management'],
       complaints: ['complaints'],
       safety: ['complaints'],
-      documentExpiry: ['driver_verification','hotel_verification','tour_operator_verification'],
+      documentExpiry: ['driver_verification','hotel_verification'],
       sharingBookings: ['booking_management'],
       driverManagement: ['driver_verification'],
       vehicleManagement: ['driver_verification'],
@@ -1976,7 +1958,6 @@ export default function App() {
       serviceControls: ['service_area_management'],
       tourPackages: ['booking_management','tourism_management'],
       tourismDestinations: ['tourism_management'],
-      tourOperatorReview: ['tour_operator_verification'],
       parcelBookings: ['booking_management']
     };
     if (key === 'dashboard') return true;
@@ -2012,7 +1993,6 @@ export default function App() {
     driver: 'driver',
     hotel: 'hotel',
     vehicle_owner: 'vehicle_owner',
-    tour_operator: 'tour_operator',
     admin: 'admin'
   };
 
@@ -2219,7 +2199,7 @@ export default function App() {
       seatLayoutsList:'seatLayouts', vehicleOwnerReviewList:'vehicleOwnerReview', hotelPhotoReviewList:'hotelPhotoReview',
       hotelDocumentReviewList:'hotelDocumentReview', faresList:'fares', routeFaresList:'routeFares', bookingsList:'bookings',
       complaintsList:'complaints', usersList:'users', adsList:'ads', adminUsersList:'adminUsers', serviceAreasList:'serviceAreas',
-      tourPackagesList:'tourPackages', tourismDestinationsList:'tourismDestinations', tourOperatorReviewList:'tourOperatorReview',
+      tourPackagesList:'tourPackages', tourismDestinationsList:'tourismDestinations',
       parcelBookingsList:'parcelBookings', safetyList:'safety', documentExpiryList:'documentExpiry',
       sharingBookingsList:'sharingBookings', driverManagementList:'driverManagement', vehicleManagementList:'vehicleManagement',
       hotelManagementList:'hotelManagement', auditLogsList:'auditLogs', partnerRulesList:'rules', tourPackageForm:'tourPackages',
@@ -2275,11 +2255,11 @@ export default function App() {
     }
     if (page === 'serviceControls') {
       const serviceLabels = {
-        hotel: 'Hotel Booking / होटल बुकिंग', tour_packages: 'Tour Packages / टूर पैकेज', tour_operator: 'Tour Operator Panel / टूर ऑपरेटर',
+        hotel: 'Hotel Booking / होटल बुकिंग', tour_packages: 'Tour Packages / टूर पैकेज',
         local_taxi: 'Local Taxi / लोकल टैक्सी', outstation_taxi: 'Outstation Taxi / आउटस्टेशन टैक्सी', sharing_taxi: 'Sharing Taxi / शेयरिंग टैक्सी',
         parcel: 'Parcel Service / पार्सल सेवा'
       };
-      const visibleServices = platformServices.filter(service => ['hotel','tour_packages','tour_operator','local_taxi','outstation_taxi','sharing_taxi','parcel'].includes(service.service_key));
+      const visibleServices = platformServices.filter(service => ['hotel','tour_packages','local_taxi','outstation_taxi','sharing_taxi','parcel'].includes(service.service_key));
       const enabledCount = visibleServices.filter(service => service.enabled).length;
       return <>
         <View style={{ backgroundColor:ADMIN_SKY, borderRadius:20, padding:16, marginBottom:14, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE }}>
@@ -2452,7 +2432,7 @@ export default function App() {
       </>;
     }
     if (page === 'documentExpiryList') {
-      const partnerLabels = { driver:'Driver', hotel_owner:'Hotel Owner', tour_operator:'Tour Operator' };
+      const partnerLabels = { driver:'Driver', hotel_owner:'Hotel Owner' };
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Partner Document Validity / दस्तावेज़ वैधता</Text>
         <Text style={styles.cardSub}>सभी जमा दस्तावेज़ यहाँ दिखेंगे। केवल जिन दस्तावेज़ों पर वास्तविक Expiry Date लागू होती है, उनके लिए tracking ON करें। Aadhaar, PAN, Live Photo जैसे non-expiring दस्तावेज़ों पर इसे OFF रखें। तारीख मूल दस्तावेज़ देखकर ही दर्ज करें।</Text>
@@ -2697,7 +2677,7 @@ export default function App() {
     }
 
     if (page === 'adminUsersList') {
-      const options = ['driver_verification','hotel_verification','hotel_media_review','hotel_support','booking_management','complaints','advertisements','fare_management','service_area_management','tourism_management','tour_operator_verification','reports','finance'];
+'reports'
       return <>
         <View style={{ backgroundColor:'#F3F9FD', borderRadius:20, borderWidth:1, borderColor:'#D8E8F3', padding:15, marginBottom:16 }}>
           <View style={{ flexDirection:'row', alignItems:'center', marginBottom:10 }}>
@@ -3547,37 +3527,6 @@ export default function App() {
         </View>
       </View>)}</>;
     }
-    if (page === 'tourOperatorReviewList') {
-      const operatorQuery = String(form.admin_tour_operator_search || '').trim().toLowerCase();
-      const visibleOperators = roleItems.filter(item => !operatorQuery || [item.business_name,item.legal_name,item.business_type,item.district,item.contact_phone,item.contact_email,item.business_address,item.tourism_certificate_number,item.user_id].some(value => String(value || '').toLowerCase().includes(operatorQuery)));
-      return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Tour Operator Verification · Pending Applications</Text>
-        <Text style={styles.cardSub}>कुल Pending आवेदन: {roleItems.length} · खोज परिणाम: {visibleOperators.length}</Text>
-        <TextInput style={styles.input} value={form.admin_tour_operator_search || ''} onChangeText={v => update('admin_tour_operator_search',v)} placeholder="Business, नाम, जिला, मोबाइल, Email या User ID खोजें" />
-        {visibleOperators.length === 0 ? <Text style={styles.empty}>{roleItems.length ? 'इस खोज से कोई आवेदन नहीं मिला।' : 'अभी कोई Pending Tour Operator आवेदन नहीं है।'}</Text> : visibleOperators.map(item => <View key={item.user_id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{item.business_name || 'Tour Operator'}</Text>
-          <Text style={styles.cardSub}>Legal Name: {item.legal_name || '—'} · Type: {item.business_type}</Text>
-          <Text style={styles.cardSub}>जिला: {item.district || '—'} · संपर्क: {item.contact_phone || '—'} · Email: {item.contact_email || '—'}</Text>
-          <Text style={styles.cardSub}>पता: {item.business_address || '—'} · Online Only: {item.online_only ? 'हाँ' : 'नहीं'}</Text>
-          <Text style={styles.cardSub}>Tourism Certificate: {item.tourism_certificate_number || 'अभी नहीं दिया'} · Expiry: {item.tourism_certificate_expiry_date || '—'}</Text>
-          <Text style={styles.cardSub}>User ID: {item.user_id}</Text>
-          <Button title={adminTourOperatorDocProfile===item.user_id ? 'दस्तावेज़ छिपाएँ' : 'दस्तावेज़ देखें'} color="#4267A5" onPress={() => runBusy(async () => { if (adminTourOperatorDocProfile===item.user_id) { setAdminTourOperatorDocProfile(null); setAdminTourOperatorDocRows([]); } else { setAdminTourOperatorDocProfile(item.user_id); setAdminTourOperatorDocRows(await getAdminTourOperatorDocuments(item.id) || []); } })} />
-          {adminTourOperatorDocProfile===item.user_id ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>{adminTourOperatorDocRows.map(doc => <View key={doc.id} style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-            <Text style={styles.cardTitle}>{doc.document_type} · {doc.review_status}</Text>
-            {doc.preview_url ? <Button title="Private दस्तावेज़ खोलें (15 मिनट)" onPress={() => Linking.openURL(doc.preview_url).catch(() => Alert.alert('लिंक नहीं खुला','दस्तावेज़ URL उपलब्ध नहीं है।'))} /> : <Text style={styles.cardSub}>सुरक्षित Preview URL उपलब्ध नहीं है। Refresh करके दोबारा जाँचें; बिना दस्तावेज़ देखे approval न करें।</Text>}
-            <View style={{flexDirection:'row',gap:8}}><Button title="Approve Doc" onPress={() => runBusy(async () => { await setAdminTourOperatorDocumentStatus(doc.id,'approved',null); setAdminTourOperatorDocRows(await getAdminTourOperatorDocuments(item.id) || []); })} /><Button title="Reject Doc" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`tour_doc_note_${doc.id}`] || '').trim(); if(note.length<5) throw new Error('दस्तावेज़ Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminTourOperatorDocumentStatus(doc.id,'rejected',note); setAdminTourOperatorDocRows(await getAdminTourOperatorDocuments(item.id) || []); })} /></View>
-            <TextInput style={styles.input} value={form[`tour_doc_note_${doc.id}`] || ''} onChangeText={v => update(`tour_doc_note_${doc.id}`,v)} placeholder="Reject reason (कम-से-कम 5 अक्षर)" />
-          </View>)}{!adminTourOperatorDocRows.length ? <Text style={styles.empty}>इस आवेदन में अभी दस्तावेज़ नहीं हैं।</Text> : null}</View> : null}
-          <TextInput style={styles.input} value={form[`tour_operator_note_${item.user_id}`] || ''} onChangeText={v => update(`tour_operator_note_${item.user_id}`,v)} placeholder="Admin टिप्पणी / Reject reason" />
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-            <Button title="Approve Operator (दस्तावेज़ जाँच सहित)" onPress={() => runBusy(async () => { const docs = await getAdminTourOperatorDocuments(item.id) || []; const required = ['pan','proprietorship_proof','business_address_proof','identity_proof']; const missing = required.filter(type => !docs.some(doc => doc.document_type === type && doc.review_status === 'approved')); if (missing.length) throw new Error('Approval से पहले ये दस्तावेज़ Admin द्वारा Approve होने चाहिए: '+missing.join(', ')); if (item.tourism_certificate_number && (!docs.some(doc => doc.document_type === 'tourism_certificate' && doc.review_status === 'approved') || !item.tourism_certificate_expiry_date || item.tourism_certificate_expiry_date < new Date().toISOString().slice(0,10))) throw new Error('Tourism Certificate का approved document और valid expiry date जरूरी है।'); await setAdminTourOperatorStatus(item.id,'approved',String(form[`tour_operator_note_${item.user_id}`] || '').trim() || null); setRoleItems(old => old.filter(x => x.user_id !== item.user_id)); })} />
-            <Button title="Reject" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`tour_operator_note_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminTourOperatorStatus(item.id,'rejected',note); setRoleItems(old => old.filter(x => x.user_id !== item.user_id)); })} />
-            <Button title="Suspend" color="#777" onPress={() => runBusy(async () => { const note=String(form[`tour_operator_note_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Suspend करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminTourOperatorStatus(item.id,'suspended',note); setRoleItems(old => old.filter(x => x.user_id !== item.user_id)); })} />
-          </View>
-        </View>)}
-        <Button title="Pending सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => { const rows = await getAdminPendingTourOperators() || []; setRoleItems(rows); if (adminTourOperatorDocProfile) { const selected = rows.find(row => row.user_id === adminTourOperatorDocProfile); setAdminTourOperatorDocRows(selected ? await getAdminTourOperatorDocuments(selected.id) || [] : []); if (!selected) setAdminTourOperatorDocProfile(null); } })} />
-      </>;
-    }
     if (page === 'driverDocumentReviewList') {
       return <>{roleItems.length === 0 ? <Text style={styles.empty}>कोई Pending ड्राइवर दस्तावेज़ नहीं है।</Text> : roleItems.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         <Text style={styles.cardTitle}>{item.document_type} · Driver {item.driver_id}</Text>
@@ -3986,8 +3935,6 @@ export default function App() {
       fields = ['name'];
     } else if (page === 'register' && role === 'hotel') {
       fields = ['name', 'owner_name', 'owner_phone', 'hotel_registration_number', 'address', 'hotel_facilities', 'message'];
-    } else if (page === 'register' && role === 'tour_operator') {
-      fields = ['business_name','legal_name','business_address','district','pincode','contact_phone','contact_email','website','tourism_certificate_number'];
     } else if (page === 'addVehicle') {
       fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'fuel_type', 'facilities'];
     } else if (page === 'publishTrip') {
@@ -4594,50 +4541,6 @@ export default function App() {
       </>;
     }
 
-    if (page === 'tourOperatorDocuments' && role === 'tour_operator') {
-      const refreshOperatorProfile = async () => {
-        const profile = await getMyTourOperatorProfile();
-        setTourOperatorProfile(profile);
-        setTourOperatorDocuments(profile?.documents || []);
-      };
-      const chooseOperatorDocument = async () => {
-        const picked = await DocumentPicker.getDocumentAsync({ type:['application/pdf','image/jpeg','image/png','image/webp'], copyToCacheDirectory:true, multiple:false });
-        if (!picked.canceled && picked.assets?.[0]) {
-          const asset = picked.assets[0];
-          if (asset.size && asset.size > 10 * 1024 * 1024) { Alert.alert('फाइल बड़ी है','कृपया 10 MB से छोटी फाइल चुनें।'); return; }
-          setSelectedTourOperatorDocument(asset);
-        }
-      };
-      const uploadOperatorDocument = () => runBusy(async () => {
-        if (!selectedTourOperatorDocument?.uri) throw new Error('पहले दस्तावेज़ चुनें।');
-        await uploadMyTourOperatorDocument({ uri:selectedTourOperatorDocument.uri, fileName:selectedTourOperatorDocument.name, documentType:tourOperatorDocumentType });
-        setSelectedTourOperatorDocument(null);
-        await refreshOperatorProfile();
-        Alert.alert('दस्तावेज़ जमा हुआ','दस्तावेज़ सुरक्षित Private Storage में Admin जाँच के लिए भेज दिया गया।');
-      });
-      return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Tour Operator आवेदन और दस्तावेज़</Text>
-        <Button title="मेरी Registration जानकारी Refresh करें" color="#4267A5" onPress={() => runBusy(refreshOperatorProfile)} />
-        {tourOperatorProfile ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{tourOperatorProfile.business_name}</Text>
-          <Text style={styles.cardSub}>जिला: {tourOperatorProfile.district} · स्थिति: {tourOperatorProfile.verification_status}</Text>
-          <Text style={styles.cardSub}>पता: {tourOperatorProfile.business_address}</Text>
-          {!!tourOperatorProfile.review_note ? <Text style={styles.cardSub}>Admin टिप्पणी: {tourOperatorProfile.review_note}</Text> : null}
-        </View> : <Text style={styles.empty}>पहले Registration फॉर्म भरें।</Text>}
-        {tourOperatorProfile && ['pending','rejected'].includes(tourOperatorProfile.verification_status) ? <>
-          <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>दस्तावेज़ का प्रकार चुनें</Text>
-          {[
-            ['pan','PAN Card'],['proprietorship_proof','Proprietorship / Business Proof'],['business_address_proof','Business Address Proof'],['tourism_certificate','Uttarakhand Tourism Certificate'],['gst_certificate','GST Certificate (यदि लागू हो)'],['bank_proof','Bank Proof'],['affidavit','Affidavit'],['identity_proof','Identity Proof'],['other','Other']
-          ].map(([value,labelText]) => <Button key={value} title={tourOperatorDocumentType===value ? `✓ ${labelText}` : labelText} color={tourOperatorDocumentType===value ? GREEN : '#173B8F'} onPress={() => setTourOperatorDocumentType(value)} />)}
-          <Button title={selectedTourOperatorDocument ? `चुनी फाइल: ${selectedTourOperatorDocument.name}` : 'PDF / JPG / PNG / WEBP चुनें'} onPress={chooseOperatorDocument} color="#4267A5" />
-          {selectedTourOperatorDocument ? <Button title="दस्तावेज़ Upload करें" onPress={uploadOperatorDocument} /> : null}
-        </> : null}
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>मेरे जमा दस्तावेज़</Text>
-        {tourOperatorDocuments.map(doc => <View key={doc.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>{doc.document_type}</Text><Text style={styles.cardSub}>स्थिति: {doc.review_status} · {doc.created_at ? new Date(doc.created_at).toLocaleString() : ''}</Text>{doc.review_note ? <Text style={styles.cardSub}>टिप्पणी: {doc.review_note}</Text> : null}</View>)}
-        {!tourOperatorDocuments.length ? <Text style={styles.empty}>अभी कोई दस्तावेज़ जमा नहीं हुआ।</Text> : null}
-      </>;
-    }
-
     if (page === 'hotelPhotos' && role === 'hotel') {
       const chooseHotelPhoto = async () => {
         if (!form.hotel_id) { Alert.alert('होटल चुनें', 'पहले अपना होटल चुनें।'); return; }
@@ -4926,14 +4829,6 @@ export default function App() {
           {page === 'publishTrip' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
           {fields.map((f) => ((f === 'area_type' || f === 'vehicle_category') && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate','included_km','included_fare','discount_percent'].includes(f) ? 'numeric' : 'default')))}
           {page === 'fares' && role === 'admin' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Fare Components (₹)</Text><Text style={styles.cardSub}>Base Fare = शुरुआती किराया · Minimum Fare = न्यूनतम कुल किराया सीमा · Per KM = प्रति किलोमीटर · Waiting = प्रतीक्षा दर · Night = रात्रि शुल्क · Discount % = ग्राहक को मिलने वाली Admin-निर्धारित छूट (0–100%)। ग्राहक को Original Fare, Discount और Final Payable दिखेगा।</Text><TouchableOpacity style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]} onPress={() => setForm(old => ({ ...old, active:old.active === false ? true : false }))}><Text style={styles.cardTitle}>Fare Rule स्थिति: {form.active === false ? 'Inactive' : 'Active'}</Text><Text style={styles.cardSub}>Active नियम ही नई Taxi Fare Quote में इस्तेमाल होगा। Active करने पर उसी terrain और vehicle category का पुराना Active Rule अपने-आप inactive होगा।</Text></TouchableOpacity></View> : null}
-          {page === 'register' && role === 'tour_operator' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-            <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>व्यवसाय का प्रकार</Text>
-            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['sole_proprietorship','Sole Proprietorship'],['partnership','Partnership'],['llp','LLP'],['private_limited','Private Limited'],['other','Other']].map(([v,l]) => <Button key={v} title={(form.business_type || 'sole_proprietorship')===v ? `✓ ${l}` : l} color={(form.business_type || 'sole_proprietorship')===v ? GREEN : '#173B8F'} onPress={() => update('business_type',v)} />)}</View>
-            <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>ऑफिस / व्यवसाय संचालन</Text>
-            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['home','Home'],['rented','Rented'],['owned','Owned'],['virtual','Virtual'],['other','Other']].map(([v,l]) => <Button key={v} title={(form.office_type || 'home')===v ? `✓ ${l}` : l} color={(form.office_type || 'home')===v ? GREEN : '#173B8F'} onPress={() => update('office_type',v)} />)}</View>
-            <Button title={form.online_only ? '✓ केवल Online संचालन' : 'केवल Online संचालन'} color={form.online_only ? GREEN : '#173B8F'} onPress={() => update('online_only',!form.online_only)} />
-            <Text style={styles.cardSub}>Registration submit करने से पहले जानकारी और दस्तावेज़ सही रखें। Tourism Department की वैधानिक पात्रता/पंजीकरण अलग से लागू हो सकता है; App approval सरकारी registration का विकल्प नहीं है।</Text>
-          </View> : null}
           <Button title={t.submit} onPress={submit} />
         </>
       );
@@ -5882,7 +5777,7 @@ export default function App() {
                       setAdminLocalTaxiDispatchStats(dispatchStats || []);
                       go('reports');
                     });
-                  } else if (role === 'admin' && ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','tourOperatorReview','parcelBookings','auditLogs','subscriptionPayments','partnerSubscriptions','financialManagement','paymentGateway','settings'].includes(k)) {
+                  } else if (role === 'admin' && ['dashboard','safety','documentExpiry','driverManagement','vehicleManagement','hotelManagement','sharingBookings','rules','serviceControls','approvals','driverDocumentReview','driverVehicleReview','seatLayouts','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview','fares','routeFares','bookings','complaints','users','ads','aiAds','adminUsers','serviceAreas','tourPackages','tourismDestinations','parcelBookings','auditLogs','subscriptionPayments','partnerSubscriptions','financialManagement','paymentGateway','settings'].includes(k)) {
                     loadAdminSection(k);
                   } else if (role === 'hotel' && k === 'bookings') {
                     runBusy(async () => { const rows = await getMyHotelOwnerBookings(); setRoleItems(rows || []); go('hotelOwnerBookings'); });
@@ -5929,8 +5824,6 @@ export default function App() {
                       }
                       go(k);
                     });
-                  } else if (role === 'tour_operator' && k === 'tourOperatorDocuments') {
-                    runBusy(async () => { const profile = await getMyTourOperatorProfile(); setTourOperatorProfile(profile); setTourOperatorDocuments(profile?.documents || []); go(k); });
                   } else if (role === 'driver' && k === 'rides') {
                     runBusy(async () => { const profile = await getMyDriverProfile(); setDriverOnline(Boolean(profile?.online)); const [shared,pending,advances,homeRequests] = await Promise.all([getMySharingTrips(),getMyPendingSharingRequests(),getMySharingHomePickupAdvances(),getMyPendingHomePickupRequests()]); setSharingDriverTrips(shared || []); setPendingSharingRequests(pending || []); setSharingHomePickupAdvances(advances || []); setPendingHomePickupRequests(homeRequests || []); if (profile?.online) { const [rows, active] = await Promise.all([getOpenTaxiBookings(), getMyActiveTaxiRides()]); setRoleItems(rows || []); setActiveDriverRides(active || []); } else { setRoleItems([]); setActiveDriverRides([]); } go('rides'); });
                   } else {
