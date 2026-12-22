@@ -3275,16 +3275,17 @@ export default function App() {
         <Text style={styles.cardTitle}>Vehicle Owner · {item.full_name}</Text>
         <Text style={styles.cardSub}>User ID: {item.user_id}</Text><Text style={styles.cardSub}>Mobile: {item.phone || '—'} · Status: {item.verification_status}</Text>
         {item.review_note ? <Text style={styles.cardSub}>पिछली टिप्पणी: {item.review_note}</Text> : null}
+        <TextInput style={styles.input} value={form['vehicle_owner_reject_'+item.user_id] || ''} onChangeText={v => update('vehicle_owner_reject_'+item.user_id,v)} placeholder="Reject reason / कारण" />
         <View style={{flexDirection:'row',gap:8}}>
           <Button title="Approve Owner" onPress={() => runBusy(async () => { await reviewAdminVehicleOwner(item.user_id,'approved'); setRoleItems(old => old.filter(x => x.user_id !== item.user_id)); })} />
           <Button title="Reject" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form['vehicle_owner_reject_'+item.user_id] || '').trim(); if(note.length<5) throw new Error('Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await reviewAdminVehicleOwner(item.user_id,'rejected',note); setRoleItems(old => old.filter(x => x.user_id !== item.user_id)); })} />
         </View>
-        <TextInput style={styles.input} value={form['vehicle_owner_reject_'+item.user_id] || ''} onChangeText={v => update('vehicle_owner_reject_'+item.user_id,v)} placeholder="Reject reason / कारण" />
       </View>)}</>;
     }
     if (page === 'seatLayoutsList') {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Admin-approved Sharing Physical Seat Layout</Text>
+        <Button title="वाहन सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminVehiclesForSeatLayout() || []))} />
         <Text style={styles.cardSub}>केवल वाहन की वास्तविक passenger seats दर्ज करें। Driver seat शामिल न करें। RC में सत्यापित क्षमता से अधिक सीटें सेव नहीं होंगी; जरूरत हो तो RC capacity से कम passenger seats configure करें। Front +₹10, Middle +₹5, Rear +₹0 surcharge server पर लगेगा।</Text>
         {roleItems.length === 0 ? <Text style={styles.empty}>कोई Active, Approved और RC-capacity-verified वाहन नहीं मिला।</Text> : roleItems.map(item => {
           const key = `sharing_seat_layout_${item.vehicle_id}`;
@@ -3305,7 +3306,6 @@ export default function App() {
             })} />
           </View>;
         })}
-        <Button title="वाहन सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminVehiclesForSeatLayout() || []))} />
       </>;
     }
     if (page === 'driverVehicleReviewList') {
