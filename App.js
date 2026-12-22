@@ -622,6 +622,9 @@ export default function App() {
   const [adminHotelSearch, setAdminHotelSearch] = useState('');
   const [adminHotelStatusFilter, setAdminHotelStatusFilter] = useState('all');
   const [adminHotelCategoryFilter, setAdminHotelCategoryFilter] = useState('all');
+  const [adminBookingSearch, setAdminBookingSearch] = useState('');
+  const [adminBookingStatusFilter, setAdminBookingStatusFilter] = useState('all');
+  const [adminCustomerStatusFilter, setAdminCustomerStatusFilter] = useState('all');
   const [analyticsFrom, setAnalyticsFrom] = useState('2026-12-18');
   const [analyticsTo, setAnalyticsTo] = useState('2026-12-19');
   const [operatorAccounts, setOperatorAccounts] = useState([]);
@@ -3636,6 +3639,16 @@ export default function App() {
           return { category, active: matching.filter(rule => rule.active).length, total: matching.length };
         })
       }));
+      const visibleRows = page === 'bookingsList'
+        ? roleItems.filter(item => {
+            const query = adminBookingSearch.trim().toLowerCase();
+            const status = String(item.booking_status || item.status || '').toLowerCase();
+            const matchesSearch = !query || [item.booking_id,item.id,item.customer_name,item.customer_phone,item.driver_name,item.driver_phone,item.pickup,item.drop_location,item.vehicle_category].some(value => String(value || '').toLowerCase().includes(query));
+            return matchesSearch && (adminBookingStatusFilter === 'all' || status === adminBookingStatusFilter);
+          })
+        : page === 'usersList'
+          ? roleItems.filter(item => adminCustomerStatusFilter === 'all' || String(item.account_status || 'active').toLowerCase() === adminCustomerStatusFilter)
+          : roleItems;
       return <>{page === 'bookingsList' ? <>
         <View style={{ backgroundColor:ADMIN_SKY, borderRadius:16, borderBottomWidth:4, borderBottomColor:ADMIN_ORANGE, padding:15, marginBottom:12 }}>
           <Text style={{ color:'#FFFFFF', fontSize:19, fontWeight:'900' }}>🚕 Taxi Booking Monitor</Text>
@@ -3648,16 +3661,29 @@ export default function App() {
         </View>
         <View style={{ backgroundColor:'#F1F8FC', borderRadius:12, padding:11, marginBottom:10 }}>
           <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'700' }}>Booking records: {roleItems.length} · नीचे प्रत्येक booking की पूरी जानकारी और उपलब्ध live monitoring देखें।</Text>
-          <Button title="↻ Bookings Refresh करें" color={ADMIN_SKY} onPress={() => loadAdminSection('bookings')} />
+          <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>🔎 Booking खोजें और Filter करें</Text>
+          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE'}]} value={adminBookingSearch} onChangeText={setAdminBookingSearch} placeholder="Booking ID, Customer, Driver, मोबाइल या Route खोजें" placeholderTextColor="#718096" accessibilityLabel="Search bookings by ID, customer, driver, phone or route" />
+          <Text style={[styles.fieldLabel,{marginTop:8}]}>Booking Status / स्थिति</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+            {['all','pending','requested','accepted','driver_arriving','ongoing','completed','cancelled'].map(status => <TouchableOpacity key={status} accessibilityRole="button" onPress={() => setAdminBookingStatusFilter(status)} style={{paddingHorizontal:10,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:adminBookingStatusFilter===status?ADMIN_SKY:'#CBDCE8',backgroundColor:adminBookingStatusFilter===status?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:7}}><Text style={{fontSize:11,fontWeight:'800',color:adminBookingStatusFilter===status?ADMIN_DEEP:'#475569'}}>{adminBookingStatusFilter===status?'✓ ':''}{status==='all'?'सभी':status.replace(/_/g,' ')}</Text></TouchableOpacity>)}
+          </View>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:4}}>
+            <Text style={{color:ADMIN_DEEP,fontSize:13,fontWeight:'900'}}>दिख रहे परिणाम: {visibleRows.length} / {roleItems.length}</Text>
+            <Button title="↻ Bookings Refresh करें" color={ADMIN_SKY} onPress={() => loadAdminSection('bookings')} />
+          </View>
         </View>
       </> : null}{page === 'usersList' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         <Text style={styles.cardTitle}>Customer Search / ग्राहक खोजें</Text>
         <TextInput style={styles.input} value={form.adminCustomerSearch || ''} onChangeText={value => setForm(old => ({ ...old, adminCustomerSearch: value }))} placeholder="नाम, मोबाइल या User ID से खोजें" placeholderTextColor="#888" />
         <Button title="Search Customers" onPress={() => runBusy(async () => setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []))} />
         <Button title="Refresh Customer List" color="#173B8F" onPress={() => runBusy(async () => setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []))} />
+        <Text style={[styles.fieldLabel,{marginTop:8}]}>Account Status / खाता स्थिति</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+          {['all','active','blocked','suspended'].map(status => <TouchableOpacity key={status} accessibilityRole="button" onPress={() => setAdminCustomerStatusFilter(status)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:adminCustomerStatusFilter===status?ADMIN_SKY:'#CBDCE8',backgroundColor:adminCustomerStatusFilter===status?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:7}}><Text style={{fontSize:12,fontWeight:'800',color:adminCustomerStatusFilter===status?ADMIN_DEEP:'#475569'}}>{adminCustomerStatusFilter===status?'✓ ':''}{status==='all'?'सभी':status}</Text></TouchableOpacity>)}
+        </View>
         <Text style={styles.cardSub}>सूची केवल Customer role वाले accounts दिखाती है। Account Block/Unblock केवल Owner कर सकता है।</Text>
       </View> : null}{page === 'faresList' && <><View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Fare Setup स्थिति</Text><Text style={styles.cardSub}>कुल नियम: {roleItems.length} · Active: {roleItems.filter(rule => rule.active).length} · Inactive: {roleItems.filter(rule => !rule.active).length}</Text><Text style={styles.cardSub}>नया Taxi Fare Quote तभी बनेगा जब संबंधित Hilly/Plain और Vehicle Category का Active Rule उपलब्ध होगा।</Text>{roleItems.filter(rule => rule.active).length === 0 ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>अभी कोई Active Fare Rule नहीं है — Taxi Booking Fare Quote के लिए Admin Setup जरूरी है।</Text> : null}</View><View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Fare Coverage Matrix / किराया कवरेज</Text><Text style={styles.cardSub}>हर Terrain और Vehicle Category का Active Rule यहाँ दिखेगा। Auto का उपयोग केवल उन Local क्षेत्रों में होगा जहाँ Admin ने Auto चालू किया है।</Text>{fareCoverageRows.map(row => <View key={row.areaType} style={{marginTop:8}}><Text style={styles.cardTitle}>{row.areaType === 'hilly' ? 'Hilly / पहाड़ी' : 'Plain / मैदानी'}</Text>{row.cells.map(cell => <View key={`${row.areaType}-${cell.category}`} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:5,borderBottomWidth:0.5,borderBottomColor:'#DDDDDD'}}><Text style={styles.cardSub}>{{sadharan_non_ac:'साधारण Non-AC',sadharan_ac:'साधारण AC',deluxe_non_ac:'Deluxe Non-AC',deluxe_ac:'Deluxe AC',luxury_non_ac:'Luxury',super_luxury_non_ac:'Super Luxury'}[cell.category] || cell.category}</Text><Text style={[styles.cardSub,{fontWeight:'700',color:cell.active ? SUCCESS : '#B3261E'}]}>{cell.active ? `Active (${cell.active})` : cell.total ? `Inactive (${cell.total})` : 'Missing'}</Text></View>)}</View>)}<Text style={styles.cardSub}>Coverage: {fareCoverageRows.reduce((sum,row) => sum + row.cells.filter(cell => cell.active > 0).length,0)} / 12 संयोजन Active हैं।</Text><Button title="Fare Coverage Refresh करें" onPress={() => runBusy(async () => { setRoleItems(await getAdminFareRules() || []); })} /></View><Button title="नया Fare Rule जोड़ें" onPress={() => { setForm({ area_type:'hilly', vehicle_category:'sadharan_non_ac', base_fare:'0', minimum_fare:'0', per_km:'18', waiting_rate:'0', night_rate:'0', included_km:'0', included_fare:'0', discount_percent:'0', active_from:new Date().toISOString(), active:true }); go('fares'); }} /><Text style={styles.cardSub}>RTO प्रारंभिक दरें: साधारण Non-AC 16/18, साधारण AC 18/20, Deluxe Non-AC 20/22, Deluxe AC 22/25, Luxury 25/27, Super Luxury 35/40 (मैदानी/पहाड़ी ₹ प्रति KM)। Admin यहाँ हर दर Edit कर सकता है। ड्राइवर अपना किराया तय नहीं करता।</Text></>}
-      {roleItems.map((item, i) => <View key={item.booking_id || item.id || item.group_id || i} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+      {visibleRows.map((item, i) => <View key={item.booking_id || item.id || item.group_id || i} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         {page === 'faresList' ? <><Text style={styles.cardTitle}>{item.area_type === 'hilly' ? 'पहाड़ी' : 'मैदानी'} · {item.vehicle_category || '—'}</Text><Text style={styles.cardSub}>Base ₹{item.base_fare} · Minimum ₹{item.minimum_fare ?? 0} · प्रति KM ₹{item.per_km} · Waiting ₹{item.waiting_rate} · Night ₹{item.night_rate} · Discount {Number(item.discount_percent || 0)}%</Text><Text style={styles.cardSub}>स्थिति: {item.active ? 'Active' : 'Inactive'} · लागू तारीख: {item.active_from ? new Date(item.active_from).toLocaleString() : '—'}</Text><Button title="Edit Fare Rule" onPress={() => { setForm({ id:item.id, area_type:item.area_type, vehicle_category:item.vehicle_category, base_fare:String(item.base_fare ?? ''), minimum_fare:String(item.minimum_fare ?? 0), per_km:String(item.per_km ?? ''), waiting_rate:String(item.waiting_rate ?? 0), night_rate:String(item.night_rate ?? 0), included_km:String(item.included_km ?? 0), included_fare:String(item.included_fare ?? 0), discount_percent:String(item.discount_percent ?? 0), active_from:item.active_from || new Date().toISOString(), active:!!item.active }); go('fares'); }} /><Button title={item.active ? 'Deactivate Rule' : 'Activate Rule'} color={item.active ? '#B3261E' : GREEN} onPress={() => runBusy(async () => { await createAdminFareRule({ ...item, active:!item.active }); setRoleItems(await getAdminFareRules() || []); })} /></> : <><Text style={styles.cardTitle}>{page === 'bookingsList' ? `${item.booking_type || 'Taxi'} · ${item.booking_status || item.status || ''}` : item.title || item.subject || item.full_name || item.booking_type || item.booking_status || item.status || item.vehicle_category || 'Record'}</Text>
         <Text style={styles.cardSub}>{item.pickup ? `${item.pickup} → ${item.drop_location || ''}` : item.description || item.phone || item.hotel_id || item.area_type || item.id}</Text></>}
         {page === 'usersList' ? <>
@@ -3672,6 +3698,8 @@ export default function App() {
           </View> : null}
         </> : <Text style={styles.cardSub}>{item.created_at || item.scheduled_at || ''}</Text>}
         {page === 'usersList' && roleItems.length === 0 ? <Text style={styles.empty}>अभी Profiles सूची में कोई रिकॉर्ड नहीं है। Refresh करके दोबारा जाँचें।</Text> : null}
+        {page === 'usersList' && roleItems.length > 0 && !visibleRows.length ? <Text style={styles.empty}>इस Account Status Filter में कोई Customer नहीं मिला।</Text> : null}
+        {page === 'bookingsList' && roleItems.length > 0 && !visibleRows.length ? <Text style={styles.empty}>इस Search और Status Filter में कोई Booking नहीं मिली।</Text> : null}
         {page === 'complaintsList' ? <>
           <Text style={styles.cardSub}>शिकायत: {item.description || 'विवरण उपलब्ध नहीं'} </Text>
           <Text style={styles.cardSub}>शिकायत की स्थिति: {item.status || 'pending'} · शिकायतकर्ता: {item.submitted_by || '—'}</Text>
