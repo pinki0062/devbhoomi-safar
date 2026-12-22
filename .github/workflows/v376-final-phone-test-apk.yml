@@ -6,6 +6,7 @@ on:
       - feature/admin-skyblue-orange-polish
     paths:
       - .github/workflows/v376-final-phone-test-apk.yml
+      - app.json
 permissions:
   contents: read
 concurrency:
