@@ -4233,7 +4233,7 @@ export default function App() {
           const combined = [...selectedAdMedia, ...picked.assets];
           if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster में अधिकतम 4 फोटो/वीडियो फाइलें चुन सकते हैं।'); return; }
           setSelectedAdMedia(combined);
-          const firstImage = combined.find(item => /\\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || '') || String(item.mimeType || '').startsWith('image/'));
+          const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || '') || String(item.mimeType || '').startsWith('image/'));
           if (firstImage) setSelectedAdImage(firstImage);
         }
       };
