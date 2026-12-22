@@ -3231,7 +3231,7 @@ export default function App() {
             <Button title="↻ Refresh" color={ADMIN_SKY} onPress={() => loadAdminSection('driverManagement')} />
           </View>
         </View>
-        {driverRows.map(item => <View key={item.user_id} style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderLeftWidth:4,borderLeftColor:ADMIN_ORANGE,borderRadius:17,padding:14,marginBottom:12,elevation:2,shadowColor:ADMIN_DEEP,shadowOpacity:0.05,shadowRadius:4,shadowOffset:{width:0,height:2}}>
+        {driverRows.map(item => <View key={item.user_id} style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderLeftWidth:4,borderLeftColor:ADMIN_ORANGE,borderRadius:17,padding:14,marginBottom:12,elevation:2,shadowColor:ADMIN_DEEP,shadowOpacity:0.05,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
             <View style={{flex:1,paddingRight:8}}>
               <Text style={{color:ADMIN_DEEP,fontSize:16,fontWeight:'900'}}>{item.full_name || 'Driver'}</Text>
