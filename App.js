@@ -4752,7 +4752,7 @@ export default function App() {
         copyToCacheDirectory: true, multiple: true
       });
       if (!picked.canceled && picked.assets?.length) {
-        validateAdVideoDuration(picked.assets);
+        await validateAdVideoDuration(picked.assets);
         const combined = [...selectedAdMedia, ...picked.assets];
         if (combined.length > 12) { Alert.alert('सीमा पूरी', 'एक विज्ञापन में अधिकतम 12 media files चुन सकते हैं।'); return; }
         setSelectedAdMedia(combined);
