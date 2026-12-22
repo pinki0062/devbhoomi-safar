@@ -3122,7 +3122,8 @@ export default function App() {
       </>;
     }
     if (page === 'driverManagementList') {
-      const driverRows = (roleItems || []).filter(item => {
+      const allDrivers = Array.isArray(roleItems) ? roleItems : [];
+      const driverRows = allDrivers.filter(item => {
         const status = String(item.verification_status || 'pending').toLowerCase();
         const districts = Array.isArray(item.selected_districts) ? item.selected_districts.join(' ') : String(item.selected_districts || '');
         const query = adminDriverSearch.trim().toLowerCase();
@@ -3131,48 +3132,70 @@ export default function App() {
         const matchesOnline = adminDriverOnlineFilter === 'all' || (adminDriverOnlineFilter === 'online' ? item.online === true : item.online !== true);
         return matchesSearch && matchesStatus && matchesOnline;
       });
-      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const driverCount = status => allDrivers.filter(item => String(item.verification_status || 'pending').toLowerCase() === status).length;
+      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_SKY:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:7}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Driver Management / ड्राइवर प्रबंधन</Text>
-        <Text style={styles.cardSub}>Driver की प्रोफाइल, उपलब्धता और verification स्थिति देखें। Approval और Suspend पर मौजूदा server-side सुरक्षा जाँच लागू रहेगी।</Text>
-        <TextInput style={[styles.input,{marginTop:12,marginBottom:10}]} value={adminDriverSearch} onChangeText={setAdminDriverSearch} placeholder="नाम, मोबाइल, User ID या जिला खोजें" placeholderTextColor="#718096" accessibilityLabel="Search drivers by name, mobile, user ID or district" />
-        <Text style={styles.fieldLabel}>Verification Status / स्थिति</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
-          {filterButton('सभी','all',adminDriverStatusFilter,setAdminDriverStatusFilter)}
-          {filterButton('Pending','pending',adminDriverStatusFilter,setAdminDriverStatusFilter)}
-          {filterButton('Approved','approved',adminDriverStatusFilter,setAdminDriverStatusFilter)}
-          {filterButton('Rejected','rejected',adminDriverStatusFilter,setAdminDriverStatusFilter)}
-          {filterButton('Suspended','suspended',adminDriverStatusFilter,setAdminDriverStatusFilter)}
-        </View>
-        <Text style={[styles.fieldLabel,{marginTop:8}]}>Availability / ऑनलाइन स्थिति</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
-          {filterButton('सभी','all',adminDriverOnlineFilter,setAdminDriverOnlineFilter)}
-          {filterButton('Online','online',adminDriverOnlineFilter,setAdminDriverOnlineFilter)}
-          {filterButton('Offline','offline',adminDriverOnlineFilter,setAdminDriverOnlineFilter)}
-        </View>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:8,marginBottom:8}}>
-          <Text style={styles.cardTitle}>कुल परिणाम: {driverRows.length}</Text>
-          <Button title="Refresh" color="#4267A5" onPress={() => loadAdminSection('driverManagement')} />
-        </View>
-        {driverRows.map(item => <View key={item.user_id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{item.full_name || 'Driver'}</Text>
-          <Text style={[styles.cardSub,{fontWeight:'800',color:item.verification_status==='approved'?SUCCESS:item.verification_status==='suspended'?'#B3261E':ADMIN_DEEP}]}>स्थिति: {item.verification_status || 'pending'}</Text>
-          <Text style={styles.cardSub}>संपर्क: {item.phone || '—'}</Text>
-          <Text style={styles.cardSub}>User ID: {item.user_id || '—'}</Text>
-          <Text style={styles.cardSub}>उपलब्धता: {item.online ? 'Online' : 'Offline'} · पंजीकरण: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
-          <Text style={styles.cardSub}>जिले: {(Array.isArray(item.selected_districts) ? item.selected_districts : []).join(', ') || '—'}</Text>
-          <View style={{marginTop:9,padding:10,backgroundColor:'#F3F8FC',borderRadius:9}}>
-            <Text style={styles.cardSub}>कुल वाहन: {item.vehicle_count ?? 0} · Approved Active: {item.approved_vehicle_count ?? 0}</Text>
-            <Text style={styles.cardSub}>Pending Documents: {item.pending_document_count ?? 0}</Text>
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:20, padding:16, marginBottom:14, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE }}>
+          <Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900' }}>🚘 Driver Management</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:3 }}>ड्राइवर प्रोफाइल · उपलब्धता · Verification</Text>
+          <Text style={{ color:'#FFFFFF', fontSize:12, lineHeight:18, marginTop:9 }}>Driver की प्रोफाइल, उपलब्धता और verification स्थिति देखें। Approval और Suspend पर मौजूदा server-side सुरक्षा जाँच लागू रहेगी।</Text>
+          <View style={{ flexDirection:'row', gap:7, marginTop:12 }}>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:9 }}><Text style={{ color:'#587184', fontSize:10, fontWeight:'700' }}>कुल Driver</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{allDrivers.length}</Text></View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:9 }}><Text style={{ color:'#247747', fontSize:10, fontWeight:'700' }}>Approved</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{driverCount('approved')}</Text></View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:9 }}><Text style={{ color:'#B3261E', fontSize:10, fontWeight:'700' }}>Pending</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{driverCount('pending')}</Text></View>
           </View>
-          {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin Note: {item.review_note}</Text> : null}
-          <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8}}>
-            {item.verification_status !== 'approved' ? <Button title="Approve / Reactivate" color={GREEN} onPress={() => runBusy(async () => { await setAdminDriverStatus(item.user_id,'approved'); setRoleItems(await getAdminDriverManagementList() || []); })} /> : <Button title="Suspend Driver" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`driver_suspend_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Suspend करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminDriverStatus(item.user_id,'suspended',note); setRoleItems(await getAdminDriverManagementList() || []); })} />}
+        </View>
+        <View style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderRadius:17, padding:13, marginBottom:13 }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>🔎 Driver खोजें</Text>
+          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:12}]} value={adminDriverSearch} onChangeText={setAdminDriverSearch} placeholder="नाम, मोबाइल, User ID या जिला खोजें" placeholderTextColor="#718096" accessibilityLabel="Search drivers by name, mobile, user ID or district" />
+          <Text style={styles.fieldLabel}>Verification Status / स्थिति</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+            {filterButton('सभी','all',adminDriverStatusFilter,setAdminDriverStatusFilter)}
+            {filterButton('Pending','pending',adminDriverStatusFilter,setAdminDriverStatusFilter)}
+            {filterButton('Approved','approved',adminDriverStatusFilter,setAdminDriverStatusFilter)}
+            {filterButton('Rejected','rejected',adminDriverStatusFilter,setAdminDriverStatusFilter)}
+            {filterButton('Suspended','suspended',adminDriverStatusFilter,setAdminDriverStatusFilter)}
           </View>
-          {item.verification_status === 'approved' ? <TextInput style={[styles.input,{marginTop:8}]} value={form[`driver_suspend_${item.user_id}`] || ''} onChangeText={value => update(`driver_suspend_${item.user_id}`,value)} placeholder="Suspend reason / कारण" /> : null}
+          <Text style={[styles.fieldLabel,{marginTop:7}]}>Availability / ऑनलाइन स्थिति</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
+            {filterButton('सभी','all',adminDriverOnlineFilter,setAdminDriverOnlineFilter)}
+            {filterButton('Online','online',adminDriverOnlineFilter,setAdminDriverOnlineFilter)}
+            {filterButton('Offline','offline',adminDriverOnlineFilter,setAdminDriverOnlineFilter)}
+          </View>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:5}}>
+            <Text style={{color:ADMIN_DEEP,fontSize:13,fontWeight:'900'}}>कुल परिणाम: {driverRows.length}</Text>
+            <Button title="↻ Refresh" color={ADMIN_SKY} onPress={() => loadAdminSection('driverManagement')} />
+          </View>
+        </View>
+        {driverRows.map(item => <View key={item.user_id} style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderLeftWidth:4,borderLeftColor:ADMIN_ORANGE,borderRadius:17,padding:14,marginBottom:12,elevation:2,shadowColor:ADMIN_DEEP,shadowOpacity:0.05,shadowRadius:4,shadowOffset:{width:0,height:2}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
+            <View style={{flex:1,paddingRight:8}}>
+              <Text style={{color:ADMIN_DEEP,fontSize:16,fontWeight:'900'}}>{item.full_name || 'Driver'}</Text>
+              <Text style={{color:'#718596',fontSize:10,marginTop:3}}>DRIVER PROFILE</Text>
+            </View>
+            <View style={{backgroundColor:item.verification_status==='approved'?'#E7F6ED':item.verification_status==='suspended'?'#FCECEC':'#FFF4E8',borderRadius:10,paddingHorizontal:9,paddingVertical:6}}>
+              <Text style={{fontSize:10,fontWeight:'900',color:item.verification_status==='approved'?'#247747':item.verification_status==='suspended'?'#B3261E':'#A65B16'}}>{String(item.verification_status || 'pending').toUpperCase()}</Text>
+            </View>
+          </View>
+          <View style={{backgroundColor:'#F6FAFD',borderRadius:12,padding:10,marginBottom:9}}>
+            <Text style={styles.cardSub}>संपर्क: {item.phone || '—'}</Text>
+            <Text style={styles.cardSub}>User ID: {item.user_id || '—'}</Text>
+            <Text style={styles.cardSub}>उपलब्धता: {item.online ? 'Online' : 'Offline'} · पंजीकरण: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+            <Text style={styles.cardSub}>जिले: {(Array.isArray(item.selected_districts) ? item.selected_districts : []).join(', ') || '—'}</Text>
+          </View>
+          <View style={{flexDirection:'row',gap:7,marginBottom:8}}>
+            <View style={{flex:1,backgroundColor:'#EAF5FB',borderRadius:10,padding:9}}><Text style={{color:'#587184',fontSize:10,fontWeight:'700'}}>कुल वाहन</Text><Text style={{color:ADMIN_DEEP,fontSize:17,fontWeight:'900'}}>{item.vehicle_count ?? 0}</Text></View>
+            <View style={{flex:1,backgroundColor:'#EAF5FB',borderRadius:10,padding:9}}><Text style={{color:'#587184',fontSize:10,fontWeight:'700'}}>Approved Active</Text><Text style={{color:ADMIN_DEEP,fontSize:17,fontWeight:'900'}}>{item.approved_vehicle_count ?? 0}</Text></View>
+            <View style={{flex:1,backgroundColor:'#FFF4E8',borderRadius:10,padding:9}}><Text style={{color:'#A65B16',fontSize:10,fontWeight:'700'}}>Pending Docs</Text><Text style={{color:ADMIN_DEEP,fontSize:17,fontWeight:'900'}}>{item.pending_document_count ?? 0}</Text></View>
+          </View>
+          {item.review_note ? <Text style={[styles.cardSub,{color:'#B3261E',marginBottom:7}]}>Admin Note: {item.review_note}</Text> : null}
+          {item.verification_status !== 'approved' ? <Button title="Approve / Reactivate" color={GREEN} onPress={() => runBusy(async () => { await setAdminDriverStatus(item.user_id,'approved'); setRoleItems(await getAdminDriverManagementList() || []); })} /> : <>
+            <TextInput style={[styles.input,{marginTop:8}]} value={form[`driver_suspend_${item.user_id}`] || ''} onChangeText={value => update(`driver_suspend_${item.user_id}`,value)} placeholder="Suspend reason / कारण" />
+            <Button title="Suspend Driver" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`driver_suspend_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Suspend करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminDriverStatus(item.user_id,'suspended',note); setRoleItems(await getAdminDriverManagementList() || []); })} />
+          </>}
         </View>)}
-        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Driver profile नहीं है।</Text> : null}
-        {!!roleItems?.length && !driverRows.length ? <Text style={styles.empty}>इन Search और Filters में कोई Driver नहीं मिला।</Text> : null}
+        {!allDrivers.length ? <Text style={styles.empty}>अभी कोई Driver profile नहीं है।</Text> : null}
+        {!!allDrivers.length && !driverRows.length ? <Text style={styles.empty}>इन Search और Filters में कोई Driver नहीं मिला।</Text> : null}
       </>;
     }
     if (page === 'hotelManagementList') {
