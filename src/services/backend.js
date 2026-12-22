@@ -1351,7 +1351,7 @@ export async function getAdminDocumentExpiryAlerts(days = 30) {
 
 export async function setAdminPartnerDocumentExpiry(partnerType, documentId, expiryApplicable, expiresOn) {
   await currentUser();
-  if (!['driver','hotel_owner','tour_operator'].includes(partnerType) || !documentId) throw new Error('सही Partner Document चुनें।');
+  if (!['driver','hotel_owner'].includes(partnerType) || !documentId) throw new Error('सही Partner Document चुनें।');
   const applicable = expiryApplicable === true;
   const date = expiresOn == null || String(expiresOn).trim() === '' ? null : String(expiresOn).trim();
   if (applicable && !date) throw new Error('Expiry लागू करने के लिए मूल दस्तावेज़ की Expiry Date दर्ज करें।');
@@ -1990,82 +1990,6 @@ export async function markMyNotificationRead(notificationId) {
 export async function getAdminPendingVehicleOwners() { await currentUser(); return result(await supabase.rpc('admin_list_pending_vehicle_owners')); }
 export async function reviewAdminVehicleOwner(userId, status, note = null) { await currentUser(); return result(await supabase.rpc('admin_review_vehicle_owner', { p_user_id: userId, p_status: status, p_note: note })); }
 
-
-// TOUR OPERATOR: self-service profile and private verification documents.
-export async function saveMyTourOperatorProfile(input) {
-  const user = await currentUser();
-  const payload = {
-    user_id: user.id,
-    business_name: String(input.business_name || '').trim(),
-    legal_name: String(input.legal_name || '').trim() || null,
-    business_type: input.business_type || 'sole_proprietorship',
-    registration_categories: Array.isArray(input.registration_categories) && input.registration_categories.length ? input.registration_categories : ['tour_operator'],
-    contact_phone: String(input.contact_phone || user.phone || '').trim() || null,
-    contact_email: String(input.contact_email || '').trim() || null,
-    website_url: String(input.website_url || input.website || '').trim() || null,
-    business_address: String(input.business_address || '').trim(),
-    district: String(input.district || '').trim(),
-    state: 'Uttarakhand',
-    pincode: String(input.pincode || '').trim() || null,
-    online_only: !!input.online_only,
-    office_type: input.office_type || 'home',
-    tourism_certificate_number: String(input.tourism_certificate_number || '').trim() || null,
-    tourism_certificate_issue_date: input.tourism_certificate_issue_date || null,
-    tourism_certificate_expiry_date: input.tourism_certificate_expiry_date || null
-  };
-  if (!payload.business_name || !payload.business_address || !payload.district) throw new Error('व्यवसाय का नाम, पूरा पता और जिला जरूरी हैं।');
-  return result(await supabase.from('tour_operator_profiles').upsert(payload, { onConflict: 'user_id' }).select().single());
-}
-
-export async function getMyTourOperatorProfile() {
-  const user = await currentUser();
-  const profile = result(await supabase.from('tour_operator_profiles').select('*').eq('user_id', user.id).maybeSingle());
-  if (!profile) return null;
-  const docs = result(await supabase.from('tour_operator_documents').select('*').eq('owner_id', user.id).order('created_at', { ascending: false }));
-  return { ...profile, documents: docs || [] };
-}
-
-export async function uploadMyTourOperatorDocument({ uri, fileName, documentType }) {
-  const user = await currentUser();
-  if (!uri || !documentType) throw new Error('दस्तावेज़ और उसका प्रकार चुनें।');
-  const profile = result(await supabase.from('tour_operator_profiles').select('id,user_id,verification_status').eq('user_id', user.id).single());
-  if (!['pending','rejected'].includes(profile.verification_status)) throw new Error('इस आवेदन में अभी दस्तावेज़ जोड़ने की अनुमति नहीं है।');
-  const cleanName = String(fileName || `operator-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.split('.').pop() || '').toLowerCase();
-  const mime = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' }[ext];
-  if (!mime) throw new Error('केवल PDF, JPG, PNG या WEBP फाइल चुनें।');
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const body = await response.blob();
-  if (body.size > 10 * 1024 * 1024) throw new Error('दस्तावेज़ 10 MB से छोटा रखें।');
-  const path = `${user.id}/${Date.now()}-${cleanName}`;
-  const uploaded = await supabase.storage.from('tour-operator-documents').upload(path, body, { contentType:mime, upsert:false });
-  if (uploaded.error) throw uploaded.error;
-  const saved = await supabase.from('tour_operator_documents').insert({ operator_profile_id: profile.id, owner_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
-  if (saved.error) { await supabase.storage.from('tour-operator-documents').remove([path]); throw saved.error; }
-  return saved.data;
-}
-
-export async function getAdminPendingTourOperators() {
-  await currentUser();
-  return result(await supabase.rpc('admin_list_pending_tour_operator_profiles'));
-}
-export async function getAdminTourOperatorDocuments(profileId) {
-  await currentUser();
-  const rows = result(await supabase.rpc('admin_list_tour_operator_documents', { p_operator_profile_id:profileId }));
-  return Promise.all((rows || []).map(async row => {
-    const { data, error } = await supabase.storage.from('tour-operator-documents').createSignedUrl(row.storage_path, 15 * 60);
-    return { ...row, preview_url:error ? null : data?.signedUrl || null };
-  }));
-}
-export async function setAdminTourOperatorStatus(profileId, status, note = null) {
-  await currentUser();
-  return result(await supabase.rpc('admin_set_tour_operator_status', { p_operator_profile_id:profileId, p_status:status, p_review_note:note }));
-}
-export async function setAdminTourOperatorDocumentStatus(documentId, status, note = null) {
-  await currentUser();
-  return result(await supabase.rpc('admin_set_tour_operator_document_status', { p_document_id:documentId, p_status:status, p_review_note:note }));
-}
 
 // UNIFIED SUPPORT INBOX: private customer, driver and hotel-owner conversations with Admin.
 export async function getUnifiedSupportThreads() {
