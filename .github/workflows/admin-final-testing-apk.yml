@@ -56,7 +56,7 @@ jobs:
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
           if (app.expo?.android?.package !== 'com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
-          if (app.expo?.android?.versionCode !== 375) throw new Error('Expected Android versionCode 375');
+          if (app.expo?.android?.versionCode !== 376) throw new Error('Expected Android versionCode 376');
           for (const [name, version] of Object.entries(pkg.dependencies || {})) {
             if (lock.packages?.['']?.dependencies?.[name] !== version) throw new Error('Lockfile mismatch: ' + name);
           }
