@@ -76,6 +76,23 @@ const ADMIN_SKY = GREEN; // Preserve the existing Sky Blue brand color in Admin
 const ADMIN_DEEP = DARK;
 const ADMIN_ORANGE = ORANGE; // Preserve the existing Orange brand accent
 
+// Keep these keys aligned with the live Owner RPC allowlist. Labels are presentation only.
+const ADMIN_OPERATOR_PERMISSION_OPTIONS = [
+  { key:'driver_verification', label:'Driver & Vehicle Verification', hindi:'ड्राइवर और वाहन सत्यापन', description:'Driver documents, vehicle checks और approval.' },
+  { key:'hotel_verification', label:'Hotel Verification', hindi:'होटल सत्यापन', description:'Hotel Owner और hotel documents की जाँच.' },
+  { key:'hotel_media_review', label:'Hotel Photos & Media', hindi:'होटल फोटो और मीडिया', description:'Hotel photos और uploaded media review.' },
+  { key:'hotel_support', label:'Hotel Owner Support', hindi:'होटल मालिक सहायता', description:'Hotel support inbox और chat संभालें.' },
+  { key:'booking_management', label:'Booking Management', hindi:'बुकिंग प्रबंधन', description:'Taxi, Sharing, Parcel और Tour booking workflows.' },
+  { key:'complaints', label:'Complaints Review', hindi:'शिकायत समीक्षा', description:'Customer और partner complaints पर कार्रवाई.' },
+  { key:'advertisements', label:'Ads & Communication', hindi:'विज्ञापन और संचार', description:'Advertisement records और campaign status.' },
+  { key:'fare_management', label:'Fare Management', hindi:'किराया प्रबंधन', description:'Fare rules और route fare review.' },
+  { key:'service_area_management', label:'Service Areas & Controls', hindi:'सेवा क्षेत्र और नियंत्रण', description:'Service areas और उपलब्ध service switches.' },
+  { key:'tourism_management', label:'Tourism Management', hindi:'पर्यटन प्रबंधन', description:'Tour Packages और Tourism Destinations.' },
+  { key:'reports', label:'Reports & Analytics', hindi:'रिपोर्ट और विश्लेषण', description:'Admin reports और OTP verification report.' },
+  { key:'finance', label:'Finance Management', hindi:'वित्त प्रबंधन', description:'Partner finance, payout और payment workflows.' },
+  { key:'payment_reports', label:'Payment Reports', hindi:'भुगतान रिपोर्ट', description:'Payment reporting access जहाँ लागू हो.' }
+];
+
 const parseLocalTravelDateTime = (dateValue, timeValue) => {
   // Accept ISO (YYYY-MM-DD) and Indian display dates (DD/MM/YYYY or DD-MM-YYYY).
   // Do not pass DD/MM/YYYY to Date(string), because JavaScript parsing is ambiguous.
@@ -2700,13 +2717,17 @@ export default function App() {
             </View>
           </View>
           <View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between' }}>
-            {options.map(key => {
-              const selected = operatorPermissions.includes(key);
-              return <TouchableOpacity key={key} activeOpacity={0.82} style={{ width:'48.5%', minHeight:56, borderRadius:13, paddingHorizontal:10, paddingVertical:10, marginBottom:9, borderWidth:1, borderColor:selected?ADMIN_SKY:'#DCE7EF', backgroundColor:selected?'#EAF6FD':'#FFFFFF', flexDirection:'row', alignItems:'center' }} onPress={() => setOperatorPermissions(old => old.includes(key) ? old.filter(x => x !== key) : [...old, key])}>
-                <View style={{ width:22, height:22, borderRadius:7, borderWidth:1.5, borderColor:selected?ADMIN_SKY:'#AABBC8', backgroundColor:selected?ADMIN_SKY:'#FFFFFF', alignItems:'center', justifyContent:'center', marginRight:7 }}>
+            {ADMIN_OPERATOR_PERMISSION_OPTIONS.map(option => {
+              const selected = operatorPermissions.includes(option.key);
+              return <TouchableOpacity key={option.key} accessibilityRole="checkbox" accessibilityState={{ checked:selected }} activeOpacity={0.82} style={{ width:'48.5%', minHeight:88, borderRadius:13, paddingHorizontal:10, paddingVertical:10, marginBottom:9, borderWidth:1, borderColor:selected?ADMIN_SKY:'#DCE7EF', backgroundColor:selected?'#EAF6FD':'#FFFFFF', flexDirection:'row', alignItems:'flex-start' }} onPress={() => setOperatorPermissions(old => old.includes(option.key) ? old.filter(x => x !== option.key) : [...old, option.key])}>
+                <View style={{ width:22, height:22, borderRadius:7, borderWidth:1.5, borderColor:selected?ADMIN_SKY:'#AABBC8', backgroundColor:selected?ADMIN_SKY:'#FFFFFF', alignItems:'center', justifyContent:'center', marginRight:7, marginTop:1 }}>
                   {selected ? <Text style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900' }}>✓</Text> : null}
                 </View>
-                <Text style={{ color:ADMIN_DEEP, fontSize:11, fontWeight:'700', flex:1 }}>{key}</Text>
+                <View style={{ flex:1 }}>
+                  <Text style={{ color:ADMIN_DEEP, fontSize:11, fontWeight:'900', lineHeight:15 }}>{option.label}</Text>
+                  <Text style={{ color:'#526B7D', fontSize:10, fontWeight:'700', marginTop:2 }}>{option.hindi}</Text>
+                  <Text style={{ color:'#718596', fontSize:9, lineHeight:13, marginTop:4 }}>{option.description}</Text>
+                </View>
               </TouchableOpacity>;
             })}
           </View>
