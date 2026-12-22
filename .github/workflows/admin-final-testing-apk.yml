@@ -8,6 +8,7 @@ on:
       - feature/admin-skyblue-orange-polish
     paths:
       - .github/workflows/admin-final-testing-apk.yml
+      - App.js
       - src/services/backend.js
       - supabase/functions/admin-secret-entry/index.ts
 
