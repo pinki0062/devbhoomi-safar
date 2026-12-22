@@ -20,7 +20,7 @@ import {
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
-  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
+  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
@@ -944,6 +944,21 @@ export default function App() {
       clearInterval(timer);
     };
   }, [role, page, driverOnline, sessionUser?.id]);
+
+  useEffect(() => {
+    if (role !== 'admin' || page !== 'settings' || adminAccess?.admin_level !== 'owner') return undefined;
+    let active = true;
+    getAdminSecurityDepositSettings().then(settings => {
+      if (!active) return;
+      setSecurityDepositSettings(settings);
+      if (settings) setForm(old => ({
+        ...old,
+        security_driver_amount: String(settings.driver_amount ?? 0),
+        security_hotel_amount: String(settings.hotel_owner_amount ?? 0)
+      }));
+    }).catch(error => Alert.alert('Security Deposit Settings', error?.message || 'Settings लोड नहीं हुईं।'));
+    return () => { active = false; };
+  }, [role, page, adminAccess?.admin_level]);
 
   useEffect(() => {
     if (role !== 'admin' || page !== 'paymentGateway') return undefined;
@@ -4241,6 +4256,42 @@ export default function App() {
             <Button title={lang === 'en' ? '✓ English' : 'English'} onPress={() => setLang('en')} />
           </View>
           <Button title="Save Account Settings" onPress={submit} />
+        </View>
+        <View style={[styles.record, { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+          <Text style={styles.cardTitle}>Security Money Controls / सिक्योरिटी मनी नियंत्रण</Text>
+          <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginTop:5 }}>
+            <Text style={[styles.cardSub,{flex:1,marginRight:8}]}>वर्तमान स्थिति: {securityDepositSettings?.enabled ? 'ON / चालू' : 'OFF / बंद'}</Text>
+            <View style={{ backgroundColor:securityDepositSettings?.enabled?'#FFF1E5':'#EAF6FD', borderRadius:10, paddingHorizontal:10, paddingVertical:6 }}>
+              <Text style={{ color:securityDepositSettings?.enabled?'#B85C16':'#126A9A', fontSize:11, fontWeight:'900' }}>{securityDepositSettings?.enabled?'ON':'OFF'}</Text>
+            </View>
+          </View>
+          <Text style={styles.cardSub}>Driver Registration और Hotel Owner Registration के लिए refundable Security Money की राशि Owner यहाँ तय करेगा। अभी यह नियंत्रण OFF ही रहेगा; कोई राशि जमा या charge नहीं होगी।</Text>
+          <Text style={styles.fieldLabel}>Driver Security Money (₹)</Text>
+          <TextInput style={styles.input} keyboardType="numeric" value={String(form.security_driver_amount ?? '0')} onChangeText={value=>update('security_driver_amount',value.replace(/[^0-9.]/g,''))} placeholder="0" />
+          <Text style={styles.fieldLabel}>Hotel Owner Security Money (₹)</Text>
+          <TextInput style={styles.input} keyboardType="numeric" value={String(form.security_hotel_amount ?? '0')} onChangeText={value=>update('security_hotel_amount',value.replace(/[^0-9.]/g,''))} placeholder="0" />
+          <Text style={[styles.cardSub,{marginTop:5}]}>ध्यान दें: यह Admin control अभी केवल requirement और राशि सेट करता है। Registration payment collection, manual verification और downloadable receipt flow अलग से पूरा व test होने तक इसे OFF रखें।</Text>
+          <Button title="Security Money Settings सेव करें" disabled={!securityDepositSettings} onPress={() => {
+            const enabled = securityDepositSettings?.enabled === true;
+            const driverAmount = Number(form.security_driver_amount || 0);
+            const hotelAmount = Number(form.security_hotel_amount || 0);
+            if (!Number.isFinite(driverAmount) || !Number.isFinite(hotelAmount) || driverAmount < 0 || hotelAmount < 0) {
+              Alert.alert('राशि जाँचें','दोनों राशि सही और शून्य या उससे अधिक भरें।'); return;
+            }
+            if (enabled && (driverAmount <= 0 || hotelAmount <= 0)) {
+              Alert.alert('राशि जरूरी है','Security Money ON करने के लिए Driver और Hotel Owner दोनों की राशि शून्य से अधिक होनी चाहिए।'); return;
+            }
+            Alert.alert('Security Money Settings', 'राशि सेव होगी। मौजूदा OFF/ON स्थिति नहीं बदलेगी।', [
+              {text:'रद्द करें',style:'cancel'},
+              {text:'सेव करें',onPress:()=>runBusy(async()=>{
+                await saveAdminSecurityDepositSettings({enabled,driverAmount,hotelAmount});
+                const latest=await getAdminSecurityDepositSettings();
+                setSecurityDepositSettings(latest);
+                Alert.alert('Settings सुरक्षित','Security Money की राशि अपडेट हो गई। ON/OFF स्थिति नहीं बदली।');
+              })}
+            ]);
+          }} />
+          <Text style={[styles.cardSub,{marginTop:8}]}>ON / OFF बदलने का नियंत्रण अगली सुरक्षित कार्य-चरण में जोड़ा जाएगा, जब Registration और Receipt flow पूरा हो जाएगा।</Text>
         </View>
       </>;
     }
