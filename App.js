@@ -5,6 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
 import { getCurrentPickupAddress, getDrivingRoute, searchGooglePlaces, getGooglePlaceDetails } from './src/services/maps';
@@ -351,6 +352,24 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   dashboard: '📊', users: '👥', ads: '📢', aiAds: '✨', reports: '📈',
   paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', parcelBookings: '📦'
 };
+
+function AdvertisementVideo({ uri }) {
+  const player = useVideoPlayer(uri, instance => {
+    instance.muted = false;
+    instance.loop = false;
+    instance.play();
+  });
+  return (
+    <VideoView
+      player={player}
+      style={{ width:'100%', height:190, backgroundColor:'#123B59' }}
+      contentFit="contain"
+      nativeControls
+      allowsFullscreen
+      allowsPictureInPicture={false}
+    />
+  );
+}
 
 export default function App() {
   const [lang, setLang] = useState('hi');
@@ -1731,7 +1750,7 @@ export default function App() {
         uploadedMedia.push(uploaded);
         if (!imagePath && uploaded.media_type === 'image') imagePath = uploaded.path;
       }
-      if (adPlacement === 'poster' && !imagePath) throw new Error('Poster विज्ञापन के लिए पहले एक असली JPG/PNG/WEBP इमेज चुनें।');
+      if (adPlacement === 'poster' && !uploadedMedia.some(item => item.media_type === 'image' || item.media_type === 'video')) throw new Error('Poster विज्ञापन के लिए कम से कम एक समर्थित फोटो या वीडियो चुनें।');
       const batchTitles = String(adForm.batch_ad_titles || '').split('\n').map(value => value.trim()).filter(Boolean);
       const batchMessages = String(adForm.batch_ad_messages || '').split('\n');
       if (batchTitles.length > 4) throw new Error('एक बार में अधिकतम 4 अलग विज्ञापन बना सकते हैं।');
@@ -4205,13 +4224,16 @@ export default function App() {
         });
       };
       const chooseAdPhoto = async () => {
-        const picked = await DocumentPicker.getDocumentAsync({ type:['image/jpeg','image/png','image/webp'], copyToCacheDirectory:true, multiple:true });
+        const picked = await DocumentPicker.getDocumentAsync({
+          type:['image/*','video/mp4','video/quicktime','video/webm','video/3gpp'],
+          copyToCacheDirectory:true, multiple:true
+        });
         if (!picked.canceled && picked.assets?.length) {
           validateAdVideoDuration(picked.assets);
           const combined = [...selectedAdMedia, ...picked.assets];
-          if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster के लिए अधिकतम 4 फोटो चुन सकते हैं।'); return; }
+          if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster में अधिकतम 4 फोटो/वीडियो फाइलें चुन सकते हैं।'); return; }
           setSelectedAdMedia(combined);
-          const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || ''));
+          const firstImage = combined.find(item => /\\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || '') || String(item.mimeType || '').startsWith('image/'));
           if (firstImage) setSelectedAdImage(firstImage);
         }
       };
@@ -4231,11 +4253,11 @@ export default function App() {
           <Text style={styles.cardSub}>AI सुविधा चलने के लिए Supabase में OPENAI_API_KEY Secret और तीनों Edge Functions active होना जरूरी है।</Text>
         </View>
         <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>1. Poster — अधिकतम 4 फोटो</Text>
-          <Text style={styles.cardSub}>चारों पोस्टर एक ही जगह बदल-बदलकर दिखेंगे। नीचे की लाइन सभी पोस्टर के लिए एक रहेगी।</Text>
-          <Button title={selectedAdMedia.length ? 'Poster फोटो बदलें (अधिकतम 4)' : '4 Poster फोटो चुनें'} color="#4267A5" onPress={chooseAdPhoto} />
-          <Text style={styles.cardSub}>चुनी गई फोटो: {selectedAdMedia.length}/4</Text>
-          {selectedAdMedia.map((item,index)=><Text key={item.uri || index} style={styles.cardSub}>{index+1}. {item.name || 'Poster image'}</Text>)}
+          <Text style={styles.cardTitle}>1. Poster — अधिकतम 4 फोटो / वीडियो</Text>
+          <Text style={styles.cardSub}>फोटो और वीडियो दोनों स्वीकार होंगे। वीडियो की आवाज़ सुरक्षित रहेगी और Home Page पर native controls के साथ चलेगा।</Text>
+          <Button title={selectedAdMedia.length ? 'Poster Media बदलें (अधिकतम 4)' : 'Poster फोटो / वीडियो चुनें'} color="#4267A5" onPress={chooseAdPhoto} />
+          <Text style={styles.cardSub}>चुनी गई फाइलें: {selectedAdMedia.length}/4</Text>
+          {selectedAdMedia.map((item,index)=><Text key={item.uri || index} style={styles.cardSub}>{index+1}. {item.name || 'Poster media'} · {String(item.mimeType || '').startsWith('video/') ? 'वीडियो (ऑडियो सहित)' : 'फोटो'}</Text>)}
           <Text style={styles.fieldLabel}>चारों Poster के नीचे दिखने वाली एक लाइन</Text>
           <TextInput style={styles.input} value={form.poster_caption || ''} onChangeText={v=>update('poster_caption',v)} placeholder="Poster के नीचे लिखें" placeholderTextColor="#888" />
           <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो चुनें','कम से कम 1 और अधिकतम 4 फोटो चुनें।');return;} submit({ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(form.poster_caption||'')}); }} />
@@ -5728,7 +5750,7 @@ export default function App() {
         {isHome ? (
           <>
             {(() => {
-              const posterSlides = activeAds.flatMap(item => { const images=(Array.isArray(item.media)?item.media:[]).filter(media=>media.media_url && (media.media_type==='image' || String(media.mime_type||'').toLowerCase().startsWith('image/'))); return images.length ? images.map(media=>({ad:item,media})) : [{ad:item,media:null}]; });
+              const posterSlides = activeAds.flatMap(item => { const visualMedia=(Array.isArray(item.media)?item.media:[]).filter(media=>media.media_url && (media.media_type==='image' || media.media_type==='video' || /^(image|video)\\//i.test(String(media.mime_type||'')))); return visualMedia.length ? visualMedia.map(media=>({ad:item,media})) : [{ad:item,media:null}]; });
               const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
               const ad = slide?.ad || null;
               const displayImage = slide?.media || null;
@@ -5737,7 +5759,7 @@ export default function App() {
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Uttarakhand travel, made easy');
               return (
                 <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
-                  {posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <View accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:18, paddingVertical:12 }}><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:27, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:14 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></View>}
+                  {displayImage && (displayImage.media_type === 'video' || String(displayImage.mime_type || '').toLowerCase().startsWith('video/')) && displayImage.media_url ? <AdvertisementVideo key={`${ad?.id || 'poster'}:${displayImage.id || displayImage.media_url}`} uri={displayImage.media_url} /> : posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <View accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:18, paddingVertical:12 }}><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:27, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:14 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></View>}
                   <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
                     <Animated.Text numberOfLines={1} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerContentWidth) > 1) setAdTickerContentWidth(width); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>
                   </View>
