@@ -305,13 +305,17 @@ const words = {
 
 const ADMIN_MENU_GROUPS = [
   { title: '📊  डैशबोर्ड / Overview', keys: ['dashboard'] },
-  { title: '🚕  संचालन प्रबंधन / Operations', keys: ['approvals','driverManagement','vehicleManagement','hotelManagement','sharingBookings','bookings','parcelBookings','tourPackages','tourismDestinations','tourOperatorReview','routeFares','seatLayouts','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','hotelPhotoReview','hotelDocumentReview'] },
-  { title: '🛡️  सुरक्षा और शिकायतें / Safety & Support', keys: ['safety','documentExpiry','complaints','supportInbox'] },
-  { title: '⚙️  सेवाएँ और नियम / Services & Configuration', keys: ['serviceControls','serviceAreas','fares','rules','ads','aiAds','paymentGateway','settings'] },
-  { title: '💰  वित्त / Finance', keys: ['financialManagement'] },
-  { title: '👥  उपयोगकर्ता और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs','partnerSubscriptions','subscriptionPayments'] },
-  { title: '📩  संदेश और सूचनाएँ / Communication', keys: ['adminMessages','notifications'] },
-  { title: '📈  रिपोर्ट / Reports', keys: ['reports'] }
+  { title: '🚕  ड्राइवर प्रबंधन / Driver Management', keys: ['approvals','driverManagement','vehicleManagement','driverDocumentReview','driverVehicleReview','vehicleOwnerReview','seatLayouts','documentExpiry'] },
+  { title: '📖  बुकिंग प्रबंधन / Booking Management', keys: ['bookings','sharingBookings','routeFares'] },
+  { title: '📦  पार्सल प्रबंधन / Parcel Management', keys: ['parcelBookings'] },
+  { title: '🏨  होटल प्रबंधन / Hotel Management', keys: ['hotelManagement','hotelPhotoReview','hotelDocumentReview'] },
+  { title: '🏔️  पर्यटन प्रबंधन / Tourism Management', keys: ['tourPackages','tourismDestinations','tourOperatorReview'] },
+  { title: '💵  किराया और सेवा क्षेत्र / Fare & Service Areas', keys: ['fares','serviceAreas','serviceControls'] },
+  { title: '💰  पैसा और भुगतान / Finance & Payments', keys: ['financialManagement','paymentGateway','partnerSubscriptions','subscriptionPayments'] },
+  { title: '👥  यूजर और अधिकार / Users & Access', keys: ['users','adminUsers','auditLogs'] },
+  { title: '🛡️  सुरक्षा और सहायता / Safety & Support', keys: ['safety','complaints','supportInbox'] },
+  { title: '📢  विज्ञापन और संदेश / Ads & Communication', keys: ['ads','aiAds','adminMessages','notifications'] },
+  { title: '📈  रिपोर्ट और सेटिंग / Reports & Settings', keys: ['reports','rules','settings'] }
 ];
 
 const menu = {
@@ -5478,7 +5482,7 @@ export default function App() {
         }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>Devbhoomi Safar</Text></TouchableOpacity>
       </View>
 
-      <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, role === 'admin' && { backgroundColor:'#F5F0E4' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
+      <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
         <View style={styles.languageRow}>
           {isHome ? <View style={{flexDirection:'row',gap:8}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
