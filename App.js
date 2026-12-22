@@ -3532,7 +3532,21 @@ export default function App() {
           return { category, active: matching.filter(rule => rule.active).length, total: matching.length };
         })
       }));
-      return <>{page === 'bookingsList' ? <View style={{ marginBottom:10 }}><Button title="Bookings Refresh करें" color="#4267A5" onPress={() => loadAdminSection('bookings')} /></View> : null}{page === 'usersList' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+      return <>{page === 'bookingsList' ? <>
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:16, borderBottomWidth:4, borderBottomColor:ADMIN_ORANGE, padding:15, marginBottom:12 }}>
+          <Text style={{ color:'#FFFFFF', fontSize:19, fontWeight:'900' }}>🚕 Taxi Booking Monitor</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:4 }}>सभी Taxi bookings की स्थिति, यात्री, Driver और Fare एक जगह देखें।</Text>
+        </View>
+        <View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between', marginBottom:5 }}>
+          {[{label:'कुल बुकिंग',value:roleItems.length,color:ADMIN_DEEP},{label:'Pending',value:roleItems.filter(x=>['pending','requested'].includes(String(x.booking_status||x.status||'').toLowerCase())).length,color:'#9A5B00'},{label:'Active',value:roleItems.filter(x=>['accepted','driver_arriving','ongoing'].includes(String(x.booking_status||x.status||'').toLowerCase())).length,color:SUCCESS},{label:'Completed',value:roleItems.filter(x=>String(x.booking_status||x.status||'').toLowerCase()==='completed').length,color:ADMIN_DEEP}].map((stat,index)=><View key={stat.label} style={{ width:'48.5%', backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderTopWidth:3, borderTopColor:index===1?ADMIN_ORANGE:ADMIN_SKY, borderRadius:13, padding:11, marginBottom:9 }}>
+            <Text style={{ color:'#607D91', fontSize:11, fontWeight:'700' }}>{stat.label}</Text><Text style={{ color:stat.color, fontSize:22, fontWeight:'900', marginTop:3 }}>{stat.value}</Text>
+          </View>)}
+        </View>
+        <View style={{ backgroundColor:'#F1F8FC', borderRadius:12, padding:11, marginBottom:10 }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'700' }}>Booking records: {roleItems.length} · नीचे प्रत्येक booking की पूरी जानकारी और उपलब्ध live monitoring देखें।</Text>
+          <Button title="↻ Bookings Refresh करें" color={ADMIN_SKY} onPress={() => loadAdminSection('bookings')} />
+        </View>
+      </> : null}{page === 'usersList' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         <Text style={styles.cardTitle}>Customer Search / ग्राहक खोजें</Text>
         <TextInput style={styles.input} value={form.adminCustomerSearch || ''} onChangeText={value => setForm(old => ({ ...old, adminCustomerSearch: value }))} placeholder="नाम, मोबाइल या User ID से खोजें" placeholderTextColor="#888" />
         <Button title="Search Customers" onPress={() => runBusy(async () => setRoleItems(await getAdminProfiles(form.adminCustomerSearch || '') || []))} />
@@ -3561,12 +3575,22 @@ export default function App() {
           {['pending','in_progress','resolved','rejected','closed'].map(status => <Button key={status} title={status === 'pending' ? 'Pending' : status === 'in_progress' ? 'काम जारी' : status === 'resolved' ? 'समाधान हुआ' : status === 'rejected' ? 'अस्वीकृत' : 'बंद करें'} color={item.status === status ? GREEN : '#173B8F'} onPress={() => runBusy(async () => { await updateAdminComplaintStatus(item.id, status); setRoleItems(await getAdminComplaints() || []); })} />)}
         </> : null}
         {page === 'bookingsList' ? <>
-          <Text style={styles.cardSub}>Booking ID: {item.booking_id || '—'} · Vehicle: {item.vehicle_category || '—'}</Text>
-          <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · {item.customer_phone || 'फोन उपलब्ध नहीं'}</Text>
-          <Text style={styles.cardSub}>Driver: {item.driver_name || 'अभी आवंटित नहीं'} · {item.driver_phone || '—'}</Text>
-          <Text style={styles.cardSub}>Driver Status: {item.driver_verification_status || '—'} · Online: {item.driver_online ? 'Yes' : 'No'}</Text>
+          <View style={{ backgroundColor:'#EAF5FB', borderRadius:11, padding:10, marginTop:4, marginBottom:7 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:11, fontWeight:'800' }}>BOOKING REFERENCE</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:14, fontWeight:'900', marginTop:3 }}>{item.booking_id || item.id || '—'}</Text>
+            <Text style={{ color:'#456477', fontSize:12, marginTop:4 }}>🚘 {item.vehicle_category || 'Vehicle not specified'} · {item.booking_type || 'Taxi'} · {item.booking_status || item.status || '—'}</Text>
+          </View>
+          <Text style={[styles.cardSub,{fontWeight:'800',color:ADMIN_DEEP}]}>👤 CUSTOMER</Text>
+          <Text style={styles.cardSub}>{item.customer_name || '—'} · {item.customer_phone || 'फोन उपलब्ध नहीं'}</Text>
+          <Text style={[styles.cardSub,{fontWeight:'800',color:ADMIN_DEEP,marginTop:5}]}>🚕 DRIVER & VEHICLE</Text>
+          <Text style={styles.cardSub}>{item.driver_name || 'अभी आवंटित नहीं'} · {item.driver_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Verification: {item.driver_verification_status || '—'} · Online: {item.driver_online ? 'Yes' : 'No'}</Text>
           <Text style={styles.cardSub}>Vehicle: {item.vehicle_model || '—'} · {item.vehicle_registration || '—'}</Text>
-          <Text style={styles.cardSub}>Fare: ₹{item.fare_quote ?? '—'} · Final: ₹{item.final_fare ?? '—'} · Pickup Area: {item.pickup_locality || '—'}</Text>
+          <View style={{ backgroundColor:'#FFF6ED', borderRadius:10, padding:10, marginTop:7 }}>
+            <Text style={{ color:'#8A4B12', fontSize:11, fontWeight:'800' }}>FARE & PICKUP</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:13, fontWeight:'800', marginTop:3 }}>Fare: ₹{item.fare_quote ?? '—'} · Final: ₹{item.final_fare ?? '—'}</Text>
+            <Text style={{ color:'#6B5A4B', fontSize:11, marginTop:3 }}>Pickup Area: {item.pickup_locality || '—'}</Text>
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
             {item.customer_phone ? <Button title="Customer Call" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
             {item.driver_phone ? <Button title="Driver Call" onPress={() => Linking.openURL(`tel:${item.driver_phone}`)} /> : null}
