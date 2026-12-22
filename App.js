@@ -3321,21 +3321,66 @@ export default function App() {
     }
     if (page === 'parcelBookingsList') {
       const nextStatuses = { pending:['quoted','cancelled'], quoted:['accepted','cancelled'], accepted:['cancelled'] };
-      return <><Text style={styles.cardSub}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text><Button title="Parcel List Refresh" color="#4267A5" onPress={() => runBusy(async () => { setRoleItems(await getAdminParcelBookings() || []); try { setAdminParcelOtpRows(await getAdminParcelOtpStatus() || []); setAdminParcelOtpLoadError(''); } catch (otpError) { setAdminParcelOtpRows([]); setAdminParcelOtpLoadError('Parcel सूची लोड हो गई, लेकिन OTP Audit रिपोर्ट उपलब्ध नहीं है। Admin RPC/Permission की जाँच करें।'); console.warn('Admin Parcel OTP report unavailable:', otpError?.message || otpError); } })}/>{roleItems.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Parcel · {item.status}</Text><Text style={styles.cardSub}>{item.pickup} → {item.drop_location}</Text><Text style={styles.cardSub}>{item.parcel_details?.description || ''} · Customer {item.customer_id}</Text><Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
-        <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:10, marginVertical:8 }}>
-          <Text style={styles.cardTitle}>Pickup / Delivery OTP Audit</Text>
-          {adminParcelOtpLoadError ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{adminParcelOtpLoadError}</Text> : null}
-          {adminParcelOtpRows.filter(challenge => challenge.parcel_booking_id === item.id).map((challenge,index) => <Text key={challenge.challenge_type+'-'+index} style={styles.cardSub}>
-            {challenge.challenge_type}: {challenge.is_verified ? 'Verified' : challenge.is_expired ? 'Expired' : 'Pending'} · Attempts: {challenge.attempts ?? 0} · Expires: {challenge.expires_at ? new Date(challenge.expires_at).toLocaleString() : '—'} · Verified: {challenge.verified_at ? new Date(challenge.verified_at).toLocaleString() : '—'}
-          </Text>)}
-          {!adminParcelOtpRows.some(challenge => challenge.parcel_booking_id === item.id) ? <Text style={styles.cardSub}>अभी कोई OTP challenge record नहीं है।</Text> : null}
-          <Text style={styles.cardSub}>Security: OTP code और hash Admin को नहीं दिखाए जाते।</Text>
+      const parcelCount = roleItems.length;
+      const parcelStatusCount = status => roleItems.filter(item => String(item.status || '').toLowerCase() === status).length;
+      const parcelCardStyle = [styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }];
+      return <>
+        <View style={{ backgroundColor:'#E7F4FB', borderRadius:16, padding:15, marginBottom:12, borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:20, fontWeight:'900' }}>Parcel Booking Management</Text>
+          <Text style={{ color:'#426176', fontSize:12, marginTop:4 }}>Customer द्वारा चुनी गई Scheduled Trip पर Parcel assign है। Quote और status यहीं से manage करें।</Text>
+          <View style={{ marginTop:10, alignSelf:'flex-start' }}>
+            <Button title="Parcel List Refresh" color={ADMIN_SKY} onPress={() => runBusy(async () => { setRoleItems(await getAdminParcelBookings() || []); try { setAdminParcelOtpRows(await getAdminParcelOtpStatus() || []); setAdminParcelOtpLoadError(''); } catch (otpError) { setAdminParcelOtpRows([]); setAdminParcelOtpLoadError('Parcel सूची लोड हो गई, लेकिन OTP Audit रिपोर्ट उपलब्ध नहीं है। Admin RPC/Permission की जाँच करें।'); console.warn('Admin Parcel OTP report unavailable:', otpError?.message || otpError); } })}/>
+          </View>
         </View>
-        {item.status === 'pending' ? renderField('parcel_quote_'+item.id,'numeric') : null}
-        {(nextStatuses[item.status] || []).map(st => <Button key={st} title={st} color={st === 'cancelled' ? '#B3261E' : '#173B8F'} onPress={() => runBusy(async () => { const price = form['parcel_quote_'+item.id] ?? item.quoted_price; if(st==='quoted' && !(Number(price)>0)) throw new Error('Quoted status से पहले सही कीमत दर्ज करें।'); await updateAdminParcelBooking(item.id,st,price); setRoleItems(await getAdminParcelBookings() || []); try { setAdminParcelOtpRows(await getAdminParcelOtpStatus() || []); setAdminParcelOtpLoadError(''); } catch (otpError) { setAdminParcelOtpRows([]); setAdminParcelOtpLoadError('Parcel सूची अपडेट हो गई, लेकिन OTP Audit रिपोर्ट उपलब्ध नहीं है। Admin RPC/Permission की जाँच करें।'); console.warn('Admin Parcel OTP report unavailable:', otpError?.message || otpError); } })} />)}
-        {['picked_up','in_transit'].includes(item.status) ? <Text style={styles.cardSub}>Pickup और Transit स्थिति केवल Driver के OTP workflow से बदलेगी।</Text> : null}
-        {item.status === 'delivered' ? <><Text style={styles.cardSub}>Delivered: {item.delivered_at ? new Date(item.delivered_at).toLocaleString() : 'Confirmed'} · Delivery Photo: {item.delivery_proof_path ? 'सुरक्षित' : 'नहीं'} · Receiver Signature: {item.delivery_signature_path ? 'सुरक्षित' : 'नहीं'}</Text>{item.delivery_proof_url ? <Image source={{uri:item.delivery_proof_url}} style={{width:'100%',height:140,borderRadius:10}} resizeMode="contain" /> : null}{item.delivery_signature_url ? <Image source={{uri:item.delivery_signature_url}} style={{width:'100%',height:110,borderRadius:10}} resizeMode="contain" /> : null}</> : null}
-      </View>)}</>;
+        <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8, marginBottom:12 }}>
+          {[{label:'TOTAL PARCELS',value:parcelCount,color:ADMIN_DEEP},{label:'PENDING',value:parcelStatusCount('pending'),color:'#A65B12'},{label:'QUOTED',value:parcelStatusCount('quoted'),color:'#126A9A'},{label:'IN TRANSIT',value:parcelStatusCount('in_transit')+parcelStatusCount('picked_up'),color:'#2456A6'},{label:'DELIVERED',value:parcelStatusCount('delivered'),color:'#24734B'}].map(stat => <View key={stat.label} style={{ flexGrow:1, flexBasis:'29%', backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderRadius:12, padding:10 }}>
+            <Text style={{ color:'#64798A', fontSize:10, fontWeight:'800' }}>{stat.label}</Text>
+            <Text style={{ color:stat.color, fontSize:21, fontWeight:'900', marginTop:3 }}>{stat.value}</Text>
+          </View>)}
+        </View>
+        {roleItems.map(item => <View key={item.id} style={parcelCardStyle}>
+          <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8 }}>
+            <Text style={styles.cardTitle}>Parcel Booking · {item.id}</Text>
+            <View style={{ backgroundColor:item.status === 'cancelled' ? '#FCE8E6' : item.status === 'delivered' ? '#E8F5EC' : '#FFF2E5', paddingHorizontal:10, paddingVertical:5, borderRadius:20 }}>
+              <Text style={{ color:item.status === 'cancelled' ? '#B3261E' : item.status === 'delivered' ? '#24734B' : '#99530D', fontSize:11, fontWeight:'900' }}>{String(item.status || 'unknown').replace(/_/g,' ').toUpperCase()}</Text>
+            </View>
+          </View>
+          <View style={{ backgroundColor:'#F2F7FB', borderRadius:11, padding:11, marginTop:10 }}>
+            <Text style={{ color:'#39718F', fontSize:10, fontWeight:'900' }}>PARCEL ROUTE</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'800', marginTop:4 }}>{item.pickup || '—'} → {item.drop_location || '—'}</Text>
+          </View>
+          <View style={{ marginTop:10 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'900' }}>CUSTOMER & PARCEL DETAILS</Text>
+            <Text style={styles.cardSub}>Customer ID: {item.customer_id || '—'}</Text>
+            <Text style={styles.cardSub}>Parcel: {item.parcel_details?.description || '—'}</Text>
+            <Text style={styles.cardSub}>Quoted price: {item.quoted_price == null ? 'अभी नहीं' : `₹${item.quoted_price}`}</Text>
+          </View>
+          <View style={{ backgroundColor:'#FFF6ED', borderRadius:11, padding:11, marginTop:10 }}>
+            <Text style={{ color:'#8A4B12', fontSize:11, fontWeight:'900' }}>QUOTE & BOOKING STATUS</Text>
+            {item.status === 'pending' ? renderField('parcel_quote_'+item.id,'numeric') : null}
+            <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginTop:8 }}>
+              {(nextStatuses[item.status] || []).map(st => <Button key={st} title={st} color={st === 'cancelled' ? '#B3261E' : ADMIN_SKY} onPress={() => runBusy(async () => { const price = form['parcel_quote_'+item.id] ?? item.quoted_price; if(st==='quoted' && !(Number(price)>0)) throw new Error('Quoted status से पहले सही कीमत दर्ज करें।'); await updateAdminParcelBooking(item.id,st,price); setRoleItems(await getAdminParcelBookings() || []); try { setAdminParcelOtpRows(await getAdminParcelOtpStatus() || []); setAdminParcelOtpLoadError(''); } catch (otpError) { setAdminParcelOtpRows([]); setAdminParcelOtpLoadError('Parcel सूची अपडेट हो गई, लेकिन OTP Audit रिपोर्ट उपलब्ध नहीं है। Admin RPC/Permission की जाँच करें।'); console.warn('Admin Parcel OTP report unavailable:', otpError?.message || otpError); } })} />)}
+            </View>
+            {['picked_up','in_transit'].includes(item.status) ? <Text style={[styles.cardSub,{color:'#2456A6',marginTop:8}]}>Pickup और Transit स्थिति केवल Driver के OTP workflow से बदलेगी।</Text> : null}
+          </View>
+          <View style={{ backgroundColor:'#F2F7FB', borderRadius:11, padding:11, marginTop:10 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'900' }}>PICKUP / DELIVERY OTP AUDIT</Text>
+            {adminParcelOtpLoadError ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{adminParcelOtpLoadError}</Text> : null}
+            {adminParcelOtpRows.filter(challenge => challenge.parcel_booking_id === item.id).map((challenge,index) => <Text key={challenge.challenge_type+'-'+index} style={styles.cardSub}>
+              {challenge.challenge_type}: {challenge.is_verified ? 'Verified' : challenge.is_expired ? 'Expired' : 'Pending'} · Attempts: {challenge.attempts ?? 0} · Expires: {challenge.expires_at ? new Date(challenge.expires_at).toLocaleString() : '—'} · Verified: {challenge.verified_at ? new Date(challenge.verified_at).toLocaleString() : '—'}
+            </Text>)}
+            {!adminParcelOtpRows.some(challenge => challenge.parcel_booking_id === item.id) ? <Text style={styles.cardSub}>अभी कोई OTP challenge record नहीं है।</Text> : null}
+            <Text style={styles.cardSub}>Security: OTP code और hash Admin को नहीं दिखाए जाते।</Text>
+          </View>
+          {item.status === 'delivered' ? <View style={{ backgroundColor:'#EAF5EE', borderRadius:11, padding:11, marginTop:10 }}>
+            <Text style={{ color:'#24734B', fontSize:12, fontWeight:'900' }}>DELIVERY CONFIRMATION & PROOF</Text>
+            <Text style={styles.cardSub}>Delivered: {item.delivered_at ? new Date(item.delivered_at).toLocaleString() : 'Confirmed'} · Delivery Photo: {item.delivery_proof_path ? 'सुरक्षित' : 'नहीं'} · Receiver Signature: {item.delivery_signature_path ? 'सुरक्षित' : 'नहीं'}</Text>
+            {item.delivery_proof_url ? <Image source={{uri:item.delivery_proof_url}} style={{width:'100%',height:140,borderRadius:10,marginTop:8}} resizeMode="contain" /> : null}
+            {item.delivery_signature_url ? <Image source={{uri:item.delivery_signature_url}} style={{width:'100%',height:110,borderRadius:10,marginTop:8}} resizeMode="contain" /> : null}
+          </View> : null}
+        </View>)}
+        {!roleItems.length ? <Text style={styles.empty}>अभी कोई Parcel Booking record नहीं है।</Text> : null}
+      </>;
     }
     if (page === 'approvalsList') {
       return <><View style={{ marginBottom:10 }}><Button title="Approvals Refresh करें" color="#4267A5" onPress={() => loadAdminSection('approvals')} /></View><Text style={styles.cardSub}>Driver को Approve करने से पहले उसके अपने Save किए हुए Active Service Areas, Admin की क्षेत्र-सीमा, Driving Licence, RC, Pollution, Insurance, Live Photo और कम-से-कम एक Approved Vehicle जाँचे जाएँगे। उत्तराखंड के सभी 13 जिले शामिल हैं। कमी होने पर सिस्टम Approval रोक देगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
