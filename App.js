@@ -3188,9 +3188,13 @@ export default function App() {
       </View>)}</>;
     }
     if (page === 'tourOperatorReviewList') {
+      const operatorQuery = String(form.admin_tour_operator_search || '').trim().toLowerCase();
+      const visibleOperators = roleItems.filter(item => !operatorQuery || [item.business_name,item.legal_name,item.business_type,item.district,item.contact_phone,item.contact_email,item.business_address,item.tourism_certificate_number,item.user_id].some(value => String(value || '').toLowerCase().includes(operatorQuery)));
       return <>
         <Text style={styles.sectionTitle}>Tour Operator Verification · Pending Applications</Text>
-        {roleItems.length === 0 ? <Text style={styles.empty}>अभी कोई Pending Tour Operator आवेदन नहीं है।</Text> : roleItems.map(item => <View key={item.user_id} style={styles.record}>
+        <Text style={styles.cardSub}>कुल Pending आवेदन: {roleItems.length} · खोज परिणाम: {visibleOperators.length}</Text>
+        <TextInput style={styles.input} value={form.admin_tour_operator_search || ''} onChangeText={v => update('admin_tour_operator_search',v)} placeholder="Business, नाम, जिला, मोबाइल, Email या User ID खोजें" />
+        {visibleOperators.length === 0 ? <Text style={styles.empty}>{roleItems.length ? 'इस खोज से कोई आवेदन नहीं मिला।' : 'अभी कोई Pending Tour Operator आवेदन नहीं है।'}</Text> : visibleOperators.map(item => <View key={item.user_id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.business_name || 'Tour Operator'}</Text>
           <Text style={styles.cardSub}>Legal Name: {item.legal_name || '—'} · Type: {item.business_type}</Text>
           <Text style={styles.cardSub}>जिला: {item.district || '—'} · संपर्क: {item.contact_phone || '—'} · Email: {item.contact_email || '—'}</Text>
@@ -3200,7 +3204,7 @@ export default function App() {
           <Button title={adminTourOperatorDocProfile===item.user_id ? 'दस्तावेज़ छिपाएँ' : 'दस्तावेज़ देखें'} color="#4267A5" onPress={() => runBusy(async () => { if (adminTourOperatorDocProfile===item.user_id) { setAdminTourOperatorDocProfile(null); setAdminTourOperatorDocRows([]); } else { setAdminTourOperatorDocProfile(item.user_id); setAdminTourOperatorDocRows(await getAdminTourOperatorDocuments(item.id) || []); } })} />
           {adminTourOperatorDocProfile===item.user_id ? <View style={styles.record}>{adminTourOperatorDocRows.map(doc => <View key={doc.id} style={styles.card}>
             <Text style={styles.cardTitle}>{doc.document_type} · {doc.review_status}</Text>
-            {doc.preview_url ? <Button title="Private दस्तावेज़ खोलें (15 मिनट)" onPress={() => Linking.openURL(doc.preview_url).catch(() => Alert.alert('लिंक नहीं खुला','दस्तावेज़ URL उपलब्ध नहीं है।'))} /> : <Text style={styles.cardSub}>Preview उपलब्ध नहीं</Text>}
+            {doc.preview_url ? <Button title="Private दस्तावेज़ खोलें (15 मिनट)" onPress={() => Linking.openURL(doc.preview_url).catch(() => Alert.alert('लिंक नहीं खुला','दस्तावेज़ URL उपलब्ध नहीं है।'))} /> : <Text style={styles.cardSub}>सुरक्षित Preview URL उपलब्ध नहीं है। Refresh करके दोबारा जाँचें; बिना दस्तावेज़ देखे approval न करें।</Text>}
             <View style={{flexDirection:'row',gap:8}}><Button title="Approve Doc" onPress={() => runBusy(async () => { await setAdminTourOperatorDocumentStatus(doc.id,'approved',null); setAdminTourOperatorDocRows(await getAdminTourOperatorDocuments(item.id) || []); })} /><Button title="Reject Doc" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`tour_doc_note_${doc.id}`] || '').trim(); if(note.length<5) throw new Error('दस्तावेज़ Reject करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminTourOperatorDocumentStatus(doc.id,'rejected',note); setAdminTourOperatorDocRows(await getAdminTourOperatorDocuments(item.id) || []); })} /></View>
             <TextInput style={styles.input} value={form[`tour_doc_note_${doc.id}`] || ''} onChangeText={v => update(`tour_doc_note_${doc.id}`,v)} placeholder="Reject reason (कम-से-कम 5 अक्षर)" />
           </View>)}{!adminTourOperatorDocRows.length ? <Text style={styles.empty}>इस आवेदन में अभी दस्तावेज़ नहीं हैं।</Text> : null}</View> : null}
@@ -3211,7 +3215,7 @@ export default function App() {
             <Button title="Suspend" color="#777" onPress={() => runBusy(async () => { const note=String(form[`tour_operator_note_${item.user_id}`] || '').trim(); if(note.length<5) throw new Error('Suspend करने का कारण कम-से-कम 5 अक्षर लिखें।'); await setAdminTourOperatorStatus(item.id,'suspended',note); setRoleItems(old => old.filter(x => x.user_id !== item.user_id)); })} />
           </View>
         </View>)}
-        <Button title="Pending सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminPendingTourOperators() || []))} />
+        <Button title="Pending सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => { const rows = await getAdminPendingTourOperators() || []; setRoleItems(rows); if (adminTourOperatorDocProfile) { const selected = rows.find(row => row.user_id === adminTourOperatorDocProfile); setAdminTourOperatorDocRows(selected ? await getAdminTourOperatorDocuments(selected.id) || [] : []); if (!selected) setAdminTourOperatorDocProfile(null); } })} />
       </>;
     }
     if (page === 'driverDocumentReviewList') {
