@@ -85,7 +85,7 @@ begin
       'document_expiry_dates_available',
         exists (select 1 from information_schema.columns where table_schema='public' and table_name='driver_documents' and column_name='expires_on')
         and exists (select 1 from information_schema.columns where table_schema='public' and table_name='hotel_documents' and column_name='expires_on')
-        and exists (select 1 from information_schema.columns where table_schema='public' and table_name='tour_operator_documents' and column_name='expires_on')
+
     )
   ) into v_result;
 
