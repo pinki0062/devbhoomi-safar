@@ -1,5 +1,6 @@
 -- Permanently retire the separate Tour Operator partner workflow.
--- Staged on the feature branch only; NOT applied to live Supabase.
+-- Applied to live Supabase. The retired storage bucket was verified empty.
+-- Supabase protects storage catalog deletes; remove the empty bucket later via Storage API.
 
 DO $$
 DECLARE fn record;
@@ -20,9 +21,6 @@ BEGIN
   END LOOP;
 END $$;
 
-DELETE FROM storage.objects WHERE bucket_id = 'tour-operator-documents';
-DELETE FROM storage.buckets WHERE id = 'tour-operator-documents';
-
 DROP TABLE IF EXISTS public.tour_operator_documents CASCADE;
 DROP TABLE IF EXISTS public.tour_operator_profiles CASCADE;
 
@@ -33,7 +31,6 @@ BEGIN
     DELETE FROM public.user_roles WHERE role::text = 'tour_operator';
   END IF;
 END $$;
-
 
 -- Remove the retired service switch row from any public service registry table.
 DO $$
