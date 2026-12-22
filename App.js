@@ -1981,7 +1981,8 @@ export default function App() {
     };
     if (key === 'dashboard') return true;
     if (key === 'subscriptionPayments' || key === 'partnerSubscriptions' || key === 'adminMessages' || key === 'paymentGateway') return adminAccess.admin_level === 'owner';
-    if (key === 'adminUsers' || key === 'auditLogs') return false;
+    if (key === 'adminUsers') return false;
+    if (key === 'auditLogs') return adminAccess.admin_level === 'owner';
     if (key === 'settings') return adminAccess.admin_level === 'owner';
     return key === 'approvals'
       ? required[key].some(permission => permissions.includes(permission))
