@@ -1,12 +1,13 @@
 // Devbhoomi Safar - Supabase client
-// Approved live project target. NEVER use a service_role/secret key in the mobile app.
+// Approved staging project target for the current Admin testing build.
+// NEVER use a service_role/secret key in the mobile app.
 import 'react-native-get-random-values';
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
-const SUPABASE_URL = 'https://azxlgjqxhncamdykdzjn.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_9lgvEkzwMY2pAOdxEjxiEw_xNrTtR_n';
+const SUPABASE_URL = 'https://skjrjqavyarvvqbuveyn.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_2p7QsWjwMQjRBa3r-yGNug_Y7SteWi3';
 
 export const isSupabaseConfigured =
   !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
