@@ -72,9 +72,9 @@ const DARK = '#102B43'; // Deep blue premium brand color
 const ORANGE = '#FF8A2A';
 
 // Admin-only visual theme. Other app panels keep their existing theme.
-const ADMIN_SKY = '#174B3A'; // Video reference: deep forest-green Admin header
-const ADMIN_DEEP = '#123629';
-const ADMIN_ORANGE = '#D8B878'; // Warm cream/sand accent
+const ADMIN_SKY = GREEN; // Preserve the existing Sky Blue brand color in Admin
+const ADMIN_DEEP = DARK;
+const ADMIN_ORANGE = ORANGE; // Preserve the existing Orange brand accent
 
 const parseLocalTravelDateTime = (dateValue, timeValue) => {
   // Accept ISO (YYYY-MM-DD) and Indian display dates (DD/MM/YYYY or DD-MM-YYYY).
@@ -2187,7 +2187,7 @@ export default function App() {
 
   const Card = ({ title, subtitle, onPress, icon, imageUri, admin = false }) => (
     <TouchableOpacity
-      style={[styles.card, admin && { backgroundColor:'#FFFFFF', borderRadius:20, borderColor:'#E6DDCB', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:8, shadowOffset:{width:0,height:3} }]}
+      style={[styles.card, admin && { backgroundColor:'#FFFFFF', borderRadius:20, borderColor:'#DCE7EF', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:8, shadowOffset:{width:0,height:3} }]}
       onPress={onPress}
       activeOpacity={0.82}
     >
@@ -2312,7 +2312,7 @@ export default function App() {
       const complaints = adminSummary?.complaint_metrics;
       const metricCard = (key, title, value, subtitle, icon, section) => (
         <TouchableOpacity key={key} activeOpacity={0.84} onPress={section ? () => loadAdminSection(section) : undefined}
-          style={{ width:'48.5%', minHeight:108, backgroundColor:'#FFFFFF', borderRadius:15, borderWidth:1, borderColor:'#E6DDCB', borderTopWidth:3, borderTopColor:ADMIN_ORANGE, padding:11, marginBottom:9, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }}>
+          style={{ width:'48.5%', minHeight:108, backgroundColor:'#FFFFFF', borderRadius:15, borderWidth:1, borderColor:'#DCE7EF', borderTopWidth:3, borderTopColor:ADMIN_ORANGE, padding:11, marginBottom:9, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }}>
           <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
             <View style={{ width:34, height:34, borderRadius:11, backgroundColor:'#E8F5FD', alignItems:'center', justifyContent:'center' }}><Text style={{ fontSize:19 }}>{icon || '📊'}</Text></View>
             <Text style={{ color:ADMIN_ORANGE, fontSize:22, fontWeight:'900' }}>›</Text>
@@ -2619,8 +2619,8 @@ export default function App() {
         }
         return true;
       });
-      const auditChip = (label, value, selected, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{ paddingHorizontal:11, paddingVertical:8, borderRadius:18, borderWidth:1, borderColor:selected===value?ADMIN_DEEP:'#D8CFBD', backgroundColor:selected===value?'#DCE9DF':'#FFFDF8', marginRight:6, marginBottom:7 }}>
-        <Text style={{ fontSize:12, fontWeight:'800', color:selected===value?ADMIN_DEEP:'#5D665D' }}>{selected===value?'✓ ':''}{label}</Text>
+      const auditChip = (label, value, selected, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{ paddingHorizontal:11, paddingVertical:8, borderRadius:18, borderWidth:1, borderColor:selected===value?ADMIN_DEEP:'#CBDCE8', backgroundColor:selected===value?'#EAF5FB':'#FFFFFF', marginRight:6, marginBottom:7 }}>
+        <Text style={{ fontSize:12, fontWeight:'800', color:selected===value?ADMIN_DEEP:'#5D7180' }}>{selected===value?'✓ ':''}{label}</Text>
       </TouchableOpacity>;
       return <>
         <View style={{ backgroundColor:ADMIN_SKY, borderRadius:18, padding:16, marginBottom:12, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE, elevation:3 }}>
@@ -2637,9 +2637,9 @@ export default function App() {
             </View>
           </View>
         </View>
-        <View style={{ backgroundColor:'#FFFDF8', borderRadius:16, borderWidth:1, borderColor:'#E6DDCB', padding:13, marginBottom:12 }}>
+        <View style={{ backgroundColor:'#FFFFFF', borderRadius:16, borderWidth:1, borderColor:'#DCE7EF', padding:13, marginBottom:12 }}>
           <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>रिकॉर्ड खोजें</Text>
-          <TextInput value={adminAuditSearch} onChangeText={setAdminAuditSearch} placeholder="Action, व्यक्ति, ID या विवरण खोजें" placeholderTextColor="#8B9188" autoCapitalize="none" style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#D8CFBD', borderRadius:10, paddingHorizontal:12, paddingVertical:11, color:'#24352C', fontSize:14 }} />
+          <TextInput value={adminAuditSearch} onChangeText={setAdminAuditSearch} placeholder="Action, व्यक्ति, ID या विवरण खोजें" placeholderTextColor="#8B9188" autoCapitalize="none" style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#CBDCE8', borderRadius:10, paddingHorizontal:12, paddingVertical:11, color:'#102B43', fontSize:14 }} />
           <Text style={{ color:ADMIN_DEEP, fontWeight:'800', fontSize:12, marginTop:13, marginBottom:7 }}>गतिविधि का प्रकार</Text>
           <View style={{ flexDirection:'row', flexWrap:'wrap' }}>
             {auditChip('सभी','all',adminAuditCategory,setAdminAuditCategory)}
@@ -2666,7 +2666,7 @@ export default function App() {
           </View>
         </View>
         <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:9 }}>गतिविधि रिकॉर्ड ({filteredAuditRows.length})</Text>
-        {filteredAuditRows.map((row, index) => <View key={row.log_id || `${row.created_at}-${row.action}-${index}`} style={{ backgroundColor:'#FFFDF8', borderRadius:14, padding:14, marginBottom:10, borderWidth:1, borderColor:'#E6DDCB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE }}>
+        {filteredAuditRows.map((row, index) => <View key={row.log_id || `${row.created_at}-${row.action}-${index}`} style={{ backgroundColor:'#FFFFFF', borderRadius:14, padding:14, marginBottom:10, borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE }}>
           <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900' }}>{String(row.action || 'activity').replace(/_/g, ' ')}</Text>
           <Text style={styles.cardSub}>किसने किया: {row.actor_name || 'Unknown'} · {row.actor_id || '—'}</Text>
           <Text style={styles.cardSub}>किस पर: {row.target_type || '—'} · {row.target_id || '—'}</Text>
@@ -2958,7 +2958,7 @@ export default function App() {
           && (mandalFilter === 'all' || item.mandal === mandalFilter)
           && (categoryFilter === 'all' || item.category === categoryFilter);
       });
-      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:(form[field] || 'all')===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:(form[field] || 'all')===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Tourism Destinations / पर्यटन स्थल</Text>
         <Text style={styles.cardSub}>गढ़वाल और कुमाऊँ के मंदिर, झील, ट्रेक, गाँव और अन्य पर्यटन स्थल। ये रिकॉर्ड Taxi Service Areas से अलग हैं।</Text>
@@ -3020,7 +3020,7 @@ export default function App() {
         const matchesActive = adminVehicleActiveFilter === 'all' || (adminVehicleActiveFilter === 'active' ? item.active === true : item.active !== true);
         return matchesSearch && matchesCategory && matchesStatus && matchesActive;
       });
-      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:current===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Vehicle / Scooter / Bike Management</Text>
         <Text style={styles.cardSub}>सभी registered vehicles का inventory, Driver, RC passenger capacity, verification और active status। Pending RC approval के लिए अलग सुरक्षित verification workflow लागू रहेगा।</Text>
@@ -3071,7 +3071,7 @@ export default function App() {
         const matchesOnline = adminDriverOnlineFilter === 'all' || (adminDriverOnlineFilter === 'online' ? item.online === true : item.online !== true);
         return matchesSearch && matchesStatus && matchesOnline;
       });
-      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:current===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Driver Management / ड्राइवर प्रबंधन</Text>
         <Text style={styles.cardSub}>Driver की प्रोफाइल, उपलब्धता और verification स्थिति देखें। Approval और Suspend पर मौजूदा server-side सुरक्षा जाँच लागू रहेगी।</Text>
@@ -3125,7 +3125,7 @@ export default function App() {
         const matchesCategory = adminHotelCategoryFilter === 'all' || (adminHotelCategoryFilter === 'homestay' ? category.includes('homestay') : category.includes('hotel') && !category.includes('homestay'));
         return matchesSearch && matchesStatus && matchesCategory;
       });
-      const hotelFilterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:current===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const hotelFilterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:current===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Hotel / Homestay Management</Text>
         <Text style={styles.cardSub}>सभी होटल और होमस्टे रिकॉर्ड की approval स्थिति। Approve करने पर मौजूदा backend document, photo और inventory requirements दोबारा जाँचेगा।</Text>
