@@ -2187,7 +2187,7 @@ export default function App() {
 
   const Card = ({ title, subtitle, onPress, icon, imageUri, admin = false }) => (
     <TouchableOpacity
-      style={[styles.card, admin && { backgroundColor:'#FFFFFF', borderRadius:20, borderColor:'#BAE6FD', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:8, shadowOffset:{width:0,height:3} }]}
+      style={[styles.card, admin && { backgroundColor:'#FFFFFF', borderRadius:20, borderColor:'#E6DDCB', borderLeftWidth:5, borderLeftColor:ADMIN_ORANGE, elevation:5, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:8, shadowOffset:{width:0,height:3} }]}
       onPress={onPress}
       activeOpacity={0.82}
     >
@@ -2312,7 +2312,7 @@ export default function App() {
       const complaints = adminSummary?.complaint_metrics;
       const metricCard = (key, title, value, subtitle, icon, section) => (
         <TouchableOpacity key={key} activeOpacity={0.84} onPress={section ? () => loadAdminSection(section) : undefined}
-          style={{ width:'48.5%', minHeight:108, backgroundColor:'#FFFFFF', borderRadius:15, borderWidth:1, borderColor:'#D7EAF7', borderTopWidth:3, borderTopColor:ADMIN_ORANGE, padding:11, marginBottom:9, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }}>
+          style={{ width:'48.5%', minHeight:108, backgroundColor:'#FFFFFF', borderRadius:15, borderWidth:1, borderColor:'#E6DDCB', borderTopWidth:3, borderTopColor:ADMIN_ORANGE, padding:11, marginBottom:9, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }}>
           <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between' }}>
             <View style={{ width:34, height:34, borderRadius:11, backgroundColor:'#E8F5FD', alignItems:'center', justifyContent:'center' }}><Text style={{ fontSize:19 }}>{icon || '📊'}</Text></View>
             <Text style={{ color:ADMIN_ORANGE, fontSize:22, fontWeight:'900' }}>›</Text>
@@ -2341,9 +2341,9 @@ export default function App() {
             <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'900' }}>↻ Refresh</Text>
           </TouchableOpacity>
         </View>
-        <View style={{ backgroundColor:ADMIN_SKY, borderColor:'#FDBA74', borderBottomWidth:4, borderWidth:1, borderRadius:19, padding:16, marginBottom:12, elevation:4, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:7, shadowOffset:{width:0,height:3} }}>
+        <View style={{ backgroundColor:ADMIN_SKY, borderColor:ADMIN_ORANGE, borderBottomWidth:4, borderWidth:1, borderRadius:19, padding:16, marginBottom:12, elevation:4, shadowColor:ADMIN_DEEP, shadowOpacity:0.12, shadowRadius:7, shadowOffset:{width:0,height:3} }}>
           <Text style={{ color:'#FFFFFF', fontWeight:'900', fontSize:18 }}>🏔️ DEV BHOOMI SAFAR</Text>
-          <Text style={{ color:'#E0F2FE', fontSize:12, marginTop:5, fontWeight:'700' }}>{adminSummary?.generated_at ? 'अंतिम अपडेट: ' + new Date(adminSummary.generated_at).toLocaleString('en-IN') : 'Live database summary'}</Text>
+          <Text style={{ color:'#F4F0E5', fontSize:12, marginTop:5, fontWeight:'700' }}>{adminSummary?.generated_at ? 'अंतिम अपडेट: ' + new Date(adminSummary.generated_at).toLocaleString('en-IN') : 'Live database summary'}</Text>
           <Text style={{ color:'#FFFFFF', fontSize:11, marginTop:4 }}>दिन की गणना: Asia/Kolkata</Text>
         </View>
 
@@ -2958,7 +2958,7 @@ export default function App() {
           && (mandalFilter === 'all' || item.mandal === mandalFilter)
           && (categoryFilter === 'all' || item.category === categoryFilter);
       });
-      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_DEEP:'#CBD5E1',backgroundColor:(form[field] || 'all')===value?'#E0F2FE':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:(form[field] || 'all')===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Tourism Destinations / पर्यटन स्थल</Text>
         <Text style={styles.cardSub}>गढ़वाल और कुमाऊँ के मंदिर, झील, ट्रेक, गाँव और अन्य पर्यटन स्थल। ये रिकॉर्ड Taxi Service Areas से अलग हैं।</Text>
@@ -3020,7 +3020,7 @@ export default function App() {
         const matchesActive = adminVehicleActiveFilter === 'all' || (adminVehicleActiveFilter === 'active' ? item.active === true : item.active !== true);
         return matchesSearch && matchesCategory && matchesStatus && matchesActive;
       });
-      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBD5E1',backgroundColor:current===value?'#E0F2FE':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:current===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Vehicle / Scooter / Bike Management</Text>
         <Text style={styles.cardSub}>सभी registered vehicles का inventory, Driver, RC passenger capacity, verification और active status। Pending RC approval के लिए अलग सुरक्षित verification workflow लागू रहेगा।</Text>
@@ -3071,7 +3071,7 @@ export default function App() {
         const matchesOnline = adminDriverOnlineFilter === 'all' || (adminDriverOnlineFilter === 'online' ? item.online === true : item.online !== true);
         return matchesSearch && matchesStatus && matchesOnline;
       });
-      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBD5E1',backgroundColor:current===value?'#E0F2FE':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const filterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:current===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Driver Management / ड्राइवर प्रबंधन</Text>
         <Text style={styles.cardSub}>Driver की प्रोफाइल, उपलब्धता और verification स्थिति देखें। Approval और Suspend पर मौजूदा server-side सुरक्षा जाँच लागू रहेगी।</Text>
@@ -3125,7 +3125,7 @@ export default function App() {
         const matchesCategory = adminHotelCategoryFilter === 'all' || (adminHotelCategoryFilter === 'homestay' ? category.includes('homestay') : category.includes('hotel') && !category.includes('homestay'));
         return matchesSearch && matchesStatus && matchesCategory;
       });
-      const hotelFilterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#CBD5E1',backgroundColor:current===value?'#E0F2FE':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const hotelFilterButton = (label, value, current, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:current===value?ADMIN_DEEP:'#D8CFBD',backgroundColor:current===value?'#DCE9DF':'#FFFDF8',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:current===value?ADMIN_DEEP:'#475569'}}>{current===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
         <Text style={styles.sectionTitle}>Hotel / Homestay Management</Text>
         <Text style={styles.cardSub}>सभी होटल और होमस्टे रिकॉर्ड की approval स्थिति। Approve करने पर मौजूदा backend document, photo और inventory requirements दोबारा जाँचेगा।</Text>
@@ -5605,7 +5605,7 @@ export default function App() {
                     : menu[role]).map(k => (
               <React.Fragment key={k}>
               {role === 'admin' && ADMIN_MENU_GROUPS.find(group => group.keys.filter(adminMenuAllowed)[0] === k) ? (
-                <View style={{ marginTop: 18, marginBottom: 9, paddingHorizontal: 4, paddingVertical: 9, borderBottomWidth: 2, borderBottomColor: '#FED7AA' }}>
+                <View style={{ marginTop: 18, marginBottom: 9, paddingHorizontal: 4, paddingVertical: 9, borderBottomWidth: 2, borderBottomColor: ADMIN_ORANGE }}>
                   <Text style={{ color: ADMIN_DEEP, fontSize: 15, fontWeight: '900' }}>{ADMIN_MENU_GROUPS.find(group => group.keys.filter(adminMenuAllowed)[0] === k).title}</Text>
                 </View>
               ) : null}
