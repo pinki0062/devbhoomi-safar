@@ -4,8 +4,6 @@ alter table public.driver_documents add column if not exists expires_on date;
 alter table public.driver_documents add column if not exists expiry_applicable boolean not null default false;
 alter table public.hotel_documents add column if not exists expires_on date;
 alter table public.hotel_documents add column if not exists expiry_applicable boolean not null default false;
-alter table public.tour_operator_documents add column if not exists expires_on date;
-alter table public.tour_operator_documents add column if not exists expiry_applicable boolean not null default false;
 
 -- Keep the database invariant even if an authorized Admin updates the table
 -- directly rather than calling the RPC.
@@ -19,10 +17,6 @@ begin
     alter table public.hotel_documents add constraint hotel_documents_expiry_date_required
       check (not expiry_applicable or expires_on is not null);
   end if;
-  if not exists (select 1 from pg_constraint where conrelid='public.tour_operator_documents'::regclass and conname='tour_operator_documents_expiry_date_required') then
-    alter table public.tour_operator_documents add constraint tour_operator_documents_expiry_date_required
-      check (not expiry_applicable or expires_on is not null);
-  end if;
 end;
 $$;
 
@@ -30,9 +24,6 @@ create index if not exists driver_documents_expiry_idx
   on public.driver_documents (expires_on) where expiry_applicable = true;
 create index if not exists hotel_documents_expiry_idx
   on public.hotel_documents (expires_on) where expiry_applicable = true;
-create index if not exists tour_operator_documents_expiry_idx
-  on public.tour_operator_documents (expires_on) where expiry_applicable = true;
-
 create or replace function public.admin_set_partner_document_expiry(
   p_partner_type text,
   p_document_id uuid,
@@ -66,12 +57,6 @@ begin
       raise exception 'Hotel verification permission required' using errcode = '42501';
     end if;
     update public.hotel_documents set expiry_applicable = coalesce(p_expiry_applicable,false), expires_on = case when coalesce(p_expiry_applicable,false) then p_expires_on else null end where id = p_document_id;
-    v_updated := found;
-  elsif v_partner_type = 'tour_operator' then
-    if not private.admin_has_permission('tour_operator_verification') then
-      raise exception 'Tour Operator verification permission required' using errcode = '42501';
-    end if;
-    update public.tour_operator_documents set expiry_applicable = coalesce(p_expiry_applicable,false), expires_on = case when coalesce(p_expiry_applicable,false) then p_expires_on else null end where id = p_document_id;
     v_updated := found;
   else
     raise exception 'Invalid partner document type' using errcode = '22023';
@@ -111,7 +96,6 @@ begin
   if auth.uid() is null or not (
     private.admin_has_permission('driver_verification')
     or private.admin_has_permission('hotel_verification')
-    or private.admin_has_permission('tour_operator_verification')
   ) then
     raise exception 'Document verification permission required' using errcode = '42501';
   end if;
@@ -136,13 +120,6 @@ begin
       left join public.profiles p on p.id=d.owner_id
       where private.admin_has_permission('hotel_verification')
         and d.document_type <> 'live_photo'
-        and coalesce(d.review_status,'') <> 'rejected'
-      union all
-      select 'tour_operator'::text, d.id, d.owner_id,
-             coalesce(p.full_name,'Tour Operator'), d.document_type, d.review_status, d.expiry_applicable, d.expires_on
-      from public.tour_operator_documents d
-      left join public.profiles p on p.id=d.owner_id
-      where private.admin_has_permission('tour_operator_verification')
         and coalesce(d.review_status,'') <> 'rejected'
     ) x
     order by x.expires_on asc, x.partner_type, x.partner_name;
