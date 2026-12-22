@@ -1515,7 +1515,7 @@ const ADMIN_AD_FILE_TYPES = {
   heic: { mime: 'image/heic', kind: 'image' }, heif: { mime: 'image/heif', kind: 'image' },
   bmp: { mime: 'image/bmp', kind: 'image' }, gif: { mime: 'image/gif', kind: 'image' },
   mp4: { mime: 'video/mp4', kind: 'video' }, mov: { mime: 'video/quicktime', kind: 'video' },
-  webm: { mime: 'video/webm', kind: 'video' }, '3gp': { mime: 'video/3gpp', kind: 'video' },
+  webm: { mime: 'video/webm', kind: 'video' }, m4v: { mime: 'video/mp4', kind: 'video' }, '3gp': { mime: 'video/3gpp', kind: 'video' },
   pdf: { mime: 'application/pdf', kind: 'document' }, doc: { mime: 'application/msword', kind: 'document' },
   docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', kind: 'document' },
   txt: { mime: 'text/plain', kind: 'document' }, mp3: { mime: 'audio/mpeg', kind: 'audio' },
@@ -1569,7 +1569,7 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
       else if (ext === 'gif') valid = ['GIF87a','GIF89a'].includes(ascii(0,6));
       else if (ext === 'bmp') valid = ascii(0,2) === 'BM';
       else if (ext === 'webp') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP';
-      else if (['heic','heif','mp4','mov','m4a','3gp'].includes(ext)) valid = ascii(4,4) === 'ftyp';
+      else if (['heic','heif','mp4','m4v','mov','m4a','3gp'].includes(ext)) valid = ascii(4,4) === 'ftyp';
       else if (ext === 'webm') valid = starts(0x1a,0x45,0xdf,0xa3);
       else if (ext === 'pdf') valid = ascii(0,5) === '%PDF-';
       else if (ext === 'doc') valid = starts(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1);
