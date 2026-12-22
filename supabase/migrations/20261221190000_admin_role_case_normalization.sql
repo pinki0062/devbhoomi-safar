@@ -113,7 +113,7 @@ DECLARE
     'driver_verification','hotel_verification','hotel_media_review','hotel_support',
     'booking_management','complaints','advertisements','fare_management',
     'service_area_management','tourism_management','tour_operator_verification',
-    'reports','finance','security_deposit_manage','payment_reports'
+    'reports','finance','payment_reports'
   ];
   v_item text;
 BEGIN
@@ -187,7 +187,7 @@ DECLARE
     'driver_verification','hotel_verification','hotel_media_review','hotel_support',
     'booking_management','complaints','advertisements','fare_management',
     'service_area_management','tourism_management','tour_operator_verification',
-    'reports','finance','security_deposit_manage','payment_reports'
+    'reports','finance','payment_reports'
   ];
   v_requested text[];
 BEGIN
