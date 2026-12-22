@@ -1,0 +1,82 @@
+name: Devbhoomi Safar v376 Final Phone Testing APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: devbhoomi-safar-v376-final-apk
+  cancel-in-progress: false
+jobs:
+  build-final-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout approved final source branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/admin-skyblue-orange-polish
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Verify final source identity and dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('fs');
+          const app=JSON.parse(fs.readFileSync('app.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
+          if(app.expo?.android?.versionCode!==376) throw Error('Expected Android versionCode 376');
+          for(const [name,version] of Object.entries(pkg.dependencies||{})) {
+            if(lock.packages?.['']?.dependencies?.[name]!==version) throw Error('Lockfile mismatch: '+name);
+          }
+          console.log('Final source identity and dependency lock PASS');
+          NODE
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo configuration and JavaScript syntax
+        run: |
+          set -euo pipefail
+          npx expo config --type public
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','src/services/backend.js'])p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('JavaScript syntax PASS')"
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build final release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          timeout 60m ./gradlew --no-daemon --max-workers=2 --console=plain assembleRelease
+      - name: Verify APK package, version, size and SHA-256
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          test "$(stat -c%s "$APK")" -gt 1000000
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='376'"
+          sha256sum "$APK" | tee apk-sha256.txt
+          stat -c 'APK size: %s bytes' "$APK"
+      - name: Upload final phone-testing APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEV-BHOOMI-SAFAR-FINAL-PHONE-TEST-v376
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
