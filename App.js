@@ -3308,7 +3308,7 @@ export default function App() {
             <Button title="↻ List Refresh करें" color={ADMIN_SKY} onPress={() => loadAdminSection('hotelManagement')} />
           </View>
         </View>
-        {hotelRows.map(item => <View key={item.hotel_id} style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderLeftWidth:4,borderLeftColor:ADMIN_ORANGE,borderRadius:17,padding:14,marginBottom:12,elevation:2,shadowColor:ADMIN_DEEP,shadowOpacity:0.05,shadowRadius:4,shadowOffset:{width:0,height:2}}>
+        {hotelRows.map(item => <View key={item.hotel_id} style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderLeftWidth:4,borderLeftColor:ADMIN_ORANGE,borderRadius:17,padding:14,marginBottom:12,elevation:2,shadowColor:ADMIN_DEEP,shadowOpacity:0.05,shadowRadius:4,shadowOffset:{width:0,height:2}}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
             <View style={{flex:1,paddingRight:8}}><Text style={{color:ADMIN_DEEP,fontSize:16,fontWeight:'900'}}>{item.hotel_name || 'Hotel'}</Text><Text style={{color:'#718596',fontSize:10,marginTop:3}}>PROPERTY PROFILE · {item.category || 'Hotel / Homestay'}</Text></View>
             <View style={{backgroundColor:item.approval_status==='approved'?'#E7F6ED':item.approval_status==='rejected'||item.approval_status==='suspended'?'#FCECEC':'#FFF4E8',borderRadius:10,paddingHorizontal:9,paddingVertical:6}}><Text style={{fontSize:10,fontWeight:'900',color:item.approval_status==='approved'?'#247747':item.approval_status==='rejected'||item.approval_status==='suspended'?'#B3261E':'#A65B16'}}>{String(item.approval_status || 'pending').toUpperCase()}</Text></View>
