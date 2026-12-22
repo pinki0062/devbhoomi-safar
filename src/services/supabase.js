@@ -1,5 +1,5 @@
 // Devbhoomi Safar - Supabase client
-// Staging build target. NEVER use a service_role/secret key in the mobile app.
+// Approved live project target. NEVER use a service_role/secret key in the mobile app.
 import 'react-native-get-random-values';
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
