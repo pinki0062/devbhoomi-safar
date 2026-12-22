@@ -72,9 +72,9 @@ const DARK = '#102B43'; // Deep blue premium brand color
 const ORANGE = '#FF8A2A';
 
 // Admin-only visual theme. Other app panels keep their existing theme.
-const ADMIN_SKY = '#0EA5E9';
-const ADMIN_DEEP = '#075985';
-const ADMIN_ORANGE = '#F97316'; // Taxi accent
+const ADMIN_SKY = '#174B3A'; // Video reference: deep forest-green Admin header
+const ADMIN_DEEP = '#123629';
+const ADMIN_ORANGE = '#D8B878'; // Warm cream/sand accent
 
 const parseLocalTravelDateTime = (dateValue, timeValue) => {
   // Accept ISO (YYYY-MM-DD) and Indian display dates (DD/MM/YYYY or DD-MM-YYYY).
@@ -608,6 +608,9 @@ export default function App() {
   const [analyticsTo, setAnalyticsTo] = useState('2026-12-19');
   const [operatorAccounts, setOperatorAccounts] = useState([]);
   const [adminAccess, setAdminAccess] = useState(null);
+  const [adminAuditSearch, setAdminAuditSearch] = useState('');
+  const [adminAuditCategory, setAdminAuditCategory] = useState('all');
+  const [adminAuditPeriod, setAdminAuditPeriod] = useState('all');
   const [platformServices, setPlatformServices] = useState([
     { service_key:'hotel', enabled:true, customer_message:'' },
     { service_key:'tour_packages', enabled:true, customer_message:'' },
@@ -2592,18 +2595,87 @@ export default function App() {
       </>;
     }
     if (page === 'auditLogsList') {
+      const auditRows = Array.isArray(roleItems) ? roleItems : [];
+      const normalizedAuditSearch = adminAuditSearch.trim().toLocaleLowerCase();
+      const auditNow = Date.now();
+      const auditPeriodMs = adminAuditPeriod === '24h' ? 86400000 : adminAuditPeriod === '7d' ? 7 * 86400000 : adminAuditPeriod === '30d' ? 30 * 86400000 : null;
+      const filteredAuditRows = auditRows.filter(row => {
+        const action = String(row.action || '').toLocaleLowerCase();
+        const searchable = [row.action,row.actor_name,row.actor_id,row.target_type,row.target_id,JSON.stringify(row.metadata || {})].join(' ').toLocaleLowerCase();
+        if (normalizedAuditSearch && !searchable.includes(normalizedAuditSearch)) return false;
+        if (adminAuditCategory !== 'all') {
+          const categoryTerms = {
+            access:['login','logout','access','permission','operator','admin'],
+            payment:['payment','subscription','payout','refund','penalty','finance'],
+            driver:['driver','vehicle','document','fare_class'],
+            booking:['booking','parcel','hotel','tour','complaint','sos'],
+            settings:['setting','service','fare','area','ad','package','rule']
+          }[adminAuditCategory] || [];
+          if (!categoryTerms.some(term => action.includes(term))) return false;
+        }
+        if (auditPeriodMs) {
+          const createdAt = new Date(row.created_at || 0).getTime();
+          if (!Number.isFinite(createdAt) || createdAt < auditNow - auditPeriodMs) return false;
+        }
+        return true;
+      });
+      const auditChip = (label, value, selected, setter) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => setter(value)} style={{ paddingHorizontal:11, paddingVertical:8, borderRadius:18, borderWidth:1, borderColor:selected===value?ADMIN_DEEP:'#D8CFBD', backgroundColor:selected===value?'#DCE9DF':'#FFFDF8', marginRight:6, marginBottom:7 }}>
+        <Text style={{ fontSize:12, fontWeight:'800', color:selected===value?ADMIN_DEEP:'#5D665D' }}>{selected===value?'✓ ':''}{label}</Text>
+      </TouchableOpacity>;
       return <>
-        <Text style={styles.sectionTitle}>Admin Activity History / Audit Logs</Text>
-        <Text style={styles.cardSub}>यह रिकॉर्ड केवल Owner देख सकता है। Operator को access नहीं मिलेगा। नवीनतम 200 गतिविधियाँ दिखाई जाएँगी।</Text>
-        <Button title="Audit Logs Refresh करें" onPress={() => loadAdminSection('auditLogs')} />
-        {(roleItems || []).map((row, index) => <View key={row.log_id || `${row.created_at}-${index}`} style={styles.record}>
-          <Text style={styles.cardTitle}>{String(row.action || 'activity').replace(/_/g, ' ')}</Text>
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:18, padding:16, marginBottom:12, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE, elevation:3 }}>
+          <Text style={{ color:'#FFFFFF', fontSize:21, fontWeight:'900' }}>🔐 Admin Audit Logs</Text>
+          <Text style={{ color:'#F4F0E5', fontSize:12, marginTop:5, lineHeight:18 }}>प्रशासनिक गतिविधियों का सुरक्षित रिकॉर्ड · केवल Admin Owner</Text>
+          <View style={{ flexDirection:'row', gap:8, marginTop:12 }}>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}>
+              <Text style={{ color:'#687568', fontSize:11, fontWeight:'700' }}>कुल लोड रिकॉर्ड</Text>
+              <Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{auditRows.length}</Text>
+            </View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}>
+              <Text style={{ color:'#687568', fontSize:11, fontWeight:'700' }}>फ़िल्टर के बाद</Text>
+              <Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{filteredAuditRows.length}</Text>
+            </View>
+          </View>
+        </View>
+        <View style={{ backgroundColor:'#FFFDF8', borderRadius:16, borderWidth:1, borderColor:'#E6DDCB', padding:13, marginBottom:12 }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>रिकॉर्ड खोजें</Text>
+          <TextInput value={adminAuditSearch} onChangeText={setAdminAuditSearch} placeholder="Action, व्यक्ति, ID या विवरण खोजें" placeholderTextColor="#8B9188" autoCapitalize="none" style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#D8CFBD', borderRadius:10, paddingHorizontal:12, paddingVertical:11, color:'#24352C', fontSize:14 }} />
+          <Text style={{ color:ADMIN_DEEP, fontWeight:'800', fontSize:12, marginTop:13, marginBottom:7 }}>गतिविधि का प्रकार</Text>
+          <View style={{ flexDirection:'row', flexWrap:'wrap' }}>
+            {auditChip('सभी','all',adminAuditCategory,setAdminAuditCategory)}
+            {auditChip('Access','access',adminAuditCategory,setAdminAuditCategory)}
+            {auditChip('Payment','payment',adminAuditCategory,setAdminAuditCategory)}
+            {auditChip('Driver','driver',adminAuditCategory,setAdminAuditCategory)}
+            {auditChip('Booking','booking',adminAuditCategory,setAdminAuditCategory)}
+            {auditChip('Settings','settings',adminAuditCategory,setAdminAuditCategory)}
+          </View>
+          <Text style={{ color:ADMIN_DEEP, fontWeight:'800', fontSize:12, marginTop:5, marginBottom:7 }}>समय सीमा</Text>
+          <View style={{ flexDirection:'row', flexWrap:'wrap' }}>
+            {auditChip('सभी समय','all',adminAuditPeriod,setAdminAuditPeriod)}
+            {auditChip('24 घंटे','24h',adminAuditPeriod,setAdminAuditPeriod)}
+            {auditChip('7 दिन','7d',adminAuditPeriod,setAdminAuditPeriod)}
+            {auditChip('30 दिन','30d',adminAuditPeriod,setAdminAuditPeriod)}
+          </View>
+          <View style={{ flexDirection:'row', gap:8, marginTop:5 }}>
+            <TouchableOpacity accessibilityRole="button" onPress={() => { setAdminAuditSearch(''); setAdminAuditCategory('all'); setAdminAuditPeriod('all'); }} style={{ flex:1, backgroundColor:'#EDE7D9', borderRadius:10, paddingVertical:11, alignItems:'center' }}>
+              <Text style={{ color:ADMIN_DEEP, fontWeight:'900', fontSize:12 }}>फ़िल्टर हटाएँ</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" onPress={() => loadAdminSection('auditLogs')} style={{ flex:1, backgroundColor:ADMIN_DEEP, borderRadius:10, paddingVertical:11, alignItems:'center' }}>
+              <Text style={{ color:'#FFFFFF', fontWeight:'900', fontSize:12 }}>↻ Refresh Logs</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+        <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:9 }}>गतिविधि रिकॉर्ड ({filteredAuditRows.length})</Text>
+        {filteredAuditRows.map((row, index) => <View key={row.log_id || `${row.created_at}-${row.action}-${index}`} style={{ backgroundColor:'#FFFDF8', borderRadius:14, padding:14, marginBottom:10, borderWidth:1, borderColor:'#E6DDCB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900' }}>{String(row.action || 'activity').replace(/_/g, ' ')}</Text>
           <Text style={styles.cardSub}>किसने किया: {row.actor_name || 'Unknown'} · {row.actor_id || '—'}</Text>
           <Text style={styles.cardSub}>किस पर: {row.target_type || '—'} · {row.target_id || '—'}</Text>
           <Text style={styles.cardSub}>समय: {row.created_at ? new Date(row.created_at).toLocaleString() : '—'}</Text>
-          <Text style={styles.cardSub}>विवरण: {JSON.stringify(row.metadata || {})}</Text>
+          <Text style={{ color:'#526357', fontSize:12, marginTop:7, lineHeight:18 }}>विवरण: {JSON.stringify(row.metadata || {})}</Text>
         </View>)}
-        {!roleItems.length ? <Text style={styles.empty}>अभी Audit Log उपलब्ध नहीं है या कोई गतिविधि दर्ज नहीं हुई है।</Text> : null}
+        {!auditRows.length ? <Text style={styles.empty}>अभी Audit Log उपलब्ध नहीं है या कोई गतिविधि दर्ज नहीं हुई है।</Text> : null}
+        {!!auditRows.length && !filteredAuditRows.length ? <Text style={styles.empty}>इन Filters के अनुसार कोई रिकॉर्ड नहीं मिला। फ़िल्टर हटाकर दोबारा देखें।</Text> : null}
+        <Text style={{ color:'#6B756B', fontSize:11, lineHeight:17, marginTop:4 }}>नोट: यह स्क्रीन सर्वर से मिले नवीनतम 200 रिकॉर्ड में खोज करती है। पुराने रिकॉर्ड के लिए आगे Pagination/Date-wise Server Query की आवश्यकता होगी।</Text>
       </>;
     }
 
@@ -5385,9 +5457,9 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar backgroundColor={DARK} barStyle="light-content" translucent={false} />
+      <StatusBar backgroundColor={role === 'admin' ? ADMIN_DEEP : DARK} barStyle="light-content" translucent={false} />
       <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, role === 'admin' && { backgroundColor:ADMIN_DEEP }]}>
         <TouchableOpacity activeOpacity={0.85} accessibilityRole="button" accessibilityLabel="Admin entry: tap brand five times" accessibilityHint="Tap this large logo and title five times quickly to open Admin Secret Code" onPress={async () => {
           if (!isHome) return;
           const now = Date.now();
@@ -5406,7 +5478,7 @@ export default function App() {
         }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>Devbhoomi Safar</Text></TouchableOpacity>
       </View>
 
-      <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
+      <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, role === 'admin' && { backgroundColor:'#F5F0E4' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
         <View style={styles.languageRow}>
           {isHome ? <View style={{flexDirection:'row',gap:8}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
