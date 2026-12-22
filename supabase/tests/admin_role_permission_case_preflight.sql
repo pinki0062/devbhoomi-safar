@@ -730,6 +730,36 @@ BEGIN
     RAISE EXCEPTION 'OTP_REPORT_GRANT_FAILED: OTP report grants are not restricted to authenticated';
   END IF;
 
+  -- Newly aligned Driver subscription and vehicle-fare write paths must remain auditable.
+  IF to_regprocedure('public.admin_review_driver_subscription_payment(uuid,text,text)') IS NULL
+     OR to_regprocedure('public.admin_set_vehicle_fare_class(uuid,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'DRIVER_AUDIT_RPC_FAILED: subscription review or vehicle fare-class RPC is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_review_driver_subscription_payment(uuid,text,text)'::regprocedure) INTO v_def;
+  IF position('is_devboomi_owner' in lower(v_def))=0
+     OR position('driver_subscription_payment_approved' in lower(v_def))=0
+     OR position('driver_subscription_payment_rejected' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'SUBSCRIPTION_REVIEW_AUDIT_FAILED: Owner guard or approve/reject audit coverage is missing';
+  END IF;
+
+  SELECT pg_get_functiondef('public.admin_set_vehicle_fare_class(uuid,text,text)'::regprocedure) INTO v_def;
+  IF position('driver_verification' in lower(v_def))=0
+     OR position('vehicle_fare_class_updated' in lower(v_def))=0
+     OR position('audit_logs' in lower(v_def))=0
+     OR position('old' in lower(v_def))=0
+     OR position('new' in lower(v_def))=0 THEN
+    RAISE EXCEPTION 'VEHICLE_FARE_AUDIT_FAILED: permission guard or old/new audit snapshot is missing';
+  END IF;
+
+  IF NOT has_function_privilege('authenticated','public.admin_review_driver_subscription_payment(uuid,text,text)','EXECUTE')
+     OR NOT has_function_privilege('authenticated','public.admin_set_vehicle_fare_class(uuid,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_review_driver_subscription_payment(uuid,text,text)','EXECUTE')
+     OR has_function_privilege('anon','public.admin_set_vehicle_fare_class(uuid,text,text)','EXECUTE') THEN
+    RAISE EXCEPTION 'DRIVER_AUDIT_GRANT_FAILED: Driver admin RPC grants are not restricted to authenticated';
+  END IF;
+
   RAISE NOTICE 'PASS: Admin role, Owner/Operator, subscription and approval/Char Dham/Parcel OTP/Service Area/Vehicle RPC contracts and grants verified.';
 END
 $preflight$;
