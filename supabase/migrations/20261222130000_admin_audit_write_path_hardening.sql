@@ -154,3 +154,10 @@ REVOKE ALL ON FUNCTION public.admin_review_driver_subscription_payment(uuid,text
 GRANT EXECUTE ON FUNCTION public.admin_review_driver_subscription_payment(uuid,text,text) TO authenticated;
 REVOKE ALL ON FUNCTION public.admin_set_vehicle_fare_class(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.admin_set_vehicle_fare_class(uuid,text,text) TO authenticated;
+
+-- Audit history is append-only for application/API roles. The Owner reads it
+-- through the guarded SECURITY DEFINER RPC above; audit writers insert as their
+-- trusted function owner. Do not leave service_role with TRUNCATE capability.
+REVOKE ALL PRIVILEGES ON TABLE public.audit_logs FROM PUBLIC, anon, authenticated, service_role;
+GRANT SELECT ON TABLE public.audit_logs TO authenticated;
+
