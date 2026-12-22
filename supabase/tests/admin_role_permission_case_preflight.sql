@@ -264,6 +264,39 @@ BEGIN
     RAISE EXCEPTION 'AUDIT_OWNER_GUARD_FAILED: Audit Log RPC is missing its Owner authorization check';
   END IF;
 
+  -- Audit rows are visible only through the Owner-guarded reader. No API role
+  -- may insert, update, delete or truncate the history table directly.
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    WHERE c.oid='public.audit_logs'::regclass AND c.relrowsecurity=true
+  ) THEN
+    RAISE EXCEPTION 'AUDIT_RLS_FAILED: audit_logs must have Row Level Security enabled';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname='public' AND tablename='audit_logs'
+      AND policyname='Devboomi owner views audit logs'
+      AND cmd='SELECT' AND roles @> ARRAY['authenticated']::name[]
+      AND coalesce(qual,'') LIKE '%is_devboomi_owner%'
+  ) THEN
+    RAISE EXCEPTION 'AUDIT_POLICY_FAILED: Owner-only SELECT policy is missing';
+  END IF;
+  IF has_table_privilege('anon','public.audit_logs','SELECT')
+     OR has_table_privilege('anon','public.audit_logs','INSERT')
+     OR has_table_privilege('authenticated','public.audit_logs','INSERT')
+     OR has_table_privilege('authenticated','public.audit_logs','UPDATE')
+     OR has_table_privilege('authenticated','public.audit_logs','DELETE')
+     OR has_table_privilege('authenticated','public.audit_logs','TRUNCATE')
+     OR has_table_privilege('service_role','public.audit_logs','INSERT')
+     OR has_table_privilege('service_role','public.audit_logs','UPDATE')
+     OR has_table_privilege('service_role','public.audit_logs','DELETE')
+     OR has_table_privilege('service_role','public.audit_logs','TRUNCATE') THEN
+    RAISE EXCEPTION 'AUDIT_TABLE_PRIVILEGE_FAILED: direct API/service-role write or truncate privilege remains';
+  END IF;
+  IF NOT has_table_privilege('authenticated','public.audit_logs','SELECT') THEN
+    RAISE EXCEPTION 'AUDIT_READ_GRANT_FAILED: authenticated SELECT grant missing for Owner-guarded reader';
+  END IF;
+
   -- Partner finance RPCs must not be exposed to anonymous sessions.
   IF EXISTS (
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
