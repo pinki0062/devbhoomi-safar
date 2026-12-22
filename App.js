@@ -3266,28 +3266,57 @@ export default function App() {
       </>;
     }
     if (page === 'sharingBookingsList') {
+      const sharingRows = roleItems || [];
+      const sharingTrips = new Set(sharingRows.map(row => row.trip_id).filter(Boolean)).size;
+      const sharingBookings = sharingRows.filter(row => !!row.booking_id).length;
+      const sharingPending = sharingRows.filter(row => ['pending','requested'].includes(String(row.booking_status || '').toLowerCase())).length;
+      const sharingSeatsBooked = sharingRows.reduce((sum,row) => sum + Number(row.seats_booked || 0),0);
       return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Outstation Sharing Taxi / बुकिंग निगरानी</Text>
-        <Text style={styles.cardSub}>यहाँ सभी प्रकाशित Sharing Trips और उनसे जुड़ी Customer Bookings दिखती हैं। Seat inventory, fare, Home Pickup advance और refund status read-only monitoring में हैं। Driver/Customer workflows ही booking decisions बदलेंगे।</Text>
-        <Button title="Sharing Bookings Refresh करें" color="#4267A5" onPress={() => loadAdminSection('sharingBookings')} />
-        {(roleItems || []).map((item,index) => <View key={item.trip_id+'-'+(item.booking_id || 'trip')} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{item.pickup || '—'} → {item.drop_location || '—'}</Text>
-          <Text style={styles.cardSub}>Trip ID: {item.trip_id} · Trip Status: {item.trip_status || '—'}</Text>
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:16, borderBottomWidth:4, borderBottomColor:ADMIN_ORANGE, padding:15, marginBottom:12 }}>
+          <Text style={{ color:'#FFFFFF', fontSize:19, fontWeight:'900' }}>🚐 Sharing Taxi Monitor</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:4 }}>प्रकाशित Outstation Trips, Customer Seats और Home Pickup भुगतान की निगरानी।</Text>
+        </View>
+        <View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'space-between', marginBottom:5 }}>
+          {[{label:'Published Trips',value:sharingTrips},{label:'Customer Bookings',value:sharingBookings},{label:'Pending Requests',value:sharingPending},{label:'Booked Seats',value:sharingSeatsBooked}].map((stat,index)=><View key={stat.label} style={{ width:'48.5%', backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderTopWidth:3, borderTopColor:index===2?ADMIN_ORANGE:ADMIN_SKY, borderRadius:13, padding:11, marginBottom:9 }}>
+            <Text style={{ color:'#607D91', fontSize:11, fontWeight:'700' }}>{stat.label}</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900', marginTop:3 }}>{stat.value}</Text>
+          </View>)}
+        </View>
+        <View style={{ backgroundColor:'#F1F8FC', borderRadius:12, padding:11, marginBottom:10 }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'700' }}>कुल Monitoring Records: {sharingRows.length} · यह स्क्रीन read-only है; Booking decisions Driver/Customer workflows से ही होंगे।</Text>
+          <Button title="↻ Sharing Bookings Refresh करें" color={ADMIN_SKY} onPress={() => loadAdminSection('sharingBookings')} />
+        </View>
+        {sharingRows.map((item,index) => <View key={item.trip_id+'-'+(item.booking_id || 'trip')} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+          <View style={{ backgroundColor:'#EAF5FB', borderRadius:11, padding:10, marginBottom:7 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:11, fontWeight:'800' }}>TRIP ROUTE</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginTop:3 }}>{item.pickup || '—'} → {item.drop_location || '—'}</Text>
+            <Text style={{ color:'#456477', fontSize:11, marginTop:4 }}>Trip ID: {item.trip_id || '—'} · Status: {item.trip_status || '—'}</Text>
+          </View>
+          <Text style={[styles.cardSub,{fontWeight:'800',color:ADMIN_DEEP}]}>🕒 DEPARTURE & DRIVER</Text>
           <Text style={styles.cardSub}>Departure: {item.departure_at ? new Date(item.departure_at).toLocaleString() : '—'} · Booking: {item.booking_status || 'No booking'}</Text>
-          <Text style={styles.cardSub}>Driver: {item.driver_name || '—'} · {item.driver_phone || '—'} · Vehicle: {item.vehicle_model || '—'} / {item.vehicle_registration || '—'}</Text>
+          <Text style={styles.cardSub}>Driver: {item.driver_name || '—'} · {item.driver_phone || '—'}</Text>
+          <Text style={styles.cardSub}>Vehicle: {item.vehicle_model || '—'} / {item.vehicle_registration || '—'}</Text>
           {item.booking_id ? <>
-            <Text style={styles.cardSub}>Booking ID: {item.booking_id}</Text>
-            <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · {item.customer_phone || '—'}</Text>
-            <Text style={styles.cardSub}>Seats: {item.seats_booked ?? '—'} · Fare: {item.amount == null ? '—' : `₹${Number(item.amount).toLocaleString('en-IN')}`} · Per seat: {item.fare_per_seat == null ? '—' : `₹${item.fare_per_seat}`}</Text>
+            <View style={{ backgroundColor:'#F6F9FC', borderRadius:10, padding:10, marginTop:8 }}>
+              <Text style={{ color:ADMIN_DEEP, fontSize:11, fontWeight:'800' }}>CUSTOMER BOOKING</Text>
+              <Text style={{ color:ADMIN_DEEP, fontSize:13, fontWeight:'800', marginTop:3 }}>Booking ID: {item.booking_id}</Text>
+              <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · {item.customer_phone || '—'}</Text>
+              <Text style={styles.cardSub}>Seats: {item.seats_booked ?? '—'} · Fare: {item.amount == null ? '—' : `₹${Number(item.amount).toLocaleString('en-IN')}`} · Per seat: {item.fare_per_seat == null ? '—' : `₹${item.fare_per_seat}`}</Text>
+            </View>
+            <Text style={[styles.cardSub,{fontWeight:'800',color:ADMIN_DEEP,marginTop:8}]}>🏠 HOME PICKUP & PAYMENT</Text>
             <Text style={styles.cardSub}>Pickup option: {item.pickup_option || '—'} {item.home_pickup_address ? `· ${item.home_pickup_address}` : ''}</Text>
-            <Text style={styles.cardSub}>Home Pickup Advance: {item.home_pickup_advance == null ? '—' : `₹${item.home_pickup_advance}`} · Payment: {item.advance_payment_status || '—'} · Refund: {item.advance_refund_status || '—'} {item.advance_refund_due != null ? `· Due ₹${item.advance_refund_due}` : ''}</Text>
-            {item.customer_phone ? <Button title="Customer Call" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
-          </> : <Text style={styles.cardSub}>अभी इस Trip पर कोई Customer Booking नहीं है।</Text>}
-          <Text style={styles.cardSub}>Seats: {item.available_seats ?? '—'} / {item.total_seats ?? '—'} available · Route Fare: {item.total_route_fare == null ? '—' : `₹${item.total_route_fare}`}</Text>
-          {item.driver_cancellation_reason ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Driver cancellation: {item.driver_cancellation_reason}</Text> : null}
-          {item.driver_phone ? <Button title="Driver Call" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.driver_phone}`)} /> : null}
+            <Text style={styles.cardSub}>Advance: {item.home_pickup_advance == null ? '—' : `₹${item.home_pickup_advance}`} · Payment: {item.advance_payment_status || '—'}</Text>
+            <Text style={styles.cardSub}>Refund: {item.advance_refund_status || '—'} {item.advance_refund_due != null ? `· Due ₹${item.advance_refund_due}` : ''}</Text>
+            {item.customer_phone ? <Button title="Customer Call" color={ADMIN_SKY} onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
+          </> : <Text style={[styles.cardSub,{marginTop:8}]}>अभी इस Trip पर कोई Customer Booking नहीं है।</Text>}
+          <View style={{ backgroundColor:'#FFF6ED', borderRadius:10, padding:10, marginTop:8 }}>
+            <Text style={{ color:'#8A4B12', fontSize:11, fontWeight:'800' }}>SEAT INVENTORY & ROUTE FARE</Text>
+            <Text style={{ color:ADMIN_DEEP, fontSize:13, fontWeight:'800', marginTop:3 }}>Available: {item.available_seats ?? '—'} / {item.total_seats ?? '—'} seats</Text>
+            <Text style={{ color:'#6B5A4B', fontSize:12, marginTop:3 }}>Total Route Fare: {item.total_route_fare == null ? '—' : `₹${item.total_route_fare}`}</Text>
+          </View>
+          {item.driver_cancellation_reason ? <Text style={[styles.cardSub,{color:'#B3261E',marginTop:8}]}>Driver cancellation: {item.driver_cancellation_reason}</Text> : null}
+          {item.driver_phone ? <Button title="Driver Call" color={ADMIN_SKY} onPress={() => Linking.openURL(`tel:${item.driver_phone}`)} /> : null}
         </View>)}
-        {!roleItems?.length ? <Text style={styles.empty}>अभी कोई Sharing Trip या Booking record नहीं है।</Text> : null}
+        {!sharingRows.length ? <Text style={styles.empty}>अभी कोई Sharing Trip या Booking record नहीं है।</Text> : null}
       </>;
     }
     if (page === 'parcelBookingsList') {
