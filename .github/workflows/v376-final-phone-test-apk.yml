@@ -7,6 +7,9 @@ on:
     paths:
       - .github/workflows/v376-final-phone-test-apk.yml
       - app.json
+      - App.js
+      - src/services/backend.js
+      - src/services/supabase.js
 permissions:
   contents: read
 concurrency:
