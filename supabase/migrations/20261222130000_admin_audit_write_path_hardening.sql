@@ -21,7 +21,7 @@ BEGIN
     RAISE EXCEPTION 'Only active Admin Owner can review subscription payments'
       USING ERRCODE = '42501';
   END IF;
-  IF p_decision NOT IN ('paid','failed') THEN
+  IF p_decision IS NULL OR p_decision NOT IN ('paid','failed') THEN
     RAISE EXCEPTION 'Decision must be paid or failed';
   END IF;
 
@@ -113,10 +113,10 @@ BEGIN
   IF auth.uid() IS NULL OR NOT private.admin_has_permission('driver_verification') THEN
     RAISE EXCEPTION 'Driver verification permission required' USING ERRCODE = '42501';
   END IF;
-  IF p_fare_category NOT IN ('sadharan','deluxe','luxury','super_luxury') THEN
+  IF p_fare_category IS NULL OR p_fare_category NOT IN ('sadharan','deluxe','luxury','super_luxury') THEN
     RAISE EXCEPTION 'Invalid RTO fare category';
   END IF;
-  IF p_ac_type NOT IN ('ac','non_ac','not_applicable') THEN
+  IF p_ac_type IS NULL OR p_ac_type NOT IN ('ac','non_ac','not_applicable') THEN
     RAISE EXCEPTION 'Invalid AC type';
   END IF;
   IF p_fare_category IN ('luxury','super_luxury') AND p_ac_type <> 'not_applicable' THEN
