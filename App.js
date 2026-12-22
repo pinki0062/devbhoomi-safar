@@ -3236,16 +3236,32 @@ export default function App() {
     }
     if (page === 'hotelPhotoReviewList' || page === 'hotelDocumentReviewList') {
       const isPhoto = page === 'hotelPhotoReviewList';
-      return <>{roleItems.length === 0 ? <Text style={styles.empty}>अभी कोई Pending {isPhoto ? 'फोटो' : 'दस्तावेज़'} नहीं है।</Text> : roleItems.map(item => <View key={item.id} style={styles.record}>
-        <Text style={styles.cardTitle}>{item.hotel_id} · {item.document_type || item.image_type || 'Hotel media'}</Text>
-        {isPhoto && item.preview_url ? <Image source={{ uri: item.preview_url }} style={{ width: '100%', height: 180, borderRadius: 10 }} resizeMode="cover" /> : null}
-        <Text style={styles.cardSub}>Owner: {item.owner_id} · Pending</Text>
-        {!isPhoto && item.preview_url ? <Button title="दस्तावेज़ खोलें" onPress={() => Linking.openURL(item.preview_url).catch(() => Alert.alert('लिंक नहीं खुला', 'दस्तावेज़ URL उपलब्ध नहीं है।'))} /> : null}
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button title="Approve" onPress={() => runBusy(async () => { if (isPhoto) await setAdminHotelImageStatus(item.id, 'approved'); else await setAdminHotelDocumentStatus(item.id, 'approved'); setRoleItems(old => old.filter(x => x.id !== item.id)); })} />
-          <Button title="Reject" color="#B3261E" onPress={() => runBusy(async () => { if (isPhoto) await setAdminHotelImageStatus(item.id, 'rejected'); else await setAdminHotelDocumentStatus(item.id, 'rejected'); setRoleItems(old => old.filter(x => x.id !== item.id)); })} />
-        </View>
-      </View>)}</>;
+      const refreshHotelMedia = () => runBusy(async () => {
+        const rows = isPhoto ? await getAdminPendingHotelImages() : await getAdminPendingHotelDocuments();
+        setRoleItems(rows || []);
+      });
+      const reviewHotelMedia = (item, status) => runBusy(async () => {
+        if (isPhoto) await setAdminHotelImageStatus(item.id, status);
+        else await setAdminHotelDocumentStatus(item.id, status);
+        const rows = isPhoto ? await getAdminPendingHotelImages() : await getAdminPendingHotelDocuments();
+        setRoleItems(rows || []);
+      });
+      return <>
+        <Text style={styles.sectionTitle}>{isPhoto ? 'Hotel Photo Review / होटल फोटो जाँच' : 'Hotel Document Review / होटल दस्तावेज़ जाँच'}</Text>
+        <Text style={styles.cardSub}>केवल Pending {isPhoto ? 'फोटो' : 'दस्तावेज़'} यहाँ दिखते हैं। निजी मीडिया के Preview URL सीमित समय के लिए जारी होते हैं।</Text>
+        <Button title={isPhoto ? 'Photo List Refresh करें' : 'Document List Refresh करें'} color="#4267A5" onPress={refreshHotelMedia} />
+        {roleItems.length === 0 ? <Text style={styles.empty}>अभी कोई Pending {isPhoto ? 'फोटो' : 'दस्तावेज़'} नहीं है।</Text> : roleItems.map(item => <View key={item.id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.hotel_id} · {item.document_type || item.image_type || 'Hotel media'}</Text>
+          {isPhoto && item.preview_url ? <Image source={{ uri: item.preview_url }} style={{ width: '100%', height: 180, borderRadius: 10 }} resizeMode="cover" /> : null}
+          {!item.preview_url ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>सुरक्षित Preview URL उपलब्ध नहीं है। Refresh करें या Storage access की जाँच करें।</Text> : null}
+          <Text style={styles.cardSub}>Hotel ID: {item.hotel_id} · Owner ID: {item.owner_id} · Status: Pending</Text>
+          {!isPhoto && item.preview_url ? <Button title="दस्तावेज़ खोलें" onPress={() => Linking.openURL(item.preview_url).catch(() => Alert.alert('लिंक नहीं खुला', 'दस्तावेज़ URL उपलब्ध नहीं है।'))} /> : null}
+          <View style={{ flexDirection: 'row', flexWrap:'wrap', gap: 8 }}>
+            <Button title="Approve" onPress={() => reviewHotelMedia(item, 'approved')} />
+            <Button title="Reject" color="#B3261E" onPress={() => reviewHotelMedia(item, 'rejected')} />
+          </View>
+        </View>)}
+      </>;
     }
     if (page === 'routeFaresList') {
       return <>
