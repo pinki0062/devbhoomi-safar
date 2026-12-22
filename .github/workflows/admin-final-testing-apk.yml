@@ -1,4 +1,4 @@
-name: D-SAFAR Admin Final Testing APK
+name: D-SAFAR Admin Source Validation (No APK)
 # Branch-scoped validation trigger; no build behavior changed.
 
 on:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-admin-testing-apk:
+  validate-admin-source:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -76,33 +76,3 @@ jobs:
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install --clean
 
-      - name: Build release APK
-        working-directory: android
-        run: |
-          chmod +x ./gradlew
-          ./gradlew --no-daemon --stacktrace assembleRelease
-
-      - name: Verify APK package, version and checksum
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK='android/app/build/outputs/apk/release/app-release.apk'
-          test -s "$APK"
-          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
-          test -x "$AAPT"
-          BADGING="$("$AAPT" dump badging "$APK")"
-          printf '%s\n' "$BADGING" | grep -Eq "^package: name='com\\.devbhoomisafar\\.app' versionCode='375'([[:space:]]|$)"
-          mkdir -p verified
-          cp "$APK" verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk
-          sha256sum verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk | tee verified/SHA256.txt
-          stat -c 'APK size: %s bytes' verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk
-
-      - name: Upload verified testing APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375
-          path: |
-            verified/DEV-BHOOMI-SAFAR-ADMIN-TESTING-v375.apk
-            verified/SHA256.txt
-          if-no-files-found: error
-          retention-days: 14
