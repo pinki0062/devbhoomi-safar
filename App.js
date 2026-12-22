@@ -2275,18 +2275,30 @@ export default function App() {
     }
     if (page === 'serviceControls') {
       const serviceLabels = {
-        hotel: 'Hotel Booking / होटल बुकिंग', tour_packages: 'Tour Packages / टूर पैकेज',
-        tour_operator: 'Tour Operator Panel / टूर ऑपरेटर', local_taxi: 'Local Taxi / लोकल टैक्सी',
-        outstation_taxi: 'Outstation Taxi / आउटस्टेशन टैक्सी', sharing_taxi: 'Sharing Taxi / शेयरिंग टैक्सी',
+        hotel: 'Hotel Booking / होटल बुकिंग', tour_packages: 'Tour Packages / टूर पैकेज', tour_operator: 'Tour Operator Panel / टूर ऑपरेटर',
+        local_taxi: 'Local Taxi / लोकल टैक्सी', outstation_taxi: 'Outstation Taxi / आउटस्टेशन टैक्सी', sharing_taxi: 'Sharing Taxi / शेयरिंग टैक्सी',
         parcel: 'Parcel Service / पार्सल सेवा'
       };
+      const visibleServices = platformServices.filter(service => ['hotel','tour_packages','tour_operator','local_taxi','outstation_taxi','sharing_taxi','parcel'].includes(service.service_key));
+      const enabledCount = visibleServices.filter(service => service.enabled).length;
       return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Platform Services · ON / OFF</Text>
-        <Text style={styles.cardSub}>यहाँ हर मुख्य सेवा ON/OFF करें। बदलाव Customer Home Page और Booking पर लागू होगा।</Text>
-        {platformServices.filter(service => ['hotel','tour_packages','tour_operator','local_taxi','outstation_taxi','sharing_taxi','parcel'].includes(service.service_key)).map(service => <View key={service.service_key} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{serviceLabels[service.service_key] || service.service_key}</Text>
-          <Text style={[styles.cardSub,{fontWeight:'700',color:service.enabled ? SUCCESS : '#B3261E'}]}>{service.enabled ? 'चालू / ON' : 'बंद / OFF'}</Text>
-          <TextInput style={styles.input} value={service.customer_message || ''} placeholder="ग्राहक को दिखने वाला संदेश" onChangeText={value => setPlatformServices(old => old.map(row => row.service_key === service.service_key ? {...row,customer_message:value} : row))} />
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:20, padding:16, marginBottom:14, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE }}>
+          <Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900' }}>⚙️ Platform Services</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:4 }}>मुख्य सेवाओं का ON / OFF नियंत्रण</Text>
+          <Text style={{ color:'#FFFFFF', fontSize:12, lineHeight:19, marginTop:10 }}>यहाँ हर मुख्य सेवा ON/OFF करें। बदलाव Customer Home Page और Booking पर लागू होगा।</Text>
+          <View style={{ flexDirection:'row', gap:8, marginTop:12 }}>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}><Text style={{ color:'#587184', fontSize:10, fontWeight:'700' }}>कुल सेवाएँ</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{visibleServices.length}</Text></View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}><Text style={{ color:'#247747', fontSize:10, fontWeight:'700' }}>चालू</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{enabledCount}</Text></View>
+            <View style={{ flex:1, backgroundColor:'#FFFFFF', borderRadius:12, padding:10 }}><Text style={{ color:'#B3261E', fontSize:10, fontWeight:'700' }}>बंद</Text><Text style={{ color:ADMIN_DEEP, fontSize:22, fontWeight:'900' }}>{visibleServices.length-enabledCount}</Text></View>
+          </View>
+        </View>
+        {visibleServices.map(service => <View key={service.service_key} style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderRadius:17, padding:14, marginBottom:12, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.05, shadowRadius:4, shadowOffset:{width:0,height:2} }}>
+          <View style={{ flexDirection:'row', alignItems:'center', justifyContent:'space-between', marginBottom:10 }}>
+            <View style={{ flex:1, paddingRight:8 }}><Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900' }}>{serviceLabels[service.service_key] || service.service_key}</Text><Text style={{ color:'#718596', fontSize:10, marginTop:3 }}>SERVICE CONTROL · {service.service_key.toUpperCase()}</Text></View>
+            <View style={{ backgroundColor:service.enabled?'#E7F6ED':'#FCECEC', borderRadius:10, paddingHorizontal:9, paddingVertical:6 }}><Text style={{ color:service.enabled?'#247747':'#B3261E', fontSize:10, fontWeight:'900' }}>{service.enabled ? '● चालू / ON' : '● बंद / OFF'}</Text></View>
+          </View>
+          <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'800', marginBottom:6 }}>ग्राहक को दिखने वाला संदेश</Text>
+          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE'}]} value={service.customer_message || ''} placeholder="ग्राहक को दिखने वाला संदेश" onChangeText={value => setPlatformServices(old => old.map(row => row.service_key === service.service_key ? {...row,customer_message:value} : row))} />
           <Button title="संदेश सेव करें / Save Message" color={ADMIN_SKY} onPress={() => runBusy(async () => {
             const updated = await setAdminPlatformService(service.service_key,service.enabled,service.customer_message || '');
             setPlatformServices(old => old.map(row => row.service_key === service.service_key ? updated : row));
@@ -2304,7 +2316,7 @@ export default function App() {
             ]);
           }} />
         </View>)}
-        <Button title="Settings Refresh करें" onPress={() => runBusy(async () => setPlatformServices(await getPlatformServiceSettings() || []))} />
+        <Button title="↻ Settings Refresh करें" onPress={() => runBusy(async () => setPlatformServices(await getPlatformServiceSettings() || []))} />
       </>;
     }
     if (page === 'adminDashboard') {
