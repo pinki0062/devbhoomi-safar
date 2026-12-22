@@ -3028,6 +3028,7 @@ export default function App() {
         <Button title="Tour Package सूची Refresh करें" color={ADMIN_SKY} onPress={() => runBusy(async () => setRoleItems(await getAdminTourPackages() || []))} />
       </>;
     }
+
     if (page === 'tourismDestinationsList') {
       const query = String(form.admin_tourism_search || '').trim().toLowerCase();
       const statusFilter = form.admin_tourism_status || 'all';
@@ -3040,33 +3041,55 @@ export default function App() {
           && (mandalFilter === 'all' || item.mandal === mandalFilter)
           && (categoryFilter === 'all' || item.category === categoryFilter);
       });
-      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_DEEP:'#CBDCE8',backgroundColor:(form[field] || 'all')===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      const destinationCount = status => roleItems.filter(item => String(item.status || '').toLowerCase() === status).length;
+      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_SKY:'#CBDCE8',backgroundColor:(form[field] || 'all')===value?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
       return <>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Tourism Destinations / पर्यटन स्थल</Text>
-        <Text style={styles.cardSub}>गढ़वाल और कुमाऊँ के मंदिर, झील, ट्रेक, गाँव और अन्य पर्यटन स्थल। ये रिकॉर्ड Taxi Service Areas से अलग हैं।</Text>
-        <Text style={styles.cardSub}>कुल रिकॉर्ड: {roleItems.length} · फ़िल्टर परिणाम: {visibleDestinations.length}</Text>
-        <TextInput style={styles.input} value={form.admin_tourism_search || ''} onChangeText={v => update('admin_tourism_search',v)} placeholder="नाम, Slug, जिला, Locality या श्रेणी खोजें" />
-        <Text style={styles.fieldLabel}>Publish Status</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['draft','Draft'],['published','Published']].map(([v,l])=>filterButton(l,v,'admin_tourism_status'))}</View>
-        <Text style={styles.fieldLabel}>मंडल</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['garhwal','गढ़वाल'],['kumaon','कुमाऊँ']].map(([v,l])=>filterButton(l,v,'admin_tourism_mandal'))}</View>
-        <Text style={styles.fieldLabel}>पर्यटन श्रेणी</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['religious','धार्मिक'],['lake','झील'],['waterfall','झरना'],['trek','ट्रेक'],['glacier','ग्लेशियर'],['valley','घाटी'],['wildlife','वन्यजीव'],['heritage','ऐतिहासिक'],['village','गाँव'],['viewpoint','दृश्य स्थल'],['adventure','एडवेंचर'],['other','अन्य']].map(([v,l])=>filterButton(l,v,'admin_tourism_category'))}</View>
+        <View style={{ backgroundColor:ADMIN_SKY, borderRadius:18, padding:15, marginBottom:12, borderBottomWidth:5, borderBottomColor:ADMIN_ORANGE }}>
+          <Text style={{ color:'#FFFFFF', fontSize:20, fontWeight:'900' }}>Tourism Destinations</Text>
+          <Text style={{ color:'#EAF5FB', fontSize:12, marginTop:4 }}>गढ़वाल और कुमाऊँ के मंदिर, झील, ट्रेक, गाँव और अन्य पर्यटन स्थल। ये रिकॉर्ड Taxi Service Areas से अलग हैं।</Text>
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginTop:12 }}>
+            {[{label:'TOTAL',value:roleItems.length},{label:'DRAFT',value:destinationCount('draft')},{label:'PUBLISHED',value:destinationCount('published')},{label:'SHOWING',value:visibleDestinations.length}].map(stat => <View key={stat.label} style={{ flexGrow:1, flexBasis:'21%', backgroundColor:'#FFFFFF', borderRadius:10, padding:9 }}>
+              <Text style={{ color:'#607789', fontSize:9, fontWeight:'900' }}>{stat.label}</Text>
+              <Text style={{ color:ADMIN_DEEP, fontSize:19, fontWeight:'900', marginTop:2 }}>{stat.value}</Text>
+            </View>)}
+          </View>
+        </View>
+        <View style={{ backgroundColor:'#F5F9FC', borderWidth:1, borderColor:'#DCE7EF', borderRadius:14, padding:12, marginBottom:12 }}>
+          <Text style={{ color:ADMIN_DEEP, fontSize:13, fontWeight:'900', marginBottom:4 }}>SEARCH & FILTER</Text>
+          <TextInput style={styles.input} value={form.admin_tourism_search || ''} onChangeText={v => update('admin_tourism_search',v)} placeholder="नाम, Slug, जिला, Locality या श्रेणी खोजें" />
+          <Text style={styles.fieldLabel}>Publish Status</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['draft','Draft'],['published','Published']].map(([v,l])=>filterButton(l,v,'admin_tourism_status'))}</View>
+          <Text style={styles.fieldLabel}>मंडल</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['garhwal','गढ़वाल'],['kumaon','कुमाऊँ']].map(([v,l])=>filterButton(l,v,'admin_tourism_mandal'))}</View>
+          <Text style={styles.fieldLabel}>पर्यटन श्रेणी</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['religious','धार्मिक'],['lake','झील'],['waterfall','झरना'],['trek','ट्रेक'],['glacier','ग्लेशियर'],['valley','घाटी'],['wildlife','वन्यजीव'],['heritage','ऐतिहासिक'],['village','गाँव'],['viewpoint','दृश्य स्थल'],['adventure','एडवेंचर'],['other','अन्य']].map(([v,l])=>filterButton(l,v,'admin_tourism_category'))}</View>
+          <Text style={[styles.cardSub,{marginTop:7}]}>कुल रिकॉर्ड: {roleItems.length} · फ़िल्टर परिणाम: {visibleDestinations.length}</Text>
+        </View>
         <Button title="+ नया पर्यटन स्थल जोड़ें" onPress={() => { setForm({ mandal:'garhwal', category:'religious', terrain:'hilly', status:'draft' }); go('tourismDestinationForm'); }} />
-        <View style={[styles.record,{borderColor:'#D7B56D',borderWidth:1}]}>
+        <View style={[styles.record,{borderColor:'#D7B56D',borderWidth:1,borderLeftWidth:5,borderLeftColor:ADMIN_ORANGE,borderRadius:15}]}>
           <Text style={styles.cardTitle}>13 जिलों का Tourism Bulk Import / थोक आयात</Text>
           <Text style={styles.cardSub}>61 तैयार रिकॉर्ड केवल Draft में जोड़े जाएँगे। पहले से मौजूद (जिला + Slug) रिकॉर्ड नहीं बदलेंगे। Publish अपने आप नहीं होगा। यह कार्रवाई Admin की tourism_management RLS अनुमति से ही चलेगी।</Text>
           <Button title={busy ? 'Import चल रहा है…' : '61 Draft पर्यटन स्थल Import करें'} onPress={() => Alert.alert('Draft Import की पुष्टि', '61 रिकॉर्ड Supabase में जोड़ने का प्रयास होगा। मौजूदा रिकॉर्ड नहीं बदलेंगे और कोई स्थल प्रकाशित नहीं होगा। जारी रखें?', [{text:'रद्द करें',style:'cancel'},{text:'Import करें',onPress:()=>runBusy(async()=>{ const summary=await importAdminTourismDestinations(tourismMasterDataV129); setRoleItems(await getAdminTourismDestinations() || []); Alert.alert('Import पूरा',`कुल ${summary.total} · नए जोड़े ${summary.inserted} · पहले से मौजूद/छोड़े ${summary.skipped}। सभी नए रिकॉर्ड Draft हैं।`); })}])} />
         </View>
         {visibleDestinations.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{item.name}</Text>
-          <Text style={styles.cardSub}>{item.mandal === 'garhwal' ? 'गढ़वाल' : 'कुमाऊँ'} · {item.district} · {item.locality || 'Locality नहीं'} · {item.terrain} · {item.category}</Text>
-          <Text style={styles.cardSub}>स्थिति: {item.status} · ऊँचाई: {item.altitude_m ? `${item.altitude_m} मीटर` : '—'} · ट्रेक: {item.trek_distance_km ? `${item.trek_distance_km} km` : '—'}</Text>
-          <Button title="Edit" onPress={() => { setForm({...item, altitude_m:item.altitude_m == null ? '' : String(item.altitude_m), trek_distance_km:item.trek_distance_km == null ? '' : String(item.trek_distance_km)}); go('tourismDestinationForm'); }} />
-          {item.status !== 'published' ? <Button title="Publish" onPress={() => runBusy(async () => { await setAdminTourismDestinationStatus(item.id,'published'); setRoleItems(await getAdminTourismDestinations() || []); })} /> : <Button title="Unpublish / Draft" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourismDestinationStatus(item.id,'draft'); setRoleItems(await getAdminTourismDestinations() || []); })} />}
+          <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8 }}>
+            <Text style={styles.cardTitle}>{item.name}</Text>
+            <View style={{ backgroundColor:item.status === 'published' ? '#E8F5EC' : '#FFF2E5', paddingHorizontal:10, paddingVertical:5, borderRadius:18 }}>
+              <Text style={{ color:item.status === 'published' ? '#24734B' : '#99530D', fontSize:10, fontWeight:'900' }}>{String(item.status || 'draft').toUpperCase()}</Text>
+            </View>
+          </View>
+          <View style={{ backgroundColor:'#F2F7FB', borderRadius:10, padding:10, marginTop:8 }}>
+            <Text style={{ color:ADMIN_DEEP, fontSize:13, fontWeight:'800' }}>{item.mandal === 'garhwal' ? 'गढ़वाल' : 'कुमाऊँ'} · {item.district} · {item.locality || 'Locality नहीं'}</Text>
+            <Text style={styles.cardSub}>Terrain: {item.terrain} · Category: {item.category}</Text>
+          </View>
+          <Text style={styles.cardSub}>ऊँचाई: {item.altitude_m ? `${item.altitude_m} मीटर` : '—'} · ट्रेक: {item.trek_distance_km ? `${item.trek_distance_km} km` : '—'}</Text>
+          <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginTop:8 }}>
+            <Button title="Edit" onPress={() => { setForm({...item, altitude_m:item.altitude_m == null ? '' : String(item.altitude_m), trek_distance_km:item.trek_distance_km == null ? '' : String(item.trek_distance_km)}); go('tourismDestinationForm'); }} />
+            {item.status !== 'published' ? <Button title="Publish" onPress={() => runBusy(async () => { await setAdminTourismDestinationStatus(item.id,'published'); setRoleItems(await getAdminTourismDestinations() || []); })} /> : <Button title="Unpublish / Draft" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourismDestinationStatus(item.id,'draft'); setRoleItems(await getAdminTourismDestinations() || []); })} />}
+          </View>
         </View>)}
         {!visibleDestinations.length ? <Text style={styles.empty}>{roleItems.length ? 'इन फ़िल्टर से कोई पर्यटन स्थल नहीं मिला।' : 'अभी कोई पर्यटन स्थल उपलब्ध नहीं है।'}</Text> : null}
-        <Button title="पर्यटन स्थल सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminTourismDestinations() || []))} />
+        <Button title="पर्यटन स्थल सूची Refresh करें" color={ADMIN_SKY} onPress={() => runBusy(async () => setRoleItems(await getAdminTourismDestinations() || []))} />
       </>;
     }
     if (page === 'tourismDestinationForm') {
