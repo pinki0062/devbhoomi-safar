@@ -732,7 +732,7 @@ export default function App() {
   }, [posterAdIndex]);
 
   useEffect(() => {
-    const slideCount = activeAds.reduce((count, ad) => count + Math.max(1, (Array.isArray(ad.media) ? ad.media : []).filter(item => item.media_url && (item.media_type === 'image' || item.media_type === 'video' || /^(image|video)\\//i.test(String(item.mime_type || ''))).length), 0);
+    const slideCount = activeAds.reduce((count, ad) => count + Math.max(1, (Array.isArray(ad.media) ? ad.media : []).filter(item => item.media_url && (item.media_type === 'image' || item.media_type === 'video' || /^(image|video)\//i.test(String(item.mime_type || ''))).length), 0);
     if (page !== 'home' || slideCount < 2) return undefined;
     const timer = setInterval(() => setPosterAdIndex(index => (index + 1) % slideCount), 20000);
     return () => clearInterval(timer);
@@ -5750,7 +5750,7 @@ export default function App() {
         {isHome ? (
           <>
             {(() => {
-              const posterSlides = activeAds.flatMap(item => { const visualMedia=(Array.isArray(item.media)?item.media:[]).filter(media=>media.media_url && (media.media_type==='image' || media.media_type==='video' || /^(image|video)\\//i.test(String(media.mime_type||'')))); return visualMedia.length ? visualMedia.map(media=>({ad:item,media})) : [{ad:item,media:null}]; });
+              const posterSlides = activeAds.flatMap(item => { const visualMedia=(Array.isArray(item.media)?item.media:[]).filter(media=>media.media_url && (media.media_type==='image' || media.media_type==='video' || /^(image|video)\//i.test(String(media.mime_type||'')))); return visualMedia.length ? visualMedia.map(media=>({ad:item,media})) : [{ad:item,media:null}]; });
               const slide = posterSlides.length ? posterSlides[posterAdIndex % posterSlides.length] : null;
               const ad = slide?.ad || null;
               const displayImage = slide?.media || null;
