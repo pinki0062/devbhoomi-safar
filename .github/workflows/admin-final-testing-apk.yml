@@ -73,6 +73,34 @@ jobs:
           npx expo config --type public
           node -e "const fs=require('fs');const p=require('@babel/parser');p.parse(fs.readFileSync('App.js','utf8'),{sourceType:'unambiguous',plugins:['jsx']});p.parse(fs.readFileSync('src/services/backend.js','utf8'),{sourceType:'unambiguous'});console.log('JavaScript syntax checks passed.')"
 
+      - name: Check advertisement media safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const app = fs.readFileSync('App.js', 'utf8');
+          const backend = fs.readFileSync('src/services/backend.js', 'utf8');
+          const checks = [
+            ['poster selection awaits video duration validation', /await validateAdVideoDuration\(picked\.assets\)/.test(app)],
+            ['all ad picker duration checks are awaited', (app.match(/await validateAdVideoDuration\(/g) || []).length >= 3],
+            ['poster media selection is capped at four files', /combined\.length > 4/.test(app)],
+            ['ad videos are unmuted', /instance\.muted = false/.test(app)],
+            ['ad videos do not loop', /instance\.loop = false/.test(app)],
+            ['video upload limit is 50 MB', /spec\.kind === 'video' \? 50/.test(backend)],
+            ['audio upload limit is 20 MB', /spec\.kind === 'audio' \? 20/.test(backend)],
+            ['image and document upload limit is 15 MB', /: 15;/.test(backend)],
+            ['M4V video extension is allowed', /m4v: \{ mime: 'video\/mp4', kind: 'video' \}/.test(backend)],
+            ['M4V file signature is checked', /\['heic','heif','mp4','m4v','mov','m4a','3gp'\]/.test(backend)],
+            ['MIME conflicts are rejected', /normalizedMime !== spec\.mime/.test(backend)],
+            ['empty files are rejected', /!body\.size/.test(backend)]
+          ];
+          const failed = checks.filter(([, ok]) => !ok);
+          for (const [name, ok] of checks) console.log((ok ? 'PASS ' : 'FAIL ') + name);
+          if (failed.length) process.exit(1);
+          console.log('Advertisement media safeguard checks passed.');
+          NODE
+
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install --clean
 
