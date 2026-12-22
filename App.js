@@ -1353,19 +1353,29 @@ export default function App() {
       try {
         const duration = await new Promise((resolve, reject) => {
           let settled = false;
+          let timeout = null;
+          let sourceSubscription = null;
+          let statusSubscription = null;
           const finish = (callback, value) => {
             if (settled) return;
             settled = true;
-            clearTimeout(timeout);
-            sourceSubscription.remove();
-            statusSubscription.remove();
+            if (timeout) clearTimeout(timeout);
+            sourceSubscription?.remove();
+            statusSubscription?.remove();
             callback(value);
           };
-          const sourceSubscription = player.addListener('sourceLoad', event => finish(resolve, Number(event.duration)));
-          const statusSubscription = player.addListener('statusChange', event => {
+          timeout = setTimeout(() => finish(reject, new Error('वीडियो की अवधि जाँचने में समय लग गया। कृपया छोटी या दूसरी वीडियो चुनें।')), 15000);
+          sourceSubscription = player.addListener('sourceLoad', event => finish(resolve, Number(event.duration)));
+          statusSubscription = player.addListener('statusChange', event => {
             if (event.status === 'error') finish(reject, new Error('वीडियो फाइल पढ़ी नहीं जा सकी। कृपया दूसरी फाइल चुनें।'));
+            else if (event.status === 'readyToPlay' && Number.isFinite(player.duration) && player.duration > 0) finish(resolve, Number(player.duration));
           });
-          const timeout = setTimeout(() => finish(reject, new Error('वीडियो की अवधि जाँचने में समय लग गया। कृपया छोटी या दूसरी वीडियो चुनें।')), 15000);
+          // The native player may finish loading before listeners are attached.
+          if (player.status === 'readyToPlay' && Number.isFinite(player.duration) && player.duration > 0) {
+            finish(resolve, Number(player.duration));
+          } else if (player.status === 'error') {
+            finish(reject, new Error('वीडियो फाइल पढ़ी नहीं जा सकी। कृपया दूसरी फाइल चुनें।'));
+          }
         });
         if (!Number.isFinite(duration) || duration <= 0) throw new Error('वीडियो की अवधि जाँची नहीं जा सकी। कृपया दूसरी वीडियो फाइल चुनें।');
         if (duration > 20) throw new Error('विज्ञापन वीडियो अधिकतम 20 सेकंड का हो सकता है। कृपया छोटा वीडियो चुनें।');
