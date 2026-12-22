@@ -2875,31 +2875,68 @@ export default function App() {
       </>;
     }
     if (page === 'tourismDestinationsList') {
-      return <><Text style={styles.sectionTitle}>Tourism Destinations / पर्यटन स्थल</Text>
-        <Text style={styles.cardSub}>गढ़वाल और कुमाऊँ के मंदिर, झील, ट्रेक, गाँव और अन्य पर्यटन स्थल। टैक्सी Service Areas से अलग रखा गया है।</Text>
+      const query = String(form.admin_tourism_search || '').trim().toLowerCase();
+      const statusFilter = form.admin_tourism_status || 'all';
+      const mandalFilter = form.admin_tourism_mandal || 'all';
+      const categoryFilter = form.admin_tourism_category || 'all';
+      const visibleDestinations = roleItems.filter(item => {
+        const matchesSearch = !query || [item.name,item.slug,item.district,item.locality,item.category,item.terrain,item.description,item.status].some(value => String(value || '').toLowerCase().includes(query));
+        return matchesSearch
+          && (statusFilter === 'all' || String(item.status || '').toLowerCase() === statusFilter)
+          && (mandalFilter === 'all' || item.mandal === mandalFilter)
+          && (categoryFilter === 'all' || item.category === categoryFilter);
+      });
+      const filterButton = (label, value, field) => <TouchableOpacity key={value} accessibilityRole="button" onPress={() => update(field,value)} style={{paddingHorizontal:11,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:(form[field] || 'all')===value?ADMIN_DEEP:'#CBD5E1',backgroundColor:(form[field] || 'all')===value?'#E0F2FE':'#FFFFFF',marginRight:6,marginBottom:6}}><Text style={{fontSize:12,fontWeight:'800',color:(form[field] || 'all')===value?ADMIN_DEEP:'#475569'}}>{(form[field] || 'all')===value?'✓ ':''}{label}</Text></TouchableOpacity>;
+      return <>
+        <Text style={styles.sectionTitle}>Tourism Destinations / पर्यटन स्थल</Text>
+        <Text style={styles.cardSub}>गढ़वाल और कुमाऊँ के मंदिर, झील, ट्रेक, गाँव और अन्य पर्यटन स्थल। ये रिकॉर्ड Taxi Service Areas से अलग हैं।</Text>
+        <Text style={styles.cardSub}>कुल रिकॉर्ड: {roleItems.length} · फ़िल्टर परिणाम: {visibleDestinations.length}</Text>
+        <TextInput style={styles.input} value={form.admin_tourism_search || ''} onChangeText={v => update('admin_tourism_search',v)} placeholder="नाम, Slug, जिला, Locality या श्रेणी खोजें" />
+        <Text style={styles.fieldLabel}>Publish Status</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['draft','Draft'],['published','Published']].map(([v,l])=>filterButton(l,v,'admin_tourism_status'))}</View>
+        <Text style={styles.fieldLabel}>मंडल</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['garhwal','गढ़वाल'],['kumaon','कुमाऊँ']].map(([v,l])=>filterButton(l,v,'admin_tourism_mandal'))}</View>
+        <Text style={styles.fieldLabel}>पर्यटन श्रेणी</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','सभी'],['religious','धार्मिक'],['lake','झील'],['waterfall','झरना'],['trek','ट्रेक'],['glacier','ग्लेशियर'],['valley','घाटी'],['wildlife','वन्यजीव'],['heritage','ऐतिहासिक'],['village','गाँव'],['viewpoint','दृश्य स्थल'],['adventure','एडवेंचर'],['other','अन्य']].map(([v,l])=>filterButton(l,v,'admin_tourism_category'))}</View>
         <Button title="+ नया पर्यटन स्थल जोड़ें" onPress={() => { setForm({ mandal:'garhwal', category:'religious', terrain:'hilly', status:'draft' }); go('tourismDestinationForm'); }} />
         <View style={[styles.record,{borderColor:'#D7B56D',borderWidth:1}]}>
           <Text style={styles.cardTitle}>13 जिलों का Tourism Bulk Import / थोक आयात</Text>
           <Text style={styles.cardSub}>61 तैयार रिकॉर्ड केवल Draft में जोड़े जाएँगे। पहले से मौजूद (जिला + Slug) रिकॉर्ड नहीं बदलेंगे। Publish अपने आप नहीं होगा। यह कार्रवाई Admin की tourism_management RLS अनुमति से ही चलेगी।</Text>
           <Button title={busy ? 'Import चल रहा है…' : '61 Draft पर्यटन स्थल Import करें'} onPress={() => Alert.alert('Draft Import की पुष्टि', '61 रिकॉर्ड Supabase में जोड़ने का प्रयास होगा। मौजूदा रिकॉर्ड नहीं बदलेंगे और कोई स्थल प्रकाशित नहीं होगा। जारी रखें?', [{text:'रद्द करें',style:'cancel'},{text:'Import करें',onPress:()=>runBusy(async()=>{ const summary=await importAdminTourismDestinations(tourismMasterDataV129); setRoleItems(await getAdminTourismDestinations() || []); Alert.alert('Import पूरा',`कुल ${summary.total} · नए जोड़े ${summary.inserted} · पहले से मौजूद/छोड़े ${summary.skipped}। सभी नए रिकॉर्ड Draft हैं।`); })}])} />
         </View>
-        {roleItems.map(item => <View key={item.id} style={styles.record}>
+        {visibleDestinations.map(item => <View key={item.id} style={styles.record}>
           <Text style={styles.cardTitle}>{item.name}</Text>
-          <Text style={styles.cardSub}>{item.mandal === 'garhwal' ? 'गढ़वाल' : 'कुमाऊँ'} · {item.district} · {item.terrain} · {item.category}</Text>
+          <Text style={styles.cardSub}>{item.mandal === 'garhwal' ? 'गढ़वाल' : 'कुमाऊँ'} · {item.district} · {item.locality || 'Locality नहीं'} · {item.terrain} · {item.category}</Text>
           <Text style={styles.cardSub}>स्थिति: {item.status} · ऊँचाई: {item.altitude_m ? `${item.altitude_m} मीटर` : '—'} · ट्रेक: {item.trek_distance_km ? `${item.trek_distance_km} km` : '—'}</Text>
           <Button title="Edit" onPress={() => { setForm({...item, altitude_m:item.altitude_m == null ? '' : String(item.altitude_m), trek_distance_km:item.trek_distance_km == null ? '' : String(item.trek_distance_km)}); go('tourismDestinationForm'); }} />
           {item.status !== 'published' ? <Button title="Publish" onPress={() => runBusy(async () => { await setAdminTourismDestinationStatus(item.id,'published'); setRoleItems(await getAdminTourismDestinations() || []); })} /> : <Button title="Unpublish / Draft" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourismDestinationStatus(item.id,'draft'); setRoleItems(await getAdminTourismDestinations() || []); })} />}
         </View>)}
-        {!roleItems.length ? <Text style={styles.empty}>अभी कोई पर्यटन स्थल उपलब्ध नहीं है।</Text> : null}
+        {!visibleDestinations.length ? <Text style={styles.empty}>{roleItems.length ? 'इन फ़िल्टर से कोई पर्यटन स्थल नहीं मिला।' : 'अभी कोई पर्यटन स्थल उपलब्ध नहीं है।'}</Text> : null}
+        <Button title="पर्यटन स्थल सूची Refresh करें" color="#4267A5" onPress={() => runBusy(async () => setRoleItems(await getAdminTourismDestinations() || []))} />
       </>;
     }
     if (page === 'tourismDestinationForm') {
-      const choices = (field, values) => <View style={{marginBottom:10}}><Text style={styles.fieldLabel}>{field === 'mandal' ? 'मंडल' : field === 'category' ? 'पर्यटन श्रेणी' : 'Terrain'}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{values.map(([value,label]) => <TouchableOpacity key={value} style={[styles.card,{padding:10,borderWidth:1,borderColor:form[field]===value?GREEN:'#ddd'}]} onPress={() => update(field,value)}><Text style={styles.cardTitle}>{form[field]===value?'✓ ':''}{label}</Text></TouchableOpacity>)}</View></View>;
+      const choices = (field, values) => <View style={{marginBottom:10}}><Text style={styles.fieldLabel}>{field === 'mandal' ? 'मंडल' : field === 'category' ? 'पर्यटन श्रेणी' : field === 'terrain' ? 'Terrain' : 'Publish Status'}</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{values.map(([value,labelText]) => <TouchableOpacity key={value} accessibilityRole="button" style={[styles.card,{padding:10,borderWidth:1,borderColor:form[field]===value?GREEN:'#ddd'}]} onPress={() => update(field,value)}><Text style={styles.cardTitle}>{form[field]===value?'✓ ':''}{labelText}</Text></TouchableOpacity>)}</View></View>;
       return <><Text style={styles.sectionTitle}>नया / Edit पर्यटन स्थल</Text>
-        {renderField('name')}{renderField('slug')}{choices('mandal',[['garhwal','गढ़वाल'],['kumaon','कुमाऊँ']])}
-        {renderField('district')}{renderField('locality')}{choices('category',[['temple','मंदिर'],['religious','धार्मिक स्थल'],['lake','झील'],['waterfall','झरना'],['trek','ट्रेक'],['glacier','ग्लेशियर'],['valley','घाटी'],['wildlife','वन्यजीव'],['heritage','ऐतिहासिक'],['village','गाँव'],['viewpoint','दृश्य स्थल'],['adventure','एडवेंचर'],['other','अन्य']])}
+        {renderField('name')}{renderField('slug')}
+        {choices('mandal',[['garhwal','गढ़वाल'],['kumaon','कुमाऊँ']])}
+        {renderField('district')}{renderField('locality')}
+        {choices('category',[['religious','धार्मिक स्थल'],['lake','झील'],['waterfall','झरना'],['trek','ट्रेक'],['glacier','ग्लेशियर'],['valley','घाटी'],['wildlife','वन्यजीव'],['heritage','ऐतिहासिक'],['village','गाँव'],['viewpoint','दृश्य स्थल'],['adventure','एडवेंचर'],['other','अन्य']])}
         {choices('terrain',[['plain','Plain'],['hilly','Hilly']])}
-        {renderField    if (page === 'vehicleManagementList') {
+        {renderField('description')}{renderField('altitude_m','numeric')}{renderField('road_access')}{renderField('trek_distance_km','numeric')}{renderField('source_url')}
+        {choices('status',[['draft','Draft'],['published','Published']])}
+        <Button title="पर्यटन स्थल सेव करें" onPress={() => runBusy(async () => {
+          if (!String(form.name || '').trim() || !String(form.slug || '').trim() || !String(form.district || '').trim()) throw new Error('नाम, Slug और जिला जरूरी हैं।');
+          if (!['garhwal','kumaon'].includes(form.mandal)) throw new Error('गढ़वाल या कुमाऊँ मंडल चुनें।');
+          if (!form.category || !['plain','hilly'].includes(form.terrain)) throw new Error('पर्यटन श्रेणी और Terrain चुनें।');
+          for (const field of ['altitude_m','trek_distance_km']) if (form[field] !== '' && form[field] != null && (!Number.isFinite(Number(form[field])) || Number(form[field]) < 0)) throw new Error('ऊँचाई और ट्रेक दूरी शून्य या उससे अधिक संख्या होनी चाहिए।');
+          await saveAdminTourismDestination(form);
+          setForm({}); setRoleItems(await getAdminTourismDestinations() || []); go('tourismDestinationsList');
+          Alert.alert('पर्यटन स्थल सेव', 'पर्यटन स्थल सेव हो गया। Publish स्थिति के अनुसार ग्राहक इसे देख पाएँगे।');
+        })} />
+      </>;
+    }
+    if (page === 'vehicleManagementList') {
       const filters = [{id:'all',label:'All Vehicles'},{id:'scooter',label:'Scooter / Scooty'},{id:'bike',label:'Bike'},{id:'auto',label:'Auto'},{id:'car',label:'Car'}];
       const visibleVehicles = (roleItems || []).filter(item => {
         const category = String(item.category || '').toLowerCase();
