@@ -41,6 +41,7 @@ jobs:
           const checks=[
             ['customer UI calls scoped status loader',app.includes('getMySharingPassengerInsurance()')],
             ['customer history renders per-passenger status',app.includes('PASSENGER INSURANCE STATUS')],
+            ['booking history remains available if insurance migration is not yet deployed',app.includes('Customer Sharing insurance status is not available yet')],
             ['backend uses customer-scoped RPC',backend.includes("rpc('get_my_sharing_passenger_insurance')")],
             ['atomic booking RPC stores passenger records',sql.includes('book_sharing_seat_numbers_with_passengers')],
             ['policy issuance requires provider request and reference',sql.includes("status='issued'")&&sql.includes("provider_request_id")&&sql.includes("policy_reference")],
