@@ -515,7 +515,7 @@ export async function bookSharingSeatNumbers(tripId, seatCodes, pickupOption = '
   if (new Set(normalized).size !== normalized.length) throw new Error('एक ही सीट दो बार चुनी गई है।');
   return result(await supabase.rpc('book_sharing_seat_numbers', { p_trip_id: tripId, p_seat_codes: normalized, p_pickup_option: pickupOption, p_home_pickup_address: homePickupAddress }));
 }
-export async function bookSharingSeatNumbersWithPassengers(tripId, seatCodes, passengers, pickupOption = 'self', homePickupAddress = null) {
+export async function bookSharingSeatNumbersWithPassengers(tripId, seatCodes, passengers, pickupOption = 'self', homePickupAddress = null, homePickupDistanceKm = null) {
   await currentUser();
   const normalizedSeats = Array.isArray(seatCodes) ? seatCodes.map(code => String(code).trim()).filter(Boolean) : [];
   if (!normalizedSeats.length || new Set(normalizedSeats).size !== normalizedSeats.length) throw new Error('सही और अलग-अलग सीटें चुनें।');
@@ -528,9 +528,13 @@ export async function bookSharingSeatNumbersWithPassengers(tripId, seatCodes, pa
     phone: String(passenger.phone || '').replace(/[^0-9]/g, ''),
     insurance_consent: passenger.insurance_consent === true
   }));
+  const distance = homePickupDistanceKm == null ? null : Number(homePickupDistanceKm);
+  if (pickupOption === 'home' && (!Number.isFinite(distance) || distance <= 0 || distance > 100)) throw new Error('Home Pickup की सही दूरी जरूरी है।');
+  if (pickupOption !== 'home' && distance !== null) throw new Error('Self Pickup में Home Pickup दूरी नहीं भेजी जा सकती।');
   return result(await supabase.rpc('book_sharing_seat_numbers_with_passengers', {
     p_trip_id: tripId, p_seat_codes: normalizedSeats, p_passengers: normalizedPassengers,
-    p_pickup_option: pickupOption, p_home_pickup_address: homePickupAddress
+    p_pickup_option: pickupOption, p_home_pickup_address: homePickupAddress,
+    p_home_pickup_distance_km: distance
   }));
 }
 export async function getMySharingHomePickupAdvances() {
