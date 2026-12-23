@@ -84,7 +84,7 @@ jobs:
 
           const resolverSettings = 'node_modules/@react-native/gradle-plugin/settings.gradle.kts';
           let settings = fs.readFileSync(resolverSettings, 'utf8');
-          const pluginDeclaration = /id\s*\(\s*["']org\.gradle\.toolchains\.foojay-resolver-convention["']\s*\)\s*version\s*\(?\s*["']0\.5\.0["']\s*\)?/g;
+          const pluginDeclaration = /id\s*\(\s*["']org\.gradle\.toolchains\.foojay-resolver-convention["']\s*\)\s*\.\s*version\s*\(\s*["']0\.5\.0["']\s*\)/g;
           const matches = settings.match(pluginDeclaration) || [];
           if (matches.length !== 1) {
             const lines = settings.split(/\r?\n/).filter(line => /foojay|toolchains/i.test(line));
