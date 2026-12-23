@@ -18,7 +18,7 @@ import DemoMode from './src/screens/DemoMode';
 import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
-  createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, setMySharingHomePickupDistance, confirmSharingHomePickupAdvance,
+  createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
@@ -5399,10 +5399,9 @@ export default function App() {
                 if (!String(form.home_pickup_address||'').trim()) throw new Error('Home Pickup का पूरा पता भरें।');
                 const homeRoute = await getDrivingRoute(trip.pickup, String(form.home_pickup_address).trim(), {}, lang);
                 if (!Number(homeRoute.distanceKm) || Number(homeRoute.distanceKm)>100) throw new Error('Home Pickup की Google Maps दूरी सही नहीं मिली।');
-                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, passengers, 'home', form.home_pickup_address);
-                await setMySharingHomePickupDistance(bookingId, Number(homeRoute.distanceKm));
+                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, passengers, 'home', form.home_pickup_address, Number(homeRoute.distanceKm));
               } else {
-                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, passengers, 'self', null);
+                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, passengers, 'self', null, null);
               }
               Alert.alert('रिक्वेस्ट भेज दी गई', `${sharingSelectedSeatCodes.length} चुनी हुई सीटों की रिक्वेस्ट ड्राइवर को भेजी गई है। सीट तभी Confirm होगी जब ड्राइवर स्वीकार करेगा।`);
               setSharingSelectedSeatCodes([]);
