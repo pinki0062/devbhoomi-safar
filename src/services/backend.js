@@ -1902,11 +1902,13 @@ export async function getMyDriverEarnings() {
   return { completedRides: completed.length, grossCompletedFare: Number(total.toFixed(2)), rows: completed };
 }
 
-export async function uploadMyDriverDocument({ uri, fileName, documentType, ocrData = null }) {
+export async function uploadMyDriverDocument({ uri, fileName, documentType, expiresAt = null, ocrData = null }) {
   const user = await currentUser();
   const profile = result(await supabase.from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle());
   if (!profile) throw new Error('पहले Driver Registration पूरा करें, फिर दस्तावेज़ जमा करें।');
   if (!uri || !['license','rc','pollution','insurance','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
+  if (['license','insurance','pollution'].includes(documentType) && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance और Pollution document की expiry date YYYY-MM-DD में भरना जरूरी है।');
+  if (expiresAt && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt)) || Number.isNaN(Date.parse(expiresAt)) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
   const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
   const ext = (cleanName.split('.').pop() || '').toLowerCase();
   const types = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
@@ -1918,7 +1920,7 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, ocrD
   if (!blob.size || blob.size > 10 * 1024 * 1024) throw new Error('फाइल खाली है या 10 MB से बड़ी है।');
   const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType: types[ext], upsert:false });
   if (uploaded.error) throw uploaded.error;
-  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending' }).select().single();
+  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending', expires_at:expiresAt || null }).select().single();
   if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
   const safeOcr = documentType === 'rc' && ocrData && !ocrData.error ? ocrData : null;
   if (safeOcr && String(safeOcr.rawText || '').trim()) {
