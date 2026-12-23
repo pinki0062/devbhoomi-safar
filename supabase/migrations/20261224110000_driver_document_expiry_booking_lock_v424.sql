@@ -13,19 +13,18 @@ LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=public,pg_temp
 AS $$
   SELECT p_driver_id IS NOT NULL
+    AND EXISTS (SELECT 1 FROM public.driver_documents d WHERE d.driver_id=p_driver_id)
     AND NOT EXISTS (
-      SELECT 1 FROM public.driver_documents d
-      WHERE d.driver_id=p_driver_id
-        AND d.review_status='approved'
-        AND d.expires_at IS NOT NULL
-        AND d.expires_at < (p_at AT TIME ZONE 'Asia/Kolkata')::date
-    )
-    AND NOT EXISTS (
-      SELECT 1 FROM public.driver_documents d
-      WHERE d.driver_id=p_driver_id
-        AND d.document_type IN ('license','insurance','pollution')
-        AND d.review_status='approved'
-        AND d.expires_at IS NULL
+      SELECT 1
+      FROM (
+        SELECT DISTINCT ON (d.document_type) d.document_type,d.review_status,d.expires_at
+        FROM public.driver_documents d
+        WHERE d.driver_id=p_driver_id
+        ORDER BY d.document_type,d.created_at DESC,d.id DESC
+      ) latest
+      WHERE latest.review_status <> 'approved'
+         OR (latest.expires_at IS NOT NULL AND latest.expires_at < (p_at AT TIME ZONE 'Asia/Kolkata')::date)
+         OR (latest.document_type IN ('license','insurance','pollution') AND latest.expires_at IS NULL)
     );
 $$;
 REVOKE ALL ON FUNCTION public.driver_documents_are_current(uuid,timestamptz) FROM PUBLIC,anon;
