@@ -36,8 +36,11 @@ jobs:
           const fs=require('fs');
           const app=fs.readFileSync('App.js','utf8');
           const backend=fs.readFileSync('src/services/backend.js','utf8');
-          const migrations=fs.readdirSync('supabase/migrations').filter(x=>x.includes('sharing')&&x.includes('insurance')).sort();
-          const sql=migrations.map(x=>fs.readFileSync('supabase/migrations/'+x,'utf8')).join('\\n');
+          const migrationDir='supabase/migrations';
+          const migrations=fs.readdirSync(migrationDir).filter(x=>x.includes('sharing')&&(x.includes('insurance')||x.includes('passenger'))).sort();
+          const sql=migrations.map(x=>fs.readFileSync(migrationDir+'/'+x,'utf8')).join('\\n');
+          const hardening=fs.readFileSync(migrationDir+'/20261224183000_sharing_passenger_insurance_private_rpc_hardening_v439.sql','utf8');
+          const atomicPickup=fs.readFileSync(migrationDir+'/20261224190000_sharing_passenger_home_pickup_atomicity_v440.sql','utf8');
           const checks=[
             ['customer UI calls scoped status loader',app.includes('getMySharingPassengerInsurance()')],
             ['customer history renders per-passenger status',app.includes('PASSENGER INSURANCE STATUS')],
@@ -47,7 +50,11 @@ jobs:
             ['policy issuance requires provider request and reference',sql.includes("status='issued'")&&sql.includes("provider_request_id")&&sql.includes("policy_reference")],
             ['customer read filters by auth.uid()',sql.includes('WHERE p.customer_id=auth.uid()')],
             ['admin read requires booking permission',sql.includes("private.admin_has_permission('booking_management')")],
-            ['pending insurance is closed on booking cancellation',sql.includes("SET status='cancelled'")&&sql.includes("i.status IN ('awaiting_provider','submitted')")]
+            ['pending insurance is closed on booking cancellation',sql.includes("SET status='cancelled'")&&sql.includes("i.status IN ('awaiting_provider','submitted')")],
+            ['public RPCs are invoker wrappers over private helpers',hardening.includes('LANGUAGE sql SECURITY INVOKER')&&hardening.includes('private.book_sharing_seat_numbers_with_passengers')&&hardening.includes('private.get_my_sharing_passenger_insurance')&&hardening.includes('private.admin_list_sharing_passenger_insurance')],
+            ['private helpers pin an empty search path',hardening.includes("SET search_path=''")],
+            ['Home Pickup distance is saved inside atomic booking',atomicPickup.includes('PERFORM public.customer_set_sharing_home_pickup_distance(v_booking_id,p_home_pickup_distance_km)')&&backend.includes('p_home_pickup_distance_km: distance')],
+            ['customer UI does not call distance writer after booking',!app.includes('setMySharingHomePickupDistance(bookingId')&&app.includes("'home', form.home_pickup_address, Number(homeRoute.distanceKm)")]
           ];
           for(const [label,ok] of checks){console.log((ok?'PASS ':'FAIL ')+label);if(!ok)process.exitCode=1;}
           NODE
