@@ -120,3 +120,25 @@ REVOKE ALL ON FUNCTION public.admin_list_sharing_passenger_insurance() FROM PUBL
 GRANT EXECUTE ON FUNCTION public.admin_list_sharing_passenger_insurance() TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
+
+-- If a booking is cancelled before an insurer has issued a policy, close the pending insurance request.
+-- Issued policies are intentionally left untouched until the insurer confirms cancellation.
+CREATE OR REPLACE FUNCTION public.sync_sharing_passenger_insurance_booking_status()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=public,pg_temp AS $function$
+BEGIN
+  IF NEW.status IS DISTINCT FROM OLD.status AND NEW.status IN ('cancelled','rejected','declined') THEN
+    UPDATE public.sharing_passenger_insurance i
+    SET status='cancelled',updated_at=now()
+    FROM public.sharing_booking_passengers p
+    WHERE p.id=i.passenger_id AND p.booking_id=NEW.id
+      AND i.status IN ('awaiting_provider','submitted');
+  END IF;
+  RETURN NEW;
+END
+$function$;
+REVOKE ALL ON FUNCTION public.sync_sharing_passenger_insurance_booking_status() FROM PUBLIC,anon,authenticated;
+DROP TRIGGER IF EXISTS trg_sync_sharing_passenger_insurance_booking_status ON public.shared_taxi_bookings;
+CREATE TRIGGER trg_sync_sharing_passenger_insurance_booking_status
+AFTER UPDATE OF status ON public.shared_taxi_bookings
+FOR EACH ROW EXECUTE FUNCTION public.sync_sharing_passenger_insurance_booking_status();
