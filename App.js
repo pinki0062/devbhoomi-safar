@@ -3521,7 +3521,11 @@ export default function App() {
         <Text style={styles.cardSub}>{item.address || item.verification_status || item.approval_status || ''}</Text>
         {item._kind === 'driver' && item._approvalChecklist ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardTitle}>Driver Approval Checklist</Text>
-          {['identity','license','rc','pollution','insurance','fitness','live_photo'].map(doc => <Text key={doc} style={styles.cardSub}>{doc.toUpperCase()}: {item._approvalChecklist.documents?.[doc] || 'missing'}</Text>)}
+          {['identity','license','live_photo'].map(doc => <Text key={doc} style={styles.cardSub}>Driver {doc.toUpperCase()}: {item._approvalChecklist.documents?.[doc] || 'missing'}</Text>)}
+          {(item._approvalChecklist.vehicles || []).map(vehicle => <View key={vehicle.vehicle_id} style={{padding:8,borderWidth:1,borderColor:'#DCE7EF',borderRadius:10,marginTop:6}}>
+            <Text style={styles.cardTitle}>Vehicle · {vehicle.registration_number || vehicle.category || vehicle.vehicle_id}</Text>
+            {['rc','pollution','insurance','fitness'].map(doc => <Text key={doc} style={styles.cardSub}>{doc.toUpperCase()}: {vehicle.documents?.[doc] || 'missing'}</Text>)}
+          </View>)}
           <Text style={styles.cardSub}>Approved Vehicles: {item._approvalChecklist.approved_vehicles || 0} · Pending Vehicles: {item._approvalChecklist.pending_vehicles || 0}</Text>
           <Text style={styles.cardSub}>Driver द्वारा चुने और Save किए क्षेत्र: {item._approvalChecklist.assigned_service_areas || 0}</Text>
           {Number(item._approvalChecklist.admin_assigned_service_areas || 0) > 0 ? <Text style={styles.cardSub}>Admin द्वारा अनुमत अधिकतम क्षेत्र: {item._approvalChecklist.admin_assigned_service_areas}</Text> : null}
