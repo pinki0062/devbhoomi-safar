@@ -86,14 +86,18 @@ DECLARE d text; old text; new text;
 BEGIN
   SELECT pg_get_functiondef('public.driver_advance_local_taxi_dispatch(uuid)'::regprocedure) INTO d;
 
-  old := 'and public.driver_documents_are_current(dp.user_id,now())';
-  new := 'and (public.driver_documents_are_current(dp.user_id,now())' ||
+  old := 'where dp.verification_status=''approved'' and dp.online=true' || chr(10) ||
+         '          and public.driver_documents_are_current(dp.user_id,now())';
+  new := 'where dp.verification_status=''approved'' and dp.online=true' || chr(10) ||
+         '          and (public.driver_documents_are_current(dp.user_id,now())' ||
          ' or public.driver_is_authorized_vehicle_operator(dp.user_id,v.id,v_booking.scheduled_at))';
   IF position(old in d)=0 THEN RAISE EXCEPTION 'Local dispatch candidate document guard anchor missing'; END IF;
   d:=replace(d,old,new);
 
-  old := 'and public.driver_documents_are_current(dp.user_id,now())';
-  new := 'and (public.driver_documents_are_current(dp.user_id,now())' ||
+  old := 'where dp.user_id=v_driver and dp.verification_status=''approved'' and dp.online=true' || chr(10) ||
+         '        and public.driver_documents_are_current(dp.user_id,now())';
+  new := 'where dp.user_id=v_driver and dp.verification_status=''approved'' and dp.online=true' || chr(10) ||
+         '        and (public.driver_documents_are_current(dp.user_id,now())' ||
          ' or public.driver_is_authorized_vehicle_operator(v_driver,v.id,v_booking.scheduled_at))';
   IF position(old in d)=0 THEN RAISE EXCEPTION 'Local dispatch final document guard anchor missing'; END IF;
   d:=replace(d,old,new);
