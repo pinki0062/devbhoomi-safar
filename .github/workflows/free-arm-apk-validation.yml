@@ -1,0 +1,125 @@
+name: Devbhoomi Safar FREE ARM APK size validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/apk-size-optimization
+    paths:
+      - .github/workflows/free-arm-apk-validation.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: devbhoomi-free-arm-apk-validation
+  cancel-in-progress: false
+
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout isolated optimization branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/apk-size-optimization
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;27.1.12297006'
+
+      - name: Verify source identity and dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('fs');
+          const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const lock = JSON.parse(fs.readFileSync('package-lock.json', 'utf8'));
+          if (app.expo?.android?.package !== 'com.devbhoomisafar.app') throw new Error('Android package ID mismatch');
+          if (app.expo?.android?.versionCode !== 376) throw new Error('Expected source versionCode 376');
+          for (const [name, version] of Object.entries(pkg.dependencies || {})) {
+            if (lock.packages?.['']?.dependencies?.[name] !== version) throw new Error('Lockfile mismatch: ' + name);
+          }
+          console.log('Package ID, versionCode and direct dependency lock checks passed.');
+          NODE
+
+      - name: Install exact locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Validate Expo config
+        run: npx expo config --type public
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - name: Apply ARM-only native packaging without removing app features
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s android/app/build.gradle
+          node <<'NODE'
+          const fs = require('fs');
+          const p = 'android/app/build.gradle';
+          let s = fs.readFileSync(p, 'utf8');
+          if (!/defaultConfig\s*\{/.test(s)) throw new Error('Android defaultConfig block not found');
+          if (/abiFilters/.test(s)) throw new Error('Unexpected existing ABI filter; refusing to overwrite it');
+          s = s.replace(/(defaultConfig\s*\{)/, '$1\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
+          fs.writeFileSync(p, s);
+          if (!s.includes('abiFilters "arm64-v8a", "armeabi-v7a"')) throw new Error('ARM ABI filter insertion failed');
+          console.log('Configured both Android ARM ABIs; x86 emulator ABIs are excluded from this phone-focused APK.');
+          NODE
+
+      - name: Build release APK with free local Gradle
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace assembleRelease
+
+      - name: Verify APK signature and retained ARM libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose "$APK"
+          unzip -l "$APK" > apk-contents.txt
+          grep -q 'lib/arm64-v8a/' apk-contents.txt
+          grep -q 'lib/armeabi-v7a/' apk-contents.txt
+          if grep -Eq 'lib/(x86|x86_64)/' apk-contents.txt; then
+            echo 'Unexpected x86 libraries remain in ARM-only APK.'
+            exit 1
+          fi
+          stat -c 'APK_BYTES=%s' "$APK"
+          sha256sum "$APK"
+          echo 'APK signature and both ARM ABI presence checks passed.'
+
+      - name: Upload diagnostic APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-ARM-Optimization-Diagnostic
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload APK audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: Devbhoomi-Safar-ARM-APK-Audit
+          path: apk-contents.txt
+          if-no-files-found: error
+          retention-days: 7
