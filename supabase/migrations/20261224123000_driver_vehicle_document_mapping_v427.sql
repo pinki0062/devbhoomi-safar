@@ -88,6 +88,7 @@ AS $function$
       LEFT JOIN latest_driver l USING(document_type)
       WHERE l.document_type IS NULL
          OR l.review_status IS DISTINCT FROM 'approved'
+         OR (l.document_type='license' AND l.expires_at IS NULL)
          OR (l.expires_at IS NOT NULL AND l.expires_at < (p_at AT TIME ZONE 'Asia/Kolkata')::date)
     )
     AND NOT EXISTS (
