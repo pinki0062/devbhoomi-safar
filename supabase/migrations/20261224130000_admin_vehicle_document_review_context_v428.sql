@@ -13,7 +13,11 @@ RETURNS TABLE(
   vehicle_id uuid,
   vehicle_registration_number text,
   vehicle_category text,
-  expires_at date
+  expires_at date,
+  ocr_text text,
+  ocr_registration_number text,
+  ocr_passenger_capacity integer,
+  ocr_engine text
 )
 LANGUAGE sql
 STABLE
@@ -21,7 +25,8 @@ SECURITY DEFINER
 SET search_path=public,private,pg_temp
 AS $function$
   SELECT d.id,d.driver_id,d.document_type,d.storage_path,d.review_status,d.created_at,
-         d.vehicle_id,v.registration_number,v.category,d.expires_at
+         d.vehicle_id,v.registration_number,v.category,d.expires_at,
+         d.ocr_text,d.ocr_registration_number,d.ocr_passenger_capacity,d.ocr_engine
   FROM public.driver_documents d
   LEFT JOIN public.vehicles v ON v.id=d.vehicle_id AND v.driver_id=d.driver_id
   WHERE d.review_status='pending'
