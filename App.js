@@ -14,6 +14,7 @@ import {
   StyleSheet, SafeAreaView, StatusBar, Alert, Linking, KeyboardAvoidingView, Platform
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
+import DemoMode from './src/screens/DemoMode';
 import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
@@ -2286,6 +2287,7 @@ export default function App() {
 
   const renderForm = () => {
     let fields = [];
+    if (page === 'demoMode') return <DemoMode onExit={() => go('home')} />;
     const adminPagePermission = {
       approvalsList:'approvals', driverDocumentReviewList:'driverDocumentReview', driverVehicleReviewList:'driverVehicleReview',
       seatLayoutsList:'seatLayouts', vehicleOwnerReviewList:'vehicleOwnerReview', hotelPhotoReviewList:'hotelPhotoReview',
@@ -5783,7 +5785,7 @@ export default function App() {
 
       <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
         <View style={styles.languageRow}>
-          {isHome ? <View style={{flexDirection:'row',gap:8}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
+          {isHome ? <View style={{flexDirection:'row',gap:8,alignItems:'center'}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity><TouchableOpacity style={{backgroundColor:'#103B5C',paddingHorizontal:12,paddingVertical:9,borderRadius:20}} onPress={()=>go('demoMode')}><Text style={{color:'#FFFFFF',fontWeight:'900'}}>🧪 Demo</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
         {isHome ? (
           <>
