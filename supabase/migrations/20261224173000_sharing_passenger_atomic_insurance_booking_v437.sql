@@ -92,7 +92,76 @@ BEGIN
            OR nullif(trim(x->>'seat_code'),'') IS NULL
            OR length(trim(coalesce(x->>'full_name',''))) NOT BETWEEN 2 AND 120
            OR coalesce(x->>'age','') !~ '^[0-9]{1,3}$'
-           OR coalesce((x->>'age')::integer,0) NOT BETWEEN 1 AND 110
+           OR CASE WHEN coalesce(x->>'age','') ~ '^[0-9]{1,3}
+           OR coalesce(x->>'gender','') NOT IN ('female','male','other','prefer_not_to_say')
+           OR regexp_replace(coalesce(x->>'phone',''),'[^0-9]','','g') !~ '^[0-9]{10,15}$'
+           OR x->>'insurance_consent' IS DISTINCT FROM 'true'
+         )
+    INTO v_passenger_count,v_invalid_count
+  FROM jsonb_array_elements(p_passengers) x;
+
+  IF v_passenger_count <> v_count OR v_invalid_count > 0 THEN
+    RAISE EXCEPTION 'हर चुनी हुई सीट के लिए सही यात्री विवरण और Insurance consent जरूरी है।';
+  END IF;
+  IF (SELECT count(DISTINCT trim(x->>'seat_code')) FROM jsonb_array_elements(p_passengers) x) <> v_count
+     OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(p_passengers) x
+       WHERE NOT EXISTS (
+         SELECT 1 FROM unnest(p_seat_codes) s WHERE trim(s)=trim(x->>'seat_code')
+       )
+     )
+     OR EXISTS (
+       SELECT 1 FROM unnest(p_seat_codes) s
+       WHERE NOT EXISTS (
+         SELECT 1 FROM jsonb_array_elements(p_passengers) x
+         WHERE trim(x->>'seat_code')=trim(s)
+       )
+     ) THEN
+    RAISE EXCEPTION 'Passenger details must match every selected seat exactly once.';
+  END IF;
+
+  -- This call reserves seats and creates the legacy booking in the same PostgreSQL
+  -- transaction. Any passenger/insurance insert error below rolls everything back.
+  v_booking_id := public.book_sharing_seat_numbers(
+    p_trip_id,p_seat_codes,p_pickup_option,p_home_pickup_address
+  );
+
+  FOR v_passenger IN SELECT value FROM jsonb_array_elements(p_passengers)
+  LOOP
+    INSERT INTO public.sharing_booking_passengers(
+      booking_id,trip_id,customer_id,seat_code,full_name,age,gender,phone,
+      insurance_consent,insurance_consent_at
+    ) VALUES (
+      v_booking_id,p_trip_id,auth.uid(),trim(v_passenger->>'seat_code'),
+      trim(v_passenger->>'full_name'),(v_passenger->>'age')::smallint,
+      v_passenger->>'gender',
+      regexp_replace(v_passenger->>'phone','[^0-9]','','g'),
+      true,now()
+    ) RETURNING id INTO v_passenger_id;
+
+    INSERT INTO public.sharing_passenger_insurance(passenger_id,provider_key,status)
+    VALUES(v_passenger_id,'unconfigured','awaiting_provider');
+  END LOOP;
+
+  INSERT INTO public.audit_logs(actor_id,action,target_type,target_id,metadata)
+  VALUES(auth.uid(),'sharing_passenger_details_saved','shared_taxi_booking',v_booking_id,
+    jsonb_build_object(
+      'trip_id',p_trip_id,
+      'seat_codes',to_jsonb(p_seat_codes),
+      'passenger_count',v_passenger_count,
+      'insurance_status','awaiting_provider',
+      'insurer_api_configured',false
+    ));
+
+  RETURN v_booking_id;
+END
+$function$;
+
+REVOKE ALL ON FUNCTION public.book_sharing_seat_numbers_with_passengers(uuid,text[],jsonb,text,text)
+  FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.book_sharing_seat_numbers_with_passengers(uuid,text[],jsonb,text,text)
+  TO authenticated;
+ THEN (x->>'age')::integer NOT BETWEEN 1 AND 110 ELSE true END
            OR coalesce(x->>'gender','') NOT IN ('female','male','other','prefer_not_to_say')
            OR regexp_replace(coalesce(x->>'phone',''),'[^0-9]','','g') !~ '^[0-9]{10,15}$'
            OR coalesce((x->>'insurance_consent')::boolean,false) IS DISTINCT FROM true
