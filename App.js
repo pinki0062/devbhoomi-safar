@@ -619,6 +619,7 @@ export default function App() {
   const [selectedHotelDocument, setSelectedHotelDocument] = useState(null);
   const [selectedDriverDocument, setSelectedDriverDocument] = useState(null);
   const [documentType, setDocumentType] = useState('license');
+  const [driverDocumentExpiry, setDriverDocumentExpiry] = useState('');
   const [chatThreads, setChatThreads] = useState([]);
   const [unifiedSupportThreads, setUnifiedSupportThreads] = useState([]);
   const [unifiedSupportSubject, setUnifiedSupportSubject] = useState('');
@@ -4736,7 +4737,8 @@ export default function App() {
         {form.hotel_id ? <>
           <Text style={styles.cardSub}>दस्तावेज़ का प्रकार चुनें</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['aadhaar','मालिक का Aadhaar'],['live_photo','मालिक की Live Photo'],['hotel_registration','Hotel Registration'],['other','अन्य दस्तावेज़']].map(([value,labelText]) => <Button key={value} title={documentType===value ? `✓ ${labelText}` : labelText} color={documentType===value ? GREEN : '#173B8F'} onPress={() => { setDocumentType(value); setSelectedHotelDocument(null); }} />)}</View>
-          {documentType === 'live_photo' ? <Button title="कैमरा खोलकर मालिक की Live Photo लें" onPress={async () => { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) { Alert.alert('Camera अनुमति जरूरी','Live Photo लेने के लिए Camera permission दें।'); return; } const shot = await ImagePicker.launchCameraAsync({ mediaTypes:['images'], quality:0.8, allowsEditing:true }); if (!shot.canceled && shot.assets?.[0]) setSelectedHotelDocument({ ...shot.assets[0], name:`hotel-owner-live-${Date.now()}.jpg` }); }} /> : <Button title="Aadhaar / Registration PDF या फोटो चुनें" onPress={chooseHotelDocument} />}
+          {['license','insurance','pollution'].includes(documentType) ? <TextInput style={styles.input} value={driverDocumentExpiry} onChangeText={setDriverDocumentExpiry} placeholder="Expiry Date (YYYY-MM-DD) — अनिवार्य" placeholderTextColor="#888" /> : null}
+        {documentType === 'live_photo' ? <Button title="कैमरा खोलकर मालिक की Live Photo लें" onPress={async () => { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) { Alert.alert('Camera अनुमति जरूरी','Live Photo लेने के लिए Camera permission दें।'); return; } const shot = await ImagePicker.launchCameraAsync({ mediaTypes:['images'], quality:0.8, allowsEditing:true }); if (!shot.canceled && shot.assets?.[0]) setSelectedHotelDocument({ ...shot.assets[0], name:`hotel-owner-live-${Date.now()}.jpg` }); }} /> : <Button title="Aadhaar / Registration PDF या फोटो चुनें" onPress={chooseHotelDocument} />}
           {selectedHotelDocument ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={styles.cardTitle}>{selectedHotelDocument.name}</Text>
             <Text style={styles.cardSub}>{Math.round((selectedHotelDocument.size || 0) / 1024)} KB · अधिकतम 10 MB</Text>
@@ -5538,7 +5540,7 @@ export default function App() {
               console.warn('On-device RC OCR failed; document will still be sent for manual Admin review.', ocrError);
             }
           }
-          await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,ocrData});
+          await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,expiresAt:['license','insurance','pollution'].includes(documentType)?driverDocumentExpiry:null,ocrData});
           if (documentType === 'rc' && ocrData) {
             Alert.alert('RC OCR सुझाव', 'Registration: ' + (ocrData.registrationNumber || 'नहीं पढ़ा गया') + ' | Passenger Capacity: ' + (ocrData.passengerCapacity || 'नहीं पढ़ी गई') + ' | Admin अंतिम पुष्टि करेगा।');
           } setSelectedDriverDocument(null); const rows=await getMyDriverDocuments(); setRoleItems(rows||[]); setDriverDocumentRows(rows||[]); Alert.alert('दस्तावेज़ भेज दिया','Admin approval के लिए Pending में है।'); })} /></View> : null}
@@ -5546,6 +5548,7 @@ export default function App() {
         {roleItems.map(row => <View key={row.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardTitle}>{row.document_type}</Text>
           <Text style={styles.cardSub}>स्थिति / Status: {row.review_status === 'approved' ? 'Approved / स्वीकृत' : row.review_status === 'rejected' ? 'Rejected / अस्वीकृत — नई कॉपी जमा करें' : 'Pending / जाँच बाकी'}</Text>
+          {row.expires_at ? <Text style={styles.cardSub}>Expiry: {row.expires_at}</Text> : null}
           {row.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {row.review_note}</Text> : null}
           <Text style={styles.cardSub}>{row.created_at ? new Date(row.created_at).toLocaleString() : ''}</Text>
         </View>)}
