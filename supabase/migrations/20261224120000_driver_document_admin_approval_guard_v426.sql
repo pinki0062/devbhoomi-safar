@@ -40,7 +40,7 @@ AS $function$
       WHERE l.document_type IS NULL
          OR l.review_status IS DISTINCT FROM 'approved'
          OR (
-           r.document_type IN ('license','rc','pollution','insurance','fitness')
+           r.document_type IN ('license','pollution','insurance','fitness')
            AND l.expires_at IS NULL
          )
          OR (
@@ -70,7 +70,7 @@ BEGIN
        AND OLD.verification_status IS DISTINCT FROM 'approved' THEN
       v_driver_id := NEW.user_id;
       IF NOT public.driver_documents_are_current(v_driver_id, now()) THEN
-        RAISE EXCEPTION 'Driver approval blocked: Aadhaar, Driving Licence, RC, Pollution, Insurance, Fitness Certificate and Live Photo must all be latest, Admin-approved and valid.';
+        RAISE EXCEPTION 'Driver approval blocked: Aadhaar, Driving Licence, each vehicle's RC, Pollution, Insurance, Fitness Certificate and Live Photo must all be latest, Admin-approved and valid.';
       END IF;
     END IF;
     RETURN NEW;
