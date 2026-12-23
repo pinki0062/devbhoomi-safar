@@ -24,7 +24,7 @@ AS $$
       ) latest
       WHERE latest.review_status <> 'approved'
          OR (latest.expires_at IS NOT NULL AND latest.expires_at < (p_at AT TIME ZONE 'Asia/Kolkata')::date)
-         OR (latest.document_type IN ('license','insurance','pollution') AND latest.expires_at IS NULL)
+         OR (latest.document_type IN ('license','insurance','pollution','fitness') AND latest.expires_at IS NULL)
     );
 $$;
 REVOKE ALL ON FUNCTION public.driver_documents_are_current(uuid,timestamptz) FROM PUBLIC,anon;
