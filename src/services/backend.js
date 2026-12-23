@@ -1378,6 +1378,10 @@ export async function getAdminBookings() {
   return result(await supabase.rpc('admin_list_taxi_bookings'));
 }
 
+export async function getAdminSharingPassengerInsurance() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_sharing_passenger_insurance'));
+}
 export async function getAdminSharingTaxiBookings() {
   await currentUser();
   return result(await supabase.rpc('admin_list_sharing_taxi_bookings'));
