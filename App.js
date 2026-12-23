@@ -1139,8 +1139,11 @@ export default function App() {
   });
 
   const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing, passengerInsurance] = await Promise.all([getMyTaxiBookings(), getMySharingBookings(), getMySharingPassengerInsurance()]);
-    setMySharingPassengerInsuranceRows(passengerInsurance || []);
+    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+    let passengerInsurance = [];
+    try { passengerInsurance = await getMySharingPassengerInsurance() || []; }
+    catch (insuranceError) { console.warn('Customer Sharing insurance status is not available yet:', insuranceError?.message || insuranceError); }
+    setMySharingPassengerInsuranceRows(passengerInsurance);
     const merged = [
       ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
       ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
@@ -1174,8 +1177,11 @@ export default function App() {
       { text: lang === 'hi' ? 'नहीं' : 'Keep booking', style: 'cancel' },
       { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Cancel booking', style: 'destructive', onPress: () => runBusy(async () => {
         await cancelSharingBooking(booking.booking_id || booking.id);
-        const [taxi, sharing, passengerInsurance] = await Promise.all([getMyTaxiBookings(), getMySharingBookings(), getMySharingPassengerInsurance()]);
-        setMySharingPassengerInsuranceRows(passengerInsurance || []);
+        const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+        let passengerInsurance = [];
+        try { passengerInsurance = await getMySharingPassengerInsurance() || []; }
+        catch (insuranceError) { console.warn('Customer Sharing insurance status refresh unavailable:', insuranceError?.message || insuranceError); }
+        setMySharingPassengerInsuranceRows(passengerInsurance);
         setRemoteItems([...(taxi || []).map(x => ({...x,_kind:'Taxi'})), ...(sharing || []).map(x => ({...x,id:x.booking_id,_kind:'Sharing Taxi'}))].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)));
         Alert.alert(lang === 'hi' ? 'बुकिंग रद्द हो गई' : 'Booking cancelled', lang === 'hi' ? 'सीटें ट्रिप में वापस जोड़ दी गई हैं।' : 'Seats have been returned to the trip.');
       }) }
