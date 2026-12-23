@@ -81,13 +81,20 @@ jobs:
           if (/abiFilters/.test(app)) throw new Error('Unexpected existing ABI filter; refusing to overwrite it');
           app = app.replace(/(defaultConfig\s*\{)/, '$1\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
           fs.writeFileSync(appGradle, app);
+
           const resolverSettings = 'node_modules/@react-native/gradle-plugin/settings.gradle.kts';
           let settings = fs.readFileSync(resolverSettings, 'utf8');
-          const pluginLine = /^\s*id\(["']org\.gradle\.toolchains\.foojay-resolver-convention["']\)\s+version\s+["']0\.5\.0["']\s*\r?\n/m;
-          if (!pluginLine.test(settings)) throw new Error('Expected Foojay resolver declaration not found; refusing to patch');
-          settings = settings.replace(pluginLine, '');
+          const pluginDeclaration = /id\s*\(\s*["']org\.gradle\.toolchains\.foojay-resolver-convention["']\s*\)\s*version\s*\(?\s*["']0\.5\.0["']\s*\)?/g;
+          const matches = settings.match(pluginDeclaration) || [];
+          if (matches.length !== 1) {
+            const lines = settings.split(/\r?\n/).filter(line => /foojay|toolchains/i.test(line));
+            console.error('Foojay declaration match count:', matches.length);
+            console.error('Relevant settings lines:', lines);
+            throw new Error('Expected exactly one Foojay resolver declaration; refusing ambiguous patch');
+          }
+          settings = settings.replace(pluginDeclaration, '');
           fs.writeFileSync(resolverSettings, settings);
-          console.log('ARM32 + ARM64 configured; optional Foojay auto-download resolver disabled for this CI run because Java 17 is already provisioned.');
+          console.log('ARM32 + ARM64 configured; removed exactly one optional Foojay resolver declaration. Java 17 is already provisioned by CI.');
           NODE
 
       - name: Build release APK with free local Gradle
