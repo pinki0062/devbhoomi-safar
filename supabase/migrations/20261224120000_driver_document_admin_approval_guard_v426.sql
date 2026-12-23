@@ -76,7 +76,7 @@ BEGIN
     RETURN NEW;
   ELSIF TG_TABLE_NAME = 'driver_documents' THEN
     IF NEW.review_status = 'approved'
-       AND NEW.document_type IN ('license','rc','pollution','insurance','fitness')
+       AND NEW.document_type IN ('license','pollution','insurance','fitness')
        AND (NEW.expires_at IS NULL OR NEW.expires_at < v_today) THEN
       RAISE EXCEPTION 'Expired or expiry-date-missing document cannot be approved.';
     END IF;
