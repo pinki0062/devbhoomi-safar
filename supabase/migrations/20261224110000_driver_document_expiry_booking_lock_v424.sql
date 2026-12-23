@@ -83,6 +83,48 @@ BEGIN
  EXECUTE d;
 END $$;
 
+-- Require an approved Aadhaar identity document before a driver can be approved.
+-- Aadhaar is non-expiring; upload a masked Aadhaar copy where available.
+CREATE OR REPLACE FUNCTION public.enforce_driver_identity_and_document_approval()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path=public,pg_temp
+AS $
+DECLARE v_driver_id uuid;
+BEGIN
+  IF TG_TABLE_NAME='driver_profiles' THEN
+    IF NEW.verification_status='approved' AND OLD.verification_status IS DISTINCT FROM 'approved' THEN
+      v_driver_id:=NEW.user_id;
+      IF NOT public.driver_documents_are_current(v_driver_id,now()) THEN
+        RAISE EXCEPTION 'Driver approval रोक दिया गया: Aadhaar, Driving Licence, Fitness और अन्य आवश्यक documents की नवीनतम copies Admin-approved और valid होनी चाहिए।';
+      END IF;
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_TABLE_NAME='driver_documents' THEN
+    IF NEW.review_status='approved' THEN
+      IF NEW.document_type IN ('license','insurance','pollution','fitness')
+         AND (NEW.expires_at IS NULL OR NEW.expires_at < (now() AT TIME ZONE 'Asia/Kolkata')::date) THEN
+        RAISE EXCEPTION 'Expired या बिना expiry date वाला document approve नहीं किया जा सकता।';
+      END IF;
+    END IF;
+    RETURN NEW;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS trg_driver_identity_approval_guard ON public.driver_profiles;
+CREATE TRIGGER trg_driver_identity_approval_guard
+BEFORE UPDATE OF verification_status ON public.driver_profiles
+FOR EACH ROW EXECUTE FUNCTION public.enforce_driver_identity_and_document_approval();
+
+DROP TRIGGER IF EXISTS trg_driver_document_expiry_approval_guard ON public.driver_documents;
+CREATE TRIGGER trg_driver_document_expiry_approval_guard
+BEFORE UPDATE OF review_status ON public.driver_documents
+FOR EACH ROW EXECUTE FUNCTION public.enforce_driver_identity_and_document_approval();
+
 -- Alert driver seven days before expiry and daily after expiry until a renewed
 -- document is uploaded and approved. Notifications are idempotent per document/day.
 CREATE TABLE IF NOT EXISTS public.driver_document_expiry_alert_log (
