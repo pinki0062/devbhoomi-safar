@@ -8,6 +8,7 @@ on:
       - App.js
       - src/services/backend.js
       - supabase/migrations/*sharing*insurance*.sql
+      - supabase/migrations/*sharing*passenger*.sql
       - .github/workflows/sharing-passenger-insurance-validation.yml
 permissions:
   contents: read
