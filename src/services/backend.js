@@ -561,6 +561,10 @@ export async function getMySharingBookings() {
   await currentUser();
   return result(await supabase.rpc('get_my_sharing_bookings'));
 }
+export async function getMySharingPassengerInsurance() {
+  await currentUser();
+  return result(await supabase.rpc('get_my_sharing_passenger_insurance'));
+}
 export async function getMySharingTrips() {
   await currentUser();
   return result(await supabase.rpc('driver_list_my_sharing_trips'));
