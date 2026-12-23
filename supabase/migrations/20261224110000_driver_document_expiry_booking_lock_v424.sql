@@ -15,6 +15,7 @@ AS $$
   SELECT p_driver_id IS NOT NULL
     AND EXISTS (SELECT 1 FROM public.driver_documents d WHERE d.driver_id=p_driver_id)
     AND EXISTS (SELECT 1 FROM public.driver_documents f WHERE f.driver_id=p_driver_id AND f.document_type='fitness')
+    AND EXISTS (SELECT 1 FROM public.driver_documents i WHERE i.driver_id=p_driver_id AND i.document_type='identity')
     AND NOT EXISTS (
       SELECT 1
       FROM (
