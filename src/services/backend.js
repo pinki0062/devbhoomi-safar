@@ -515,6 +515,24 @@ export async function bookSharingSeatNumbers(tripId, seatCodes, pickupOption = '
   if (new Set(normalized).size !== normalized.length) throw new Error('एक ही सीट दो बार चुनी गई है।');
   return result(await supabase.rpc('book_sharing_seat_numbers', { p_trip_id: tripId, p_seat_codes: normalized, p_pickup_option: pickupOption, p_home_pickup_address: homePickupAddress }));
 }
+export async function bookSharingSeatNumbersWithPassengers(tripId, seatCodes, passengers, pickupOption = 'self', homePickupAddress = null) {
+  await currentUser();
+  const normalizedSeats = Array.isArray(seatCodes) ? seatCodes.map(code => String(code).trim()).filter(Boolean) : [];
+  if (!normalizedSeats.length || new Set(normalizedSeats).size !== normalizedSeats.length) throw new Error('सही और अलग-अलग सीटें चुनें।');
+  if (!Array.isArray(passengers) || passengers.length !== normalizedSeats.length) throw new Error('हर चुनी हुई सीट के लिए यात्री का विवरण भरें।');
+  const normalizedPassengers = passengers.map(passenger => ({
+    seat_code: String(passenger.seat_code || '').trim(),
+    full_name: String(passenger.full_name || '').trim(),
+    age: Number(passenger.age),
+    gender: String(passenger.gender || ''),
+    phone: String(passenger.phone || '').replace(/[^0-9]/g, ''),
+    insurance_consent: passenger.insurance_consent === true
+  }));
+  return result(await supabase.rpc('book_sharing_seat_numbers_with_passengers', {
+    p_trip_id: tripId, p_seat_codes: normalizedSeats, p_passengers: normalizedPassengers,
+    p_pickup_option: pickupOption, p_home_pickup_address: homePickupAddress
+  }));
+}
 export async function getMySharingHomePickupAdvances() {
   await currentUser();
   return result(await supabase.rpc('driver_list_sharing_home_pickup_advances'));
