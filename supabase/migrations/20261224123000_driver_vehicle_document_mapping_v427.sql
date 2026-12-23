@@ -99,8 +99,11 @@ AS $function$
         ON l.vehicle_id=v.vehicle_id AND l.document_type=r.document_type
       WHERE l.document_type IS NULL
          OR l.review_status IS DISTINCT FROM 'approved'
-         OR l.expires_at IS NULL
-         OR l.expires_at < (p_at AT TIME ZONE 'Asia/Kolkata')::date
+         OR (
+           r.document_type IN ('pollution','insurance','fitness')
+           AND (l.expires_at IS NULL
+                OR l.expires_at < (p_at AT TIME ZONE 'Asia/Kolkata')::date)
+         )
     );
 $function$;
 
