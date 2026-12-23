@@ -22,7 +22,7 @@ import {
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
-  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
+  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, bookSharingSeatNumbersWithPassengers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, requestVehicleReplacementDriver, approveVehicleReplacementAsOwner, reviewAdminVehicleReplacement, getMyVehicleDriverChanges, searchApprovedReplacementDrivers, getAdminVehicleDriverChangeRequests, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
@@ -427,6 +427,7 @@ export default function App() {
     return () => { supabase.removeChannel(channel); };
   }, [sharingSeatTrip?.id]);
   const [sharingSelectedSeatCodes, setSharingSelectedSeatCodes] = useState([]);
+  const [sharingPassengerDetails, setSharingPassengerDetails] = useState({});
   const [authPhone, setAuthPhone] = useState('');
   const [authCode, setAuthCode] = useState('');
   const [ownedVehicles, setOwnedVehicles] = useState([]);
@@ -5317,7 +5318,7 @@ export default function App() {
                 const available = status === 'available';
                 const selected = sharingSelectedSeatCodes.includes(code);
                 const zone = String(seat.seat_zone || seat.zone || '');
-                return <TouchableOpacity key={`${trip.id}-${code}`} disabled={!available} onPress={() => setSharingSelectedSeatCodes(old => selected ? old.filter(x=>x!==code) : [...old,code])} style={{minWidth:64,padding:10,borderRadius:10,alignItems:'center',backgroundColor:selected?ORANGE:available?'#DDF4E7':'#E3E8ED',borderWidth:1,borderColor:selected?'#C76A00':available?'#63A77B':'#B8C1C9'}}>
+                return <TouchableOpacity key={`${trip.id}-${code}`} disabled={!available} onPress={() => { setSharingSelectedSeatCodes(old => selected ? old.filter(x=>x!==code) : [...old,code]); if (!selected) setSharingPassengerDetails(current => ({...current,[code]:current[code] || {full_name:'',age:'',gender:'',phone:'',insurance_consent:false}})); }} style={{minWidth:64,padding:10,borderRadius:10,alignItems:'center',backgroundColor:selected?ORANGE:available?'#DDF4E7':'#E3E8ED',borderWidth:1,borderColor:selected?'#C76A00':available?'#63A77B':'#B8C1C9'}}>
                   <Text style={{fontWeight:'900',color:available?'#17324D':'#6B7782'}}>{code}</Text>
                   <Text style={{fontSize:10,color:'#526B83'}}>{zone==='front'?'Front':zone==='middle'?'Middle':zone==='rear'?'Rear':zone}</Text>
                   <Text style={{fontSize:10,color:'#526B83'}}>{available?(selected?'Selected':'Available'):status}</Text>
@@ -5326,7 +5327,26 @@ export default function App() {
               })}
             </View>
             <Text style={styles.cardSub}>चुनी सीटें: {sharingSelectedSeatCodes.join(', ') || 'कोई नहीं'} · Seat Extra: ₹{sharingSeatMap.filter(seat => sharingSelectedSeatCodes.includes(String(seat.seat_code || seat.seatCode || ''))).reduce((sum,seat) => sum + Number(seat.surcharge_inr || 0),0).toFixed(0)}</Text>
-            <Button title={`चुनी हुई ${sharingSelectedSeatCodes.length} सीट बुकिंग अनुरोध भेजें`} disabled={!sharingSelectedSeatCodes.length} onPress={() => runBusy(async () => {
+            {sharingSelectedSeatCodes.map(code => {
+              const passenger = sharingPassengerDetails[code] || {full_name:'',age:'',gender:'',phone:'',insurance_consent:false};
+              const patchPassenger = patch => setSharingPassengerDetails(current => ({...current,[code]:{...(current[code] || passenger),...patch}}));
+              return <View key={'passenger-'+code} style={{marginTop:10,padding:10,borderWidth:1,borderColor:'#DCE7EF',borderRadius:10,backgroundColor:'#FFFFFF'}}>
+                <Text style={styles.cardTitle}>यात्री विवरण · सीट {code}</Text>
+                <TextInput style={styles.input} value={passenger.full_name} onChangeText={full_name=>patchPassenger({full_name})} placeholder="यात्री का पूरा नाम" placeholderTextColor="#888" />
+                <TextInput style={[styles.input,{marginTop:8}]} value={String(passenger.age || '')} onChangeText={age=>patchPassenger({age:age.replace(/[^0-9]/g,'').slice(0,3)})} keyboardType="number-pad" placeholder="उम्र (वर्ष)" placeholderTextColor="#888" />
+                <Text style={styles.cardSub}>लिंग चुनें</Text>
+                <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>
+                  {[['female','महिला'],['male','पुरुष'],['other','अन्य'],['prefer_not_to_say','नहीं बताना']].map(([value,label]) => <TouchableOpacity key={value} onPress={()=>patchPassenger({gender:value})} style={{padding:8,borderRadius:8,backgroundColor:passenger.gender===value?ORANGE:'#EEF3F7',borderWidth:1,borderColor:passenger.gender===value?'#C76A00':'#DCE7EF'}}><Text style={{color:DARK,fontWeight:'700'}}>{label}</Text></TouchableOpacity>)}
+                </View>
+                <TextInput style={[styles.input,{marginTop:8}]} value={passenger.phone} onChangeText={phone=>patchPassenger({phone:phone.replace(/[^0-9]/g,'').slice(0,15)})} keyboardType="phone-pad" placeholder="यात्री का मोबाइल नंबर" placeholderTextColor="#888" />
+                <TouchableOpacity onPress={()=>patchPassenger({insurance_consent:!passenger.insurance_consent})} style={{flexDirection:'row',alignItems:'center',marginTop:10,paddingVertical:5}}>
+                  <Text style={{fontSize:18,marginRight:8}}>{passenger.insurance_consent?'☑':'☐'}</Text>
+                  <Text style={[styles.cardSub,{flex:1,color:DARK}]}>मैं इस यात्री की जानकारी Insurance हेतु साझा करने की सहमति की पुष्टि करता/करती हूँ।</Text>
+                </TouchableOpacity>
+              </View>;
+            })}
+            <Text style={styles.cardSub}>Insurer की वास्तविक API पुष्टि और Policy Reference मिलने तक किसी यात्री को insured या Policy Issued नहीं दिखाया जाएगा।</Text>
+            <Button title={`यात्री विवरण सहित ${sharingSelectedSeatCodes.length} सीट बुकिंग अनुरोध भेजें`} disabled={!sharingSelectedSeatCodes.length} onPress={() => runBusy(async () => {
               if (new Date(trip.departure_at).getTime() <= Date.now()) throw new Error('इस ट्रिप का बुकिंग समय निकल गया है।');
               if (sharingSelectedSeatCodes.length > Number(trip.available_seats)) throw new Error('चुनी हुई सीटें उपलब्ध संख्या से अधिक हैं। Refresh करें।');
               let bookingId;
@@ -5334,13 +5354,14 @@ export default function App() {
                 if (!String(form.home_pickup_address||'').trim()) throw new Error('Home Pickup का पूरा पता भरें।');
                 const homeRoute = await getDrivingRoute(trip.pickup, String(form.home_pickup_address).trim(), {}, lang);
                 if (!Number(homeRoute.distanceKm) || Number(homeRoute.distanceKm)>100) throw new Error('Home Pickup की Google Maps दूरी सही नहीं मिली।');
-                bookingId = await bookSharingSeatNumbers(trip.id, sharingSelectedSeatCodes, 'home', form.home_pickup_address);
+                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, sharingSelectedSeatCodes.map(code => ({seat_code:code,...(sharingPassengerDetails[code] || {})})), 'home', form.home_pickup_address);
                 await setMySharingHomePickupDistance(bookingId, Number(homeRoute.distanceKm));
               } else {
-                bookingId = await bookSharingSeatNumbers(trip.id, sharingSelectedSeatCodes, 'self', null);
+                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, sharingSelectedSeatCodes.map(code => ({seat_code:code,...(sharingPassengerDetails[code] || {})})), 'self', null);
               }
               Alert.alert('रिक्वेस्ट भेज दी गई', `${sharingSelectedSeatCodes.length} चुनी हुई सीटों की रिक्वेस्ट ड्राइवर को भेजी गई है। सीट तभी Confirm होगी जब ड्राइवर स्वीकार करेगा।`);
               setSharingSelectedSeatCodes([]);
+              setSharingPassengerDetails({});
               const [freshTrips, freshSeats] = await Promise.all([getAvailableSharedTrips(), getSharingTripSeatMap(trip.id)]);
               setRemoteItems(freshTrips || []); setSharingSeatMap(freshSeats || []);
             })} />
