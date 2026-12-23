@@ -91,7 +91,7 @@ CREATE TABLE IF NOT EXISTS public.driver_document_expiry_alert_log (
  alert_kind text NOT NULL CHECK (alert_kind IN ('seven_day','expired')),
  alert_day date NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(),
- UNIQUE(document_id,alert_kind,alert_day)
+ UNIQUE(document_id,alert_kind)
 );
 ALTER TABLE public.driver_document_expiry_alert_log ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.driver_document_expiry_alert_log FROM PUBLIC,anon,authenticated;
@@ -110,7 +110,7 @@ BEGIN
     AND EXISTS (SELECT 1 FROM public.driver_profiles dp WHERE dp.user_id=dd.driver_id)
  LOOP
   k:=CASE WHEN d.expires_at < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'expired'
-          WHEN d.expires_at = (now() AT TIME ZONE 'Asia/Kolkata')::date + 7 THEN 'seven_day'
+          WHEN d.expires_at <= (now() AT TIME ZONE 'Asia/Kolkata')::date + 7 THEN 'seven_day'
           ELSE NULL END;
   IF k IS NULL THEN CONTINUE; END IF;
   title_text:=CASE WHEN k='seven_day' THEN 'Document 7 दिन में Expire होगा' ELSE 'Document Expire हो गया — Booking बंद' END;
@@ -119,7 +119,7 @@ BEGIN
     ELSE format('आपका %s document %s को expire हो गया है। नया document upload और Admin approval होने तक आपकी booking सुविधा बंद रहेगी।',d.document_type,d.expires_at) END;
   INSERT INTO public.driver_document_expiry_alert_log(document_id,driver_id,alert_kind,alert_day)
   VALUES(d.id,d.driver_id,k,(now() AT TIME ZONE 'Asia/Kolkata')::date)
-  ON CONFLICT DO NOTHING;
+  ON CONFLICT(document_id,alert_kind) DO NOTHING;
   IF FOUND THEN
     INSERT INTO public.notifications(user_id,title,body,entity_type,entity_id,metadata)
     VALUES(d.driver_id,title_text,body_text,'driver_document',d.id,
