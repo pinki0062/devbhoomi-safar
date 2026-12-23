@@ -842,6 +842,40 @@ export async function getMyVehicles() {
   const user = await currentUser();
   return result(await supabase.from('vehicles').select('*').eq('driver_id', user.id).order('created_at', { ascending: false }));
 }
+
+export async function requestVehicleReplacementDriver({ vehicleId, replacementDriverId, absenceReason, startsAt, endsAt }) {
+  await currentUser();
+  if (!vehicleId || !replacementDriverId) throw new Error('Vehicle और Replacement Driver चुनें।');
+  if (!String(absenceReason || '').trim()) throw new Error('अनुपस्थिति का कारण लिखें।');
+  if (!startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) throw new Error('Replacement की सही अवधि चुनें।');
+  return result(await supabase.rpc('driver_request_vehicle_replacement', {
+    p_vehicle_id: vehicleId,
+    p_replacement_driver_id: replacementDriverId,
+    p_absence_reason: String(absenceReason).trim(),
+    p_starts_at: new Date(startsAt).toISOString(),
+    p_ends_at: new Date(endsAt).toISOString()
+  }));
+}
+export async function approveVehicleReplacementAsOwner(requestId) {
+  await currentUser();
+  if (!requestId) throw new Error('Replacement request जरूरी है।');
+  return result(await supabase.rpc('vehicle_owner_approve_driver_change', { p_request_id: requestId }));
+}
+export async function reviewAdminVehicleReplacement(requestId, decision, insuranceConditionsVerified, adminNote = null) {
+  await currentUser();
+  if (!requestId || !['approved','rejected'].includes(decision)) throw new Error('सही Replacement request और निर्णय जरूरी हैं।');
+  if (decision === 'approved' && insuranceConditionsVerified !== true) throw new Error('Insurance conditions verify करना जरूरी है।');
+  return result(await supabase.rpc('admin_review_vehicle_driver_change', {
+    p_request_id: requestId,
+    p_decision: decision,
+    p_insurance_conditions_verified: insuranceConditionsVerified === true,
+    p_admin_note: adminNote || null
+  }));
+}
+export async function getMyVehicleDriverChanges() {
+  await currentUser();
+  return result(await supabase.rpc('driver_list_my_vehicle_driver_changes'));
+}
 export async function getAdminPendingDriverVehicles() {
   await currentUser();
   return result(await supabase.rpc('admin_list_pending_driver_vehicles'));
