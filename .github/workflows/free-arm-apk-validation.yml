@@ -84,8 +84,12 @@ jobs:
 
           const gradleProperties = 'android/gradle.properties';
           let props = fs.readFileSync(gradleProperties, 'utf8');
-          props = props.replace(/^reactNativeArchitectures=.*\\r?\\n?/m, '');
-          props = props.trimEnd() + '\\nreactNativeArchitectures=armeabi-v7a,arm64-v8a\\n';
+          props = props.replace(/^reactNativeArchitectures=.*\r?\n?/m, '');
+          props = props.trimEnd() + '\nreactNativeArchitectures=armeabi-v7a,arm64-v8a\n';
+          const architectureLine = props.split(/\r?\n/).find(line => line.startsWith('reactNativeArchitectures='));
+          if (architectureLine !== 'reactNativeArchitectures=armeabi-v7a,arm64-v8a') throw new Error('Invalid React Native architecture setting: ' + JSON.stringify(architectureLine));
+          if (props.includes('\\nreactNativeArchitectures=')) throw new Error('Literal escaped newline found in gradle.properties');
+          console.log('Verified gradle.properties architecture setting:', architectureLine);
           fs.writeFileSync(gradleProperties, props);
 
           const resolverSettings = 'node_modules/@react-native/gradle-plugin/settings.gradle.kts';
