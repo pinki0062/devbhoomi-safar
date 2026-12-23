@@ -22,7 +22,7 @@ import {
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
-  cancelSharingBooking, getMySharingBookings, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, bookSharingSeatNumbersWithPassengers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
+  cancelSharingBooking, getMySharingBookings, getMySharingPassengerInsurance, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, bookSharingSeatNumbersWithPassengers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, requestVehicleReplacementDriver, approveVehicleReplacementAsOwner, reviewAdminVehicleReplacement, getMyVehicleDriverChanges, searchApprovedReplacementDrivers, getAdminVehicleDriverChangeRequests, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
@@ -416,6 +416,7 @@ export default function App() {
   const [sharingSeatTrip, setSharingSeatTrip] = useState(null);
   const [sharingSeatMap, setSharingSeatMap] = useState([]);
   const [adminSharingPassengerRows, setAdminSharingPassengerRows] = useState([]);
+  const [mySharingPassengerInsuranceRows, setMySharingPassengerInsuranceRows] = useState([]);
   useEffect(() => {
     const tripId = sharingSeatTrip?.id;
     if (!tripId || !supabase) return undefined;
@@ -1138,7 +1139,8 @@ export default function App() {
   });
 
   const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+    const [taxi, sharing, passengerInsurance] = await Promise.all([getMyTaxiBookings(), getMySharingBookings(), getMySharingPassengerInsurance()]);
+    setMySharingPassengerInsuranceRows(passengerInsurance || []);
     const merged = [
       ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
       ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
@@ -1172,7 +1174,8 @@ export default function App() {
       { text: lang === 'hi' ? 'नहीं' : 'Keep booking', style: 'cancel' },
       { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Cancel booking', style: 'destructive', onPress: () => runBusy(async () => {
         await cancelSharingBooking(booking.booking_id || booking.id);
-        const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
+        const [taxi, sharing, passengerInsurance] = await Promise.all([getMyTaxiBookings(), getMySharingBookings(), getMySharingPassengerInsurance()]);
+        setMySharingPassengerInsuranceRows(passengerInsurance || []);
         setRemoteItems([...(taxi || []).map(x => ({...x,_kind:'Taxi'})), ...(sharing || []).map(x => ({...x,id:x.booking_id,_kind:'Sharing Taxi'}))].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)));
         Alert.alert(lang === 'hi' ? 'बुकिंग रद्द हो गई' : 'Booking cancelled', lang === 'hi' ? 'सीटें ट्रिप में वापस जोड़ दी गई हैं।' : 'Seats have been returned to the trip.');
       }) }
@@ -5120,6 +5123,20 @@ export default function App() {
                 {r.booking_status==='confirmed' ? <Text style={styles.cardSub}>सुरक्षित In-App Chat और Call सुविधा तैयार की जा रही है। मोबाइल नंबर साझा नहीं किया जाएगा।</Text> : null}
                 <Text style={styles.cardSub}>{lang === 'hi' ? 'बुकिंग स्थिति' : 'Booking status'}: {r.booking_status === 'confirmed' ? (lang === 'hi' ? 'पक्की' : 'Confirmed') : r.booking_status === 'cancelled' ? (lang === 'hi' ? 'रद्द' : 'Cancelled') : (r.booking_status || '—')}</Text>
                 <Text style={styles.cardSub}>{lang === 'hi' ? 'यात्रा स्थिति' : 'Trip status'}: {r.trip_status === 'scheduled' ? (lang === 'hi' ? 'निर्धारित' : 'Scheduled') : r.trip_status === 'started' ? (lang === 'hi' ? 'यात्रा शुरू' : 'Started') : r.trip_status === 'completed' ? (lang === 'hi' ? 'पूरी' : 'Completed') : r.trip_status === 'cancelled' ? (lang === 'hi' ? 'रद्द' : 'Cancelled') : (r.trip_status || '—')}</Text>
+                <View style={{marginTop:8,padding:10,borderRadius:10,backgroundColor:'#F4FAFF',borderWidth:1,borderColor:'#DCE7EF'}}>
+                  <Text style={{color:ADMIN_DEEP,fontWeight:'900',fontSize:12}}>PASSENGER INSURANCE STATUS</Text>
+                  {mySharingPassengerInsuranceRows.filter(passenger => passenger.booking_id === (r.booking_id || r.id)).map(passenger => {
+                    const status = String(passenger.insurance_status || 'unknown').toLowerCase();
+                    const label = status === 'issued' ? 'Policy Issued (provider confirmed)' : status === 'awaiting_provider' ? 'Provider integration pending' : status === 'submitted' ? 'Submitted to provider' : status === 'failed' ? 'Provider reported failure' : status === 'cancelled' ? 'Cancelled / not issued' : 'Status unavailable';
+                    return <View key={passenger.passenger_id} style={{paddingVertical:6,borderBottomWidth:1,borderBottomColor:'#E3EBF1'}}>
+                      <Text style={{color:ADMIN_DEEP,fontWeight:'800'}}>Seat {passenger.seat_code} · {passenger.full_name}</Text>
+                      <Text style={styles.cardSub}>Insurance: {label}</Text>
+                      <Text style={styles.cardSub}>Policy Reference: {passenger.policy_reference || 'अभी जारी नहीं'}{passenger.issued_at ? ' · Issued: '+new Date(passenger.issued_at).toLocaleString() : ''}</Text>
+                    </View>;
+                  })}
+                  {!mySharingPassengerInsuranceRows.some(passenger => passenger.booking_id === (r.booking_id || r.id)) ? <Text style={styles.cardSub}>इस बुकिंग का passenger insurance record उपलब्ध नहीं है। पुरानी bookings में यह record नहीं होगा।</Text> : null}
+                  <Text style={styles.cardSub}>Policy केवल insurer की वास्तविक पुष्टि और reference मिलने पर ही Issued दिखाई जाएगी।</Text>
+                </View>
                 {r.booking_status==='confirmed' && ['scheduled','started'].includes(r.trip_status) ? <Button title={trackingBookingId===r.trip_id?'Live Satellite Map Refresh':'Driver Live Satellite Map देखें'} onPress={()=>{setTrackingBookingId(r.trip_id);setTrackingLocation(null);setTrackingLocationError('');}}/> : null}
                 {trackingBookingId===r.trip_id ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Sharing Driver Live Location</Text><Text style={styles.cardSub}>{trackingLocation ? `${trackingLocation.is_stale?'⚠ पुरानी Location':'● ताज़ा Location'} · ${new Date(trackingLocation.updated_at).toLocaleTimeString()}` : (trackingLocationError || 'Live Location प्राप्त हो रही है…')}</Text>{trackingLocation && Platform.OS==='android' ? <MapView provider={PROVIDER_GOOGLE} mapType="satellite" style={{width:'100%',height:230,borderRadius:14,marginVertical:8}} region={{latitude:Number(trackingLocation.latitude),longitude:Number(trackingLocation.longitude),latitudeDelta:0.012,longitudeDelta:0.012}}><Marker coordinate={{latitude:Number(trackingLocation.latitude),longitude:Number(trackingLocation.longitude)}} title="Sharing Taxi Driver"/></MapView> : null}</View> : null}
                 {['confirmed','pending'].includes(r.booking_status) && r.trip_status === 'scheduled' ? <Button title={lang === 'hi' ? 'Sharing Taxi बुकिंग रद्द करें' : 'Cancel Sharing Taxi booking'} color="#B42318" onPress={() => requestSharingCancellation(r)} /> : null}
