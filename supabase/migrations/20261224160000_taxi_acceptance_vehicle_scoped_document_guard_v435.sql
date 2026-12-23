@@ -13,8 +13,7 @@ BEGIN
   d:=replace(d,anchor,
     '  -- Current driver and exact vehicle documents are enforced by ' ||
     'driver_is_authorized_vehicle_operator during vehicle selection.');
-  IF position('public.driver_is_authorized_vehicle_operator(v_driver_id,v.id,v_scheduled_at)' in d)=0
-     AND position('public.driver_is_authorized_vehicle_operator(v_driver_id,v.id,v_scheduled_at)' in d)=0 THEN
+  IF position('public.driver_is_authorized_vehicle_operator(v_driver_id,v.id,v_scheduled_at)' in d)=0 THEN
     RAISE EXCEPTION 'Vehicle-scoped operator authorization guard missing from Taxi acceptance';
   END IF;
   EXECUTE d;
