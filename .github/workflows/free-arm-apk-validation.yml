@@ -68,21 +68,26 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install --clean
 
-      - name: Apply ARM-only native packaging without removing app features
+      - name: Configure ARM packaging and remove optional CI-only toolchain resolver
         shell: bash
         run: |
           set -euo pipefail
           test -s android/app/build.gradle
           node <<'NODE'
           const fs = require('fs');
-          const p = 'android/app/build.gradle';
-          let s = fs.readFileSync(p, 'utf8');
-          if (!/defaultConfig\s*\{/.test(s)) throw new Error('Android defaultConfig block not found');
-          if (/abiFilters/.test(s)) throw new Error('Unexpected existing ABI filter; refusing to overwrite it');
-          s = s.replace(/(defaultConfig\s*\{)/, '$1\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
-          fs.writeFileSync(p, s);
-          if (!s.includes('abiFilters "arm64-v8a", "armeabi-v7a"')) throw new Error('ARM ABI filter insertion failed');
-          console.log('Configured both Android ARM ABIs; x86 emulator ABIs are excluded from this phone-focused APK.');
+          const appGradle = 'android/app/build.gradle';
+          let app = fs.readFileSync(appGradle, 'utf8');
+          if (!/defaultConfig\s*\{/.test(app)) throw new Error('Android defaultConfig block not found');
+          if (/abiFilters/.test(app)) throw new Error('Unexpected existing ABI filter; refusing to overwrite it');
+          app = app.replace(/(defaultConfig\s*\{)/, '$1\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
+          fs.writeFileSync(appGradle, app);
+          const resolverSettings = 'node_modules/@react-native/gradle-plugin/settings.gradle.kts';
+          let settings = fs.readFileSync(resolverSettings, 'utf8');
+          const pluginLine = /^\s*id\(["']org\.gradle\.toolchains\.foojay-resolver-convention["']\)\s+version\s+["']0\.5\.0["']\s*\r?\n/m;
+          if (!pluginLine.test(settings)) throw new Error('Expected Foojay resolver declaration not found; refusing to patch');
+          settings = settings.replace(pluginLine, '');
+          fs.writeFileSync(resolverSettings, settings);
+          console.log('ARM32 + ARM64 configured; optional Foojay auto-download resolver disabled for this CI run because Java 17 is already provisioned.');
           NODE
 
       - name: Build release APK with free local Gradle
