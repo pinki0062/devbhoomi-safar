@@ -14,6 +14,7 @@ SET search_path=public,pg_temp
 AS $$
   SELECT p_driver_id IS NOT NULL
     AND EXISTS (SELECT 1 FROM public.driver_documents d WHERE d.driver_id=p_driver_id)
+    AND EXISTS (SELECT 1 FROM public.driver_documents f WHERE f.driver_id=p_driver_id AND f.document_type='fitness')
     AND NOT EXISTS (
       SELECT 1
       FROM (
