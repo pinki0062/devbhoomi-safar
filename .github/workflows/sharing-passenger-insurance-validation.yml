@@ -1,0 +1,52 @@
+name: Sharing Passenger Insurance Validation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/driver-replacement-safety
+    paths:
+      - App.js
+      - src/services/backend.js
+      - supabase/migrations/*sharing*insurance*.sql
+      - .github/workflows/sharing-passenger-insurance-validation.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/driver-replacement-safety
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo configuration
+        run: npx expo config --type public
+      - name: Parse application JavaScript
+        run: |
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','src/services/backend.js'])p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx']});console.log('JavaScript syntax PASS')"
+      - name: Verify insurance safeguards and wiring
+        run: |
+          node <<'NODE'
+          const fs=require('fs');
+          const app=fs.readFileSync('App.js','utf8');
+          const backend=fs.readFileSync('src/services/backend.js','utf8');
+          const migrations=fs.readdirSync('supabase/migrations').filter(x=>x.includes('sharing')&&x.includes('insurance')).sort();
+          const sql=migrations.map(x=>fs.readFileSync('supabase/migrations/'+x,'utf8')).join('\\n');
+          const checks=[
+            ['customer UI calls scoped status loader',app.includes('getMySharingPassengerInsurance()')],
+            ['customer history renders per-passenger status',app.includes('PASSENGER INSURANCE STATUS')],
+            ['backend uses customer-scoped RPC',backend.includes("rpc('get_my_sharing_passenger_insurance')")],
+            ['atomic booking RPC stores passenger records',sql.includes('book_sharing_seat_numbers_with_passengers')],
+            ['policy issuance requires provider request and reference',sql.includes("status='issued'")&&sql.includes("provider_request_id")&&sql.includes("policy_reference")],
+            ['customer read filters by auth.uid()',sql.includes('WHERE p.customer_id=auth.uid()')],
+            ['admin read requires booking permission',sql.includes("private.admin_has_permission('booking_management')")],
+            ['pending insurance is closed on booking cancellation',sql.includes("SET status='cancelled'")&&sql.includes("i.status IN ('awaiting_provider','submitted')")]
+          ];
+          for(const [label,ok] of checks){console.log((ok?'PASS ':'FAIL ')+label);if(!ok)process.exitCode=1;}
+          NODE
