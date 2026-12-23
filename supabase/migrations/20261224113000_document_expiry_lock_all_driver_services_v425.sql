@@ -22,7 +22,7 @@ BEGIN
   SELECT pg_get_functiondef(to_regprocedure(sig)) INTO d;
   b:=position('BEGIN' in upper(d));
   IF b=0 THEN RAISE EXCEPTION 'BEGIN block missing in %',sig; END IF;
-  d:=regexp_replace(d,'(?i)\\mbegin\\M','BEGIN' || E'\\n  PERFORM public.driver_require_current_documents(auth.uid());\\n',1);
+  d:=regexp_replace(d,'(?i)\mbegin\M','BEGIN' || E'\\n  PERFORM public.driver_require_current_documents(auth.uid());\\n',1);
   EXECUTE d;
  END LOOP;
 END $$;
