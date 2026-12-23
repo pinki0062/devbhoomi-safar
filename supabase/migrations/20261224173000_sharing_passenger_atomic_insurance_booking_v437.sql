@@ -92,3 +92,29 @@ END
 $function$;
 REVOKE ALL ON FUNCTION public.book_sharing_seat_numbers_with_passengers(uuid,text[],jsonb,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.book_sharing_seat_numbers_with_passengers(uuid,text[],jsonb,text,text) TO authenticated;
+
+-- Admin-only read path for passenger manifests and real insurer status.
+CREATE OR REPLACE FUNCTION public.admin_list_sharing_passenger_insurance()
+RETURNS TABLE(
+  passenger_id uuid, booking_id uuid, trip_id uuid, seat_code text,
+  full_name text, age smallint, gender text, phone text,
+  insurance_status text, provider_key text, policy_reference text, issued_at timestamptz
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path=public,private,pg_temp
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.admin_has_permission('booking_management') THEN
+    RAISE EXCEPTION 'Booking management permission required' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY
+  SELECT p.id,p.booking_id,p.trip_id,p.seat_code,p.full_name,p.age,p.gender,p.phone,
+    i.status,i.provider_key,i.policy_reference,i.issued_at
+  FROM public.sharing_booking_passengers p
+  JOIN public.sharing_passenger_insurance i ON i.passenger_id=p.id
+  ORDER BY p.created_at DESC
+  LIMIT 1000;
+END
+$function$;
+REVOKE ALL ON FUNCTION public.admin_list_sharing_passenger_insurance() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.admin_list_sharing_passenger_insurance() TO authenticated;
