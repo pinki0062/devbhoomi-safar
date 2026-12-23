@@ -118,3 +118,5 @@ END
 $function$;
 REVOKE ALL ON FUNCTION public.admin_list_sharing_passenger_insurance() FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.admin_list_sharing_passenger_insurance() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
