@@ -1906,7 +1906,7 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, expi
   const user = await currentUser();
   const profile = result(await supabase.from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle());
   if (!profile) throw new Error('पहले Driver Registration पूरा करें, फिर दस्तावेज़ जमा करें।');
-  if (!uri || !['license','rc','pollution','insurance','fitness','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
+  if (!uri || !['identity','license','rc','pollution','insurance','fitness','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
   if (['license','insurance','pollution','fitness'].includes(documentType) && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution और Fitness Certificate की expiry date YYYY-MM-DD में भरना जरूरी है।');
   if (expiresAt && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt)) || Number.isNaN(Date.parse(expiresAt)) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
   const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
