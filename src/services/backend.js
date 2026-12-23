@@ -2088,3 +2088,13 @@ export async function requestSupportAiAnswer(threadId) {
   if (data?.error) throw new Error(data.error);
   return data;
 }
+
+
+export async function searchApprovedReplacementDrivers(phone) {
+  await currentUser();
+  return result(await supabase.rpc('driver_search_approved_replacement_candidates', { p_phone: String(phone || '') }));
+}
+export async function getAdminVehicleDriverChangeRequests() {
+  await currentUser();
+  return result(await supabase.rpc('admin_list_vehicle_driver_change_requests'));
+}
