@@ -90,7 +90,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path=public,pg_temp
-AS $
+AS $function$
 DECLARE v_driver_id uuid;
 BEGIN
   IF TG_TABLE_NAME='driver_profiles' THEN
@@ -113,7 +113,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$function$;
 
 DROP TRIGGER IF EXISTS trg_driver_identity_approval_guard ON public.driver_profiles;
 CREATE TRIGGER trg_driver_identity_approval_guard
