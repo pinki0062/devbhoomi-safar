@@ -3898,6 +3898,28 @@ export default function App() {
           <Button title="मेरे Service Areas" onPress={() => runBusy(async () => { const areas = await getDriverAvailableServiceAreas(); setDriverAreaRows(areas || []); setSelectedDriverAreaIds(driverProfile.service_areas?.length ? driverProfile.service_areas : (driverProfile.admin_service_areas || [])); go('serviceAreasDriver'); })} />
           <Button title="मेरे Documents" onPress={() => go('documents')} />
         </View> : null}
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Replacement Driver Request</Text>
+          <Text style={styles.cardSub}>केवल Admin-approved Driver चुनें। Request मंजूर होने से पहले वाहन कोई दूसरा Driver नहीं चला सकता।</Text>
+          <TextInput style={styles.input} value={replacementPhone} onChangeText={setReplacementPhone} keyboardType="phone-pad" placeholder="Replacement Driver का registered mobile" placeholderTextColor="#888" />
+          <Button title="Approved Driver खोजें" onPress={() => runBusy(async () => setReplacementCandidates(await searchApprovedReplacementDrivers(replacementPhone) || []))} />
+          {replacementCandidates.map(candidate => <TouchableOpacity key={candidate.driver_id} style={styles.record} onPress={() => setForm(old => ({...old,replacement_driver_id:candidate.driver_id}))}>
+            <Text style={styles.cardTitle}>{candidate.full_name || 'Approved Driver'}</Text>
+            <Text style={styles.cardSub}>{candidate.phone || ''} · {form.replacement_driver_id===candidate.driver_id?'Selected':'Select'}</Text>
+          </TouchableOpacity>)}
+          {ownedVehicles.filter(v => v.active && v.verification_status === 'approved').map(v => <TouchableOpacity key={v.id} style={styles.record} onPress={() => setReplacementVehicleId(v.id)}>
+            <Text style={styles.cardSub}>{replacementVehicleId===v.id?'✓ ':''}{v.registration_number} · {v.category}</Text>
+          </TouchableOpacity>)}
+          <TextInput style={styles.input} value={replacementReason} onChangeText={setReplacementReason} placeholder="अनुपस्थिति का कारण" placeholderTextColor="#888" />
+          <TextInput style={styles.input} value={replacementStart} onChangeText={setReplacementStart} placeholder="Start: 2026-12-25T09:00:00+05:30" placeholderTextColor="#888" />
+          <TextInput style={styles.input} value={replacementEnd} onChangeText={setReplacementEnd} placeholder="End: 2026-12-26T18:00:00+05:30" placeholderTextColor="#888" />
+          <Button title="Request Submit करें" onPress={() => runBusy(async () => { if (!form.replacement_driver_id || !replacementVehicleId) throw new Error('Approved Driver और Vehicle चुनें।'); await requestVehicleReplacementDriver({vehicleId:replacementVehicleId,replacementDriverId:form.replacement_driver_id,absenceReason:replacementReason,startsAt:replacementStart,endsAt:replacementEnd}); setReplacementChanges(await getMyVehicleDriverChanges() || []); Alert.alert('Request भेजी गई','Owner consent और Admin approval के बाद ही Replacement सक्रिय होगा।'); })} />
+          <Button title="मेरी Requests Refresh करें" onPress={() => runBusy(async () => setReplacementChanges(await getMyVehicleDriverChanges() || []))} />
+          {replacementChanges.map(item => <View key={item.request_id || item.id} style={styles.record}>
+            <Text style={styles.cardSub}>{item.registration_number || item.vehicle_id} · {item.status || item.request_status}</Text>
+            {item.status === 'pending_owner' ? <Button title="Vehicle Owner Consent" onPress={() => runBusy(async () => { await approveVehicleReplacementAsOwner(item.request_id || item.id); setReplacementChanges(await getMyVehicleDriverChanges() || []); })} /> : null}
+          </View>)}
+        </View>
         {ownedVehicles.map(v => <View key={v.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardTitle}>{v.category} · {v.registration_number}</Text>
           <Text style={styles.cardSub}>{v.company || ''} {v.model || v.make_model || ''} · {v.seats} seats · {v.fuel_type || 'Fuel not set'} · {(v.facilities || []).join(', ')} · Vehicle Review: {v.verification_status || 'pending'} · {v.active ? 'Active' : 'Inactive'}</Text>
