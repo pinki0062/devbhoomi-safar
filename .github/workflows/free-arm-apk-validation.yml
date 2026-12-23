@@ -82,6 +82,12 @@ jobs:
           app = app.replace(/(defaultConfig\s*\{)/, '$1\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }');
           fs.writeFileSync(appGradle, app);
 
+          const gradleProperties = 'android/gradle.properties';
+          let props = fs.readFileSync(gradleProperties, 'utf8');
+          props = props.replace(/^reactNativeArchitectures=.*\\r?\\n?/m, '');
+          props = props.trimEnd() + '\\nreactNativeArchitectures=armeabi-v7a,arm64-v8a\\n';
+          fs.writeFileSync(gradleProperties, props);
+
           const resolverSettings = 'node_modules/@react-native/gradle-plugin/settings.gradle.kts';
           let settings = fs.readFileSync(resolverSettings, 'utf8');
           const pluginDeclaration = /id\s*\(\s*["']org\.gradle\.toolchains\.foojay-resolver-convention["']\s*\)\s*\.\s*version\s*\(\s*["']0\.5\.0["']\s*\)/g;
@@ -109,10 +115,12 @@ jobs:
           test -s "$APK"
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --verbose "$APK"
-          unzip -l "$APK" > apk-contents.txt
-          grep -q 'lib/arm64-v8a/' apk-contents.txt
-          grep -q 'lib/armeabi-v7a/' apk-contents.txt
-          if grep -Eq 'lib/(x86|x86_64)/' apk-contents.txt; then
+          unzip -Z1 "$APK" > apk-contents.txt
+          grep -q '^lib/arm64-v8a/' apk-contents.txt
+          grep -q '^lib/armeabi-v7a/' apk-contents.txt
+          ABIS="$(grep -E '^lib/[^/]+/' apk-contents.txt | cut -d/ -f2 | sort -u | tr '\\n' ' ')"
+          echo "PACKAGED_ABIS=$ABIS"
+          if grep -Eq '^lib/(x86|x86_64)/' apk-contents.txt; then
             echo 'Unexpected x86 libraries remain in ARM-only APK.'
             exit 1
           fi
