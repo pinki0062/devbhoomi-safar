@@ -1886,7 +1886,7 @@ export async function setAdminServiceAreaStatus(id, active) {
 export async function getMyDriverDocuments() {
   const user = await currentUser();
   return result(await supabase.from('driver_documents')
-    .select('id,document_type,storage_path,review_status,created_at')
+    .select('id,document_type,vehicle_id,storage_path,review_status,expires_at,created_at')
     .eq('driver_id', user.id).order('created_at', { ascending: false }));
 }
 export async function getMyDriverBookingHistory() {
@@ -1902,11 +1902,18 @@ export async function getMyDriverEarnings() {
   return { completedRides: completed.length, grossCompletedFare: Number(total.toFixed(2)), rows: completed };
 }
 
-export async function uploadMyDriverDocument({ uri, fileName, documentType, expiresAt = null, ocrData = null }) {
+export async function uploadMyDriverDocument({ uri, fileName, documentType, vehicleId = null, expiresAt = null, ocrData = null }) {
   const user = await currentUser();
   const profile = result(await supabase.from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle());
   if (!profile) throw new Error('पहले Driver Registration पूरा करें, फिर दस्तावेज़ जमा करें।');
   if (!uri || !['identity','license','rc','pollution','insurance','fitness','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
+  const vehicleDocument = ['rc','pollution','insurance','fitness'].includes(documentType);
+  if (vehicleDocument && !vehicleId) throw new Error('इस दस्तावेज़ के लिए संबंधित वाहन चुनना जरूरी है।');
+  if (!vehicleDocument && vehicleId) throw new Error('Aadhaar, Licence और Live Photo Driver-level documents हैं; इनके लिए वाहन न चुनें।');
+  if (vehicleDocument) {
+    const owned = result(await supabase.from('vehicles').select('id').eq('id', vehicleId).eq('driver_id', user.id).maybeSingle());
+    if (!owned) throw new Error('चुना गया वाहन आपके खाते से संबंधित नहीं है।');
+  }
   if (['license','insurance','pollution','fitness'].includes(documentType) && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution और Fitness Certificate की expiry date YYYY-MM-DD में भरना जरूरी है।');
   if (expiresAt && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt)) || Number.isNaN(Date.parse(expiresAt)) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
   const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -1920,7 +1927,7 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, expi
   if (!blob.size || blob.size > 10 * 1024 * 1024) throw new Error('फाइल खाली है या 10 MB से बड़ी है।');
   const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType: types[ext], upsert:false });
   if (uploaded.error) throw uploaded.error;
-  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, document_type:documentType, storage_path:path, review_status:'pending', expires_at:expiresAt || null }).select().single();
+  const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, vehicle_id:vehicleId || null, document_type:documentType, storage_path:path, review_status:'pending', expires_at:expiresAt || null }).select().single();
   if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
   const safeOcr = documentType === 'rc' && ocrData && !ocrData.error ? ocrData : null;
   if (safeOcr && String(safeOcr.rawText || '').trim()) {
