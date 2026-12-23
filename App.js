@@ -3857,6 +3857,23 @@ export default function App() {
         <Button title="खोज साफ करें" color="#777" onPress={() => setDriverAreaSearch('')} />
       </>;
     }
+    if (page === 'adminReplacementDrivers') {
+      return <>
+        <Text style={styles.sectionTitle}>Replacement Driver Requests</Text>
+        <Text style={styles.cardSub}>Insurance conditions, replacement driver documents और vehicle owner consent verify करने के बाद ही मंजूरी दें।</Text>
+        <Button title="Refresh Requests" onPress={() => runBusy(async () => setAdminReplacementChanges(await getAdminVehicleDriverChangeRequests() || []))} />
+        {adminReplacementChanges.map(item => <View key={item.request_id} style={styles.record}>
+          <Text style={styles.cardTitle}>{item.registration_number || item.vehicle_id}</Text>
+          <Text style={styles.cardSub}>{item.replacement_driver_name || item.replacement_driver_id} · {item.replacement_driver_phone || ''}</Text>
+          <Text style={styles.cardSub}>{item.absence_reason} · {item.request_status}</Text>
+          <Text style={styles.cardSub}>{new Date(item.starts_at).toLocaleString()} – {new Date(item.ends_at).toLocaleString()}</Text>
+          {item.request_status === 'pending_admin' ? <Button title="Insurance verify करके Approve" onPress={() => Alert.alert('Insurance Verification','क्या आपने insurance policy की validity और authorized/replacement driver की शर्तें verify की हैं?', [{text:'Cancel',style:'cancel'},{text:'Verified & Approve',onPress:() => runBusy(async () => { await reviewAdminVehicleReplacement(item.request_id,'approved',true); setAdminReplacementChanges(await getAdminVehicleDriverChangeRequests() || []); })}])} /> : null}
+          {item.request_status === 'pending_admin' ? <Button title="Reject Request" color="#B3261E" onPress={() => runBusy(async () => { await reviewAdminVehicleReplacement(item.request_id,'rejected',false,'Admin review rejected'); setAdminReplacementChanges(await getAdminVehicleDriverChangeRequests() || []); })} /> : null}
+        </View>)}
+        {!adminReplacementChanges.length ? <Text style={styles.empty}>Requests देखने के लिए Refresh दबाएँ।</Text> : null}
+      </>;
+    }
+
     if (page === 'driverVehicles') {
       const requiredDocTypes = ['license','rc','pollution','insurance','live_photo'];
       const latestDocByType = Object.fromEntries(requiredDocTypes.map(type => [
