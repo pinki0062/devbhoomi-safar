@@ -1,3 +1,6 @@
+import { prepareHotelPhoto } from './hotelPhotoMedia';
+import { makePhotoUploadKey } from './photoBinary.mjs';
+import { friendlyError } from './userFacingErrors.mjs';
 import { validateRoomDraft } from './hotelRoomDetails.mjs';
 // Devbhoomi Safar backend service layer.
 // Configure src/services/supabase.js before using these methods.
@@ -1134,45 +1137,69 @@ export async function setMyHotelRoomActive(roomId, active) {
 
 // HOTEL OWNER: upload a photo to the private bucket. The database/storage
 // policies keep the file in the owner's folder and create a pending review row.
-export async function uploadMyHotelImage({ hotelId, roomId = null, uri, fileName, imageType = 'gallery', isCover = false }) {
+export async function uploadMyHotelImage({ hotelId, roomId = null, uri, width, height, fileSize, uploadKey, imageType = 'gallery', isCover = false, onProgress = () => {} }) {
   const user = await currentUser();
-  if (!hotelId || !uri) throw new Error('होटल और फोटो दोनों चुनना जरूरी है।');
-
+  if (!hotelId) throw friendlyError('hotel_select');
+  if (!uri) throw friendlyError('photo_select');
   const hotel = result(await supabase.from('hotels').select('id,owner_id')
     .eq('id', hotelId).eq('owner_id', user.id).single());
-  if (!hotel) throw new Error('यह होटल आपके खाते से जुड़ा नहीं है।');
+  if (!hotel) throw friendlyError('hotel_select');
+  if (!['exterior','room','gallery'].includes(imageType)) throw friendlyError('invalid');
+  if (imageType === 'room') {
+    if (!roomId) throw friendlyError('room_select');
+    const room = result(await supabase.from('hotel_rooms').select('id').eq('id',roomId).eq('hotel_id',hotelId).is('archived_at',null).maybeSingle());
+    if (!room) throw friendlyError('room_select');
+  } else if (roomId) throw friendlyError('invalid');
 
-  const cleanName = (fileName || `hotel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const extension = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-  const contentType = {png:'image/png',webp:'image/webp',jpg:'image/jpeg',jpeg:'image/jpeg'}[extension];
-  if (!contentType) throw new Error('JPG, PNG या WEBP फोटो चुनें।');
-  const storagePath = `${user.id}/${hotelId}/${Date.now()}-${cleanName}`;
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से फोटो पढ़ी नहीं जा सकी।');
-  const fileBody = await response.arrayBuffer();
-  if (fileBody.byteLength > 10 * 1024 * 1024) throw new Error('फोटो का आकार 10 MB से कम रखें।');
+  const key = uploadKey || makePhotoUploadKey();
+  if (!/^[a-f0-9]{32}$/.test(key)) throw friendlyError('invalid');
+  const {buffer,extension,contentType} = await prepareHotelPhoto({uri,width,height,fileSize,onProgress});
+  const storagePath = `${user.id}/${hotelId}/${key}.${extension}`;
+  const bucket = supabase.storage.from('hotel-images');
+  const findSaved = async () => result(await supabase.from('hotel_images').select('*')
+    .eq('storage_path',storagePath).eq('hotel_id',hotelId).eq('owner_id',user.id).maybeSingle());
+  const checked = row => {
+    if ((row.room_id || null) !== roomId || row.image_type !== imageType) throw friendlyError('invalid');
+    return row;
+  };
+  const withPreview = async row => {
+    try {
+      const signed = await bucket.createSignedUrl(storagePath,60*60);
+      return {...row,image_url:signed.data?.signedUrl || uri};
+    } catch { return {...row,image_url:uri}; }
+  };
+  const existing = await findSaved();
+  if (existing) return withPreview(checked(existing));
 
-  const upload = await supabase.storage.from('hotel-images').upload(storagePath, fileBody, {
-    contentType, upsert: false
-  });
-  if (upload.error) throw upload.error;
-
+  onProgress('uploading');
+  const upload = await bucket.upload(storagePath, buffer, {contentType,upsert:false});
+  if (upload.error) {
+    // The same immutable key is deliberately reused after an interrupted attempt.
+    // No overwrite and no new metadata unless this owner's object really exists.
+    const duplicate = String(upload.error.statusCode)==='409' || Number(upload.error.status)===409 ||
+      /already exists|duplicate/i.test(String(upload.error.message));
+    if (!duplicate) throw upload.error;
+    const existingFile = await bucket.createSignedUrl(storagePath,60);
+    if (existingFile.error || !existingFile.data?.signedUrl) throw upload.error;
+  }
+  onProgress('saving');
   const saved = await supabase.from('hotel_images').insert({
-    hotel_id: hotelId,
-    owner_id: user.id,
-    storage_path: storagePath,
-    image_type: imageType,
-    ...(roomId ? {room_id:roomId} : {}),
-    is_cover: Boolean(isCover) && !roomId,
-    approval_status: 'pending'
+    hotel_id:hotelId, owner_id:user.id, storage_path:storagePath,
+    image_type:imageType, ...(roomId ? {room_id:roomId} : {}),
+    is_cover:Boolean(isCover) && !roomId, approval_status:'pending'
   }).select().single();
-
   if (saved.error) {
-    // Avoid leaving an unreferenced private file if metadata insertion fails.
-    await supabase.storage.from('hotel-images').remove([storagePath]);
+    // A connection may drop after commit. Recover the existing row before
+    // considering cleanup; never delete a file that might already be referenced.
+    const recovered = await findSaved();
+    if (recovered) return withPreview(checked(recovered));
+    // Definitive validation failures can remove our unreferenced object (RLS checks).
+    if (['23514','23503','23502','42501','P0001'].includes(String(saved.error.code))) {
+      await bucket.remove([storagePath]).catch(()=>{});
+    }
     throw saved.error;
   }
-  return saved.data;
+  return withPreview(saved.data);
 }
 
 export async function getMyHotelImages(hotelId) {
@@ -1758,13 +1785,21 @@ export async function setAdminCustomerAccountStatus(userId, status) {
   }));
 }
 
+async function hotelMediaNames(rows) {
+  const ids=[...new Set((rows || []).map(row=>row.hotel_id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const {data,error}=await supabase.from('hotels').select('id,name,address').in('id',ids);
+  if (error) { if (__DEV__) console.log('Hotel media names:',error); return new Map(); }
+  return new Map((data || []).map(h=>[h.id,h]));
+}
 // ADMIN: review private hotel media through server-side admin-checked RPCs.
 export async function getAdminPendingHotelImages() {
   await currentUser();
   const rows = result(await supabase.rpc('admin_list_pending_hotel_images'));
+  const hotels = await hotelMediaNames(rows);
   return Promise.all((rows || []).map(async row => {
     const { data, error } = await supabase.storage.from('hotel-images').createSignedUrl(row.storage_path, 15 * 60);
-    return { ...row, preview_url: error ? null : data?.signedUrl || null };
+    return { ...row, hotel_name:hotels.get(row.hotel_id)?.name, hotel_address:hotels.get(row.hotel_id)?.address, preview_url: error ? null : data?.signedUrl || null };
   }));
 }
 export async function setAdminHotelImageStatus(imageId, status) {
@@ -1774,9 +1809,10 @@ export async function setAdminHotelImageStatus(imageId, status) {
 export async function getAdminPendingHotelDocuments() {
   await currentUser();
   const rows = result(await supabase.rpc('admin_list_pending_hotel_documents'));
+  const hotels = await hotelMediaNames(rows);
   return Promise.all((rows || []).map(async row => {
     const { data, error } = await supabase.storage.from('hotel-documents').createSignedUrl(row.storage_path, 15 * 60);
-    return { ...row, preview_url: error ? null : data?.signedUrl || null };
+    return { ...row, hotel_name:hotels.get(row.hotel_id)?.name, hotel_address:hotels.get(row.hotel_id)?.address, preview_url: error ? null : data?.signedUrl || null };
   }));
 }
 export async function setAdminHotelDocumentStatus(documentId, status) {

@@ -45,8 +45,8 @@ test('allowed bed arrangements match the staging SQL and invalid room names cann
 });
 test('hotel owner and customer listings show separate category, beds and capacity with grey dropdown examples',()=>{
   const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
-  assert.match(app,/roomTypeOptions\(lang\),lang==='hi'\?'जैसे: Deluxe Room':'E.g. Deluxe Room'/);
-  assert.match(app,/bedTypeOptions\(lang\),lang==='hi'\?'जैसे: 1 Double Bed':'E.g. 1 Double Bed'/);
+  assert.match(app,/roomTypeOptions\(lang\),lang==='hi'\?'जैसे: डीलक्स कमरा':'E.g. Deluxe Room'/);
+  assert.match(app,/bedTypeOptions\(lang\),lang==='hi'\?'जैसे: 1 डबल बेड':'E.g. 1 Double Bed'/);
   assert.match(app,/color:selected\?'#111318':FORM_HINT_COLOR/);
   assert.match(app,/role !== 'admin' && \['hotel_id','room_id','vehicle_id'\].includes\(field\)\) return null/);
   assert.ok((app.match(/roomDetailLabel\(/g)||[]).length>=4);
