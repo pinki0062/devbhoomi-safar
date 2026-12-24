@@ -40,7 +40,7 @@ export default function DemoMode({ onExit }) {
   const hotel=hotels.find(h=>h.id===selectedHotel)||hotels[0];
   const rate=terrain==='plain'?vehicle.plain:vehicle.hill;
   const rawFare=distance*rate;
-  const fare=mode==='Sharing'?rawFare/Math.max(1,vehicle.seats):rawFare;
+  const fare=mode==='Sharing'?(rawFare/Math.max(1,vehicle.seats))*Math.min(seats,vehicle.seats):rawFare;
   const summary=useMemo(()=>({bookings:bookings.length,reservations:reservations.length,sos:sos.length}),[bookings,reservations,sos]);
   const say=(title,message)=>Alert.alert(title,message,[{text:'ठीक है'}]);
   const bookTaxi=()=>{
@@ -79,7 +79,7 @@ export default function DemoMode({ onExit }) {
         <Text style={s.label}>Area type</Text><View style={s.options}><Btn small value="Plain" active={terrain==='plain'} onPress={()=>setTerrain('plain')}/><Btn small value="Hilly" active={terrain==='hill'} onPress={()=>setTerrain('hill')}/></View>
         <Text style={s.label}>Demo distance: {distance} km</Text><View style={s.options}><Btn small value="50 km" active={distance===50} onPress={()=>setDistance(50)}/><Btn small value="100 km" active={distance===100} onPress={()=>setDistance(100)}/><Btn small value="200 km" active={distance===200} onPress={()=>setDistance(200)}/></View>
         {mode==='Sharing'&&<><Text style={s.label}>आपकी सीटें</Text><View style={s.options}><Btn small value="1 Seat" active={seats===1} onPress={()=>setSeats(1)}/><Btn small value="2 Seats" active={seats===2} onPress={()=>setSeats(2)}/><Btn small value="3 Seats" active={seats===3} onPress={()=>setSeats(3)}/></View></>}
-        <View style={s.fareBox}><Text style={s.fareTitle}>अनुमानित Demo Fare</Text><Text style={s.fare}>{money(fare)}</Text><Text style={s.meta}>{money(rate)} / km · {terrain==='plain'?'Plain':'Hilly'} · {mode==='Sharing'?'प्रति सीट का sample विभाजन':'Personal / Local sample fare'}</Text><Text style={s.meta}>यह illustrative calculation है; live fare quote नहीं।</Text></View>
+        <View style={s.fareBox}><Text style={s.fareTitle}>अनुमानित Demo Fare</Text><Text style={s.fare}>{money(fare)}</Text><Text style={s.meta}>{money(rate)} / km · {terrain==='plain'?'Plain':'Hilly'} · {mode==='Sharing'?'चुनी हुई सीटों का sample कुल किराया':'Personal / Local sample fare'}</Text><Text style={s.meta}>यह illustrative calculation है; live fare quote नहीं।</Text></View>
         <TouchableOpacity style={s.button} onPress={bookTaxi}><Text style={s.buttonText}>Demo Taxi Book करें</Text></TouchableOpacity>
       </Card>
       <Text style={s.heading}>Hotel Reservation Simulation</Text>
