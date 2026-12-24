@@ -1415,6 +1415,22 @@ export async function createCustomerSosIncident({ bookingId = null, note = null,
   }));
 }
 
+export async function createDriverSosIncident({ tripId, latitude = null, longitude = null, accuracyMeters = null, note = null, idempotencyKey = null } = {}) {
+  await currentUser();
+  if (!tripId) throw new Error('Active Sharing Trip ID जरूरी है।');
+  const hasLat = latitude !== null && Number.isFinite(Number(latitude)) && Number(latitude) >= -90 && Number(latitude) <= 90;
+  const hasLng = longitude !== null && Number.isFinite(Number(longitude)) && Number(longitude) >= -180 && Number(longitude) <= 180;
+  const safeAccuracy = accuracyMeters !== null && Number.isFinite(Number(accuracyMeters)) && Number(accuracyMeters) >= 0 ? Number(accuracyMeters) : null;
+  return result(await supabase.rpc('create_driver_sos_incident', {
+    p_trip_id: tripId,
+    p_latitude: hasLat && hasLng ? Number(latitude) : null,
+    p_longitude: hasLat && hasLng ? Number(longitude) : null,
+    p_accuracy_meters: hasLat && hasLng ? safeAccuracy : null,
+    p_user_note: String(note || '').trim() || null,
+    p_idempotency_key: idempotencyKey
+  }));
+}
+
 export async function getAdminSosIncidents(limit = 100) {
   await currentUser();
   return result(await supabase.rpc('admin_list_sos_incidents', { p_limit: limit }));
