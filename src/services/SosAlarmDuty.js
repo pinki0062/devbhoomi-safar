@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, AppState, Linking, Platform, StyleSheet, Text, TouchableOpacity, View, Vibration } from 'react-native';
+import { createVideoPlayer } from 'expo-video';
+import { createAdminAlarmOutput } from './adminAlarmOutput.mjs';
 import { supabase } from './supabase';
 import { createSosAlarmMonitor, SOS_ALARM_CHANNEL, SOS_ALARM_SOUND } from './sosAlarmCore.mjs';
 
@@ -36,34 +38,24 @@ async function prepareSound() {
   return n;
 }
 function makeOutput(){
-  let epoch=0, current=null;
-  async function clear(){
-    epoch++;const old=current;current=null;
-    if(old){const n=await import('expo-notifications');await n.dismissNotificationAsync(old).catch(()=>{});}
-  }
-  async function ring(test=false){
-    const gen=epoch;const n=await import('expo-notifications');
-    if(gen!==epoch)return;
-    const permission=await n.getPermissionsAsync();
-    if(!permission.granted)throw Error('Notification permission missing');
-    if(Platform.OS==='android'){
-      const channel=await n.getNotificationChannelAsync(SOS_ALARM_CHANNEL);
-      if(!channel || channel.importance<n.AndroidImportance.HIGH || channel.sound===null)throw Error('Emergency channel disabled');
-    }
-    if(gen!==epoch)return;
-    const id=await n.scheduleNotificationAsync({
-      content:{
-        title:'D-SAFAR',
-        body:test?'Emergency Sound Test — कोई वास्तविक SOS नहीं।':'ऐप खोलकर सुरक्षा सूचना देखें।',
-        sound:SOS_ALARM_SOUND,
-        data:{dsafarSosAlarm:true,soundTest:test}
-      },
-      trigger:Platform.OS==='android'?{channelId:SOS_ALARM_CHANNEL}:null
-    });
-    if(gen!==epoch){await n.dismissNotificationAsync(id).catch(()=>{});return;}
-    const old=current;current=id;if(old)await n.dismissNotificationAsync(old).catch(()=>{});
-  }
-  return {ring,clear};
+  const sound=createAdminAlarmOutput({createPlayer:()=>{
+    if(!['android','ios'].includes(Platform.OS))throw Error('Mobile audio unavailable');
+    const player=createVideoPlayer(require('../../assets/dsafar_emergency_local_loud.wav'));
+    try {
+      player.volume=1;player.muted=false;player.loop=false;
+      player.audioMixingMode='duckOthers';
+      player.staysActiveInBackground=false;
+      player.showNowPlayingNotification=false;
+      return player;
+    } catch(error){player.release();throw error;}
+  }});
+  return {
+    async ring(){
+      try{Vibration.vibrate(450);}catch(_){}
+      await sound.ring();
+    },
+    clear(){sound.clear();Vibration.cancel();}
+  };
 }
 const off={running:false,status:'off',open:null,lastSuccess:null,soundError:false};
 export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKey,userId}) {
@@ -71,14 +63,18 @@ export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKe
   const [testing,setTesting]=useState(false);
   const [backgroundTest,setBackgroundTest]=useState('idle');
   const backgroundTestRef=useRef({generation:0,id:null});
+  const testRef=useRef({generation:0,busy:false});
   const [state,setState]=useState(off);
   const [foreground,setForeground]=useState(AppState.currentState==='active');
   const output=useRef(null);if(!output.current)output.current=makeOutput();
   const monitor=useRef(null);
   const alive=useRef(true);
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;void output.current.clear();void cancelBackgroundTest(false);};},[]);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;testRef.current.generation++;testRef.current.busy=false;output.current.clear();void cancelBackgroundTest(false);};},[]);
   useEffect(()=>{
-    const sub=AppState.addEventListener('change',s=>setForeground(s==='active'));
+    const sub=AppState.addEventListener('change',s=>{
+      setForeground(s==='active');
+      if(s!=='active'){testRef.current.generation++;testRef.current.busy=false;output.current.clear();if(alive.current)setTesting(false);}
+    });
     return ()=>sub.remove();
   },[]);
   useEffect(()=>{
@@ -98,18 +94,30 @@ export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKe
   },[armed,foreground,userId]);
   useEffect(()=>{if(hintId)void monitor.current?.refresh({hint:true});},[hintId]);
   useEffect(()=>{if(refreshKey)void monitor.current?.refresh();},[refreshKey]);
+  useEffect(()=>{
+    if(isSafetyPage)return;
+    testRef.current.generation++;testRef.current.busy=false;
+    setTesting(false);
+    if(!armed)output.current.clear();
+    void cancelBackgroundTest();
+  },[isSafetyPage,armed]);
   async function testAndArm(){
-    if(testing)return;
-    setTesting(true);
+    if(testRef.current.busy||armed||!foreground)return;
+    const gen=++testRef.current.generation;
+    testRef.current.busy=true;setTesting(true);
+    const current=()=>alive.current&&testRef.current.generation===gen&&AppState.currentState==='active';
+    const finish=()=>{if(current()){testRef.current.busy=false;setTesting(false);}};
     try{
-      await prepareSound();await output.current.ring(true);
-      if(!alive.current)return;
-      Alert.alert('Emergency Sound Test','क्या अलग Emergency Beep और vibration सुनाई/महसूस हुई? यह वास्तविक SOS नहीं है।',[
-        {text:'नहीं',style:'cancel',onPress:()=>{setArmed(false);}},
-        {text:'हाँ, ड्यूटी शुरू करें',onPress:()=>{if(alive.current)setArmed(true);}}
-      ]);
-    }catch(e){if(alive.current)Alert.alert('Emergency Sound तैयार नहीं','Notification और Sound settings जाँचें। Monitor को तैयार नहीं माना गया है।');}
-    finally{if(alive.current)setTesting(false);}
+      // Direct foreground playback does not depend on a notification channel.
+      await output.current.ring();
+      if(!current())return;
+      Alert.alert('Emergency Sound Test','क्या अलग Emergency Beep सुनाई दी? यह केवल इस फोन का परीक्षण है, वास्तविक SOS नहीं।',[
+        {text:'नहीं',style:'cancel',onPress:()=>{if(current()){setArmed(false);finish();}}},
+        {text:'हाँ, ड्यूटी शुरू करें',onPress:()=>{if(current()){setArmed(true);finish();}}}
+      ],{cancelable:false});
+    }catch(e){
+      if(current()){finish();Alert.alert('Emergency Sound तैयार नहीं','Media Volume और फोन के Speaker / Bluetooth की जाँच करें। Monitor को तैयार नहीं माना गया है।');}
+    }
   }
   // An authorized Safety Center operator may schedule a single LOCAL sound
   // drill then lock the screen. No worker, push delivery or readiness enrollment.
@@ -132,7 +140,7 @@ export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKe
       if(!alive.current || gen!==backgroundTestRef.current.generation)return;
       const id=await n.scheduleNotificationAsync({
         content:{ title:'D-SAFAR',body:'Emergency Sound Test — कोई वास्तविक SOS नहीं।',sound:SOS_ALARM_SOUND,data:{dsafarSosAlarm:true,soundTest:true,backgroundTest:true} },
-        trigger:{type:n.SchedulableTriggerInputTypes.TIME_INTERVAL,seconds:15,channelId:SOS_ALARM_CHANNEL}
+        trigger:{type:n.SchedulableTriggerInputTypes.TIME_INTERVAL,seconds:15,repeats:false,channelId:SOS_ALARM_CHANNEL}
       });
       if(!alive.current || gen!==backgroundTestRef.current.generation){await n.cancelScheduledNotificationAsync(id).catch(()=>{});await n.dismissNotificationAsync(id).catch(()=>{});return;}
       backgroundTestRef.current.id=id;setBackgroundTest('scheduled');
@@ -149,10 +157,11 @@ export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKe
       <Text style={styles.sub}>यह foreground monitor है। Background में Push Notification की अलग अनुमति और परीक्षण जरूरी हैं।</Text>
       {Platform.OS==='android'?<View>
         <Text style={styles.sub}>Background Sound Test केवल इस फोन में एक स्थानीय test notification भेजता है। वास्तविक Push बंद है।</Text>
-        {backgroundTest==='scheduled'?<><Text style={styles.sub}>15 सेकंड के अंदर फोन लॉक करें। आवाज आने के बाद वापस आकर परिणाम जाँचें। यह server readiness approval नहीं है।</Text><TouchableOpacity onPress={()=>void cancelBackgroundTest()} style={styles.secondary}><Text style={styles.secondaryText}>Test समाप्त करें / Cancel Test</Text></TouchableOpacity></>:<TouchableOpacity disabled={backgroundTest==='preparing'||urgent} onPress={()=>void scheduleBackgroundTest()} style={styles.button}><Text style={styles.buttonText}>{backgroundTest==='preparing'?'Preparing…':'Background Emergency Sound Test'}</Text></TouchableOpacity>}
-        {backgroundTest==='failed'?<Text style={styles.warning}>Test schedule नहीं हुआ। Notification permission और Sound settings जाँचें।</Text>:null}
+        {backgroundTest==='scheduled'?<><Text style={styles.sub}>फोन लॉक करें। स्थानीय notification लगभग 15 सेकंड बाद निर्धारित है; Android की battery/scheduling settings से देर हो सकती है। आवाज सुनने के बाद वापस आकर Test समाप्त करें। केवल schedule होना आवाज आने की पुष्टि नहीं है।</Text><TouchableOpacity onPress={()=>void cancelBackgroundTest()} style={styles.secondary}><Text style={styles.secondaryText}>Test समाप्त करें / Cancel Test</Text></TouchableOpacity></>:<TouchableOpacity disabled={backgroundTest==='preparing'||urgent} onPress={()=>void scheduleBackgroundTest()} style={styles.button}><Text style={styles.buttonText}>{backgroundTest==='preparing'?'Preparing…':'Background Emergency Sound Test'}</Text></TouchableOpacity>}
+        {backgroundTest==='failed'?<Text style={styles.warning}>Test schedule नहीं हुआ। Notification permission और D-SAFAR Emergency SOS channel की Sound settings जाँचें।</Text>:null}
       </View>:null}
-      <TouchableOpacity disabled={testing} onPress={testAndArm} style={styles.button}><Text style={styles.buttonText}>{testing?'Testing…':'Emergency Sound Test / Start Duty'}</Text></TouchableOpacity>
+      <TouchableOpacity disabled={testing||armed||!foreground} onPress={testAndArm} style={styles.button}><Text style={styles.buttonText}>{testing?'Testing…':armed?'Emergency Sound Test पूरा · Duty चालू':'Emergency Sound Test / Start Duty'}</Text></TouchableOpacity>
+      <TouchableOpacity onPress={()=>Linking.openSettings().catch(()=>Alert.alert('Sound settings','फोन की Settings में D-SAFAR Notifications और Media Volume जाँचें।'))} style={styles.secondary}><Text style={styles.secondaryText}>फोन की Sound / Notification Settings</Text></TouchableOpacity>
       {armed?<TouchableOpacity onPress={()=>Alert.alert('ड्यूटी समाप्त करें?','सुनिश्चित करें कि कोई दूसरा अधिकृत Monitor चालू है।',[{text:'रद्द करें',style:'cancel'},{text:'Stop Duty',onPress:()=>setArmed(false)}])} style={styles.secondary}><Text style={styles.secondaryText}>Stop Duty</Text></TouchableOpacity>:null}
     </>:null}
     {!isSafetyPage?<TouchableOpacity onPress={onOpenSafety} style={styles.button}><Text style={styles.buttonText}>Safety Center खोलें</Text></TouchableOpacity>:null}
