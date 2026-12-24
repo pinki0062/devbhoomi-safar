@@ -49,10 +49,9 @@ incidents. In-app SOS creation, recipient notifications, Safety Center, and the
    create database `dsafar_push_test` and run
    `psql -X -v ON_ERROR_STOP=1 -d dsafar_push_test -f supabase/pending/sos_push_delivery_fixture.sql`.
    It loads the real original device-token migration and draft against a
-   minimal schema. Run additional concurrent sessions to verify SKIP LOCKED,
-   lease expiry, maximum attempts, exact-token cleanup after rotation,
-   permission removal and late receipt handling; run Supabase advisors and
-   a full Supabase local integration test with actual Auth.
+   minimal schema. Run the additional isolated regression SQL and
+   simultaneous worker claims using the `D-SAFAR SOS Push — Isolated PostgreSQL Validation`
+   workflow. Run Supabase advisors and full integration with actual Auth separately.
 3. After those tests, create the actual versioned migration with
    `supabase migration new sos_push_delivery`, review the generated file and
    security grants, and get separate approval before applying to staging.
