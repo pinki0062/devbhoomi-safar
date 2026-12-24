@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
 
 // Fully isolated local demo fixtures. No Supabase/Auth/Storage calls are made here.
 const taxis = [
@@ -16,7 +16,17 @@ export default function DemoMode({ onExit }) {
   const [reservations,setReservations]=useState([]);
   const [notice,setNotice]=useState('यह अलग Demo Mode है। यहाँ की बुकिंग Live ग्राहक/पार्टनर डेटा में नहीं जाती।');
   const summary=useMemo(()=>({bookings:bookings.length,reservations:reservations.length}),[bookings,reservations]);
-  const action=(kind,item)=>{ const row={id:'DEMO-'+Date.now(),item:item.name,kind,status:'Demo Confirmed'}; if(kind==='Taxi Booking')setBookings(old=>[row,...old]);else setReservations(old=>[row,...old]); setNotice(kind+' सफल — केवल Demo रिकॉर्ड में सेव हुआ।'); };
+  const action=(kind,item)=>{
+    const row={id:'DEMO-'+Date.now(),item:item.name,kind,status:'Demo Confirmed'};
+    if(kind==='Taxi Booking') setBookings(old=>[row,...old]);
+    else setReservations(old=>[row,...old]);
+    setNotice(kind+' सफल — केवल Demo रिकॉर्ड में सेव हुआ।');
+    Alert.alert(
+      kind==='Taxi Booking'?'Demo Taxi Booking सफल':'Demo Hotel Reservation सफल',
+      item.name+'\\nStatus: Demo Confirmed\\n\\nयह केवल Demo रिकॉर्ड है। Live Booking या Live डेटा में कोई बदलाव नहीं हुआ।',
+      [{text:'ठीक है'}]
+    );
+  };
   const Btn=({value,onPress,active})=><TouchableOpacity onPress={onPress} style={[s.tab,active&&s.active]}><Text style={[s.tabText,active&&{color:'#fff'}]}>{value}</Text></TouchableOpacity>;
   return <ScrollView contentContainerStyle={s.wrap}>
     <View style={s.banner}><Text style={s.kicker}>DEV BHOOMI SAFAR</Text><Text style={s.title}>Demo Testing Centre</Text><Text style={s.sub}>केवल परीक्षण · Live डेटा से अलग</Text></View>
