@@ -40,10 +40,26 @@ if(!/^[0-9a-f]{64}$/.test(token)){statusEl.textContent='गलत या अध�
     const token = String(body.token || "");
     if (!/^[0-9a-f]{64}$/.test(token)) return json({ error: "Invalid link" }, 400);
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-    const { data, error } = await admin.rpc("public_get_shared_trip_live_location", { p_token_hash: await hashToken(token) });
-    if (error) return json({ error: "Live Map is unavailable" }, 403);
-    const location = Array.isArray(data) ? data[0] : data;
-    return location ? json({ location }) : json({ error: "यह Live Map लिंक समाप्त या बंद हो चुका है।" }, 404);
+    const tokenHash = await hashToken(token);
+    const now = new Date().toISOString();
+    const { data: share, error: shareError } = await admin.from("shared_taxi_public_location_shares")
+      .select("trip_id").eq("token_hash", tokenHash).is("revoked_at", null).gt("expires_at", now).maybeSingle();
+    if (shareError || !share) return json({ error: "यह Live Map लिंक समाप्त या बंद हो चुका है।" }, 404);
+    const { data: trip } = await admin.from("shared_taxi_trips").select("id")
+      .eq("id", share.trip_id).in("status", ["scheduled", "started"]).maybeSingle();
+    if (!trip) return json({ error: "यह यात्रा पूरी या रद्द हो चुकी है।" }, 404);
+    const { data: passenger } = await admin.from("shared_taxi_bookings").select("id")
+      .eq("trip_id", trip.id).eq("status", "confirmed").limit(1).maybeSingle();
+    if (!passenger) return json({ error: "इस यात्रा की पुष्टि की गई बुकिंग उपलब्ध नहीं है।" }, 404);
+    const { data: location, error: locationError } = await admin.from("shared_taxi_driver_locations")
+      .select("latitude,longitude,accuracy_meters,updated_at,expires_at")
+      .eq("trip_id", trip.id).gt("expires_at", now).maybeSingle();
+    if (locationError || !location) return json({ error: "Driver की Live Location अभी उपलब्ध नहीं है।" }, 404);
+    return json({ location: {
+      latitude: location.latitude, longitude: location.longitude,
+      accuracy_meters: location.accuracy_meters, updated_at: location.updated_at,
+      is_stale: Date.now() - new Date(location.updated_at).getTime() > 45000
+    } });
   }
 
   const authHeader = req.headers.get("Authorization") || "";
