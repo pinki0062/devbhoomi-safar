@@ -642,6 +642,7 @@ export default function App() {
   const [adminMessagePhone, setAdminMessagePhone] = useState('');
   const [adminMessageTitle, setAdminMessageTitle] = useState('');
   const [adminMessageBody, setAdminMessageBody] = useState('');
+  const adminMessageSendLock = useRef(false);
   const [securityDepositSettings, setSecurityDepositSettings] = useState(null);
   const [adminFinancialSummary, setAdminFinancialSummary] = useState([]);
   const [adminFinancialLedger, setAdminFinancialLedger] = useState([]);
@@ -2386,20 +2387,42 @@ export default function App() {
     }
     if (page === 'adminMessages') {
       if (role !== 'admin' || !adminMenuAllowed('adminMessages')) return <View style={styles.infoBox}><Text style={styles.infoText}>इस Admin कार्य के लिए केवल Owner Admin को अनुमति है।</Text></View>;
+      const sendAdminMessage = () => {
+        if (busy || adminMessageSendLock.current) return;
+        const audience = adminMessageAudience, phone = adminMessagePhone.trim(), title = adminMessageTitle.trim(), body = adminMessageBody.trim();
+        if (!title || !body) {
+          Alert.alert(lang === 'hi' ? 'शीर्षक और संदेश लिखें' : 'Enter a title and message');
+          return;
+        }
+        if (audience === 'customer' && !/^(?:\+?91|0)?[0-9]{10}$/.test(phone.replace(/[\s()-]/g,''))) {
+          Alert.alert(lang === 'hi' ? 'सही पंजीकृत मोबाइल नंबर लिखें' : 'Enter a valid registered mobile number');
+          return;
+        }
+        adminMessageSendLock.current = true;
+        const execute = () => {
+          void runBusy(async () => {
+            const count = await adminSendPartnerMessage(audience,phone,title,body);
+            Alert.alert(count > 0 ? (lang === 'hi' ? 'संदेश भेज दिया गया' : 'Message sent') : (lang === 'hi' ? 'कोई प्राप्तकर्ता नहीं मिला' : 'No recipients found'), `${count} ${lang === 'hi' ? 'खातों के ऐप में सूचना दर्ज हुई।' : 'account(s) received an in-app notification.'}`);
+            if (count > 0) { setAdminMessagePhone(''); setAdminMessageTitle(''); setAdminMessageBody(''); }
+          }).finally(() => { adminMessageSendLock.current = false; });
+        };
+        if (audience === 'all_customers') {
+          Alert.alert(lang === 'hi' ? 'सभी Customers को संदेश?' : 'Message all Customers?', lang === 'hi' ? 'यह संदेश सभी सक्रिय पंजीकृत Customers के Notifications में जाएगा।' : 'This message will appear in Notifications for all active registered customers.', [
+            {text:lang === 'hi' ? 'रद्द करें' : 'Cancel', style:'cancel', onPress:() => { adminMessageSendLock.current = false; }},
+            {text:lang === 'hi' ? 'संदेश भेजें' : 'Send', onPress:execute}
+          ], {cancelable:false});
+        } else execute();
+      };
       return <View style={{backgroundColor:'#fff',borderRadius:12,padding:14,marginBottom:14,borderWidth:1,borderColor:'#DCE7EF'}}>
-        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'Admin Message Center' : 'Admin Message Center'}</Text>
-        <Text style={styles.cardSub}>{lang === 'hi' ? 'Driver या Hotel Owner को निजी संदेश भेजें, या पूरी टीम को एक साथ संदेश भेजें।' : 'Send a private message to a Driver or Hotel Owner, or message an entire group.'}</Text>
+        <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Admin Message Center</Text>
+        <Text style={styles.cardSub}>{lang === 'hi' ? 'Customer, Driver या Hotel Owner को निजी संदेश भेजें, या किसी पूरे समूह को एक साथ संदेश भेजें।' : 'Send a private message to a Customer, Driver or Hotel Owner, or message an entire group.'}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginBottom:8}}>
-          {[['all_drivers','सभी Drivers'],['all_hotels','सभी Hotel Owners'],['driver','एक Driver'],['hotel','एक Hotel Owner']].map(([value,labelText]) => <Button key={value} title={(adminMessageAudience===value?'✓ ':'')+labelText} color={adminMessageAudience===value?'#1769AA':'#667788'} onPress={() => setAdminMessageAudience(value)} />)}
+          {[['all_drivers','सभी Drivers','All Drivers'],['all_hotels','सभी Hotel Owners','All Hotel Owners'],['all_customers','सभी Customers','All Customers'],['driver','एक Driver','One Driver'],['hotel','एक Hotel Owner','One Hotel Owner'],['customer','एक Customer','One Customer']].map(([value,hi,en]) => <Button key={value} title={(adminMessageAudience===value?'✓ ':'')+(lang === 'hi' ? hi : en)} color={adminMessageAudience===value?'#1769AA':'#667788'} onPress={() => { if (busy || adminMessageSendLock.current) return; setAdminMessageAudience(value); setAdminMessagePhone(''); }} />)}
         </View>
-        {['driver','hotel'].includes(adminMessageAudience) ? <TextInput style={styles.input} value={adminMessagePhone} onChangeText={setAdminMessagePhone} keyboardType="phone-pad" placeholder="Partner का registered mobile number" placeholderTextColor="#888" /> : null}
-        <TextInput style={styles.input} value={adminMessageTitle} onChangeText={setAdminMessageTitle} maxLength={120} placeholder="Message Title / संदेश का शीर्षक" placeholderTextColor="#888" />
-        <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} value={adminMessageBody} onChangeText={setAdminMessageBody} multiline maxLength={2000} placeholder="Message लिखें…" placeholderTextColor="#888" />
-        <Button title={lang === 'hi' ? 'संदेश भेजें' : 'Send Message'} onPress={() => runBusy(async () => {
-          const count = await adminSendPartnerMessage(adminMessageAudience,adminMessagePhone,adminMessageTitle,adminMessageBody);
-          Alert.alert(lang === 'hi' ? 'संदेश भेज दिया गया' : 'Message sent', `${count} ${lang === 'hi' ? 'पार्टनर को ऐप में सूचना पहुँची।' : 'partner(s) received an in-app notification.'}`);
-          setAdminMessagePhone(''); setAdminMessageTitle(''); setAdminMessageBody('');
-        })} />
+        {['driver','hotel','customer'].includes(adminMessageAudience) ? <TextInput style={styles.input} value={adminMessagePhone} onChangeText={setAdminMessagePhone} keyboardType="phone-pad" placeholder={lang === 'hi' ? 'पंजीकृत मोबाइल नंबर' : 'Registered mobile number'} placeholderTextColor="#888" editable={!busy} /> : null}
+        <TextInput style={styles.input} value={adminMessageTitle} onChangeText={setAdminMessageTitle} maxLength={120} placeholder="Message Title / संदेश का शीर्षक" placeholderTextColor="#888" editable={!busy} />
+        <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} value={adminMessageBody} onChangeText={setAdminMessageBody} multiline maxLength={2000} placeholder="Message लिखें…" placeholderTextColor="#888" editable={!busy} />
+        <Button title={lang === 'hi' ? 'संदेश भेजें' : 'Send Message'} onPress={sendAdminMessage} />
         <Text style={styles.cardSub}>{lang === 'hi' ? 'यह संदेश ऐप के Notifications में पहुँचेगा; SMS/WhatsApp नहीं जाएगा।' : 'Delivered to in-app Notifications; no SMS/WhatsApp is sent.'}</Text>
       </View>;
     }
