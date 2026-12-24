@@ -2035,9 +2035,8 @@ export default function App() {
   };
 
   const adminMenuAllowed = (key) => {
-    // Keep SOS hidden for every Admin role until the real Customer SOS
-    // storage and workflow have been identified and verified.
-    if (key === 'safety') return false;
+    // SOS access is permission-gated below; Owner Admin has full access,
+    // while Operators require the complaints permission and the RPC rechecks it.
     if (!adminAccess || adminAccess.active === false) return false;
     if (adminAccess.admin_level === 'owner') return true;
     const permissions = Array.isArray(adminAccess.permissions) ? adminAccess.permissions : [];
