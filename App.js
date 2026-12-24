@@ -3,6 +3,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { createAdAudioPreference } from './src/services/adAudioPreference.mjs';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { VideoView, useVideoPlayer, createVideoPlayer } from 'expo-video';
@@ -357,21 +359,33 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', parcelBookings: '📦'
 };
 
-function AdvertisementVideo({ uri }) {
+function AdvertisementVideo({ uri, muted, onToggleMute, emergencyActive, lang }) {
   const player = useVideoPlayer(uri, instance => {
-    instance.muted = false;
+    instance.muted = muted;
     instance.loop = false;
     instance.play();
   });
+  useEffect(() => { player.muted = muted; }, [player, muted]);
   return (
-    <VideoView
-      player={player}
-      style={{ width:'100%', height:190, backgroundColor:'#123B59' }}
-      contentFit="contain"
-      nativeControls
-      allowsFullscreen
-      allowsPictureInPicture={false}
-    />
+    <View>
+      <VideoView
+        player={player}
+        style={{ width:'100%', height:190, backgroundColor:'#123B59' }}
+        contentFit="contain"
+        nativeControls
+        allowsFullscreen
+        allowsPictureInPicture={false}
+      />
+      <View style={{ flexDirection:'row', justifyContent:'flex-end', backgroundColor:'#123B59', paddingHorizontal:8 }}>
+        <TouchableOpacity testID="advertisement-audio-toggle" accessibilityRole="button"
+          accessibilityLabel={muted ? (lang==='hi'?'विज्ञापन की आवाज चालू करें':'Unmute advertisement') : (lang==='hi'?'विज्ञापन की आवाज बंद करें':'Mute advertisement')}
+          accessibilityState={{ selected: !muted, disabled: emergencyActive }}
+          disabled={emergencyActive} onPress={onToggleMute}
+          style={{ width:48, height:48, alignItems:'center', justifyContent:'center', opacity:emergencyActive?0.5:1 }}>
+          <MaterialCommunityIcons name={muted?'volume-off':'volume-high'} size={25} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -599,6 +613,16 @@ export default function App() {
   const [platformAds, setPlatformAds] = useState([]);
   const [partnerAds, setPartnerAds] = useState([]);
   const [posterAdIndex, setPosterAdIndex] = useState(0);
+  const [adMuted, setAdMuted] = useState(true);
+  const adAudioPreference = useRef(null);
+  useEffect(() => {
+    const preference = createAdAudioPreference({ storage:AsyncStorage, onChange:setAdMuted,
+      onError:()=>console.warn('Advertisement audio preference could not be saved or loaded.') });
+    adAudioPreference.current = preference;
+    void preference.load();
+    return () => { preference.dispose(); adAudioPreference.current = null; };
+  }, []);
+
   const [platformAdIndex, setPlatformAdIndex] = useState(0);
   const [partnerAdIndex, setPartnerAdIndex] = useState(0);
   const [adTickerViewportWidth, setAdTickerViewportWidth] = useState(Dimensions.get('window').width - 90);
@@ -627,6 +651,7 @@ export default function App() {
   const [declarationDoc, setDeclarationDoc] = useState(null);
   const [declarationReturnPage, setDeclarationReturnPage] = useState('panel');
   const [declarationAccepted, setDeclarationAccepted] = useState(false);
+  const [declarationReadOnly, setDeclarationReadOnly] = useState(false);
   const [driverContactByBooking, setDriverContactByBooking] = useState({});
   const [hotelDocumentRows, setHotelDocumentRows] = useState([]);
   const [selectedHotelDocument, setSelectedHotelDocument] = useState(null);
@@ -1308,10 +1333,10 @@ export default function App() {
     setPage(next);
   };
 
-  const openPartnerDeclaration = async (partnerType, returnPage = 'panel') => {
+  const openPartnerDeclaration = async (partnerType, returnPage = 'panel', viewAccepted = false) => {
     const [statuses, doc] = await Promise.all([getMyPartnerDeclarationStatus(), getPartnerDeclarationDocument(partnerType)]);
     const accepted = (statuses || []).some(row => row.partner_type === partnerType && row.accepted_version === doc.version);
-    if (!accepted) { setDeclarationRole(partnerType); setDeclarationDoc(doc); setDeclarationReturnPage(returnPage); setDeclarationAccepted(false); setPage('declaration'); return false; }
+    if (!accepted || viewAccepted) { setDeclarationRole(partnerType); setDeclarationDoc(doc); setDeclarationReturnPage(returnPage); setDeclarationAccepted(false); setDeclarationReadOnly(accepted && viewAccepted); setPage('declaration'); return false; }
     return true;
   };
 
@@ -1469,6 +1494,7 @@ export default function App() {
       }
     }
     if (page === 'declaration') {
+      if (declarationReadOnly) return;
       if (!declarationAccepted) throw new Error(lang === 'hi' ? 'आगे बढ़ने से पहले घोषणा पढ़कर सहमति दें।' : 'Please read and accept the declaration before continuing.');
       await acceptMyPartnerDeclaration(declarationRole, lang, declarationDoc.version);
       if (declarationRole === 'driver') setRole('driver');
@@ -6033,7 +6059,7 @@ export default function App() {
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Uttarakhand travel, made easy');
               return (
                 <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
-                  {displayImage && (displayImage.media_type === 'video' || String(displayImage.mime_type || '').toLowerCase().startsWith('video/')) && displayImage.media_url ? <AdvertisementVideo key={`${ad?.id || 'poster'}:${displayImage.id || displayImage.media_url}`} uri={displayImage.media_url} /> : posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <View accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:18, paddingVertical:12 }}><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:27, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:14 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></View>}
+                  {displayImage && (displayImage.media_type === 'video' || String(displayImage.mime_type || '').toLowerCase().startsWith('video/')) && displayImage.media_url ? <AdvertisementVideo key={`${ad?.id || 'poster'}:${displayImage.id || displayImage.media_url}`} uri={displayImage.media_url} muted={adMuted || Boolean(localEmergency.active)} onToggleMute={() => adAudioPreference.current?.toggle()} emergencyActive={Boolean(localEmergency.active)} lang={lang} /> : posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <View accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:18, paddingVertical:12 }}><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:27, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:14 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></View>}
                   <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
                     <Animated.Text numberOfLines={1} ellipsizeMode="clip" onTextLayout={event => { const lines = event.nativeEvent.lines || []; const width = lines.reduce((max, line) => Math.max(max, Number(line.width) || 0), 0); if (width > 0 && Math.abs(width + 24 - adTickerContentWidth) > 1) setAdTickerContentWidth(width + 24); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', flexShrink:0, includeFontPadding:false, transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>
                   </View>
@@ -6140,18 +6166,26 @@ export default function App() {
         ) : page === 'declaration' ? (
           <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Header title={lang === 'hi' ? declarationDoc?.title_hi || 'स्व-घोषणा' : declarationDoc?.title_en || 'Self-Declaration'} />
-            <Text style={styles.cardSub}>{lang === 'hi' ? 'कृपया पूरी घोषणा ध्यान से पढ़ें। सहमति देने के बाद ही Registration Form खुलेगा।' : 'Please read the complete declaration carefully. The registration form will open only after acceptance.'}</Text>
+            <Text style={styles.cardSub}>{declarationReadOnly ? (lang==='hi'?'स्वीकृत घोषणा-पत्र। इसे आप दोबारा पढ़ सकते हैं।':'Accepted declaration. You can read it again.') : (lang === 'hi' ? 'कृपया पूरी घोषणा ध्यान से पढ़ें। सहमति देने के बाद ही Registration Form खुलेगा।' : 'Please read the complete declaration carefully. The registration form will open only after acceptance.')}</Text>
             <View style={{ borderWidth:1, borderColor:'#ddd', borderRadius:10, padding:12, flexShrink:0 }}><Text style={{ color:'#222', lineHeight:24 }}>{lang === 'hi' ? declarationDoc?.body_hi : declarationDoc?.body_en}</Text></View>
+            {declarationReadOnly ? <Button title={lang==='hi'?'पैनल पर लौटें':'Return to panel'} onPress={() => go(declarationReturnPage)} /> : <>
             <TouchableOpacity onPress={() => setDeclarationAccepted(v => !v)} style={{ flexDirection:'row', alignItems:'center', paddingVertical:16, gap:10 }}>
               <Text style={{ fontSize:24, color:declarationAccepted ? GREEN : '#555' }}>{declarationAccepted ? '☑' : '☐'}</Text>
               <Text style={[styles.cardSub, { flex:1 }]}>{lang === 'hi' ? 'मैंने ऊपर दी गई स्व-घोषणा पूरी पढ़ ली है और इसकी शर्तों को स्वीकार करता/करती हूँ।' : 'I have read the full self-declaration above and agree to its terms.'}</Text>
             </TouchableOpacity>
             <Button title={lang === 'hi' ? 'स्व-घोषणा स्वीकार करें और आगे बढ़ें' : 'Accept Declaration & Continue'} disabled={!declarationAccepted || busy} onPress={submit} />
+            </>}
             <Text style={styles.cardSub}>{lang === 'hi' ? 'दस्तावेज़ संस्करण: ' : 'Document version: '}{declarationDoc?.version || '—'}</Text>
           </View>
         ) : isPanel ? (
           <>
             <Header title={label(panelTitle[role])} admin={role === 'admin'} />
+            {['driver','hotel','vehicle_owner'].includes(role) && sessionUser?.id ? <Button
+              title={lang==='hi'?'घोषणा-पत्र फिर पढ़ें':'Read declaration again'}
+              disabled={busy}
+              onPress={() => runBusy(() => openPartnerDeclaration(role==='hotel'?'hotel_owner':role, 'panel', true))}
+            /> : null}
+
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{t.choose}</Text>
             {(role === 'admin'
               ? menu[role].filter(adminMenuAllowed)

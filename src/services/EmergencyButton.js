@@ -4,18 +4,18 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { createVideoPlayer } from 'expo-video';
 import { createLocalEmergencyAlarm } from './localEmergencyAlarm.mjs';
 
-// Reuse the existing bundled emergency WAV. This player never sends a push,
+// Use a peak-normalized copy of the existing bundled emergency WAV. This player never sends a push,
 // calls a backend API, or changes the Owner/Operator alarm lifecycle.
 function createSound(onError) {
   if (!['android', 'ios'].includes(Platform.OS)) throw Error('Mobile audio unavailable');
-  const player = createVideoPlayer(require('../../assets/dsafar_emergency.wav'));
+  const player = createVideoPlayer(require('../../assets/dsafar_emergency_local_loud.wav'));
   let listener;
   try {
     player.loop = true;
     player.muted = false;
     player.volume = 1;
-    // Let Android/iOS respect calls, audio focus and user sound settings.
-    player.audioMixingMode = 'auto';
+    // Give the emergency sound priority over ordinary audio, without changing device volume.
+    player.audioMixingMode = 'duckOthers';
     player.staysActiveInBackground = true;
     player.showNowPlayingNotification = Platform.OS === 'android';
     listener = player.addListener('statusChange', event => {
