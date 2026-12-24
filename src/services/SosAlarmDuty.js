@@ -3,9 +3,9 @@ import { Alert, AppState, Linking, Platform, StyleSheet, Text, TouchableOpacity,
 import { createVideoPlayer } from 'expo-video';
 import { createAdminAlarmOutput } from './adminAlarmOutput.mjs';
 import { supabase } from './supabase';
+import { installNotificationPresentation } from './notificationPresentation.mjs';
 import { createSosAlarmMonitor, SOS_ALARM_CHANNEL, SOS_ALARM_SOUND } from './sosAlarmCore.mjs';
 
-let notificationHandlerInstalled = false;
 async function prepareSound() {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') throw new Error('Use the dedicated desktop monitor');
   const n = await import('expo-notifications');
@@ -19,15 +19,7 @@ async function prepareSound() {
       lockscreenVisibility:n.AndroidNotificationVisibility.PRIVATE
     });
   }
-  if (!notificationHandlerInstalled) {
-    // This app previously had no foreground handler. Leave ordinary
-    // notifications silent in foreground, and explicitly handle SOS only.
-    n.setNotificationHandler({ handleNotification: async notification => {
-      const sos=notification.request.content.data?.dsafarSosAlarm===true;
-      return {shouldShowBanner:sos,shouldShowList:sos,shouldPlaySound:sos,shouldSetBadge:false};
-    }});
-    notificationHandlerInstalled=true;
-  }
+  installNotificationPresentation(n);
   let permission=await n.getPermissionsAsync();
   if(!permission.granted)permission=await n.requestPermissionsAsync();
   if(!permission.granted)throw new Error('Notification permission required');

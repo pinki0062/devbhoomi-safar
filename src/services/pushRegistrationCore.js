@@ -2,7 +2,7 @@
 // Delivery is intentionally separate. No messages or recipient IDs are accepted here.
 const TOKEN_PATTERN = /^(?:ExpoPushToken|ExponentPushToken)\[[A-Za-z0-9_-]+\]$/;
 const isToken = value => typeof value === 'string' && value.length <= 512 && TOKEN_PATTERN.test(value);
-const emptyState = () => ({ enabled: false, tokens: [] });
+const emptyState = () => ({ enabled: false, offered: false, tokens: [] });
 
 export function createPushRegistration({ storage, native, registry, getUserId, platform, projectId, now = Date.now }) {
   const supported = ['android', 'ios'].includes(platform) && !!projectId;
@@ -23,7 +23,7 @@ export function createPushRegistration({ storage, native, registry, getUserId, p
     const raw = await storage.getItem(key(id));
     if (!raw) return emptyState();
     const state = JSON.parse(raw);
-    return { enabled: state.enabled === true, tokens: Array.isArray(state.tokens) ? [...new Set(state.tokens.filter(isToken))] : [] };
+    return { enabled: state.enabled === true, offered: state.offered !== false, tokens: Array.isArray(state.tokens) ? [...new Set(state.tokens.filter(isToken))] : [] };
   }
   const save = (id, state) => storage.setItem(key(id), JSON.stringify(state));
   const isCurrent = (id, epoch) => activeUser === id && generation === epoch;
@@ -47,7 +47,7 @@ export function createPushRegistration({ storage, native, registry, getUserId, p
     await save(id, state);
   }
 
-  function refresh(id, { requestPermission = false, force = false } = {}) {
+  function refresh(id, { requestPermission = false, force = false, offerOnce = false } = {}) {
     const epoch = generation;
     return enqueue(async () => {
       if (!supported) return 'unavailable';
@@ -58,7 +58,9 @@ export function createPushRegistration({ storage, native, registry, getUserId, p
       try {
         if (!await hasSession(id, epoch)) return 'inactive';
         const state = await read(id);
-        if (!state.enabled && !requestPermission) {
+        const canPrompt = requestPermission || (offerOnce && !state.offered);
+        if (canPrompt) { state.offered = true; await save(id,state); }
+        if (!state.enabled && !canPrompt) {
           // Retry previously failed cleanup without re-enabling notifications.
           await removeKnown(id, state);
           status = 'disabled';
@@ -66,7 +68,7 @@ export function createPushRegistration({ storage, native, registry, getUserId, p
           await native.prepare();
           if (!await hasSession(id, epoch)) return 'inactive';
           let granted = await native.isGranted();
-          if (!granted && requestPermission && await hasSession(id, epoch)) {
+          if (!granted && canPrompt && await hasSession(id, epoch)) {
             granted = await native.requestPermission();
           }
           if (!await hasSession(id, epoch)) return 'inactive';
@@ -115,7 +117,7 @@ export function createPushRegistration({ storage, native, registry, getUserId, p
       if (!id || !supported) return 'disabled';
       try {
         const state = await read(id);
-        if (!preservePreference) state.enabled = false;
+        if (!preservePreference) { state.enabled = false; state.offered = true; }
         await save(id, state);
         await removeKnown(id, state);
         return 'disabled';

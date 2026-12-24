@@ -18,6 +18,7 @@ import {
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import DemoMode from './src/screens/DemoMode';
 import { pushRegistration } from './src/services/pushRegistration';
+import { installNotificationPresentation, isAdminMessageResponse } from './src/services/notificationPresentation.mjs';
 import SosAlarmDuty from './src/services/SosAlarmDuty';
 import EmergencyButton, { useLocalEmergencyAlarm } from './src/services/EmergencyButton';
 import {
@@ -1044,7 +1045,7 @@ export default function App() {
   }, [role, page]);
 
 
-  // Device registration is opt-in, independent of login and in-app notifications.
+  // Offer device notifications once per signed-in account; OS permission and manual opt-out are respected.
   // Refresh only for the authenticated account; Demo Mode never starts registration.
   const isDemoPage = page === 'demoMode';
   useEffect(() => {
@@ -1052,7 +1053,7 @@ export default function App() {
     pushRegistration.setActiveUser(userId);
     if (!userId) return undefined;
     let active = true;
-    const refresh = () => pushRegistration.refresh(userId).then(status => {
+    const refresh = () => pushRegistration.refresh(userId, {offerOnce:role !== 'admin'}).then(status => {
       if (active) setPushState({ userId, status });
     }).catch(() => {});
     refresh();
@@ -1064,6 +1065,39 @@ export default function App() {
       subscription.remove();
       pushRegistration.setActiveUser(null);
     };
+  }, [sessionUser?.id, isDemoPage, role]);
+
+  // A notification tap opens only the authenticated account's inbox.
+  // No account identifier or private message comes from the push payload.
+  useEffect(() => {
+    const userId = sessionUser?.id;
+    if (!userId || isDemoPage || !['android','ios'].includes(Platform.OS)) return undefined;
+    let active = true, subscription, lastHandled;
+    const open = async (response, n) => {
+      if (!active || !isAdminMessageResponse(response)) return;
+      const id = response.notification.request.identifier;
+      if (typeof id !== 'string' || id === lastHandled) return;
+      lastHandled = id;
+      try {
+        const {data} = await supabase.auth.getSession();
+        if (!active || data.session?.user?.id !== userId) return;
+        const rows = await getMyNotifications();
+        const count = await getMyUnreadNotificationCount();
+        const current = await supabase.auth.getSession();
+        if (!active || current.data.session?.user?.id !== userId) return;
+        setNotificationRows(rows || []); setNotificationUnreadCount(count);
+        setForm({}); setPage('notifications');
+        await n.clearLastNotificationResponseAsync();
+      } catch (_) { lastHandled = undefined; }
+    };
+    import('expo-notifications').then(async n => {
+      if (!active) return;
+      installNotificationPresentation(n);
+      subscription = n.addNotificationResponseReceivedListener(response => { void open(response,n); });
+      const response = await n.getLastNotificationResponseAsync();
+      if (active) await open(response,n);
+    }).catch(() => {});
+    return () => { active=false; subscription?.remove(); };
   }, [sessionUser?.id, isDemoPage]);
 
   useEffect(() => {
@@ -2402,7 +2436,7 @@ export default function App() {
         const execute = () => {
           void runBusy(async () => {
             const count = await adminSendPartnerMessage(audience,phone,title,body);
-            Alert.alert(count > 0 ? (lang === 'hi' ? 'संदेश भेज दिया गया' : 'Message sent') : (lang === 'hi' ? 'कोई प्राप्तकर्ता नहीं मिला' : 'No recipients found'), `${count} ${lang === 'hi' ? 'खातों के ऐप में सूचना दर्ज हुई।' : 'account(s) received an in-app notification.'}`);
+            Alert.alert(count > 0 ? (lang === 'hi' ? 'संदेश भेज दिया गया' : 'Message sent') : (lang === 'hi' ? 'कोई प्राप्तकर्ता नहीं मिला' : 'No recipients found'), `${count} ${lang === 'hi' ? 'खातों के ऐप में सूचना दर्ज हुई। फोन पर Push पहुँचने की स्थिति अलग है।' : 'account(s) have an inbox notification. Phone push delivery is separate.'}`);
             if (count > 0) { setAdminMessagePhone(''); setAdminMessageTitle(''); setAdminMessageBody(''); }
           }).finally(() => { adminMessageSendLock.current = false; });
         };
@@ -2423,7 +2457,7 @@ export default function App() {
         <TextInput style={styles.input} value={adminMessageTitle} onChangeText={setAdminMessageTitle} maxLength={120} placeholder="Message Title / संदेश का शीर्षक" placeholderTextColor="#888" editable={!busy} />
         <TextInput style={[styles.input,{minHeight:100,textAlignVertical:'top'}]} value={adminMessageBody} onChangeText={setAdminMessageBody} multiline maxLength={2000} placeholder="Message लिखें…" placeholderTextColor="#888" editable={!busy} />
         <Button title={lang === 'hi' ? 'संदेश भेजें' : 'Send Message'} onPress={sendAdminMessage} />
-        <Text style={styles.cardSub}>{lang === 'hi' ? 'यह संदेश ऐप के Notifications में पहुँचेगा; SMS/WhatsApp नहीं जाएगा।' : 'Delivered to in-app Notifications; no SMS/WhatsApp is sent.'}</Text>
+        <Text style={styles.cardSub}>{lang === 'hi' ? 'संदेश ऐप के Notifications में सुरक्षित रहेगा। फोन Push पंजीकरण, अनुमति और सर्वर डिलीवरी पर निर्भर है; SMS/WhatsApp नहीं जाएगा।' : 'Saved to in-app Notifications. Phone push depends on registration, permission and server delivery; no SMS/WhatsApp.'}</Text>
       </View>;
     }
     if (page === 'notifications') {
@@ -6148,7 +6182,7 @@ export default function App() {
                 <Button title={otpSent ? 'OTP सत्यापित करें' : 'OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
                 {otpSent && <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : 'OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
               </> : <Button title="Logout" onPress={() => runBusy(async () => { const userId = sessionUser.id;
-                await pushRegistration.revoke(userId, { suspend:true });
+                await pushRegistration.revoke(userId, { suspend:true, preservePreference:true });
                 try { await signOut(); setSessionUser(null); }
                 catch (error) { pushRegistration.setActiveUser(userId); throw error; } })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}

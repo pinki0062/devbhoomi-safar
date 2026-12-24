@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { supabase } from './supabase';
 import appConfig from '../../app.json';
 import { createPushRegistration } from './pushRegistrationCore';
+import { installNotificationPresentation } from './notificationPresentation.mjs';
 
 // Native calls are bounded so unavailable FCM/Expo service cannot stall login/logout.
 function bounded(work, ms = 8000) {
@@ -36,11 +37,14 @@ export const pushRegistration = createPushRegistration({
   },
   native: {
     prepare: () => bounded(async () => {
+      const n = await notifications();
+      installNotificationPresentation(n);
       if (Platform.OS === 'android') {
-        const n = await notifications();
         await n.setNotificationChannelAsync('dsafar-updates', {
           name: 'D-SAFAR Notifications',
-          importance: n.AndroidImportance.DEFAULT
+          importance: n.AndroidImportance.DEFAULT,
+          sound:'default',
+          lockscreenVisibility:n.AndroidNotificationVisibility.PRIVATE
         });
       }
     }),

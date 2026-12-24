@@ -132,3 +132,21 @@ test('failed account switch can restore the old opted-in account', async () => {
   assert.equal(await f.manager.refresh(A, { force:true }), 'registered');
   assert.equal(f.rows.get(first), A);
 });
+
+test('initial mobile notification offer registers if granted and never repeats a denied prompt', async () => {
+  const f = fixture();
+  assert.equal(await f.manager.refresh(A,{offerOnce:true}), 'denied');
+  f.advance(60001);
+  assert.equal(await f.manager.refresh(A,{offerOnce:true}), 'disabled');
+  assert.equal(f.calls.filter(x=>x==='prompt').length,1);
+  f.grant(true);
+  assert.equal(await enable(f),'registered');
+  await f.manager.revoke(A);
+  f.advance(60001);
+  assert.equal(await f.manager.refresh(A,{offerOnce:true}),'disabled');
+});
+test('first offer with existing OS permission registers without prompting again', async () => {
+  const f=fixture(); f.grant(true);
+  assert.equal(await f.manager.refresh(A,{offerOnce:true}),'registered');
+  assert.equal(f.calls.filter(x=>x==='prompt').length,0);
+});
