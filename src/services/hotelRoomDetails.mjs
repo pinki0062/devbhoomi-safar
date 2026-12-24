@@ -1,32 +1,62 @@
+// Stored room type is the advertised listing category, not the bed arrangement
+// or exact capacity. Keep the seven approved IDs compatible with existing rows.
 export const ROOM_TYPES = [
-  ['single','Single'], ['double','Double'], ['triple','Triple'],
-  ['family','Family 4 Bed'], ['dormitory','Dormitory'], ['deluxe','Deluxe'], ['super_deluxe','Super Deluxe']
+  ['single','Single Room'], ['double','Double Room'], ['triple','Triple Room'],
+  ['family','Family 4 Bed Room'], ['dormitory','Dormitory'], ['deluxe','Deluxe Room'], ['super_deluxe','Super Deluxe Room']
 ];
-export const BED_TYPES = [['single','Single Bed'],['double','Double Bed'],['two_single','2 Single Beds']];
+export const BED_TYPES = [
+  ['single','1 Single Bed'],['double','1 Double Bed'],['two_single','2 Single Beds'],
+  ['king','1 King-size Bed'],['queen','1 Queen-size Bed'],['three_single','3 Single Beds'],
+  ['four_single','4 Single Beds'],['two_double','2 Double Beds'],['double_two_single','1 Double + 2 Single Beds'],['bunk','Bunk Beds']
+];
+const roomMeaning = {
+  single:['साधारण कमरा, आम तौर पर एक व्यक्ति के लिए।','Standard listing, typically for one guest.'],
+  double:['साधारण कमरा, आम तौर पर दो लोगों के लिए; बिस्तर अलग चुनें।','Standard listing, typically for two guests; choose the actual beds separately.'],
+  triple:['साधारण कमरा, आम तौर पर तीन लोगों के लिए।','Standard listing, typically for three guests.'],
+  family:['परिवार के लिए 4-bed श्रेणी; वास्तविक क्षमता और बेड नीचे चुनें।','Family 4-bed category; select actual capacity and beds below.'],
+  dormitory:['साझा छात्रावास जैसा कमरा; क्षमता और बेड व्यवस्था अलग दर्ज करें।','Shared dormitory-style room; specify capacity and beds separately.'],
+  deluxe:['होटल का Deluxe श्रेणी वाला कमरा; कितने लोग और कौन-सा बेड है, नीचे चुनें।','Your hotel’s Deluxe category; set the actual capacity and bed type below.'],
+  super_deluxe:['होटल की Super Deluxe श्रेणी; क्षमता अपने आप तय नहीं होती।','Your hotel’s Super Deluxe category; does not automatically set capacity.']
+};
+const bedHindi = {single:'1 सिंगल बेड',double:'1 डबल बेड',two_single:'2 अलग सिंगल बेड',king:'1 किंग-साइज़ बेड',queen:'1 क्वीन-साइज़ बेड',three_single:'3 अलग सिंगल बेड',four_single:'4 अलग सिंगल बेड',two_double:'2 डबल बेड',double_two_single:'1 डबल + 2 सिंगल बेड',bunk:'बंक बेड (ऊपर-नीचे)'};
 export const ROOM_FACILITIES = ['TV','WiFi','Parking','Food','Room Heater','Balcony','River View'];
-export const roomTypeLabel = value => ROOM_TYPES.find(([key]) => key === value)?.[1] || value || 'Room';
+export const roomTypeLabel = value => ROOM_TYPES.find(([key]) => key === value)?.[1] || (value==='extra_bed'?'Extra Bed (legacy)':value) || 'Room';
+export const bedTypeLabel = (value,lang='en') => (lang==='hi'?bedHindi[value]:BED_TYPES.find(([key])=>key===value)?.[1]) || null;
+export function roomTypeOptions(lang='hi') {return ROOM_TYPES.map(([key,name])=>[key,name,roomMeaning[key][lang==='hi'?0:1]]);}
+export function bedTypeOptions(lang='hi') {return BED_TYPES.map(([key,name])=>[key,lang==='hi'?bedHindi[key]:name]);}
+export function roomCapacityLabel(room,lang='hi') {
+  if(room.max_adults==null||room.max_children==null)return '';
+  return lang==='hi'?`${room.max_adults} वयस्क + ${room.max_children} बच्चे प्रति कमरा`:`${room.max_adults} ${Number(room.max_adults)===1?'adult':'adults'} + ${room.max_children} ${Number(room.max_children)===1?'child':'children'} per room`;
+}
+export function roomDetailLabel(room,lang='hi') {
+  return [roomCapacityLabel(room,lang),bedTypeLabel(room.bed_type,lang)].filter(Boolean).join(' · ');
+}
+export function stepRoomCount(raw,delta,min,max) {
+  const text=String(raw??'').trim(), current=/^\d+$/.test(text)?Number(text):null;
+  return String(Math.max(min,Math.min(max,current===null?(delta>0?Math.max(1,min):min):current+delta)));
+}
 export function roomDraft(hotelId, room = {}) {
   return { hotel_id: hotelId, room_id: room.id || null, room_type: room.room_type || '',
-    total_inventory: String(room.total_inventory ?? 1), max_adults: String(room.max_adults ?? ''),
+    total_inventory: String(room.total_inventory ?? ''), max_adults: String(room.max_adults ?? ''),
     max_children: String(room.max_children ?? ''), bed_type: room.bed_type || '',
     air_conditioned: room.air_conditioned ?? null, attached_bathroom: room.attached_bathroom ?? null,
     hot_water: room.hot_water ?? null, price_per_night: String(room.price_per_night ?? ''),
-    gst_included: room.gst_included ?? null, extra_bed_charge: String(room.extra_bed_charge ?? '0'),
+    gst_included: room.gst_included ?? null, extra_bed_charge: String(room.extra_bed_charge ?? ''),
     room_facilities: Array.isArray(room.room_facilities) ? room.room_facilities : [], room_photos: [] };
 }
 export function validateRoomDraft(form) {
   const integer = (key, min, max) => {
     const raw = String(form[key] ?? '').trim(); const n = Number(raw);
-    if (!/^\d+$/.test(raw) || !Number.isInteger(n) || n < min || n > max) throw new Error('कमरों और मेहमानों की सही संख्या भरें।');
+    if (!/^\d+$/.test(raw) || !Number.isInteger(n) || n < min || n > max) throw new Error(({total_inventory:'इस प्रकार के कुल कमरे (1–500)',max_adults:'प्रति कमरे वयस्क (1–100)',max_children:'प्रति कमरे बच्चे (0–100)'}[key]||key)+' की सही संख्या भरें।');
     return n;
   };
   const money = (key, min) => {
     const raw = String(form[key] ?? '').trim(); const n = Number(raw);
-    if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isFinite(n) || n < min || n > 999999) throw new Error('सही किराया और Extra Bed Charge भरें।');
+    if (!/^\d+(\.\d{1,2})?$/.test(raw) || !Number.isFinite(n) || n < min || n > 999999) throw new Error(key==='price_per_night'?'प्रति कमरे का सही रात का किराया भरें।':'अतिरिक्त बेड शुल्क भरें; शुल्क नहीं है तो 0 भरें।');
     return n;
   };
-  if (!form.hotel_id || !ROOM_TYPES.some(([key]) => key === form.room_type)) throw new Error('अपना होटल और Room Type चुनें।');
-  if (!BED_TYPES.some(([key]) => key === form.bed_type)) throw new Error('Bed Type चुनें।');
+  if (!form.hotel_id || !ROOM_TYPES.some(([key]) => key === form.room_type)) throw new Error('अपना होटल और ग्राहक को दिखने वाली कमरे की श्रेणी चुनें (जैसे Deluxe Room)।');
+  if (!BED_TYPES.some(([key]) => key === form.bed_type)) throw new Error('कमरे के वास्तविक बिस्तर का प्रकार चुनें (जैसे 1 Double Bed)।');
   for (const key of ['air_conditioned','attached_bathroom','hot_water','gst_included']) {
     if (typeof form[key] !== 'boolean') throw new Error('AC, Bathroom, Hot Water और GST का विकल्प चुनें।');
   }

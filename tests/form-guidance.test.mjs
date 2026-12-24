@@ -69,3 +69,13 @@ test('password and secret-code fields preserve secure text; hints contain no rea
     assert.ok(input?.includes('secureTextEntry'));
   }
 });
+
+test('examples contain actual sample values rather than just repeating field names',()=>{
+  const cases=[['name','Ravi Sharma'],['owner_name','Seema Rawat'],['sender_name','Aman Rawat'],['receiver_name','Neha Joshi'],['mobile','98••••••••'],['address','Ward 3'],['room_type','Deluxe Room'],['total_inventory','5'],['max_adults','2'],['max_children','1'],['price_per_night','1500'],['extra_bed_charge','300'],['vehicle_company','Maruti Suzuki'],['vehicle_model','Dzire'],['parcel_weight','2.5'],['check_in','2027-05-15'],['check_out','2027-05-17']];
+  for(const [key,value] of cases)assert.ok(formHint(key,'en').includes(value),key);
+  assert.match(getFormGuidance('total_inventory','en').helper,/not the whole hotel/);
+  assert.match(getFormGuidance('price_per_night','en').helper,/not the price for the whole hotel/i);
+  assert.equal(getFormGuidance('hotel_id','en').label,'Hotel record ID'); // confined to Admin by renderField guard
+  assert.match(app,/role !== 'admin' && \['hotel_id','room_id','vehicle_id'\]/);
+  assert.equal(getFormGuidance('address','en','hotelService','customer').label,'Where do you need a hotel?');
+});
