@@ -1,11 +1,13 @@
 import React, {createContext,forwardRef,useCallback,useContext,useEffect,useMemo,useRef} from 'react';
-import {Keyboard,TextInput as NativeTextInput} from 'react-native';
+import {Keyboard,Text,View,TextInput as NativeTextInput} from 'react-native';
+import {FORM_HINT_COLOR} from './formGuidance.mjs';
 import {focusedFieldScrollTarget} from './focusedFieldScroll.mjs';
 
 // A module-level wrapper maintains the same component identity across every
-// keystroke. Outside Android Driver mode it forwards the native input unchanged.
+// keystroke. Outside Android Driver mode it retains native focus behavior.
+// Shared form hints never become input values, and multiline text starts at the top.
 export const DriverFocusContext=createContext(null);
-export const DriverFocusedInput=forwardRef(function DriverFocusedInput({onFocus,onBlur,...props},forwardedRef){
+export const DriverFocusedInput=forwardRef(function DriverFocusedInput({onFocus,onBlur,fieldTitle,placeholderTextColor,accessibilityLabel,...props},forwardedRef){
   const controller=useContext(DriverFocusContext);
   const inputRef=useRef(null);
   const attach=useCallback(node=>{
@@ -13,9 +15,16 @@ export const DriverFocusedInput=forwardRef(function DriverFocusedInput({onFocus,
     if(typeof forwardedRef==='function')forwardedRef(node);
     else if(forwardedRef)forwardedRef.current=node;
   },[forwardedRef]);
-  return <NativeTextInput {...props} ref={attach}
+  const input=<NativeTextInput {...props} ref={attach}
+    placeholderTextColor={placeholderTextColor || FORM_HINT_COLOR}
+    accessibilityLabel={accessibilityLabel || fieldTitle || props.placeholder}
+    style={[props.style,props.multiline?{textAlignVertical:'top'}:null]}
     onFocus={controller ? event=>{controller.focus(inputRef.current);onFocus?.(event);} : onFocus}
     onBlur={controller ? event=>{controller.blur(inputRef.current);onBlur?.(event);} : onBlur}/>;
+  return fieldTitle ? <View style={{marginBottom:8}}>
+    <Text style={{fontSize:14,fontWeight:'bold',marginBottom:6,color:'#112C43'}}>{fieldTitle}</Text>
+    {input}
+  </View> : input;
 });
 
 export function useDriverFocusController(scrollRef,enabled,page){
