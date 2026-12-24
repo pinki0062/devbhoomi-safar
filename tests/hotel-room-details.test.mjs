@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {roomDraft,validateRoomDraft,allocateRoomGuests,ROOM_TYPES} from '../src/services/hotelRoomDetails.mjs';
+const room={id:'r',room_type:'deluxe',total_inventory:5,max_adults:2,max_children:1,bed_type:'double',air_conditioned:false,attached_bathroom:true,hot_water:true,price_per_night:1500,gst_included:true,extra_bed_charge:300,room_facilities:['WiFi']};
+test('edit retains ID, values and false choices',()=>{const draft=roomDraft('h',room);assert.equal(draft.room_id,'r');assert.equal(draft.air_conditioned,false);assert.equal(draft.total_inventory,'5');assert.deepEqual(validateRoomDraft(draft),{hotel_id:'h',...Object.fromEntries(Object.entries(room).filter(([k])=>k!=='id'))});});
+test('only standardized room types and valid numeric fields',()=>{const f=roomDraft('h',room);assert.equal(ROOM_TYPES.length,7);for(const invalid of [{room_type:'delux'},{max_adults:''},{total_inventory:'0'},{price_per_night:'0'},{gst_included:null},{bed_type:''},{room_facilities:['Bogus']}])assert.throws(()=>validateRoomDraft({...f,...invalid}));});
+test('new draft never copies another room ID or photos',()=>{const draft=roomDraft('h');assert.equal(draft.room_id,null);assert.deepEqual(draft.room_photos,[]);assert.equal(draft.room_type,'');});
+test('guest allocation uses selected quantities and capacity',()=>{const rooms=[room,{...room,id:'b',max_adults:1,max_children:0}];const items=[{room_id:'r',quantity:2},{room_id:'b',quantity:1}];assert.deepEqual(allocateRoomGuests(items,rooms,7).map(i=>i.guests),[6,1]);assert.throws(()=>allocateRoomGuests(items,rooms,8));assert.throws(()=>allocateRoomGuests(items,rooms,2));});

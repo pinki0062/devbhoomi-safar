@@ -1,3 +1,4 @@
+import { validateRoomDraft } from './hotelRoomDetails.mjs';
 // Devbhoomi Safar backend service layer.
 // Configure src/services/supabase.js before using these methods.
 // All writes run through the signed-in user's session and existing RLS/RPC rules.
@@ -774,7 +775,7 @@ export async function getAvailableHotels() {
   // Never fetch owner contact, owner identity or registration number into the
   // public customer listing. Contact details require a separate confirmed-booking RPC.
   const hotels = result(await supabase.from('hotels')
-    .select('id,name,address,description,category,facilities,amenities,latitude,longitude,place_id,approval_status,created_at,hotel_rooms(id,hotel_id,room_type,total_inventory,price_per_night,active),hotel_images(id,hotel_id,storage_path,image_type,is_cover,approval_status,created_at)')
+    .select('id,name,address,description,category,facilities,amenities,latitude,longitude,place_id,approval_status,created_at,hotel_rooms(id,hotel_id,room_type,total_inventory,price_per_night,active,max_adults,max_children,bed_type,air_conditioned,attached_bathroom,hot_water,gst_included,extra_bed_charge,room_facilities,archived_at),hotel_images(id,hotel_id,room_id,storage_path,image_type,is_cover,approval_status,created_at)')
     .eq('approval_status', 'approved')
     .order('created_at', { ascending: false }));
 
@@ -793,8 +794,8 @@ export async function getAvailableHotels() {
     const visibleImages = imagesWithUrls.filter(image => image.image_url);
     return {
       ...hotel,
-      hotel_images: visibleImages.map(({ id, hotel_id, image_type, is_cover, approval_status, created_at, image_url }) => ({ id, hotel_id, image_type, is_cover, approval_status, created_at, image_url })),
-      cover_image_url: visibleImages.find(image => image.is_cover)?.image_url || visibleImages[0]?.image_url || null
+      hotel_images: visibleImages.map(({ id, hotel_id, room_id, image_type, is_cover, approval_status, created_at, image_url }) => ({ id, hotel_id, room_id, image_type, is_cover, approval_status, created_at, image_url })),
+      cover_image_url: visibleImages.find(image => !image.room_id && image.is_cover)?.image_url || visibleImages.find(image => !image.room_id)?.image_url || null
     };
   }));
 }
@@ -1101,6 +1102,22 @@ export async function addHotelRoom({ hotelId, roomType, totalInventory, pricePer
     price_per_night: rate, active: false
   }).select().single());
 }
+export async function saveMyHotelRoom(form) {
+  const user = await currentUser();
+  const values = validateRoomDraft(form);
+  const hotel = result(await supabase.from('hotels').select('id').eq('id',values.hotel_id).eq('owner_id',user.id).single());
+  if (!hotel) throw new Error('यह होटल आपके खाते से जुड़ा नहीं है।');
+  if (form.room_id) {
+    const {hotel_id, ...changes} = values;
+    return result(await supabase.from('hotel_rooms').update(changes).eq('id',form.room_id).eq('hotel_id',hotel_id).is('archived_at',null).select().single());
+  }
+  return result(await supabase.from('hotel_rooms').insert({...values,active:false}).select().single());
+}
+export async function archiveMyHotelRoom(hotelId, roomId) {
+  await currentUser();
+  return result(await supabase.from('hotel_rooms').update({active:false,archived_at:new Date().toISOString()})
+    .eq('id',roomId).eq('hotel_id',hotelId).is('archived_at',null).select().single());
+}
 export async function getMyHotels() {
   const user = await currentUser();
   return result(await supabase.from('hotels').select('*,hotel_rooms(*)').eq('owner_id', user.id).order('created_at', { ascending: false }));
@@ -1117,7 +1134,7 @@ export async function setMyHotelRoomActive(roomId, active) {
 
 // HOTEL OWNER: upload a photo to the private bucket. The database/storage
 // policies keep the file in the owner's folder and create a pending review row.
-export async function uploadMyHotelImage({ hotelId, uri, fileName, imageType = 'gallery', isCover = false }) {
+export async function uploadMyHotelImage({ hotelId, roomId = null, uri, fileName, imageType = 'gallery', isCover = false }) {
   const user = await currentUser();
   if (!hotelId || !uri) throw new Error('होटल और फोटो दोनों चुनना जरूरी है।');
 
@@ -1127,12 +1144,13 @@ export async function uploadMyHotelImage({ hotelId, uri, fileName, imageType = '
 
   const cleanName = (fileName || `hotel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
   const extension = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-  const contentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
+  const contentType = {png:'image/png',webp:'image/webp',jpg:'image/jpeg',jpeg:'image/jpeg'}[extension];
+  if (!contentType) throw new Error('JPG, PNG या WEBP फोटो चुनें।');
   const storagePath = `${user.id}/${hotelId}/${Date.now()}-${cleanName}`;
   const response = await fetch(uri);
   if (!response.ok) throw new Error('फोन से फोटो पढ़ी नहीं जा सकी।');
-  const fileBody = await response.blob();
-  if (fileBody.size > 10 * 1024 * 1024) throw new Error('फोटो का आकार 10 MB से कम रखें।');
+  const fileBody = await response.arrayBuffer();
+  if (fileBody.byteLength > 10 * 1024 * 1024) throw new Error('फोटो का आकार 10 MB से कम रखें।');
 
   const upload = await supabase.storage.from('hotel-images').upload(storagePath, fileBody, {
     contentType, upsert: false
@@ -1144,7 +1162,8 @@ export async function uploadMyHotelImage({ hotelId, uri, fileName, imageType = '
     owner_id: user.id,
     storage_path: storagePath,
     image_type: imageType,
-    is_cover: Boolean(isCover),
+    ...(roomId ? {room_id:roomId} : {}),
+    is_cover: Boolean(isCover) && !roomId,
     approval_status: 'pending'
   }).select().single();
 
@@ -1192,8 +1211,8 @@ export async function uploadMyHotelDocument({ hotelId, uri, fileName, documentTy
   const storagePath = `${user.id}/${hotelId}/${Date.now()}-${cleanName}`;
   const response = await fetch(uri);
   if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const fileBody = await response.blob();
-  if (fileBody.size > 10 * 1024 * 1024) throw new Error('दस्तावेज़ का आकार 10 MB से कम रखें।');
+  const fileBody = await response.arrayBuffer();
+  if (fileBody.byteLength > 10 * 1024 * 1024) throw new Error('दस्तावेज़ का आकार 10 MB से कम रखें।');
 
   const upload = await supabase.storage.from('hotel-documents').upload(storagePath, fileBody, {
     contentType, upsert: false
@@ -1961,7 +1980,7 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
     if (!owned) throw new Error('चुना गया वाहन आपके खाते से संबंधित नहीं है।');
   }
   if (['license','insurance','pollution','fitness'].includes(documentType) && !/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution और Fitness Certificate की expiry date YYYY-MM-DD में भरना जरूरी है।');
-  if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt)) || Number.isNaN(Date.parse(expiresAt)) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
+  if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt)) || (!Number.isFinite(Date.parse(expiresAt)) || new Date(expiresAt).toISOString().slice(0,10)!==expiresAt) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
   const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
   const ext = (cleanName.split('.').pop() || '').toLowerCase();
   const types = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
@@ -1969,8 +1988,8 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
   const path = `${user.id}/${Date.now()}-${cleanName}`;
   const response = await fetch(uri);
   if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const blob = await response.blob();
-  if (!blob.size || blob.size > 10 * 1024 * 1024) throw new Error('फाइल खाली है या 10 MB से बड़ी है।');
+  const blob = await response.arrayBuffer();
+  if (!blob.byteLength || blob.byteLength > 10 * 1024 * 1024) throw new Error('फाइल खाली है या 10 MB से बड़ी है।');
   const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType: types[ext], upsert:false });
   if (uploaded.error) throw uploaded.error;
   const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, vehicle_id:vehicleId || null, document_type:documentType, storage_path:path, review_status:'pending', expires_at:expiresAt || null }).select().single();

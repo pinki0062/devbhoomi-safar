@@ -4,6 +4,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { ROOM_TYPES, BED_TYPES, ROOM_FACILITIES, roomDraft, roomTypeLabel, allocateRoomGuests } from './src/services/hotelRoomDetails.mjs';
 import { createAdAudioPreference } from './src/services/adAudioPreference.mjs';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
@@ -29,7 +30,7 @@ import {
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingPassengerInsurance, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, bookSharingSeatNumbersWithPassengers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
-  getMyDriverProfile, setMyDriverOnline, requestVehicleReplacementDriver, approveVehicleReplacementAsOwner, reviewAdminVehicleReplacement, getMyVehicleDriverChanges, searchApprovedReplacementDrivers, getAdminVehicleDriverChangeRequests, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, createSharingTripPublicLiveMapLink, revokeSharingTripPublicLiveMapLink, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, addHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
+  getMyDriverProfile, setMyDriverOnline, requestVehicleReplacementDriver, approveVehicleReplacementAsOwner, reviewAdminVehicleReplacement, getMyVehicleDriverChanges, searchApprovedReplacementDrivers, getAdminVehicleDriverChangeRequests, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, createSharingTripPublicLiveMapLink, revokeSharingTripPublicLiveMapLink, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, saveMyHotelRoom, archiveMyHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
   getAdminPendingDrivers, getAdminDriverManagementList, getAdminHotelManagementList, getAdminVehicleManagementList, getAdminDriverApprovalChecklist, getAdminPendingHotels, setAdminDriverStatus, assignAdminVehicleOwner,
   setAdminHotelStatus, getAdminFareRules, getAdminBookings, getAdminSharingTaxiBookings, getAdminSharingPassengerInsurance, getAdminComplaints, updateAdminComplaintStatus, updateMyRoomInventory, getMyRoomInventory, createAdminFareRule, getAdminProfiles, setAdminCustomerAccountStatus, uploadMyHotelImage, getMyHotelImages, getAdminPendingHotelImages, setAdminHotelImageStatus, getAdminPendingHotelDocuments, setAdminHotelDocumentStatus, uploadMyHotelDocument, getMyHotelDocuments, getHotelSupportThreads, getHotelSupportMessages, sendHotelSupportMessage, getHotelChatAttachmentUrl, getUnifiedSupportThreads, createUnifiedSupportThread, getUnifiedSupportMessages, sendUnifiedSupportMessage, requestSupportAiAnswer, getAdminDashboardSummary, getAdminSosIncidents, getAdminSosIncidentSummary, updateAdminSosIncident, createCustomerSosIncident, createDriverSosIncident, getAdminDocumentExpiryAlerts, setAdminPartnerDocumentExpiry, getAdminOtpVerificationReport, getAdminCustomerBookingAnalytics, getAdminAds, getActiveAdvertisements, uploadAdminAdImage, uploadAdminAdMedia, attachAdminAdMedia, createAdminAd, setAdminAdStatus, deleteAdminAd, getAdminOperatorAccounts, saveAdminOperator, setAdminOperatorActive, getOwnerAuditLogs, getMyAdminAccess, getAdminServiceAreas, setAdminHillDrivingWindow, setAdminTwoWheelerDistanceLimit, getAdminTaxiSetupReadiness, saveAdminServiceArea, saveAdminServiceAreaBoundary, setAdminServiceAreaStatus, bulkSetAdminServiceAreaTerrain, getAdminTourPackages, saveAdminTourPackage, setAdminTourPackageStatus, uploadAdminTourPackageImage, setAdminTourPackageImage, getPublishedTourismDestinations, getAdminTourismDestinations, saveAdminTourismDestination, setAdminTourismDestinationStatus, importAdminTourismDestinations,
@@ -1425,7 +1426,7 @@ export default function App() {
 
 
   const update = (key, value) => {
-    setForm(old => ({ ...old, [key]: value }));
+    setForm(old => ({ ...old, [key]: value, ...(page==='rooms'?{_saved:false}:{}) }));
   };
 
   const chooseParcelProofImage = (bookingId, proofType) => {
@@ -1656,7 +1657,7 @@ export default function App() {
         paymentMethod: 'pay_at_hotel'
       });
     } else if (page === 'hotelBooking') {
-      if (!form.hotel_id || !form.room_id || !form.check_in || !form.check_out) throw new Error('होटल, कमरा और check-in/check-out तारीख जरूरी हैं।');
+      if (!form.hotel_id || (!form.room_id && !hotelRoomCart.length) || !form.check_in || !form.check_out) throw new Error('होटल, कमरा और check-in/check-out तारीख जरूरी हैं।');
       if (!isValidHotelCalendarDate(form.check_in) || !isValidHotelCalendarDate(form.check_out)) throw new Error('Check-in और Check-out की सही तारीख YYYY-MM-DD में भरें।');
       const checkInDate = new Date(`${form.check_in}T00:00:00`);
       const checkOutDate = new Date(`${form.check_out}T00:00:00`);
@@ -1672,16 +1673,8 @@ export default function App() {
       if (selectedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0) > 10) throw new Error('एक Booking में कुल 10 से अधिक कमरे नहीं चुन सकते।');
       if (selectedItems.some(item => !item.room_id)) throw new Error('हर चुने हुए कमरे की जानकारी अधूरी है।');
       if (new Set(selectedItems.map(item => item.room_id)).size !== selectedItems.length) throw new Error('एक ही Room Type को Cart में दो बार न जोड़ें।');
-      if (guests < selectedItems.length) throw new Error('हर चुने हुए Room Type के लिए कम से कम एक Guest रखें।');
-      // The database validates that the sum of item-level guest allocations equals p_guests.
-      // Allocate the requested guest total across selected room types, weighted by room quantity.
-      const extraGuests = guests - selectedItems.length;
-      const totalSelectedRooms = selectedItems.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
-      const items = selectedItems.map((item, index) => ({
-        ...item,
-        guests: 1 + Math.floor(extraGuests * Number(item.quantity || 1) / totalSelectedRooms)
-          + (index === 0 ? extraGuests - selectedItems.reduce((sum, current) => sum + Math.floor(extraGuests * Number(current.quantity || 1) / totalSelectedRooms), 0) : 0)
-      }));
+      const bookingHotel = (remoteItems || []).find(h => h.id === form.hotel_id);
+      const items = allocateRoomGuests(selectedItems, (bookingHotel?.hotel_rooms || []).filter(r=>r.active), guests);
       result = await createHotelBooking({
         hotelId: form.hotel_id, checkIn: form.check_in, checkOut: form.check_out,
         guests: Number(form.guests || 1), paymentMethod: form.payment_method || 'pay_at_hotel', items
@@ -1698,9 +1691,9 @@ export default function App() {
         ? result.service_areas
         : (result.admin_service_areas || []);
       setSelectedDriverAreaIds(existingAreas);
-      setForm({ owner_is_self: true });
-      go('addVehicle');
+      go('addVehicle', {owner_is_self:true});
       Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब इसी Registration प्रक्रिया में अपनी गाड़ी की जानकारी भरें। इसके बाद जरूरी दस्तावेज़ अपलोड करें और Service Area चुनें। Admin Approval के बाद ही आप Online होकर Ride स्वीकार कर पाएँगे।');
+      return result;
     } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
@@ -1714,7 +1707,8 @@ export default function App() {
       const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
       setForm({});
       go('documents');
-      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Driving Licence, RC, Pollution Certificate, Insurance और Live Photo अपलोड करें। उसके बाद Service Area चुनें।');
+      Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Aadhaar, Driving Licence, RC, Pollution, Insurance, Fitness Certificate और Live Photo अपलोड करें। उसके बाद Service Area चुनें।');
+      return result;
     } else if (page === 'publishPersonalRoute' && role === 'driver') {
       if (driverProfile?.verification_status !== 'approved' || !driverProfile?.online) throw new Error('Personal Outstation route डालने के लिए Approved और Online Driver जरूरी है।');
       const selectedVehicle = ownedVehicles.find(vehicle => vehicle.id === form.vehicle_id);
@@ -1790,6 +1784,8 @@ export default function App() {
       result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: form.owner_phone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
       Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
       setOwnedHotels(old => [result, ...old]);
+      setHotelPhotoRows([]); go('rooms', roomDraft(result.id));
+      return result;
     } else if (page === 'hotelLocation' && role === 'hotel') {
       if (!form.hotel_id || !form.address) throw new Error('होटल और पूरा पता चुनें।');
       result = await updateMyHotelLocation({ hotelId: form.hotel_id, address: form.address, latitude: form.address_latitude ? Number(form.address_latitude) : null, longitude: form.address_longitude ? Number(form.address_longitude) : null, placeId: form.address_place_id || null });
@@ -1922,10 +1918,6 @@ export default function App() {
       Alert.alert(`${createdAds.length} विज्ञापन भेजे गए`, 'सभी विज्ञापन inactive/pending बनाए गए हैं। मंजूरी के बाद ही दिखेंगे।');
       const ads = await getAdminAds(); setRoleItems(ads || []); go('adsList');
       return createdAds.length === 1 ? createdAds[0] : createdAds;
-    } else if (page === 'rooms' && role === 'hotel') {
-      if (!form.hotel_id || !form.room_type || !form.total_inventory || !form.price_per_night) throw new Error('होटल, room type, inventory और rate भरें।');
-      result = await addHotelRoom({ hotelId: form.hotel_id, roomType: form.room_type, totalInventory: form.total_inventory, pricePerNight: form.price_per_night });
-      Alert.alert('कमरा जोड़ा गया', 'Room record सेव हो गया।');
     } else {
       throw new Error('इस स्क्रीन का live backend connection अभी अगली integration में जोड़ा जाएगा।');
     }
@@ -4062,7 +4054,7 @@ export default function App() {
           {driverProfile.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {driverProfile.review_note}</Text> : null}
           <Text style={styles.cardSub}>आपके चुने हुए Service Areas: {serviceAreaCount ? serviceAreaCount : 'अभी नहीं चुने'}</Text>
           {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin की अधिकतम क्षेत्र सीमा: {adminAreaLimit} · Ride इन्हीं चुने हुए क्षेत्रों में मिलेगी।</Text> : null}
-          <Text style={styles.cardSub}>Required Documents: {approvedDocs}/5 Approved</Text>
+          <Text style={styles.cardSub}>Required document types: {approvedDocs}/{requiredDocTypes.length} approved (हर वाहन की अलग जाँच होगी)</Text>
           <Text style={styles.cardSub}>Approved Vehicles: {approvedVehicles}</Text>
           <Text style={styles.cardSub}>Online होने के लिए Driver Approval और कम-से-कम एक Active Approved Vehicle जरूरी है। Local Taxi की locality-based matching बेहतर करने के लिए अपने Active Service Areas चुनकर Save करें।</Text>
           <Button title="मेरे Service Areas" onPress={() => runBusy(async () => { const areas = await getDriverAvailableServiceAreas(); setDriverAreaRows(areas || []); setSelectedDriverAreaIds(driverProfile.service_areas?.length ? driverProfile.service_areas : (driverProfile.admin_service_areas || [])); go('serviceAreasDriver'); })} />
@@ -4284,8 +4276,7 @@ export default function App() {
       fields = ['vehicle_id', 'pickup', 'drop', 'date', 'time'];
     } else if (page === 'hotelLocation' && role === 'hotel') {
       fields = ['address'];
-    } else if (page === 'rooms') {
-      fields = ['hotel_id', 'room_type', 'total_inventory', 'price_per_night'];
+
     } else if (page === 'availability' && role === 'hotel') {
       fields = ['room_id', 'date', 'available_count', 'price_override'];
     } else if (page === 'availability') {
@@ -4899,7 +4890,7 @@ export default function App() {
       });
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>अपना होटल चुनें</Text>
-        {ownedHotels.map(h => <Card key={h.id} title={h.name} subtitle={`${h.approval_status} · ${h.id}`} icon="🏨" onPress={() => {
+        {ownedHotels.map(h => <Card key={h.id} title={h.name} subtitle={h.approval_status} icon="🏨" onPress={() => {
           update('hotel_id', h.id); setSelectedHotelDocument(null);
           runBusy(async () => { const rows = await getMyHotelDocuments(h.id); setHotelDocumentRows(rows || []); });
         }} />)}
@@ -4919,6 +4910,118 @@ export default function App() {
             <Text style={styles.cardSub}>स्थिति: {row.review_status || 'Pending'}</Text>
           </View>)}
         </> : <Text style={styles.empty}>दस्तावेज़ अपलोड करने से पहले होटल चुनें।</Text>}
+      </>;
+    }
+
+    if (page === 'rooms' && role === 'hotel') {
+      const hotel = ownedHotels.find(item => item.id === form.hotel_id);
+      const rooms = (hotel?.hotel_rooms || []).filter(room => !room.archived_at);
+      const savedPhotos = hotelPhotoRows.filter(photo => photo.room_id === form.room_id && form.room_id && photo.approval_status !== 'rejected');
+      const photos = form.room_photos || [];
+      const pickHotel = h => runBusy(async () => {
+        const images = await getMyHotelImages(h.id);
+        setHotelPhotoRows(images || []);
+        setForm(roomDraft(h.id));
+      });
+      const editRoom = room => setForm(roomDraft(hotel.id, room));
+      const newRoom = () => setForm(roomDraft(hotel.id));
+      const choosePhoto = camera => runBusy(async () => {
+        if (savedPhotos.length + photos.length >= 3) throw new Error('अधिकतम 3 Room Photos रख सकते हैं।');
+        const permission = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) throw new Error('फोटो चुनने के लिए अनुमति दें।');
+        const picker = camera ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+        const picked = await picker({mediaTypes:['images'],quality:0.8,allowsEditing:true});
+        const asset = picked.assets?.[0];
+        if (!picked.canceled && asset?.uri) setForm(old=>({...old,room_photos:[...(old.room_photos || []),asset].slice(0,3-savedPhotos.length)}));
+      });
+      const saveRoom = addAnother => runBusy(async () => {
+        const saved = await saveMyHotelRoom(form);
+        // Keep the saved ID and remaining local photos on partial upload failure so retry edits, not duplicates.
+        setForm(old=>({...old,room_id:saved.id}));
+        setOwnedHotels(old=>old.map(h=>h.id!==hotel.id?h:{...h,hotel_rooms:[...(h.hotel_rooms||[]).filter(r=>r.id!==saved.id),saved]}));
+        for (const asset of photos) {
+          const photo = await uploadMyHotelImage({hotelId:hotel.id,roomId:saved.id,uri:asset.uri,fileName:asset.fileName || 'room.jpg',imageType:'room'});
+          setHotelPhotoRows(old=>[...old,photo]);
+          setForm(old=>({...old,room_photos:(old.room_photos||[]).filter(p=>p.uri!==asset.uri)}));
+        }
+        setOwnedHotels(await getMyHotels() || []);
+        setHotelPhotoRows(await getMyHotelImages(hotel.id) || []);
+        setForm(addAnother ? roomDraft(hotel.id) : {...roomDraft(hotel.id,saved),_saved:true});
+        Alert.alert('सेव हो गया','कमरे की जानकारी सेव है। होटल व फोटो की मंजूरी के बाद Booking चालू करें।');
+      });
+      const dropdown = (field,title,options) => <View style={styles.fieldWrap}>
+        <Text style={styles.fieldLabel}>{title}</Text>
+        <TouchableOpacity style={[styles.input,{minHeight:48,justifyContent:'center'}]} onPress={()=>update('_dropdown',form._dropdown===field?null:field)}>
+          <Text style={styles.cardTitle}>{options.find(([key])=>key===form[field])?.[1] || 'चुनें / Select'}  ▾</Text>
+        </TouchableOpacity>
+        {form._dropdown===field && options.map(([key,caption])=><TouchableOpacity key={key} style={[styles.input,{marginTop:3,backgroundColor:form[field]===key?'#E7F4FB':'white'}]} onPress={()=>setForm(old=>({...old,[field]:key,_dropdown:null,_saved:false}))}><Text style={styles.cardSub}>{caption}</Text></TouchableOpacity>)}
+      </View>;
+      const numberField = (key,title,stepper=false,min=0,max=500) => <View style={styles.fieldWrap}>
+        <Text style={styles.fieldLabel}>{title}</Text>
+        <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+          {stepper && <Button title="−" color="#4267A5" onPress={()=>update(key,String(Math.max(min,(Number(form[key])||min)-1)))}/>}
+          <TextInput style={[styles.input,{flex:1}]} value={String(form[key]??'')} keyboardType={stepper?'number-pad':'decimal-pad'} onChangeText={value=>update(key,value)} placeholder="0"/>
+          {stepper && <Button title="+" color="#173B8F" onPress={()=>update(key,String(Math.min(max,(Number(form[key])||min)+1)))}/>}
+        </View>
+      </View>;
+      const choice = (key,title,yes,no) => <View style={styles.fieldWrap}>
+        <Text style={styles.fieldLabel}>{title}</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          <Button title={(form[key]===true?'✓ ':'')+yes} color={form[key]===true?GREEN:'#4267A5'} onPress={()=>update(key,true)}/>
+          <Button title={(form[key]===false?'✓ ':'')+no} color={form[key]===false?GREEN:'#4267A5'} onPress={()=>update(key,false)}/>
+        </View>
+      </View>;
+      const discardAnd = action => {
+        if (form._saved || (!form.room_id && !form.room_type && !photos.length)) {action();return;}
+        Alert.alert('बदलाव छोड़ें?','बिना सेव किए बदलाव हट जाएँगे।',[{text:'रुकें',style:'cancel'},{text:'आगे बढ़ें',onPress:action}]);
+      };
+      return <>
+        {!ownedHotels.length ? <><Text style={styles.empty}>पहले अपना होटल रजिस्टर करें।</Text><Button title="Hotel Registration" onPress={()=>go('register')}/></> : null}
+        {ownedHotels.length>1 && <><Text style={styles.sectionTitle}>अपना होटल चुनें</Text>{ownedHotels.map(h=><Card key={h.id} title={h.name} subtitle={h.address} icon="🏨" onPress={()=>discardAnd(()=>pickHotel(h))}/>)}</>}
+        {!hotel && ownedHotels.length===1 && <Card title={ownedHotels[0].name} subtitle={ownedHotels[0].address} icon="🏨" onPress={()=>pickHotel(ownedHotels[0])}/>}
+        {hotel && <>
+          <View style={styles.record}>
+            <Text style={styles.cardTitle}>{hotel.name}</Text>
+            <Text style={styles.cardSub}>{hotel.address}</Text>
+            <Text style={{color:hotel.approval_status==='approved'?GREEN:hotel.approval_status==='rejected'?'#B3261E':'#BA5700',fontWeight:'700'}}>{hotel.approval_status==='approved'?'Approved':hotel.approval_status==='rejected'?'Rejected':'Pending Approval'}</Text>
+          </View>
+          <Text style={styles.sectionTitle}>{form.room_id?'Room Edit करें':'नया Room Type जोड़ें'}</Text>
+          <View style={styles.record}>
+            {dropdown('room_type','Room Type / कमरे का प्रकार',ROOM_TYPES)}
+            {numberField('total_inventory','इस प्रकार के कुल कमरे',true,1,500)}
+            <Text style={styles.cardTitle}>एक कमरे में कितने लोग?</Text>
+            {numberField('max_adults','Adults / वयस्क',true,1,100)}
+            {numberField('max_children','Children / बच्चे',true,0,100)}
+            {dropdown('bed_type','Bed Type',BED_TYPES)}
+            {choice('air_conditioned','AC / Non-AC','AC','Non-AC')}
+            {choice('attached_bathroom','Attached Bathroom','हाँ / Yes','नहीं / No')}
+            {choice('hot_water','Geyser / Hot Water','हाँ / Yes','नहीं / No')}
+            {numberField('price_per_night','प्रति रात किराया (₹)')}
+            {choice('gst_included','GST','किराये में शामिल','अलग')}
+            {form.gst_included===false && <Text style={styles.cardSub}>GST अलग होने पर अंतिम कर-समेत किराया तय होने तक Booking चालू नहीं होगी।</Text>}
+            {numberField('extra_bed_charge','Extra Bed Charge (₹)')}
+            <Text style={styles.cardTitle}>Room Photos ({savedPhotos.length+photos.length}/3)</Text>
+            <Text style={styles.cardSub}>3 साफ फोटो जोड़ें। मंजूरी से पहले ग्राहक को फोटो नहीं दिखेंगी।</Text>
+            {savedPhotos.map(p=><View key={p.id}>{p.image_url?<Image source={{uri:p.image_url}} style={{width:'100%',height:120,borderRadius:10}}/>:null}<Text style={styles.cardSub}>{p.approval_status==='approved'?'Approved':'Pending Approval'}</Text></View>)}
+            {photos.map(photo=><View key={photo.uri}><Image source={{uri:photo.uri}} style={{width:'100%',height:120,borderRadius:10}}/><Button title="फोटो हटाएँ" color="#B3261E" onPress={()=>update('room_photos',photos.filter(p=>p.uri!==photo.uri))}/></View>)}
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="कैमरा" onPress={()=>choosePhoto(true)} disabled={savedPhotos.length+photos.length>=3}/><Button title="Gallery" color="#4267A5" onPress={()=>choosePhoto(false)} disabled={savedPhotos.length+photos.length>=3}/></View>
+            <Text style={styles.cardTitle}>सुविधाएँ चुनें</Text>
+            {ROOM_FACILITIES.map(facility=><TouchableOpacity key={facility} onPress={()=>update('room_facilities',(form.room_facilities||[]).includes(facility)?form.room_facilities.filter(f=>f!==facility):[...(form.room_facilities||[]),facility])} style={{paddingVertical:10}}><Text style={styles.cardSub}>{(form.room_facilities||[]).includes(facility)?'☑':'☐'}  {facility}</Text></TouchableOpacity>)}
+            <Button title="+ दूसरा Room Type जोड़ें" color="#4267A5" onPress={()=>saveRoom(true)}/>
+            <Button title="Save करें" onPress={()=>saveRoom(false)}/>
+          </View>
+          <Text style={styles.sectionTitle}>सेव किए गए कमरे</Text>
+          {!rooms.length && <Text style={styles.empty}>अभी कोई Room Type नहीं जोड़ा गया।</Text>}
+          {rooms.map(room=><View key={room.id} style={styles.record}>
+            <Card title={roomTypeLabel(room.room_type)+' Room'} subtitle={room.total_inventory+' कमरे · ₹'+room.price_per_night+'/रात · '+(room.active?'Booking चालू':'Booking बंद')} icon="🛏️"/>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+              <Button title="Edit" color="#4267A5" onPress={()=>discardAnd(()=>editRoom(room))}/>
+              <Button title="Delete" color="#B3261E" onPress={()=>Alert.alert('Room हटाएँ?','यह Room नई Booking में नहीं दिखेगा। पुरानी Booking का रिकॉर्ड सुरक्षित रहेगा।',[{text:'रद्द करें',style:'cancel'},{text:'हटाएँ',style:'destructive',onPress:()=>runBusy(async()=>{await archiveMyHotelRoom(hotel.id,room.id);setOwnedHotels(await getMyHotels()||[]);if(form.room_id===room.id)newRoom();})}])}/>
+            </View>
+            <Button title={room.active?'Booking बंद करें':'Booking चालू करें'} color={room.active?'#B3261E':GREEN} onPress={()=>runBusy(async()=>{await setMyHotelRoomActive(room.id,!room.active);setOwnedHotels(await getMyHotels()||[]);})}/>
+          </View>)}
+          <Button title="+ नया Room Type" color="#4267A5" onPress={()=>discardAnd(newRoom)}/>
+        </>}
       </>;
     }
 
@@ -4948,7 +5051,7 @@ export default function App() {
       });
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>अपना होटल चुनें</Text>
-        {ownedHotels.map(h => <Card key={h.id} title={h.name} subtitle={`${h.approval_status} · ${h.id}`} icon="🏨" onPress={() => { update('hotel_id', h.id); setSelectedHotelPhoto(null); runBusy(async () => { const rows = await getMyHotelImages(h.id); setHotelPhotoRows(rows || []); }); }} />)}
+        {ownedHotels.map(h => <Card key={h.id} title={h.name} subtitle={h.approval_status} icon="🏨" onPress={() => { update('hotel_id', h.id); setSelectedHotelPhoto(null); runBusy(async () => { const rows = await getMyHotelImages(h.id); setHotelPhotoRows(rows || []); }); }} />)}
         {form.hotel_id ? <>
           <Text style={styles.cardSub}>चुना हुआ होटल: {ownedHotels.find(h => h.id === form.hotel_id)?.name || form.hotel_id}</Text>
           <Text style={styles.cardSub}>फोटो का प्रकार चुनें</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['exterior','बाहरी फोटो'],['room','कमरे की फोटो'],['gallery','अन्य फोटो']].map(([value,labelText]) => <Button key={value} title={(form.image_type || 'gallery')===value ? `✓ ${labelText}` : labelText} color={(form.image_type || 'gallery')===value ? GREEN : '#173B8F'} onPress={() => update('image_type',value)} />)}</View><Button title="Gallery से फोटो चुनें" onPress={chooseHotelPhoto} />
@@ -5166,17 +5269,9 @@ export default function App() {
             <Text style={styles.cardTitle}>कुल अनुमानित पैकेज राशि: ₹{tourTotal.toFixed(2)}</Text>
             <Text style={styles.cardSub}>अंतिम राशि बुकिंग के समय server पर तय होगी।</Text>
           </View> : null}
-          {(page === 'rooms' || page === 'availability' || page === 'hotelLocation') && ownedHotels.map(h => <View key={h.id}>
+          {(page === 'availability' || page === 'hotelLocation') && ownedHotels.map(h => <View key={h.id}>
             <Card title={h.name} subtitle={`${h.approval_status} · ${h.address || ''}`} icon="🏨" onPress={() => { if (page === 'hotelLocation') setForm({ hotel_id: h.id, address: h.address || '', address_latitude: h.latitude == null ? '' : String(h.latitude), address_longitude: h.longitude == null ? '' : String(h.longitude), address_place_id: h.place_id || '' }); else update('hotel_id', h.id); }} />
-            {page === 'rooms' && (h.hotel_rooms || []).map(r => <View key={r.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-              <Card title={`${r.room_type} · ${r.total_inventory} rooms`} subtitle={`₹${r.price_per_night || '—'} प्रति रात · ${r.active ? 'Active' : 'Inactive'}`} icon="🛏️" />
-              <Button title={r.active ? 'कमरा Booking से बंद करें' : 'कमरा Booking के लिए चालू करें'} color={r.active ? '#B3261E' : GREEN} onPress={() => runBusy(async () => {
-                await setMyHotelRoomActive(r.id, !r.active);
-                const latest = await getMyHotels(); setOwnedHotels(latest || []);
-                Alert.alert('Room Status अपडेट', r.active ? 'यह कमरा अब ग्राहक Booking में नहीं दिखेगा।' : 'यह कमरा अब Approved Hotel के ग्राहकों को Booking में दिख सकेगा।');
-              })} />
-            </View>)}
-            {page === 'availability' && (h.hotel_rooms || []).map(r => <Card key={r.id} title={`${r.room_type} · ${r.total_inventory} rooms`} subtitle={`Room ID: ${r.id}`} icon="🛏️" onPress={() => update('room_id', r.id)} />)}
+            {page === 'availability' && (h.hotel_rooms || []).map(r => <Card key={r.id} title={`${r.room_type} · ${r.total_inventory} rooms`} subtitle={`₹${r.price_per_night}/रात`} icon="🛏️" onPress={() => update('room_id', r.id)} />)}
           </View>)}
           {page === 'publishPersonalRoute' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Personal Outstation Route / Departure</Text><Text style={styles.cardSub}>यह Sharing Trip से अलग है। अपनी गाड़ी का verified Pickup, Drop और जाने का समय डालें। Route की दूरी और अवधि Maps से जाँची जाएगी।</Text></View> : null}
           {page === 'publishPersonalRoute' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>मेरे घोषित Route / My Routes</Text>{(roleItems || []).filter(route => route && route.id).map(route => <View key={route.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#D8E5EF'}}><Text style={styles.cardSub}>{route.pickup} → {route.drop_location}</Text><Text style={styles.cardSub}>Departure: {new Date(route.departure_at).toLocaleString()} · {route.distance_km} km · {route.active ? 'Active' : 'Reserved / Inactive'}</Text>{route.active ? <Button title='इस Route को बंद करें' color='#B3261E' onPress={() => runBusy(async () => { await deactivateMyPersonalOutstationRoute(route.id); setRoleItems(await getMyPersonalOutstationRoutes() || []); })} /> : null}</View>)}{!(roleItems || []).some(route => route && route.id) ? <Text style={styles.cardSub}>अभी कोई Route प्रकाशित नहीं है।</Text> : null}</View> : null}
@@ -5364,12 +5459,12 @@ export default function App() {
       {visibleHotels.map(h => <View key={h.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         <Card title={h.name} subtitle={`${h.category || 'Hotel'} · ${h.address}${h._distanceKm !== null ? ` · ${h._distanceKm.toFixed(1)} km दूर` : ''}`} icon="🏨" imageUri={h.cover_image_url} />
         {h.facilities?.length ? <Text style={styles.cardSub}>सुविधाएँ: {h.facilities.join(' · ')}</Text> : null}
-        {(h.hotel_images || []).filter(img => !img.is_cover).map(img => img.image_url ? <Image key={img.id} source={{uri:img.image_url}} style={{width:'100%',height:150,borderRadius:10,marginVertical:4}} resizeMode="cover"/> : null)}
+        {(h.hotel_images || []).filter(img => !img.is_cover && !img.room_id).map(img => img.image_url ? <Image key={img.id} source={{uri:img.image_url}} style={{width:'100%',height:150,borderRadius:10,marginVertical:4}} resizeMode="cover"/> : null)}
         <Text style={styles.cardSub}>उपलब्ध कमरे चुनें / Select a room type</Text>
         {(h.hotel_rooms || []).filter(r => r.active).map(room => <Card key={room.id}
-          title={`${room.room_type} · ₹${room.price_per_night}/रात`}
-          subtitle={`${room.total_inventory} कुल कमरे · Room ID: ${room.id}`}
-          icon="🛏️" onPress={() => {
+          title={`${roomTypeLabel(room.room_type)} · ₹${room.price_per_night}/रात`}
+          subtitle={`${room.total_inventory} कुल कमरे${room.max_adults==null?'':` · ${room.max_adults} Adults + ${room.max_children} Children · ${room.air_conditioned?'AC':'Non-AC'} · ${room.attached_bathroom?'Attached bathroom':'Shared bathroom'} · ${room.hot_water?'Hot water':''}`}`}
+          icon="🛏️" imageUri={(h.hotel_images||[]).find(img=>img.room_id===room.id)?.image_url} onPress={() => {
             setHotelRoomCart([{ room_id: room.id, room_type: room.room_type, quantity: 1, guests: 1 }]);
             setForm({ hotel_id: h.id, room_id: room.id, room_type: room.room_type, guests: '1', quantity: '1', payment_method: 'pay_at_hotel' });
             setPage('hotelBooking');
@@ -5740,7 +5835,7 @@ export default function App() {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>मेरे ड्राइवर दस्तावेज़ / My Driver Documents</Text>
         <Text style={styles.cardSub}>दस्तावेज़ प्रकार चुनें। Masked Aadhaar Card (पहले 8 अंक छिपे हुए), Driving Licence, Vehicle RC, Pollution Certificate, Insurance, Fitness Certificate और Live Photo की नवीनतम कॉपी Admin से Approved होनी चाहिए। Aadhaar नंबर अलग से टाइप न करें। Approved Driver इनमें से कोई दस्तावेज़ दोबारा जमा करेगा, तो सुरक्षा के लिए उसकी Profile Pending और Offline हो जाएगी; Admin की नई मंज़ूरी के बाद ही वह फिर Online हो सकेगा।</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['identity','Aadhaar Card'],['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['fitness','Vehicle Fitness Certificate'],['live_photo','Live Photo']].map(([v,label]) => <Button key={v} title={label} color={documentType===v?GREEN:'#173B8F'} onPress={() => { setDocumentType(v); setSelectedVehicleDocumentId(''); setDriverDocumentExpiry(''); }} />)}</View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['identity','Aadhaar Card'],['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['fitness','Vehicle Fitness Certificate'],['live_photo','Live Photo']].map(([v,label]) => <Button key={v} title={label} color={documentType===v?GREEN:'#173B8F'} onPress={() => { setDocumentType(v); setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); setDriverDocumentExpiry(''); }} />)}</View>
         {['rc','pollution','insurance','fitness'].includes(documentType) ? <View style={styles.fieldWrap}>
           <Text style={styles.fieldLabel}>किस वाहन का {documentType.toUpperCase()} दस्तावेज़ है? (अनिवार्य)</Text>
           {(ownedVehicles || []).map(vehicle => <Button key={vehicle.id} title={`${selectedVehicleDocumentId===vehicle.id?'✓ ':''}${vehicle.registration_number || vehicle.make_model || vehicle.category || 'Vehicle'}`} color={selectedVehicleDocumentId===vehicle.id?GREEN:'#173B8F'} onPress={() => setSelectedVehicleDocumentId(vehicle.id)} />)}
@@ -6249,7 +6344,7 @@ export default function App() {
               : role === 'customer'
                 ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
                 : role === 'driver'
-                  ? (driverProfile ? menu.driver.filter(k => !['register','addVehicle'].includes(k)) : ['register'])
+                  ? (driverProfile ? menu.driver.filter(k => k!=='register' && (k!=='addVehicle' || !ownedVehicles.length)) : ['register'])
                   : role === 'hotel'
                     ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
                     : menu[role]).map(k => (
@@ -6296,7 +6391,7 @@ export default function App() {
                   } else if (k === 'supportChat' && role === 'hotel') {
                     runBusy(async () => { const rows = await getMyHotels(); setOwnedHotels(rows || []); const threads = await getHotelSupportThreads(); setChatThreads(threads || []); go('supportChat'); });
                   } else if (role === 'hotel' && (k === 'rooms' || k === 'availability' || k === 'hotelLocation' || k === 'hotelPhotos' || k === 'hotelDocuments')) {
-                    runBusy(async () => { const rows = await getMyHotels(); setOwnedHotels(rows || []); go(k); });
+                    runBusy(async () => { const rows = await getMyHotels(); setOwnedHotels(rows || []); if(k==='rooms' && rows?.length===1){setHotelPhotoRows(await getMyHotelImages(rows[0].id)||[]);go(k,roomDraft(rows[0].id));}else{setHotelPhotoRows([]);go(k);} });
                   } else if (role === 'driver' && k === 'parcelRides') {
                     runBusy(async () => { const rows = await getMyTripParcels(); setDriverParcelRows(rows || []); go('parcelDriver'); });
                   } else if (role === 'driver' && k === 'subscription') {
