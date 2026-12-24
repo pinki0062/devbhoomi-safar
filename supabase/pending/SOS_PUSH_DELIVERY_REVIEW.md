@@ -1,4 +1,4 @@
-# SOS push delivery — staging migration verified; delivery disabled
+# SOS push delivery — staging migration and hard-disabled worker verified
 
 **Do not execute the SQL draft or staging receipt again. Do not deploy or schedule a worker, or apply a production migration, without separate approval.**
 This is a disabled, Admin-only pilot for the existing customer and driver SOS
@@ -14,6 +14,15 @@ incidents. In-app SOS creation, recipient notifications, Safety Center, and the
 - Post-application staging rollback test passed: server-bound fake JWT sessions, Owner/Safety Operator eligibility, ordinary-account denial, anti-takeover, duplication prevention, current authorization revocation, session cascade, stale JWT denial, account switching. All synthetic fixture changes rolled back. Independent postcheck: migration present once, devices/SOS/queue/test users/test refresh tokens all 0, existing Admin count 1.
 - Queue RLS enabled; clients have no table access and all three public invoker RPCs are executable only by service_role (not anon/authenticated). Security advisors have no new warnings/errors. The additional informational finding for queue RLS with no policies is intentional deny-by-default. Existing 197 SECURITY DEFINER callable warnings and leaked-password-protection warning predate this migration and need separate review.
 - No worker Edge Function deployed, no active cron, no Firebase credentials or actual push, no APK, no production access or mutation. Next: separate approval for deploying disabled worker on staging; do not enable or schedule until remaining abuse-control review, FCM setup and controlled Android test.
+
+## Staging Edge Function disabled deployment — 2026-12-24
+
+- Deployed `sos-push-worker` version 1 on staging only, with gateway `verify_jwt: true`, using `index.staging-disabled.ts` and unchanged `worker.mjs`. Source commit `d75bf4db4f0211da0f2bafa552a6cacebe088322`.
+- Entrypoint hardcodes `enabled: false`, supplies no service client or secrets, and rejects any attempted transport. The normal `index.ts` is not deployed. Environment settings alone cannot enable this version.
+- Read back deployed source through Supabase and matched both files exactly. All three existing staging functions retained their versions, hashes, and JWT configurations.
+- 30/30 Node tests passed; exact disabled entrypoint test passed with env access and network access forbidden.
+- Actual deployed HTTP probes: missing JWT POST → 401 at gateway; valid staging legacy anon JWT POST with invalid fixture header/body → 503 `worker_disabled`; GET with the same JWT → 405 `method_not_allowed`. No keys printed or committed. Post-probe database counts: 0 queue rows, 0 device rows, 0 SOS rows, 0 active cron jobs, existing Admin count 1.
+- No real Expo requests, FCM credentials, scheduled job, production deployment, APK or paid change. Next: separately review SOS abuse controls (trip status / actor request rate), then decide FCM and handset testing. Activation requires a separately authorized new deployment; do not enable by editing environment settings.
 
 ## Security and operation
 - Derive incidents from the existing durable SOS table, not editable inbox rows.
