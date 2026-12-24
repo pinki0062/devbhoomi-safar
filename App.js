@@ -1363,8 +1363,8 @@ export default function App() {
 
   const label = (key) => t[key] || key;
 
-  const go = (next) => {
-    setForm({});
+  const go = (next, initialForm = {}) => {
+    setForm(initialForm);
     setPage(next);
   };
 
@@ -3248,7 +3248,7 @@ export default function App() {
           </View>
           <Text style={[styles.cardSub,{marginTop:8}]}>कुल पैकेज: {roleItems.length} · फ़िल्टर के बाद: {visiblePackages.length}</Text>
         </View>
-        <Button title="+ नया Tour Package" onPress={() => { setForm({ adult_price:'', child_price:'0', duration_days:'1' }); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
+        <Button title="+ नया Tour Package" onPress={() => { setSelectedTourPackagePhoto(null); go('tourPackageForm', { adult_price:'', child_price:'0', duration_days:'1' }); }} />
         {visiblePackages.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <View style={{ flexDirection:'row', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:8 }}>
             <Text style={styles.cardTitle}>{item.title}</Text>
@@ -3259,7 +3259,7 @@ export default function App() {
           <Text style={styles.cardSub}>Adult ₹{item.adult_price ?? item.price} · Child ₹{item.child_price ?? '—'} · {item.duration_days || '—'} दिन</Text>
           <Text style={styles.cardSub}>Availability: {item.active ? 'Active' : 'Inactive'} · Package ID: {item.id}</Text>
           <View style={{ flexDirection:'row', flexWrap:'wrap', gap:7, marginTop:8 }}>
-            <Button title="Edit" onPress={() => { setForm({...item, itinerary:Array.isArray(item.itinerary)?item.itinerary.join('\n'):'', inclusions:Array.isArray(item.inclusions)?item.inclusions.join('\n'):'', exclusions:Array.isArray(item.exclusions)?item.exclusions.join('\n'):''}); setSelectedTourPackagePhoto(null); go('tourPackageForm'); }} />
+            <Button title="Edit" onPress={() => { const asText = value => Array.isArray(value) ? value.join('\n') : String(value ?? ''); setSelectedTourPackagePhoto(null); go('tourPackageForm', {...item, itinerary:asText(item.itinerary), inclusions:asText(item.inclusions), exclusions:asText(item.exclusions)}); }} />
             {item.approval_status !== 'approved' ? <Button title="Approve & Publish" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',true); setRoleItems(await getAdminTourPackages() || []); })} /> : <Button title="Pause" color="#B3261E" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'approved',false); setRoleItems(await getAdminTourPackages() || []); })} />}
             <Button title="Reject" color="#777" onPress={() => runBusy(async () => { await setAdminTourPackageStatus(item.id,'rejected',false); setRoleItems(await getAdminTourPackages() || []); })} />
           </View>
@@ -4548,7 +4548,7 @@ export default function App() {
         {selectedTourPackagePhoto ? <Image source={{uri:selectedTourPackagePhoto.uri}} style={{width:'100%',height:170,borderRadius:12}} resizeMode="cover" /> : null}
         <Button title={selectedTourPackagePhoto ? 'दूसरी पैकेज फोटो चुनें' : (form.image_path ? 'पैकेज फोटो बदलें' : 'Gallery से Package Photo चुनें')} color="#4267A5" onPress={chooseTourPackagePhoto} />
         <Text style={styles.cardSub}>JPG / PNG / WEBP · अधिकतम 5 MB · फोटो Admin upload करेगा और केवल Approved पैकेज ग्राहक देख पाएँगे।</Text>
-        {renderField('title')}{renderField('description')}{renderField('adult_price','numeric')}{renderField('child_price','numeric')}{renderField('duration_days','numeric')}{renderField('itinerary')}{renderField('inclusions')}{renderField('exclusions')}
+        {[['title','पैकेज का नाम','Package name'],['description','पैकेज विवरण','Description'],['adult_price','वयस्क किराया (₹)','Adult price (₹)'],['child_price','बच्चे का किराया (₹)','Child price (₹)'],['duration_days','यात्रा अवधि (दिन)','Duration (days)'],['itinerary','दिनवार यात्रा कार्यक्रम','Day-wise itinerary'],['inclusions','पैकेज में शामिल','Inclusions'],['exclusions','पैकेज में शामिल नहीं','Exclusions']].map(([key,hi,en]) => { const multi = ['description','itinerary','inclusions','exclusions'].includes(key); const numeric = ['adult_price','child_price','duration_days'].includes(key); return <View key={key} style={styles.fieldWrap}><Text style={styles.fieldLabel}>{lang==='hi'?hi:en}</Text><TextInput style={[styles.input,multi?{minHeight:140,textAlignVertical:'top'}:null]} value={String(form[key] ?? '')} onChangeText={v=>update(key,v)} multiline={multi} keyboardType={numeric?'numeric':'default'} placeholder={lang==='hi'?hi:en} placeholderTextColor="#888" /></View>; })}
         <Button title="पैकेज सेव करें" onPress={submit} />
       </>;
     }
