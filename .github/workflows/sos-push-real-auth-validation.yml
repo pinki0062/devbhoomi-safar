@@ -1,0 +1,114 @@
+name: D-SAFAR SOS Push — Local Supabase Auth Validation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/sos-push-real-auth-validation.yml
+      - supabase/pending/sos_push_auth_baseline.sql
+      - tests/sos-push-real-auth.mjs
+permissions:
+  contents: read
+concurrency:
+  group: dsafar-sos-push-real-auth-validation
+  cancel-in-progress: false
+jobs:
+  real-auth:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      SUPABASE_NO_UPDATE_NOTIFIER: '1'
+      DSAFAR_EXCLUDE: realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Install pinned official Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.8.0
+      - name: Create isolated local project and generate migrations with CLI
+        run: |
+          set -euo pipefail
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_ID SUPABASE_DB_PASSWORD SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY
+          supabase --version
+          supabase init --help
+          supabase migration new --help
+          supabase start --help
+          supabase status --help
+          supabase db advisors --help
+          local_dir=$(mktemp -d "$RUNNER_TEMP/dsafar-sos-auth-XXXXXX")
+          echo "DSAFAR_LOCAL_DIR=$local_dir" >> "$GITHUB_ENV"
+          cd "$local_dir"
+          supabase init </dev/null
+          supabase migration new sos_push_auth_fixture_baseline </dev/null
+          baseline=$(find supabase/migrations -maxdepth 1 -type f -name '*_sos_push_auth_fixture_baseline.sql' -print -quit)
+          test -n "$baseline"
+          cat "$GITHUB_WORKSPACE/supabase/pending/sos_push_auth_baseline.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261217_secure_device_push_tokens.sql" > "$baseline"
+          sleep 2
+          supabase migration new sos_push_delivery </dev/null
+          migration=$(find supabase/migrations -maxdepth 1 -type f -name '*_sos_push_delivery.sql' -print -quit)
+          test -n "$migration"
+          cp "$GITHUB_WORKSPACE/supabase/pending/sos_push_delivery.sql" "$migration"
+          echo "DSAFAR_GENERATED_MIGRATION=$(basename "$migration")" >> "$GITHUB_ENV"
+          # Exact review draft: verification must fail if the content differs.
+          cmp "$GITHUB_WORKSPACE/supabase/pending/sos_push_delivery.sql" "$migration"
+          sha256sum "$migration"
+          printf 'Generated local migration: %s\n' "$(basename "$migration")"
+          test ! -e supabase/.temp/project-ref
+      - name: Start disposable Auth, REST, gateway and PostgreSQL only
+        run: |
+          set -euo pipefail
+          cd "$DSAFAR_LOCAL_DIR"
+          test ! -e supabase/.temp/project-ref
+          umask 077
+          # Suppress ephemeral local credentials that CLI prints on successful startup.
+          if ! supabase start --exclude "$DSAFAR_EXCLUDE" > "$RUNNER_TEMP/dsafar-local-start.log" 2>&1; then
+            echo 'Local stack start failed (sanitized diagnostics)'
+            python - <<'PY'
+          import os,re
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'dsafar-local-start.log'
+          s=p.read_text(errors='replace')
+          for line in s.splitlines()[-25:]:
+              line=re.sub(r'(?i)(postgres(?:ql)?://)[^\s]+@',r'\1[REDACTED]@',line)
+              line=re.sub(r'eyJ[A-Za-z0-9_.-]+|sb_(?:publishable|secret)_[A-Za-z0-9_-]+','[REDACTED]',line)
+              if any(x in line.lower() for x in ['error','fail','fatal','warning','pull','init','migration','container','health','starting']):
+                  print(line[:500])
+          PY
+            docker ps -a --format '{{.Names}} {{.Status}}'
+            exit 1
+          fi
+          supabase status --exclude "$DSAFAR_EXCLUDE" -o json > "$RUNNER_TEMP/dsafar-local-status.json"
+          echo 'Local Supabase stack started; credentials remain inside the ephemeral runner.'
+      - name: Execute real Auth and PostgREST integration
+        run: |
+          set -euo pipefail
+          node --check tests/sos-push-real-auth.mjs
+          node tests/sos-push-real-auth.mjs "$RUNNER_TEMP/dsafar-local-status.json" "$DSAFAR_GENERATED_MIGRATION"
+      - name: Check local Supabase security advisors
+        run: |
+          set -euo pipefail
+          cd "$DSAFAR_LOCAL_DIR"
+          test ! -e supabase/.temp/project-ref
+          supabase db advisors --type security --level warn --fail-on error
+      - name: Cleanup disposable local stack
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -n "${DSAFAR_LOCAL_DIR:-}" ] && [ -d "$DSAFAR_LOCAL_DIR" ]; then
+            cd "$DSAFAR_LOCAL_DIR"
+            test ! -e supabase/.temp/project-ref
+            supabase stop --no-backup > "$RUNNER_TEMP/dsafar-local-stop.log" 2>&1 || echo 'Runner cleanup will remove the temporary containers.'
+          fi
+          rm -f "$RUNNER_TEMP/dsafar-local-status.json" "$RUNNER_TEMP/dsafar-local-start.log" "$RUNNER_TEMP/dsafar-local-stop.log"
+      - name: Report verification scope
+        run: echo 'Local generated migration, real Auth, REST, and security advisors only; no hosted Supabase, Firebase, Expo send, APK, or deployment.'
