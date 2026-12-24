@@ -11,10 +11,11 @@ import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
 import { getCurrentPickupAddress, getDrivingRoute, searchGooglePlaces, getGooglePlaceDetails } from './src/services/maps';
 import {
   View, Text, TextInput, ScrollView, TouchableOpacity, Image, Animated, Dimensions,
-  StyleSheet, SafeAreaView, StatusBar, Alert, Linking, Share, KeyboardAvoidingView, Platform
+  StyleSheet, SafeAreaView, StatusBar, Alert, Linking, Share, KeyboardAvoidingView, Platform, AppState
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import DemoMode from './src/screens/DemoMode';
+import { pushRegistration } from './src/services/pushRegistration';
 import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
@@ -605,6 +606,7 @@ export default function App() {
   const middleTickerAnim = useRef(new Animated.Value(0)).current;
   const [notificationRows, setNotificationRows] = useState([]);
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
+  const [pushState, setPushState] = useState({ userId:null, status:'disabled' });
   const [adminMessageAudience, setAdminMessageAudience] = useState('all_drivers');
   const [adminMessagePhone, setAdminMessagePhone] = useState('');
   const [adminMessageTitle, setAdminMessageTitle] = useState('');
@@ -1009,10 +1011,33 @@ export default function App() {
   }, [role, page]);
 
 
+  // Device registration is opt-in, independent of login and in-app notifications.
+  // Refresh only for the authenticated account; Demo Mode never starts registration.
+  const isDemoPage = page === 'demoMode';
   useEffect(() => {
+    const userId = !isDemoPage ? sessionUser?.id : null;
+    pushRegistration.setActiveUser(userId);
+    if (!userId) return undefined;
+    let active = true;
+    const refresh = () => pushRegistration.refresh(userId).then(status => {
+      if (active) setPushState({ userId, status });
+    }).catch(() => {});
+    refresh();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refresh();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+      pushRegistration.setActiveUser(null);
+    };
+  }, [sessionUser?.id, isDemoPage]);
+
+  useEffect(() => {
+    // Also clear the old account's inbox on a direct account switch.
+    setNotificationUnreadCount(0);
+    setNotificationRows([]);
     if (!sessionUser?.id) {
-      setNotificationUnreadCount(0);
-      setNotificationRows([]);
       return undefined;
     }
     let active = true;
@@ -2349,6 +2374,26 @@ export default function App() {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'मेरी सूचनाएँ' : 'My Notifications'}</Text>
         <Text style={styles.cardSub}>{lang === 'hi' ? `अपठित सूचनाएँ: ${notificationUnreadCount}` : `Unread notifications: ${notificationUnreadCount}`}</Text>
+        {sessionUser?.id && ['android','ios'].includes(Platform.OS) ? <View style={styles.infoBox}>
+          <Text style={styles.cardTitle}>{lang === 'hi' ? 'फोन पर सूचनाएँ' : 'Phone notifications'}</Text>
+          <Text style={styles.cardSub}>{pushState.userId === sessionUser.id && pushState.status === 'registered'
+            ? (lang === 'hi' ? 'इस फोन का पंजीकरण हो गया है। Push delivery का परीक्षण बाकी है।' : 'This phone is registered. Push delivery is not yet tested.')
+            : pushState.userId === sessionUser.id && pushState.status === 'denied'
+              ? (lang === 'hi' ? 'फोन की Settings में Notification अनुमति दें।' : 'Allow notifications in your phone settings.')
+              : pushState.userId === sessionUser.id && pushState.status === 'retry'
+                ? (lang === 'hi' ? 'पंजीकरण या हटाने की पुष्टि नहीं मिली। फिर प्रयास करें।' : 'Registration or removal could not be confirmed. Try again.')
+                : (lang === 'hi' ? 'इस खाते के लिए फोन की सूचना अनुमति चालू करें।' : 'Enable phone notifications for this account.')}</Text>
+          <Button title={lang === 'hi' ? 'फोन की सूचनाएँ चालू करें' : 'Enable phone notifications'} onPress={() => runBusy(async () => {
+            const userId = sessionUser.id;
+            const status = await pushRegistration.refresh(userId, { requestPermission:true, force:true });
+            setPushState({ userId, status });
+          })} disabled={busy} />
+          <Button title={lang === 'hi' ? 'इस फोन की सूचनाएँ बंद करें' : 'Disable phone notifications on this device'} color="#64748B" onPress={() => runBusy(async () => {
+            const userId = sessionUser.id;
+            const status = await pushRegistration.revoke(userId);
+            setPushState({ userId, status });
+          })} disabled={busy} />
+        </View> : null}
         <Button title={lang === 'hi' ? 'सूचनाएँ Refresh करें' : 'Refresh notifications'} onPress={() => runBusy(async () => {
           const rows = await getMyNotifications();
           setNotificationRows(rows || []);
@@ -6014,7 +6059,10 @@ export default function App() {
                 </>}
                 <Button title={otpSent ? 'OTP सत्यापित करें' : 'OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
                 {otpSent && <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : 'OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
-              </> : <Button title="Logout" onPress={() => runBusy(async () => { await signOut(); setSessionUser(null); })} color="#777" />}
+              </> : <Button title="Logout" onPress={() => runBusy(async () => { const userId = sessionUser.id;
+                await pushRegistration.revoke(userId, { suspend:true });
+                try { await signOut(); setSessionUser(null); }
+                catch (error) { pushRegistration.setActiveUser(userId); throw error; } })} color="#777" />}
               {!isSupabaseConfigured && <Text style={styles.cardSub}>Supabase URL/key configure करें।</Text>}
             </View>
 
@@ -6028,8 +6076,19 @@ export default function App() {
             <TextInput value={adminTestPassword} onChangeText={setAdminTestPassword} secureTextEntry autoCapitalize="none" placeholder="Admin Password" placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:10 }]} />
             <TextInput value={adminSecretCode} onChangeText={setAdminSecretCode} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang === 'hi' ? 'Admin Secret Code' : 'Admin Secret Code'} placeholderTextColor="#7A8795" style={[styles.input, { marginBottom:14 }]} />
             <Button title={lang === 'hi' ? 'Admin Login और सत्यापन' : 'Admin Login & Verify'} disabled={!adminTestEmail.trim() || !adminTestPassword || !adminSecretCode.trim() || busy} onPress={() => runBusy(async () => {
-              const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: adminTestEmail.trim(), password: adminTestPassword });
-              if (signInError) throw signInError;
+              const previousUserId = sessionUser?.id;
+              if (previousUserId) await pushRegistration.revoke(previousUserId, { suspend:true, preservePreference:true });
+              let signInData;
+              try {
+                const result = await supabase.auth.signInWithPassword({ email: adminTestEmail.trim(), password: adminTestPassword });
+                if (result.error) throw result.error;
+                signInData = result.data;
+              } catch (error) {
+                pushRegistration.setActiveUser(previousUserId);
+                if (previousUserId) pushRegistration.refresh(previousUserId, { force:true }).then(status => setPushState({ userId:previousUserId, status })).catch(() => {});
+                throw error;
+              }
+              pushRegistration.setActiveUser(signInData?.session?.user?.id);
               if (!signInData?.session?.user) throw new Error(lang === 'hi' ? 'Admin Login Session नहीं बना।' : 'Admin login session could not be created.');
               const result = await verifyAdminSecretEntry(adminSecretCode.trim());
               if (!result?.authorized) throw new Error(lang === 'hi' ? 'Secret Code या Admin अनुमति सही नहीं है।' : 'Secret code or Admin authorization is invalid.');
