@@ -20,23 +20,15 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json(), action = String(body?.action||""), bookingId = String(body?.booking_id||"");
     if (!bookingId) return json({error:"Booking ID required."},400);
-    const {data:booking,error:bookingError}=await admin.from("bookings").select("id,customer_id,driver_id,status").eq("id",bookingId).maybeSingle();
-    if (bookingError || !booking) return json({error:"Taxi booking not found."},404);
-
     if (action === "generate") {
-      if (booking.customer_id !== userData.user.id) return json({error:"Only the booking customer can generate the ride OTP."},403);
-      if (!booking.driver_id || !["accepted","driver_arriving"].includes(booking.status)) return json({error:"Ride OTP becomes available after a driver accepts the booking and starts pickup."},409);
-      const {data:existing}=await admin.from("taxi_ride_start_otps").select("last_sent_at,verified_at").eq("booking_id",bookingId).maybeSingle();
-      if(existing?.verified_at) return json({error:"Ride OTP has already been used."},409);
-      if(existing?.last_sent_at && Date.now()-new Date(existing.last_sent_at).getTime()<60000) return json({error:"OTP नया बनाने से पहले 60 सेकंड प्रतीक्षा करें।"},429);
-      const otp=makeOtp(),now=new Date();
-      const {error:saveError}=await admin.from("taxi_ride_start_otps").upsert({booking_id:bookingId,customer_id:booking.customer_id,driver_id:booking.driver_id,otp_hash:await hash(bookingId+":"+otp),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()});
+      const otp=makeOtp();
+      const {data:status,error:saveError}=await admin.rpc("service_generate_taxi_ride_otp",{p_booking_id:bookingId,p_customer_id:userData.user.id,p_otp_hash:await hash(bookingId+":"+otp)});
       if(saveError) return json({error:"Could not create ride OTP."},500);
+      if(status!=="generated") return json({error:status==="cooldown"?"OTP नया बनाने से पहले 60 सेकंड प्रतीक्षा करें।":status==="already_used"?"Ride OTP has already been used.":"Ride OTP is not available."},status==="cooldown"?429:status==="forbidden"?403:409);
       return json({generated:true,otp,expires_in_seconds:300});
     }
 
     if (action === "verify") {
-      if (booking.driver_id !== userData.user.id) return json({error:"Only the assigned driver can verify this ride OTP."},403);
       const otp=String(body?.otp||"").trim();
       if(!/^\d{6}$/.test(otp)) return json({error:"Enter the 6-digit OTP."},400);
       const {data,error}=await userClient.rpc("driver_verify_taxi_ride_start_otp_atomic",{p_booking_id:bookingId,p_otp_hash:await hash(bookingId+":"+otp)});
@@ -50,5 +42,5 @@ Deno.serve(async (req: Request) => {
       return json({verified:true,ride_status:result.ride_status||"ongoing"});
     }
     return json({error:"Unsupported action."},400);
-  } catch(error) { return json({error:error instanceof Error?error.message:"Unexpected OTP error."},500); }
+  } catch(error) { return json({error:"Unexpected OTP error."},500); }
 });

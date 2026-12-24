@@ -1052,6 +1052,9 @@ export async function getAdminTaxiDriverLiveLocation(bookingId) {
   return Array.isArray(rows) ? rows[0] || null : rows;
 }
 
+// Explicit projection: phone is only exposed through authorized owner/admin RPCs.
+const HOTEL_NON_CONTACT_COLUMNS = 'id,owner_id,name,address,description,amenities,approval_status,created_at,latitude,longitude,place_id,category,owner_name,registration_number,facilities';
+
 // HOTEL OWNER: submit a hotel and room records; public listing still requires admin approval.
 export async function registerMyHotel({ name, category, owner_name, owner_phone, registration_number, facilities = [], address, description = '', latitude = null, longitude = null, place_id = null }) {
   const user = await currentUser();
@@ -1066,7 +1069,7 @@ export async function registerMyHotel({ name, category, owner_name, owner_phone,
     owner_phone: String(owner_phone).replace(/\D/g,''), registration_number: String(registration_number || '').trim() || null,
     facilities: cleanFacilities, amenities: cleanFacilities, address: address.trim(), description,
     latitude, longitude, place_id, approval_status: 'pending'
-  }).select().single());
+  }).select(HOTEL_NON_CONTACT_COLUMNS).single());
 }
 export async function updateMyHotelLocation({ hotelId, address, latitude = null, longitude = null, placeId = null }) {
   await currentUser();
@@ -1110,7 +1113,7 @@ export async function archiveMyHotelRoom(hotelId, roomId) {
 }
 export async function getMyHotels() {
   const user = await currentUser();
-  return result(await supabase.from('hotels').select('*,hotel_rooms(*)').eq('owner_id', user.id).order('created_at', { ascending: false }));
+  return result(await supabase.from('hotels').select(HOTEL_NON_CONTACT_COLUMNS + ',hotel_rooms(*)').eq('owner_id', user.id).order('created_at', { ascending: false }));
 }
 export async function setMyHotelRoomActive(roomId, active) {
   const user = await currentUser();
@@ -1385,7 +1388,7 @@ export async function getAdminDriverApprovalChecklist(driverId) {
 }
 export async function getAdminPendingHotels() {
   await currentUser();
-  return result(await supabase.from('hotels').select('*').eq('approval_status', 'pending'));
+  return result(await supabase.from('hotels').select(HOTEL_NON_CONTACT_COLUMNS).eq('approval_status', 'pending'));
 }
 export async function setAdminDriverStatus(driverId, status, reviewNote = null) {
   await currentUser();
