@@ -42,3 +42,6 @@ Staging incident: [maps route and service area setup](supabase/pending/staging_a
 
 ### Admin sound follow-up
 The v377 foreground test relied entirely on notifications, so a scheduled test was not proof of audible playback. Android scheduling implementation may use inexact alarms when exact alarm permission is absent. Current installed APK cannot receive the new direct audio code until consolidated build; the phone's Media/Notification volume, selected audio route and D-SAFAR Emergency SOS channel require physical verification. No database changes, no additional paid service, no new APK.
+
+| QA-014 | Tour package Edit opens empty form | App.js commit bc97825c44bc7ee90a2cf5c725536edc9ce4fba3: navigation now accepts initial form, retains existing ID and list values; new package defaults retained. | Source committed; backend already passes input.id to save RPC. | Next APK: edit existing package, verify same ID, photo and unchanged fields, no duplicate. |
+| QA-015 | Tour package long text single-line/clipped, raw labels | Same commit: scoped multiline top-aligned fields and Hindi/English labels; existing backend newline-to-array conversion and customer list rendering retained. | Source committed; runtime/bundle tests pending. | Next APK: multiline paste, Enter, save/reopen, customer display and legacy single-line content review. |
