@@ -2137,3 +2137,26 @@ export async function getAdminVehicleDriverChangeRequests() {
   await currentUser();
   return result(await supabase.rpc('admin_list_vehicle_driver_change_requests'));
 }
+
+
+export async function createSharingTripPublicLiveMapLink(tripId) {
+  await currentUser();
+  if (!tripId) throw new Error('Sharing Trip ID जरूरी है।');
+  const { data, error } = await supabase.functions.invoke('shared-trip-live-map', {
+    body: { action: 'create', trip_id: tripId }
+  });
+  if (error) throw error;
+  if (!data?.link) throw new Error(data?.error || 'Live Map link नहीं बन पाया।');
+  return data;
+}
+
+export async function revokeSharingTripPublicLiveMapLink(tripId) {
+  await currentUser();
+  if (!tripId) throw new Error('Sharing Trip ID जरूरी है।');
+  const { data, error } = await supabase.functions.invoke('shared-trip-live-map', {
+    body: { action: 'revoke', trip_id: tripId }
+  });
+  if (error) throw error;
+  if (data?.revoked !== true) throw new Error(data?.error || 'Live Map link बंद नहीं हो पाया।');
+  return true;
+}
