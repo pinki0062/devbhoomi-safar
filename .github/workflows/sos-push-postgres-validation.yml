@@ -41,7 +41,6 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: fixture-password-only
       PGDATABASE: dsafar_push_test
-      PGPORT: ${{ job.services.postgres.ports[5432] }}
       PGCONNECT_TIMEOUT: 5
     steps:
       - name: Checkout exact commit without persistent credentials
@@ -60,10 +59,14 @@ jobs:
           node --check supabase/functions/sos-push-worker/index.ts
           node --test tests/push-registration.test.mjs tests/sos-push-worker.test.mjs
       - name: Verify isolated PostgreSQL service
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
         run: |
           set -euo pipefail
           test "$PGHOST" = "127.0.0.1"
           test "$PGDATABASE" = "dsafar_push_test"
+          [[ "$PGPORT" =~ ^[0-9]+$ ]]
+          echo "PGPORT=$PGPORT" >> "$GITHUB_ENV"
           psql --version
           psql -X -v ON_ERROR_STOP=1 -Atc "select current_database(), current_setting('server_version')"
       - name: Execute actual SQL fixture and security assertions
