@@ -33,8 +33,11 @@ async function googleFetch(url: string, apiKey: string, body?: unknown, fieldMas
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST required" }, 405);
-  const apiKey = Deno.env.get("GOOGLE_MAPS_API_KEY");
+  // The approved free Staging project must never invoke billable Google APIs.
+  const isFreeStaging = Deno.env.get("SUPABASE_URL")?.includes("skjrjqavyarvvqbuveyn.supabase.co") === true;
+  const apiKey = isFreeStaging ? undefined : Deno.env.get("GOOGLE_MAPS_API_KEY");
   const orsKey = Deno.env.get("ORS_API_KEY");
+  if (isFreeStaging && !orsKey) console.warn("FREE_STAGING_ROUTE_PROVIDER_NOT_CONFIGURED");
   try {
     const body = await req.json();
     // Require a real authenticated user for every billable Maps/Places operation.
@@ -125,7 +128,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (!provider) {
-      if (!orsKey) return json({ error: "Google Routes उपलब्ध नहीं है और ORS_API_KEY भी Supabase secrets में सेट नहीं है।" }, 503);
+      if (!orsKey) return json({ error: isFreeStaging ? "Testing में मुफ्त road route सेवा अभी configured नहीं है।" : "Google Routes उपलब्ध नहीं है और ORS_API_KEY भी Supabase secrets में सेट नहीं है।", code: "ROUTE_PROVIDER_NOT_CONFIGURED" }, 503);
       async function resolvePoint(address: string, lat: unknown, lng: unknown) {
         if (validPoint(lat, lng)) return { latitude: Number(lat), longitude: Number(lng) };
         const url = new URL("https://api.openrouteservice.org/geocode/search");
@@ -159,9 +162,10 @@ Deno.serve(async (req: Request) => {
     const distanceKm = Number((meters / 1000).toFixed(2));
     const durationText = `${Math.round(seconds / 60)} min`;
     if (action === "route") {
-      const pickupArea = body.resolve_pickup_area === true
-        ? await resolvePickupArea(originPoint, apiKey, orsKey)
-        : null;
+      if (body.resolve_pickup_area === true) {
+        return json({ error: "Pickup का Admin Service Area अभी सत्यापित नहीं हो सका।", code: "PICKUP_AREA_VERIFICATION_UNAVAILABLE" }, 503);
+      }
+      const pickupArea = null;
       return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops, ...(pickupArea ? { pickupArea } : {}) });
     }
 
