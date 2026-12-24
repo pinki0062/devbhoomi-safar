@@ -1846,9 +1846,6 @@ export default function App() {
   });
 
   const loadAdminSection = (section) => runBusy(async () => {
-    if (section === 'safety') {
-      throw new Error('Customer SOS storage और workflow अभी verify नहीं हैं। SOS Management फिलहाल disabled है।');
-    }
     if (section !== 'dashboard' && !adminMenuAllowed(section)) {
       throw new Error('इस Admin कार्य के लिए आपके खाते को अनुमति नहीं है।');
     }
@@ -2587,14 +2584,17 @@ export default function App() {
     if (page === 'safetyList') {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>SOS / Safety Incident Center</Text>
-        <Text style={styles.cardSub}>यह सूची Customer द्वारा SOS बटन दबाने पर बने वास्तविक incident records दिखाती है। SOS फोन कॉल 112 पर अलग से जाती है। ऐप location अपने-आप collect नहीं करता; यदि booking के दौरान location sharing सक्रिय है तो Booking Monitor से अलग जाँचें।</Text>
+        <Text style={styles.cardSub}>यह सूची Customer और Driver द्वारा दर्ज SOS incident records दिखाती है। SOS फोन कॉल 112 पर अलग से जाती है। GPS विवरण तभी दिखेगा जब SOS के समय location capture हुई हो।</Text>
         <Button title="SOS Incidents Refresh करें" color="#4267A5" onPress={() => loadAdminSection('safety')} />
         {(roleItems || []).map(item => <View key={item.incident_id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={[styles.cardTitle,{color:item.status === 'open' ? '#B3261E' : item.status === 'acknowledged' ? '#A15C00' : SUCCESS}]}>🆘 {String(item.status || 'open').toUpperCase()} · {item.incident_id}</Text>
-          <Text style={styles.cardSub}>Customer: {item.customer_name || '—'} · ID: {item.customer_id || '—'}</Text>
-          <Text style={styles.cardSub}>Mobile: {item.customer_phone || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          <Text style={styles.cardSub}>Reported by: {item.actor_role === 'driver' ? 'Driver' : 'Customer'} · Name: {item.driver_name || item.customer_name || '—'} · ID: {item.actor_id || item.customer_id || '—'}</Text>
+          <Text style={styles.cardSub}>Mobile: {item.driver_phone || item.customer_phone || '—'} · Created: {item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</Text>
+          {item.driver_id ? <Text style={styles.cardSub}>Driver ID: {item.driver_id}</Text> : null}
+          {item.vehicle_registration ? <Text style={styles.cardSub}>Vehicle: {item.vehicle_registration} · Owner: {item.owner_name || item.owner_id || '—'}</Text> : null}
+          {item.trip_id ? <Text style={styles.cardSub}>Trip: {item.trip_id} · {item.trip_pickup || '—'} → {item.trip_drop_location || '—'} · Departure: {item.trip_departure_at ? new Date(item.trip_departure_at).toLocaleString() : '—'}</Text> : null}
           <Text style={styles.cardSub}>Booking: {item.booking_id || 'No booking linked'} · Source: {item.source || 'customer_sos'}</Text>
-          {item.user_note ? <Text style={styles.cardSub}>Customer note: {item.user_note}</Text> : null}
+          {item.user_note ? <Text style={styles.cardSub}>SOS note: {item.user_note}</Text> : null}
           {item.location_latitude != null && item.location_longitude != null ? <>
             <Text style={styles.cardSub}>Location: {item.location_latitude}, {item.location_longitude} · Accuracy: {item.location_accuracy_meters ?? '—'} m</Text>
             <MapView provider={PROVIDER_GOOGLE} style={{ width:'100%', height:190, borderRadius:12, marginTop:8 }} region={{ latitude:Number(item.location_latitude), longitude:Number(item.location_longitude), latitudeDelta:0.012, longitudeDelta:0.012 }} loadingEnabled showsUserLocation={false} showsMyLocationButton={false}>
@@ -2603,7 +2603,7 @@ export default function App() {
             <Button title="SOS Location Google Maps में खोलें" onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${item.location_latitude},${item.location_longitude}`)} />
           </> : <Text style={styles.cardSub}>SOS tap पर location permission उपलब्ध नहीं थी या location capture नहीं हुई।</Text>}
           {item.admin_note ? <Text style={styles.cardSub}>Admin note: {item.admin_note}</Text> : null}
-          {item.customer_phone ? <Button title="Customer को Call करें" color="#4267A5" onPress={() => Linking.openURL(`tel:${item.customer_phone}`)} /> : null}
+          {(item.driver_phone || item.customer_phone) ? <Button title={item.actor_role === 'driver' ? 'Driver को Call करें' : 'Customer को Call करें'} color="#4267A5" onPress={() => Linking.openURL(`tel:${item.driver_phone || item.customer_phone}`)} /> : null}
           {['open','acknowledged'].includes(item.status) ? <>
             <Text style={styles.fieldLabel}>Admin Action Note (optional)</Text>
             <TextInput style={styles.input} value={form[`sos_note_${item.incident_id}`] || ''} onChangeText={value => update(`sos_note_${item.incident_id}`,value)} placeholder="स्थिति / कार्रवाई का विवरण" multiline />
