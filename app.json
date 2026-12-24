@@ -35,7 +35,7 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devbhoomisafar.app",
-      "versionCode": 376,
+      "versionCode": 377,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -67,6 +67,12 @@
           "sounds": [
             "./assets/dsafar_emergency.wav"
           ]
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true
         }
       ]
     ],

@@ -17,6 +17,7 @@ import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import DemoMode from './src/screens/DemoMode';
 import { pushRegistration } from './src/services/pushRegistration';
 import SosAlarmDuty from './src/services/SosAlarmDuty';
+import EmergencyButton, { useLocalEmergencyAlarm } from './src/services/EmergencyButton';
 import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
@@ -398,6 +399,10 @@ export default function App() {
   const mainScrollRef = useRef(null);
   const [records, setRecords] = useState([]);
   const [sessionUser, setSessionUser] = useState(null);
+  const localEmergency = useLocalEmergencyAlarm({ role, userId:sessionUser?.id, demo:page==='demoMode', lang });
+  const emergencyRequests = useRef(new Set());
+  const emergencyIdentity = useRef(null);
+  emergencyIdentity.current = sessionUser?.id || null;
   const [otpSent, setOtpSent] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -5619,24 +5624,7 @@ export default function App() {
             <Button title="Emergency Cancel Sharing Trip" color="#B3261E" onPress={() => Alert.alert('केवल वास्तविक Emergency में', 'Driver cancellation पर Confirmed Bookings की कुल राशि का 70% Penalty लगेगी। यह penalty अगली Payout / Settlement से adjust होगी; कोई Security Deposit नहीं काटा जाएगा। Emergency का कारण चुनें:', [{text:'Medical Emergency',onPress:()=>runBusy(async()=>{await cancelMySharingTripEmergency(trip.trip_id,'Medical emergency');const rows=await getMySharingTrips();setSharingDriverTrips(rows||[]);})},{text:'Vehicle Breakdown / Accident',onPress:()=>runBusy(async()=>{await cancelMySharingTripEmergency(trip.trip_id,'Vehicle breakdown or accident');const rows=await getMySharingTrips();setSharingDriverTrips(rows||[]);})},{text:'Family / Personal Emergency',onPress:()=>runBusy(async()=>{await cancelMySharingTripEmergency(trip.trip_id,'Family or personal emergency');const rows=await getMySharingTrips();setSharingDriverTrips(rows||[]);})},{text:'वापस',style:'cancel'}])} />
           </> : null}
           {trip.trip_status === 'started' ? <>
-            <Button title="🆘 Driver SOS · 112" color="#B3261E" onPress={() => Alert.alert('Driver Emergency SOS', 'केवल वास्तविक आपातकाल में SOS भेजें। Server आपके Login और Sharing Trip की पुष्टि करेगा। 112 पर कॉल भी करें।', [{ text:'वापस', style:'cancel' }, { text:'SOS भेजें और 112 डायल करें', style:'destructive', onPress:() => runBusy(async () => {
-              let latitude = null, longitude = null, accuracyMeters = null;
-              try {
-                const permission = await Location.requestForegroundPermissionsAsync();
-                if (permission.status === 'granted') {
-                  const position = await Location.getCurrentPositionAsync({ accuracy:Location.Accuracy.Balanced });
-                  latitude = position.coords.latitude; longitude = position.coords.longitude; accuracyMeters = position.coords.accuracy;
-                }
-              } catch (locationError) { console.warn('Driver SOS location unavailable:', locationError?.message || locationError); }
-              const idempotencyKey = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
-                const random = Math.floor(Math.random() * 16);
-                return (character === 'x' ? random : ((random & 3) | 8)).toString(16);
-              });
-              try { await Linking.openURL('tel:112'); } catch (_) { Alert.alert('112 कॉल शुरू नहीं हुई', 'कृपया फोन से स्वयं 112 डायल करें।'); }
-              const incident = await createDriverSosIncident({ tripId:trip.trip_id, latitude, longitude, accuracyMeters, note:'Driver initiated SOS from active Sharing Trip', idempotencyKey });
-              Alert.alert('SOS रिकॉर्ड सर्वर पर सेव हुआ', 'Server ने SOS record स्वीकार किया है। यदि कॉल शुरू नहीं हुई हो तो कृपया स्वयं 112 डायल करें।');
-              return incident;
-            }) }])} />
+            <EmergencyButton lang={lang} active={localEmergency.active === `driver:${trip.trip_id}`} disabled={localEmergency.active !== null && localEmergency.active !== `driver:${trip.trip_id}`} onPress={() => localEmergency.press(`driver:${trip.trip_id}`, () => Alert.alert('Driver Emergency SOS', 'केवल वास्तविक आपातकाल में SOS भेजें। Server आपके Login और Sharing Trip की पुष्टि करेगा। 112 पर कॉल भी करें।', [{ text:'वापस', style:'cancel' }, { text:'SOS भेजें और 112 डायल करें', style:'destructive', onPress:() => sendEmergencyIncident(trip.trip_id) }], {cancelable:false}))} />
             <Button title="Complete Sharing Trip" onPress={() => runBusy(async () => { await updateMySharingTripStatus(trip.trip_id,'completed'); await stopTaxiLocationSharing(trip.trip_id); const rows=await getMySharingTrips(); setSharingDriverTrips(rows||[]); Alert.alert('Trip completed','Sharing trip पूरी हो गई।'); })} />
           </> : null}
         </View>)}
@@ -5957,6 +5945,49 @@ export default function App() {
     );
   };
 
+  // The phone dialer is independent of location, the server, and the local siren.
+  // A confirmed request is single-flight per account/trip; silencing never cancels it.
+  const sendEmergencyIncident = async (tripId = null) => {
+    const actor = emergencyIdentity.current;
+    const key = `${actor || 'guest'}:${tripId || 'customer'}`;
+    try { await Linking.openURL('tel:112'); } catch (_) {
+      Alert.alert(t.emergency, lang === 'hi' ? 'कृपया फोन से स्वयं 112 डायल करें।' : 'Please dial 112 manually.');
+    }
+    if (!actor) { Alert.alert(t.emergency, lang === 'hi' ? 'ऐप में SOS रिकॉर्ड भेजने के लिए लॉगिन आवश्यक है।' : 'Sign in to send an in-app SOS record.'); return; }
+    if (emergencyRequests.current.has(key)) return;
+    emergencyRequests.current.add(key);
+    try {
+      let latitude = null, longitude = null, accuracyMeters = null;
+      let deadline;
+      try {
+        const coords = await Promise.race([(async () => {
+          const permission = await Location.requestForegroundPermissionsAsync();
+          if (permission.status !== 'granted') return null;
+          return (await Location.getCurrentPositionAsync({ accuracy:Location.Accuracy.Balanced })).coords;
+        })(), new Promise(resolve => { deadline = setTimeout(() => resolve(null), 6000); })]);
+        if (coords) { latitude = coords.latitude; longitude = coords.longitude; accuracyMeters = coords.accuracy; }
+      } catch (_) {} finally { clearTimeout(deadline); }
+      if (emergencyIdentity.current !== actor) throw Error('Session changed');
+      if (tripId) {
+        const idempotencyKey = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+          const random = Math.floor(Math.random() * 16);
+          return (character === 'x' ? random : ((random & 3) | 8)).toString(16);
+        });
+        await createDriverSosIncident({ tripId, latitude, longitude, accuracyMeters, note:'Driver initiated SOS from active Sharing Trip', idempotencyKey });
+      } else {
+        await createCustomerSosIncident({ latitude, longitude, accuracyMeters });
+      }
+      Alert.alert(t.emergency, lang === 'hi' ? 'SOS रिकॉर्ड सर्वर ने स्वीकार किया। यदि कॉल शुरू नहीं हुई हो तो स्वयं 112 डायल करें।' : 'The server accepted your SOS record. If the call did not start, dial 112 manually.');
+    } catch (_) {
+      Alert.alert(t.emergency, lang === 'hi' ? 'SOS रिकॉर्ड की पुष्टि नहीं हो सकी। कृपया स्वयं 112 से संपर्क करें।' : 'SOS record could not be confirmed. Please contact 112 directly.');
+    } finally { emergencyRequests.current.delete(key); }
+  };
+  const startCustomerEmergency = () => localEmergency.press('customer', () => Alert.alert(
+    t.emergency,
+    lang === 'hi' ? 'यदि आप खतरे में हैं तो राष्ट्रीय आपातकालीन नंबर 112 पर कॉल करें।' : 'If you are in danger, call the national emergency number 112.',
+    [ { text:lang === 'hi' ? '112 पर कॉल करें' : 'Call 112', onPress:() => sendEmergencyIncident() }, { text:lang === 'hi' ? 'रद्द करें' : 'Cancel', style:'cancel' } ],
+    {cancelable:false}
+  ));
   const isHome = page === 'home';
   const isPanel = page === 'panel';
 
@@ -5985,6 +6016,8 @@ export default function App() {
 
       <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
         {role === 'admin' && sessionUser?.id && adminAccess?.active===true && adminMenuAllowed('safety') ? <SosAlarmDuty key={sessionUser.id} userId={sessionUser.id} isSafetyPage={page==='safetyList'} hintId={notificationRows.find(row=>row.entity_type==='sos_incident')?.id} refreshKey={sosMonitorRefreshKey} onOpenSafety={()=>loadAdminSection('safety')} /> : null}
+        {localEmergency.active && !(role === 'customer' && page === 'panel' && localEmergency.active === 'customer') && !(role === 'driver' && page === 'rides' && sharingDriverTrips.some(trip => trip.trip_status === 'started' && localEmergency.active === `driver:${trip.trip_id}`)) ? <EmergencyButton lang={lang} active onPress={localEmergency.stop} /> : null}
+        {localEmergency.active && localEmergency.soundError ? <Text accessibilityLiveRegion="polite" style={{color:'#B3261E',textAlign:'center',marginBottom:8}}>{lang === 'hi' ? 'Emergency आवाज नहीं बज सकी। फोन की Sound settings जाँचें। 112 सहायता उपलब्ध है।' : 'Emergency sound could not play. Check phone sound settings. 112 assistance remains available.'}</Text> : null}
         <View style={styles.languageRow}>
           {isHome ? <View style={{flexDirection:'row',gap:8,alignItems:'center'}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity><TouchableOpacity style={{backgroundColor:'#103B5C',paddingHorizontal:12,paddingVertical:9,borderRadius:20}} onPress={()=>go('demoMode')}><Text style={{color:'#FFFFFF',fontWeight:'900'}}>🧪 Demo</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
@@ -6218,43 +6251,7 @@ export default function App() {
               </React.Fragment>
             ))}
             {role === 'customer' && (
-              <TouchableOpacity
-                style={styles.sosButton}
-                accessibilityRole="button"
-                accessibilityLabel={lang === 'hi' ? 'आपातकालीन सहायता, 112 पर कॉल करें' : 'Emergency assistance, call 112'}
-                onPress={() => Alert.alert(
-                  t.emergency,
-                  lang === 'hi'
-                    ? 'यदि आप खतरे में हैं तो राष्ट्रीय आपातकालीन नंबर 112 पर कॉल करें।'
-                    : 'If you are in danger, call the national emergency number 112.',
-                  [
-                    { text: lang === 'hi' ? '112 पर कॉल करें' : 'Call 112', onPress: () => {
-                      Linking.openURL('tel:112').catch(() => Alert.alert(t.emergency, lang === 'hi' ? 'फोन से कॉल शुरू नहीं हो सकी। कृपया स्वयं 112 डायल करें।' : 'Could not open the phone dialer. Please dial 112 manually.'));
-                      (async () => {
-                        let latitude = null, longitude = null, accuracyMeters = null;
-                        try {
-                          const permission = await Location.requestForegroundPermissionsAsync();
-                          if (permission.status === 'granted') {
-                            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-                            latitude = position.coords.latitude;
-                            longitude = position.coords.longitude;
-                            accuracyMeters = position.coords.accuracy;
-                          }
-                        } catch (_) {}
-                        try {
-                          await createCustomerSosIncident({ latitude, longitude, accuracyMeters });
-                        } catch (_) {
-                          Alert.alert(t.emergency, lang === 'hi' ? '112 डायलर खुल गया है, लेकिन SOS रिकॉर्ड सर्वर पर सेव नहीं हो सका।' : 'The 112 dialer was opened, but the SOS record could not be saved.');
-                        }
-                      })();
-                    } },
-                    { text: lang === 'hi' ? 'रद्द करें' : 'Cancel', style: 'cancel' }
-                  ]
-                )}
-              >
-                <Text style={styles.sosButtonText}>🆘 SOS · 112</Text>
-                <Text style={styles.sosButtonSub}>{lang === 'hi' ? 'आपातकालीन सहायता' : 'Emergency assistance'}</Text>
-              </TouchableOpacity>
+              <EmergencyButton lang={lang} active={localEmergency.active === 'customer'} onPress={startCustomerEmergency} />
             )}
           </>
         ) : (
@@ -6451,21 +6448,6 @@ const styles = StyleSheet.create({
     color: GREEN,
     marginLeft: 8
   },
-  sosButton: {
-    width: '100%',
-    minHeight: 70,
-    borderRadius: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#C62828',
-    marginTop: 10,
-    marginBottom: 18,
-    elevation: 3
-  },
-  sosButtonText: { color: '#FFFFFF', fontSize: 22, fontWeight: '800' },
-  sosButtonSub: { color: '#FFFFFF', fontSize: 12, fontWeight: '600', marginTop: 2 },
   button: {
     width: '100%',
     borderRadius: 12,

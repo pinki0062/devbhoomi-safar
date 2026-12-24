@@ -69,12 +69,14 @@ const off={running:false,status:'off',open:null,lastSuccess:null,soundError:fals
 export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKey,userId}) {
   const [armed,setArmed]=useState(false);
   const [testing,setTesting]=useState(false);
+  const [backgroundTest,setBackgroundTest]=useState('idle');
+  const backgroundTestRef=useRef({generation:0,id:null});
   const [state,setState]=useState(off);
   const [foreground,setForeground]=useState(AppState.currentState==='active');
   const output=useRef(null);if(!output.current)output.current=makeOutput();
   const monitor=useRef(null);
   const alive=useRef(true);
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false;void output.current.clear();};},[]);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;void output.current.clear();void cancelBackgroundTest(false);};},[]);
   useEffect(()=>{
     const sub=AppState.addEventListener('change',s=>setForeground(s==='active'));
     return ()=>sub.remove();
@@ -109,6 +111,33 @@ export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKe
     }catch(e){if(alive.current)Alert.alert('Emergency Sound तैयार नहीं','Notification और Sound settings जाँचें। Monitor को तैयार नहीं माना गया है।');}
     finally{if(alive.current)setTesting(false);}
   }
+  // An authorized Safety Center operator may schedule a single LOCAL sound
+  // drill then lock the screen. No worker, push delivery or readiness enrollment.
+  async function cancelBackgroundTest(update=true) {
+    const state=backgroundTestRef.current;state.generation++;
+    const id=state.id;state.id=null;
+    if (id) {
+      const n=await import('expo-notifications');
+      await n.cancelScheduledNotificationAsync(id).catch(()=>{});
+      await n.dismissNotificationAsync(id).catch(()=>{});
+    }
+    if(update && alive.current)setBackgroundTest('idle');
+  }
+  async function scheduleBackgroundTest() {
+    if (Platform.OS!=='android' || backgroundTestRef.current.id || state.open>0) return;
+    const gen=++backgroundTestRef.current.generation;
+    setBackgroundTest('preparing');
+    try {
+      const n=await prepareSound();
+      if(!alive.current || gen!==backgroundTestRef.current.generation)return;
+      const id=await n.scheduleNotificationAsync({
+        content:{ title:'D-SAFAR',body:'Emergency Sound Test — कोई वास्तविक SOS नहीं।',sound:SOS_ALARM_SOUND,data:{dsafarSosAlarm:true,soundTest:true,backgroundTest:true} },
+        trigger:{type:n.SchedulableTriggerInputTypes.TIME_INTERVAL,seconds:15,channelId:SOS_ALARM_CHANNEL}
+      });
+      if(!alive.current || gen!==backgroundTestRef.current.generation){await n.cancelScheduledNotificationAsync(id).catch(()=>{});await n.dismissNotificationAsync(id).catch(()=>{});return;}
+      backgroundTestRef.current.id=id;setBackgroundTest('scheduled');
+    } catch (_) { if(alive.current&&gen===backgroundTestRef.current.generation)setBackgroundTest('failed'); }
+  }
   const urgent=state.open>0;
   const issue=armed&&(state.status==='stale'||state.status==='denied'||state.soundError);
   if(!isSafetyPage&&!urgent&&!issue)return null;
@@ -118,6 +147,11 @@ export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKe
     {issue?<Text style={styles.warning}>{state.status==='denied'?'Safety अनुमति उपलब्ध नहीं है।':state.soundError?'Emergency आवाज नहीं बज सकी। Sound settings जाँचें।':'Server से ताज़ा SOS स्थिति नहीं मिली। Backup monitor जाँचें।'}</Text>:null}
     {isSafetyPage?<><Text style={styles.sub}>{armed?(foreground?(state.status==='ready'?'Monitor चालू · Server स्थिति सत्यापित':'Monitor स्थिति जाँच रहा है'):'Foreground monitor रुका है'):'ड्यूटी से पहले Emergency Sound Test करें।'}</Text>
       <Text style={styles.sub}>यह foreground monitor है। Background में Push Notification की अलग अनुमति और परीक्षण जरूरी हैं।</Text>
+      {Platform.OS==='android'?<View>
+        <Text style={styles.sub}>Background Sound Test केवल इस फोन में एक स्थानीय test notification भेजता है। वास्तविक Push बंद है।</Text>
+        {backgroundTest==='scheduled'?<><Text style={styles.sub}>15 सेकंड के अंदर फोन लॉक करें। आवाज आने के बाद वापस आकर परिणाम जाँचें। यह server readiness approval नहीं है।</Text><TouchableOpacity onPress={()=>void cancelBackgroundTest()} style={styles.secondary}><Text style={styles.secondaryText}>Test समाप्त करें / Cancel Test</Text></TouchableOpacity></>:<TouchableOpacity disabled={backgroundTest==='preparing'||urgent} onPress={()=>void scheduleBackgroundTest()} style={styles.button}><Text style={styles.buttonText}>{backgroundTest==='preparing'?'Preparing…':'Background Emergency Sound Test'}</Text></TouchableOpacity>}
+        {backgroundTest==='failed'?<Text style={styles.warning}>Test schedule नहीं हुआ। Notification permission और Sound settings जाँचें।</Text>:null}
+      </View>:null}
       <TouchableOpacity disabled={testing} onPress={testAndArm} style={styles.button}><Text style={styles.buttonText}>{testing?'Testing…':'Emergency Sound Test / Start Duty'}</Text></TouchableOpacity>
       {armed?<TouchableOpacity onPress={()=>Alert.alert('ड्यूटी समाप्त करें?','सुनिश्चित करें कि कोई दूसरा अधिकृत Monitor चालू है।',[{text:'रद्द करें',style:'cancel'},{text:'Stop Duty',onPress:()=>setArmed(false)}])} style={styles.secondary}><Text style={styles.secondaryText}>Stop Duty</Text></TouchableOpacity>:null}
     </>:null}
