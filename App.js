@@ -5578,9 +5578,13 @@ export default function App() {
                   latitude = position.coords.latitude; longitude = position.coords.longitude; accuracyMeters = position.coords.accuracy;
                 }
               } catch (locationError) { console.warn('Driver SOS location unavailable:', locationError?.message || locationError); }
-              const incident = await createDriverSosIncident({ tripId:trip.trip_id, latitude, longitude, accuracyMeters, note:'Driver initiated SOS from active Sharing Trip' });
-              Alert.alert('SOS रिकॉर्ड सर्वर पर सेव हुआ', 'यदि आप खतरे में हैं तो 112 पर कॉल करें। SOS record server द्वारा स्वीकार किया गया है।');
+              const idempotencyKey = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, character => {
+                const random = Math.floor(Math.random() * 16);
+                return (character === 'x' ? random : ((random & 3) | 8)).toString(16);
+              });
               try { await Linking.openURL('tel:112'); } catch (_) { Alert.alert('112 कॉल शुरू नहीं हुई', 'कृपया फोन से स्वयं 112 डायल करें।'); }
+              const incident = await createDriverSosIncident({ tripId:trip.trip_id, latitude, longitude, accuracyMeters, note:'Driver initiated SOS from active Sharing Trip', idempotencyKey });
+              Alert.alert('SOS रिकॉर्ड सर्वर पर सेव हुआ', 'Server ने SOS record स्वीकार किया है। यदि कॉल शुरू नहीं हुई हो तो कृपया स्वयं 112 डायल करें।');
               return incident;
             }) }])} />
             <Button title="Complete Sharing Trip" onPress={() => runBusy(async () => { await updateMySharingTripStatus(trip.trip_id,'completed'); await stopTaxiLocationSharing(trip.trip_id); const rows=await getMySharingTrips(); setSharingDriverTrips(rows||[]); Alert.alert('Trip completed','Sharing trip पूरी हो गई।'); })} />
