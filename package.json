@@ -11,14 +11,15 @@
     "expo-document-picker": "~56.0.4",
     "expo-image-picker": "~56.0.13",
     "expo-location": "~56.0.26",
+    "expo-notifications": "~56.0.26",
     "expo-status-bar": "~56.0.4",
     "expo-task-manager": "~56.0.25",
+    "expo-video": "~56.1.4",
     "react": "19.2.3",
     "react-native": "0.85.3",
     "react-native-get-random-values": "^1.11.0",
     "react-native-maps": "1.27.2",
-    "react-native-url-polyfill": "^2.0.0",
-    "expo-video": "~56.1.4"
+    "react-native-url-polyfill": "^2.0.0"
   },
   "scripts": {
     "start": "expo start",
