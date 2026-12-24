@@ -1,9 +1,19 @@
-# SOS push delivery — source review only
+# SOS push delivery — staging migration verified; delivery disabled
 
-**Do not deploy, schedule or execute the SQL draft on staging/production.**
+**Do not execute the SQL draft or staging receipt again. Do not deploy or schedule a worker, or apply a production migration, without separate approval.**
 This is a disabled, Admin-only pilot for the existing customer and driver SOS
 incidents. In-app SOS creation, recipient notifications, Safety Center, and the
 112 dialer remain separate; push is not an emergency response guarantee.
+
+## Staging validation and application — 2026-12-24
+
+- Approved isolated branch `feature/sharing-trip-public-live-map` only. Staging project `skjrjqavyarvvqbuveyn` was healthy, PostgreSQL 17.12.
+- Disposable real Auth/PostgREST CI passed: [run 51558769573](https://github.com/pinki0062/devbhoomi-safar/actions/runs/51558769573). The CLI-generated migration matched the source draft SHA-256 `77eafa444d5e980a4d8663e5c618b7b35f57ae333f31fb585345ffb6117808ce`.
+- Exact SQL body first passed a rollback-only staging test. After explicit approval, applied only to staging as migration `20261224095839_sos_push_delivery` (159th staging migration; previous history retained).
+- Exact applied query archived at `staging_applied/20261224095839_sos_push_delivery.sql`. This is a staging ledger receipt, intentionally kept out of automatic `supabase/migrations` until production migration ordering/history is reviewed and separately authorized. Do not run the draft or receipt again.
+- Post-application staging rollback test passed: server-bound fake JWT sessions, Owner/Safety Operator eligibility, ordinary-account denial, anti-takeover, duplication prevention, current authorization revocation, session cascade, stale JWT denial, account switching. All synthetic fixture changes rolled back. Independent postcheck: migration present once, devices/SOS/queue/test users/test refresh tokens all 0, existing Admin count 1.
+- Queue RLS enabled; clients have no table access and all three public invoker RPCs are executable only by service_role (not anon/authenticated). Security advisors have no new warnings/errors. The additional informational finding for queue RLS with no policies is intentional deny-by-default. Existing 197 SECURITY DEFINER callable warnings and leaked-password-protection warning predate this migration and need separate review.
+- No worker Edge Function deployed, no active cron, no Firebase credentials or actual push, no APK, no production access or mutation. Next: separate approval for deploying disabled worker on staging; do not enable or schedule until remaining abuse-control review, FCM setup and controlled Android test.
 
 ## Security and operation
 - Derive incidents from the existing durable SOS table, not editable inbox rows.
