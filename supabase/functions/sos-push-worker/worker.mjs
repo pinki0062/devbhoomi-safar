@@ -41,7 +41,8 @@ async function sendToExpo(fetcher, accessToken, token) {
     // The user must open the authenticated in-app inbox/Safety Center.
     const response = await requestJson(fetcher, EXPO_SEND, {Authorization:'Bearer ' + accessToken}, [{
       to:token, title:'D-SAFAR', body:'ऐप में नई सूचना है। खोलकर देखें।',
-      channelId:'dsafar-updates', priority:'high', ttl:60
+      channelId:'dsafar-sos-emergency-v1', sound:'dsafar_emergency.wav',
+      data:{dsafarSosAlarm:true}, priority:'high', ttl:60
     }]);
     if (response.status === 429) return result('retry','rate_limited');
     if (response.status === 401 || response.status === 403) return result('failed','provider_auth');

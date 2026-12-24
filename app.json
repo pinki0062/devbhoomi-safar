@@ -61,7 +61,14 @@
           "microphonePermission": false
         }
       ],
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/dsafar_emergency.wav"
+          ]
+        }
+      ]
     ],
     "extra": {
       "eas": {

@@ -1,0 +1,137 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { supabase } from './supabase';
+import { createSosAlarmMonitor, SOS_ALARM_CHANNEL, SOS_ALARM_SOUND } from './sosAlarmCore.mjs';
+
+let notificationHandlerInstalled = false;
+async function prepareSound() {
+  if (Platform.OS !== 'android' && Platform.OS !== 'ios') throw new Error('Use the dedicated desktop monitor');
+  const n = await import('expo-notifications');
+  if (Platform.OS==='android') {
+    await n.setNotificationChannelAsync(SOS_ALARM_CHANNEL, {
+      name:'D-SAFAR Emergency SOS',
+      importance:n.AndroidImportance.HIGH,
+      sound:SOS_ALARM_SOUND,
+      vibrationPattern:[0,500,200,500],
+      enableVibrate:true,
+      lockscreenVisibility:n.AndroidNotificationVisibility.PRIVATE
+    });
+  }
+  if (!notificationHandlerInstalled) {
+    // This app previously had no foreground handler. Leave ordinary
+    // notifications silent in foreground, and explicitly handle SOS only.
+    n.setNotificationHandler({ handleNotification: async notification => {
+      const sos=notification.request.content.data?.dsafarSosAlarm===true;
+      return {shouldShowBanner:sos,shouldShowList:sos,shouldPlaySound:sos,shouldSetBadge:false};
+    }});
+    notificationHandlerInstalled=true;
+  }
+  let permission=await n.getPermissionsAsync();
+  if(!permission.granted)permission=await n.requestPermissionsAsync();
+  if(!permission.granted)throw new Error('Notification permission required');
+  if(Platform.OS==='android'){
+    const channel=await n.getNotificationChannelAsync(SOS_ALARM_CHANNEL);
+    if(!channel || channel.importance<n.AndroidImportance.HIGH || channel.sound===null)throw new Error('Emergency channel sound or importance is disabled');
+  }
+  return n;
+}
+function makeOutput(){
+  let epoch=0, current=null;
+  async function clear(){
+    epoch++;const old=current;current=null;
+    if(old){const n=await import('expo-notifications');await n.dismissNotificationAsync(old).catch(()=>{});}
+  }
+  async function ring(test=false){
+    const gen=epoch;const n=await import('expo-notifications');
+    if(gen!==epoch)return;
+    const permission=await n.getPermissionsAsync();
+    if(!permission.granted)throw Error('Notification permission missing');
+    if(Platform.OS==='android'){
+      const channel=await n.getNotificationChannelAsync(SOS_ALARM_CHANNEL);
+      if(!channel || channel.importance<n.AndroidImportance.HIGH || channel.sound===null)throw Error('Emergency channel disabled');
+    }
+    if(gen!==epoch)return;
+    const id=await n.scheduleNotificationAsync({
+      content:{
+        title:'D-SAFAR',
+        body:test?'Emergency Sound Test — कोई वास्तविक SOS नहीं।':'ऐप खोलकर सुरक्षा सूचना देखें।',
+        sound:SOS_ALARM_SOUND,
+        data:{dsafarSosAlarm:true,soundTest:test}
+      },
+      trigger:Platform.OS==='android'?{channelId:SOS_ALARM_CHANNEL}:null
+    });
+    if(gen!==epoch){await n.dismissNotificationAsync(id).catch(()=>{});return;}
+    const old=current;current=id;if(old)await n.dismissNotificationAsync(old).catch(()=>{});
+  }
+  return {ring,clear};
+}
+const off={running:false,status:'off',open:null,lastSuccess:null,soundError:false};
+export default function SosAlarmDuty({isSafetyPage,onOpenSafety,hintId,refreshKey,userId}) {
+  const [armed,setArmed]=useState(false);
+  const [testing,setTesting]=useState(false);
+  const [state,setState]=useState(off);
+  const [foreground,setForeground]=useState(AppState.currentState==='active');
+  const output=useRef(null);if(!output.current)output.current=makeOutput();
+  const monitor=useRef(null);
+  const alive=useRef(true);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;void output.current.clear();};},[]);
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',s=>setForeground(s==='active'));
+    return ()=>sub.remove();
+  },[]);
+  useEffect(()=>{
+    if(!armed||!foreground||!userId){setState(off);return undefined;}
+    const m=createSosAlarmMonitor({
+      fetchSummary:async({signal})=>{
+        const {data,error}=await supabase.rpc('admin_get_sos_incident_summary').abortSignal(signal);
+        if(error)throw error;
+        return data;
+      },
+      ring:()=>output.current.ring(),
+      clearAlarm:()=>output.current.clear(),
+      report:setState
+    });
+    monitor.current=m;m.start();
+    return ()=>{monitor.current=null;m.stop();};
+  },[armed,foreground,userId]);
+  useEffect(()=>{if(hintId)void monitor.current?.refresh({hint:true});},[hintId]);
+  useEffect(()=>{if(refreshKey)void monitor.current?.refresh();},[refreshKey]);
+  async function testAndArm(){
+    if(testing)return;
+    setTesting(true);
+    try{
+      await prepareSound();await output.current.ring(true);
+      if(!alive.current)return;
+      Alert.alert('Emergency Sound Test','क्या अलग Emergency Beep और vibration सुनाई/महसूस हुई? यह वास्तविक SOS नहीं है।',[
+        {text:'नहीं',style:'cancel',onPress:()=>{setArmed(false);}},
+        {text:'हाँ, ड्यूटी शुरू करें',onPress:()=>{if(alive.current)setArmed(true);}}
+      ]);
+    }catch(e){if(alive.current)Alert.alert('Emergency Sound तैयार नहीं','Notification और Sound settings जाँचें। Monitor को तैयार नहीं माना गया है।');}
+    finally{if(alive.current)setTesting(false);}
+  }
+  const urgent=state.open>0;
+  const issue=armed&&(state.status==='stale'||state.status==='denied'||state.soundError);
+  if(!isSafetyPage&&!urgent&&!issue)return null;
+  return <View style={[styles.card,urgent&&styles.urgent]}>
+    <Text style={styles.heading}>{urgent?'🚨 SOS — स्वीकार करना बाकी':'SOS Emergency Monitoring'}</Text>
+    {urgent?<Text style={styles.urgentText}>{state.open} SOS स्वीकार करना बाकी{state.status==='stale'?' · पिछली पुष्टि, कनेक्शन अस्थिर':''}</Text>:null}
+    {issue?<Text style={styles.warning}>{state.status==='denied'?'Safety अनुमति उपलब्ध नहीं है।':state.soundError?'Emergency आवाज नहीं बज सकी। Sound settings जाँचें।':'Server से ताज़ा SOS स्थिति नहीं मिली। Backup monitor जाँचें।'}</Text>:null}
+    {isSafetyPage?<><Text style={styles.sub}>{armed?(foreground?(state.status==='ready'?'Monitor चालू · Server स्थिति सत्यापित':'Monitor स्थिति जाँच रहा है'):'Foreground monitor रुका है'):'ड्यूटी से पहले Emergency Sound Test करें।'}</Text>
+      <Text style={styles.sub}>यह foreground monitor है। Background में Push Notification की अलग अनुमति और परीक्षण जरूरी हैं।</Text>
+      <TouchableOpacity disabled={testing} onPress={testAndArm} style={styles.button}><Text style={styles.buttonText}>{testing?'Testing…':'Emergency Sound Test / Start Duty'}</Text></TouchableOpacity>
+      {armed?<TouchableOpacity onPress={()=>Alert.alert('ड्यूटी समाप्त करें?','सुनिश्चित करें कि कोई दूसरा अधिकृत Monitor चालू है।',[{text:'रद्द करें',style:'cancel'},{text:'Stop Duty',onPress:()=>setArmed(false)}])} style={styles.secondary}><Text style={styles.secondaryText}>Stop Duty</Text></TouchableOpacity>:null}
+    </>:null}
+    {!isSafetyPage?<TouchableOpacity onPress={onOpenSafety} style={styles.button}><Text style={styles.buttonText}>Safety Center खोलें</Text></TouchableOpacity>:null}
+  </View>;
+}
+const styles=StyleSheet.create({
+  card:{backgroundColor:'#FFF8EE',borderColor:'#E8A45D',borderWidth:1,borderRadius:10,padding:12,margin:8},
+  urgent:{backgroundColor:'#FEECE9',borderColor:'#B3261E',borderWidth:2},
+  heading:{fontSize:16,fontWeight:'700',color:'#103B5C'},
+  urgentText:{fontSize:14,fontWeight:'700',color:'#B3261E',marginTop:5},
+  warning:{fontSize:13,fontWeight:'600',color:'#9A3412',marginTop:6},
+  sub:{fontSize:12,color:'#334155',marginTop:6},
+  button:{backgroundColor:'#B3261E',borderRadius:8,padding:12,marginTop:8,alignItems:'center'},
+  buttonText:{color:'#FFF',fontWeight:'700'},secondary:{padding:10,alignItems:'center'},
+  secondaryText:{color:'#475569',fontWeight:'600'}
+});

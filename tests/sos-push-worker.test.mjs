@@ -50,7 +50,7 @@ test('authenticated worker ignores client recipient/body and sends a generic, fi
     body:JSON.stringify({recipient:'attacker',token:'ExpoPushToken[evil]',body:'private location',incident_id:id})}));
   assert.equal(response.status,200);
   assert.deepEqual(await response.json(),{claimed:1,recorded:1,uncertain:0});
-  assert.deepEqual(f.outbound[0].body,[{to:token,title:'D-SAFAR',body:'ऐप में नई सूचना है। खोलकर देखें।',channelId:'dsafar-updates',priority:'high',ttl:60}]);
+  assert.deepEqual(f.outbound[0].body,[{to:token,title:'D-SAFAR',body:'ऐप में नई सूचना है। खोलकर देखें।',channelId:'dsafar-sos-emergency-v1',sound:'dsafar_emergency.wav',data:{dsafarSosAlarm:true},priority:'high',ttl:60}]);
   assert.equal(f.outbound[0].url,'https://exp.host/--/api/v2/push/send');
   assert.equal(f.outcome().p_outcome,'ticketed');
   assert.equal(f.outcome().p_ticket,'ticket-123');

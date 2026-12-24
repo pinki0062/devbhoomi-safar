@@ -16,6 +16,7 @@ import {
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import DemoMode from './src/screens/DemoMode';
 import { pushRegistration } from './src/services/pushRegistration';
+import SosAlarmDuty from './src/services/SosAlarmDuty';
 import {
   requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
@@ -606,6 +607,7 @@ export default function App() {
   const middleTickerAnim = useRef(new Animated.Value(0)).current;
   const [notificationRows, setNotificationRows] = useState([]);
   const [notificationUnreadCount, setNotificationUnreadCount] = useState(0);
+  const [sosMonitorRefreshKey, setSosMonitorRefreshKey] = useState(0);
   const [pushState, setPushState] = useState({ userId:null, status:'disabled' });
   const [adminMessageAudience, setAdminMessageAudience] = useState('all_drivers');
   const [adminMessagePhone, setAdminMessagePhone] = useState('');
@@ -2652,9 +2654,12 @@ export default function App() {
             <Text style={styles.fieldLabel}>Admin Action Note (optional)</Text>
             <TextInput style={styles.input} value={form[`sos_note_${item.incident_id}`] || ''} onChangeText={value => update(`sos_note_${item.incident_id}`,value)} placeholder="स्थिति / कार्रवाई का विवरण" multiline />
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-              {item.status === 'open' ? <Button title="Acknowledge" color="#A15C00" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'acknowledged',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} /> : null}
-              <Button title="Resolved" color={GREEN} onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'resolved',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
-              <Button title="False Alarm" color="#777" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'false_alarm',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+              {item.status === 'open' ? <Button title="Acknowledge" color="#A15C00" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'acknowledged',form[`sos_note_${item.incident_id}`] || ''); setSosMonitorRefreshKey(k=>k+1); setRoleItems(await getAdminSosIncidents(100) || []); })} /> : null}
+              {item.status === 'acknowledged' ? <>
+                <Button title="112 पर कॉल करें" color="#B3261E" onPress={()=>Alert.alert('Emergency 112','स्थिति की पुष्टि होने पर 112 से संपर्क करें। यह केवल फोन डायलर खोलेगा; ऐप कॉल कनेक्ट होने की पुष्टि नहीं कर सकता।',[{text:'रद्द करें',style:'cancel'},{text:'112 डायलर खोलें',onPress:()=>Linking.openURL('tel:112').catch(()=>Alert.alert('112','कृपया फोन से स्वयं 112 डायल करें।'))}])}/>
+                <Button title="Resolved" color={GREEN} onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'resolved',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+                <Button title="False Alarm" color="#777" onPress={() => runBusy(async () => { await updateAdminSosIncident(item.incident_id,'false_alarm',form[`sos_note_${item.incident_id}`] || ''); setRoleItems(await getAdminSosIncidents(100) || []); })} />
+              </> : null}
             </View>
           </> : null}
           {item.acknowledged_at ? <Text style={styles.cardSub}>Acknowledged: {new Date(item.acknowledged_at).toLocaleString()}</Text> : null}
@@ -5979,6 +5984,7 @@ export default function App() {
       </View>
 
       <ScrollView ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
+        {role === 'admin' && sessionUser?.id && adminAccess?.active===true && adminMenuAllowed('safety') ? <SosAlarmDuty key={sessionUser.id} userId={sessionUser.id} isSafetyPage={page==='safetyList'} hintId={notificationRows.find(row=>row.entity_type==='sos_incident')?.id} refreshKey={sosMonitorRefreshKey} onOpenSafety={()=>loadAdminSection('safety')} /> : null}
         <View style={styles.languageRow}>
           {isHome ? <View style={{flexDirection:'row',gap:8,alignItems:'center'}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?ORANGE:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity><TouchableOpacity style={{backgroundColor:'#103B5C',paddingHorizontal:12,paddingVertical:9,borderRadius:20}} onPress={()=>go('demoMode')}><Text style={{color:'#FFFFFF',fontWeight:'900'}}>🧪 Demo</Text></TouchableOpacity></View> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
