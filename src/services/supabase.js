@@ -6,6 +6,7 @@ import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { fetch as expoFetch } from 'expo/fetch';
+import { isNativeStorageUpload } from './storageBinary.mjs';
 
 const SUPABASE_URL = 'https://skjrjqavyarvvqbuveyn.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_2p7QsWjwMQjRBa3r-yGNug_Y7SteWi3';
@@ -19,7 +20,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   global: { fetch: (input, init) => {
     const url = typeof input === 'string' ? input : input?.url;
     // Native Expo networking preserves the raw ArrayBuffer and explicit MIME header.
-    if (url?.startsWith(SUPABASE_URL + '/storage/v1/object/hotel-images/') && init?.method === 'POST' && init.body instanceof ArrayBuffer) {
+    if (isNativeStorageUpload(url, SUPABASE_URL, init)) {
       // Supabase passes a Headers object; normalize it for Expo's native fetch.
       const headers = {}; new Headers(init.headers).forEach((value, key) => { headers[key] = value; });
       return expoFetch(input, { ...init, headers });

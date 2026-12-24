@@ -1,5 +1,7 @@
 import { prepareHotelPhoto } from './hotelPhotoMedia';
-import { makePhotoUploadKey } from './photoBinary.mjs';
+import { makePhotoUploadKey, identifyPhoto } from './photoBinary.mjs';
+import { identifyDocument, matchesFileSignature, decodeGeneratedPng } from './storageBinary.mjs';
+import { readStorageFile } from './storageFile';
 import { friendlyError } from './userFacingErrors.mjs';
 import { validateRoomDraft } from './hotelRoomDetails.mjs';
 // Devbhoomi Safar backend service layer.
@@ -258,15 +260,9 @@ export async function getAdminTourPackages() { await currentUser(); return attac
 export async function uploadAdminTourPackageImage({ uri, fileName }) {
   const user = await currentUser();
   if (!uri) throw new Error('टूर पैकेज की फोटो चुनें।');
-  const cleanName = (fileName || `tour-package-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-  const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  if (!['jpg','jpeg','png','webp'].includes(ext)) throw new Error('केवल JPG, PNG या WEBP फोटो चुनें।');
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से पैकेज फोटो पढ़ी नहीं जा सकी।');
-  const body = await response.arrayBuffer();
-  if (!body.byteLength || body.byteLength > 5 * 1024 * 1024) throw new Error('पैकेज फोटो खाली है या 5 MB से बड़ी है।');
-  const path = `${user.id}/${Date.now()}-${cleanName}`;
+  const body = await readStorageFile(uri, 5 * 1024 * 1024);
+  const {extension,contentType}=identifyPhoto(body);
+  const path = `${user.id}/${makePhotoUploadKey()}.${extension}`;
   const uploaded = await supabase.storage.from('tour-package-images').upload(path, body, { contentType, upsert: false });
   if (uploaded.error) throw uploaded.error;
   return path;
@@ -442,14 +438,9 @@ export async function createParcelBooking({ pickup, drop_location, parcel_detail
   const user = await currentUser();
   let photoPath = null;
   if (parcel_photo_uri) {
-    const cleanName = (parcel_photo_name || `parcel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const extension = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-    const contentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
-    const path = `${user.id}/${Date.now()}-${cleanName}`;
-    const response = await fetch(parcel_photo_uri);
-    if (!response.ok) throw new Error('फोन से पार्सल फोटो पढ़ी नहीं जा सकी।');
-    const body = await response.blob();
-    if (body.size > 5 * 1024 * 1024) throw new Error('पार्सल फोटो 5 MB से छोटी रखें।');
+    const body=await readStorageFile(parcel_photo_uri,5 * 1024 * 1024);
+    const {extension,contentType}=identifyPhoto(body);
+    const path=`${user.id}/${makePhotoUploadKey()}.${extension}`;
     const uploaded = await supabase.storage.from('parcel-private').upload(path, body, { contentType, upsert:false });
     if (uploaded.error) throw uploaded.error;
     photoPath = path;
@@ -740,13 +731,9 @@ export async function sendMyParcelOtp(bookingId, challengeType) {
 }
 async function uploadParcelDriverProof(userId, bookingId, uri, label) {
   if (!uri) throw new Error('डिलीवरी फोटो और Receiver Signature दोनों जरूरी हैं।');
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से फोटो पढ़ी नहीं जा सकी।');
-  const body = await response.blob();
-  if (body.size > 5 * 1024 * 1024) throw new Error('प्रूफ फोटो 5 MB से छोटी रखें।');
-  const ext = (uri.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
-  const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  const path = `${userId}/parcel-${label}-${bookingId}-${Date.now()}.${ext === 'png' || ext === 'webp' ? ext : 'jpg'}`;
+  const body=await readStorageFile(uri,5 * 1024 * 1024);
+  const {extension,contentType}=identifyPhoto(body);
+  const path=`${userId}/parcel-${label}-${bookingId}-${makePhotoUploadKey()}.${extension}`;
   const uploaded = await supabase.storage.from('parcel-private').upload(path, body, { contentType, upsert: false });
   if (uploaded.error) throw uploaded.error;
   return path;
@@ -1226,20 +1213,9 @@ export async function uploadMyHotelDocument({ hotelId, uri, fileName, documentTy
     .eq('id', hotelId).eq('owner_id', user.id).single());
   if (!hotel) throw new Error('यह होटल आपके खाते से जुड़ा नहीं है।');
 
-  const cleanName = (fileName || `hotel-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const extension = (cleanName.split('.').pop() || '').toLowerCase();
-  const mimeTypes = {
-    pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-    png: 'image/png', webp: 'image/webp'
-  };
-  const contentType = mimeTypes[extension];
-  if (!contentType) throw new Error('कृपया PDF, JPG, PNG या WEBP फाइल अपलोड करें।');
-
-  const storagePath = `${user.id}/${hotelId}/${Date.now()}-${cleanName}`;
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const fileBody = await response.arrayBuffer();
-  if (fileBody.byteLength > 10 * 1024 * 1024) throw new Error('दस्तावेज़ का आकार 10 MB से कम रखें।');
+  const fileBody=await readStorageFile(uri,10 * 1024 * 1024);
+  const {extension,contentType}=identifyDocument(fileBody,{photoOnly:documentType==='live_photo'});
+  const storagePath=`${user.id}/${hotelId}/${makePhotoUploadKey()}.${extension}`;
 
   const upload = await supabase.storage.from('hotel-documents').upload(storagePath, fileBody, {
     contentType, upsert: false
@@ -1665,61 +1641,16 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
   if (suppliedMime && !genericMime && normalizedMime !== spec.mime) {
     throw new Error(`फाइल का प्रकार (${suppliedMime}) और नाम (.${ext}) मेल नहीं खाते। सही फाइल चुनें।`);
   }
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से विज्ञापन फाइल पढ़ी नहीं जा सकी।');
-  const body = await response.blob();
-  if (!body || !body.size) throw new Error('चुनी गई फाइल खाली है या पढ़ी नहीं जा सकी।');
-  // Verify file signatures where the React Native runtime supports reading Blob bytes.
-  // Some Android Blob implementations do not expose Blob.arrayBuffer(); in that case
-  // retain extension/MIME/size validation instead of rejecting a valid picked file.
-  try {
-    const headerBlob = body.slice(0, 16);
-    let rawBytes = null;
-    if (headerBlob && typeof headerBlob.arrayBuffer === 'function') {
-      rawBytes = await headerBlob.arrayBuffer();
-    } else if (typeof FileReader !== 'undefined') {
-      rawBytes = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error || new Error('File header read failed'));
-        reader.readAsArrayBuffer(headerBlob);
-      });
-    }
-    if (rawBytes) {
-      const bytes = new Uint8Array(rawBytes);
-      const ascii = (start, length) => String.fromCharCode(...bytes.slice(start, start + length));
-      const starts = (...values) => values.every((value, index) => bytes[index] === value);
-      let valid = true;
-      if (['jpg','jpeg'].includes(ext)) valid = starts(0xff,0xd8,0xff);
-      else if (ext === 'png') valid = starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a);
-      else if (ext === 'gif') valid = ['GIF87a','GIF89a'].includes(ascii(0,6));
-      else if (ext === 'bmp') valid = ascii(0,2) === 'BM';
-      else if (ext === 'webp') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP';
-      else if (['heic','heif','mp4','m4v','mov','m4a','3gp'].includes(ext)) valid = ascii(4,4) === 'ftyp';
-      else if (ext === 'webm') valid = starts(0x1a,0x45,0xdf,0xa3);
-      else if (ext === 'pdf') valid = ascii(0,5) === '%PDF-';
-      else if (ext === 'doc') valid = starts(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1);
-      else if (ext === 'docx') valid = starts(0x50,0x4b,0x03,0x04);
-      else if (ext === 'wav') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WAVE';
-      else if (ext === 'mp3') valid = ascii(0,3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
-      else if (ext === 'txt') valid = !bytes.some(byte => byte === 0);
-      if (!valid) throw new Error('फाइल की वास्तविक सामग्री उसके extension से मेल नहीं खाती। सही फाइल चुनें।');
-    } else {
-      console.warn('Advertisement file header verification unavailable; extension, MIME and size checks remain active.');
-    }
-  } catch (error) {
-    if (error?.message?.includes('वास्तविक सामग्री')) throw error;
-    console.warn('Advertisement file header verification skipped on this device:', error?.message || error);
-  }
   const maxBytes = spec.kind === 'video' ? 50 : spec.kind === 'audio' ? 20 : 15;
-  if (body.size > maxBytes * 1024 * 1024) throw new Error(`यह फाइल ${maxBytes} MB से बड़ी है। छोटी फाइल चुनें।`);
-  if (size && Number(size) > 0 && Math.abs(Number(size) - body.size) > Math.max(1024 * 1024, Number(size) * 0.15)) {
+  const body=uri.startsWith('data:image/png;base64,') && ext==='png' ? decodeGeneratedPng(uri,maxBytes * 1024 * 1024) : await readStorageFile(uri,maxBytes * 1024 * 1024,size);
+  if (!matchesFileSignature(body,ext)) throw friendlyError('photo_format');
+  if (size && Number(size) > 0 && Math.abs(Number(size) - body.byteLength) > Math.max(1024 * 1024, Number(size) * 0.15)) {
     throw new Error('फाइल का आकार पढ़ने में अंतर मिला। कृपया फाइल दोबारा चुनें।');
   }
   const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${cleanName}`;
   const uploaded = await supabase.storage.from('advertisement-images').upload(path, body, { contentType: spec.mime, upsert: false });
-  if (uploaded.error) throw new Error(`विज्ञापन अपलोड नहीं हुआ: ${uploaded.error.message || 'Storage error'} (MIME: ${spec.mime})`);
-  return { path, mime_type: spec.mime, media_type: spec.kind, file_name: cleanName, size_bytes: body.size };
+  if (uploaded.error) throw uploaded.error;
+  return { path, mime_type: spec.mime, media_type: spec.kind, file_name: cleanName, size_bytes: body.byteLength };
 }
 
 export async function uploadAdminAdImage(input) {
@@ -1851,13 +1782,11 @@ export async function sendHotelSupportMessage({ threadId, hotelId, body = '', at
     const safeName = (attachment.name || `attachment-${Date.now()}`).replace(/[^a-zA-Z0-9._-]/g, '_');
     // Storage policy expects thread_id/uid/file so ownership is checked against folder 2.
     attachmentPath = `${thread}/${user.id}/${Date.now()}-${safeName}`;
-    const response = await fetch(attachment.uri);
-    if (!response.ok) throw new Error('Attachment file पढ़ी नहीं जा सकी।');
-    const blob = await response.blob();
-    const contentType = attachment.mimeType || blob.type;
-    const allowedTypes = new Set(['image/jpeg','image/png','image/webp','application/pdf','text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
-    if (!allowedTypes.has(contentType)) throw new Error('यह फाइल प्रकार समर्थित नहीं है। कृपया JPG, PNG, WEBP, PDF, TXT या DOC/DOCX भेजें।');
-    if (blob.size > 10 * 1024 * 1024) throw new Error('Attachment का आकार 10 MB से कम रखें।');
+    const blob=await readStorageFile(attachment.uri,10 * 1024 * 1024);
+    const ext=safeName.split('.').pop().toLowerCase();
+    const allowed=new Set(['jpg','jpeg','png','webp','pdf','txt','doc','docx']);
+    if(!allowed.has(ext) || !matchesFileSignature(blob,ext)) throw friendlyError('photo_format');
+    const contentType=ADMIN_AD_FILE_TYPES[ext].mime;
     const up = await supabase.storage.from('hotel-chat-private').upload(attachmentPath, blob, {
       contentType, upsert: false
     });
@@ -2017,16 +1946,10 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
   }
   if (['license','insurance','pollution','fitness','permit'].includes(documentType) && !/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution, Fitness और Commercial Permit की expiry date YYYY-MM-DD में भरना जरूरी है।');
   if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt)) || (!Number.isFinite(Date.parse(expiresAt)) || new Date(expiresAt).toISOString().slice(0,10)!==expiresAt) || expiresAt < new Date(Date.now()+330*60000).toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
-  const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.split('.').pop() || '').toLowerCase();
-  const types = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
-  if (!types[ext]) throw new Error('केवल PDF, JPG, PNG या WEBP फाइल अपलोड करें।');
-  const path = `${user.id}/${Date.now()}-${cleanName}`;
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const blob = await response.arrayBuffer();
-  if (!blob.byteLength || blob.byteLength > 10 * 1024 * 1024) throw new Error('फाइल खाली है या 10 MB से बड़ी है।');
-  const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType: types[ext], upsert:false });
+  const blob=await readStorageFile(uri,10 * 1024 * 1024);
+  const {extension,contentType}=identifyDocument(blob,{photoOnly:documentType==='live_photo'});
+  const path=`${user.id}/${makePhotoUploadKey()}.${extension}`;
+  const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType, upsert:false });
   if (uploaded.error) throw uploaded.error;
   const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, vehicle_id:vehicleId || null, document_type:documentType, storage_path:path, review_status:'pending', expires_at:expiresAt || null }).select().single();
   if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
