@@ -261,8 +261,8 @@ export async function uploadAdminTourPackageImage({ uri, fileName }) {
   if (!['jpg','jpeg','png','webp'].includes(ext)) throw new Error('केवल JPG, PNG या WEBP फोटो चुनें।');
   const response = await fetch(uri);
   if (!response.ok) throw new Error('फोन से पैकेज फोटो पढ़ी नहीं जा सकी।');
-  const body = await response.blob();
-  if (body.size > 5 * 1024 * 1024) throw new Error('पैकेज फोटो 5 MB से छोटी होनी चाहिए।');
+  const body = await response.arrayBuffer();
+  if (!body.byteLength || body.byteLength > 5 * 1024 * 1024) throw new Error('पैकेज फोटो खाली है या 5 MB से बड़ी है।');
   const path = `${user.id}/${Date.now()}-${cleanName}`;
   const uploaded = await supabase.storage.from('tour-package-images').upload(path, body, { contentType, upsert: false });
   if (uploaded.error) throw uploaded.error;
@@ -1971,16 +1971,16 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
   const user = await currentUser();
   const profile = result(await supabase.from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle());
   if (!profile) throw new Error('पहले Driver Registration पूरा करें, फिर दस्तावेज़ जमा करें।');
-  if (!uri || !['identity','license','rc','pollution','insurance','fitness','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
-  const vehicleDocument = ['rc','pollution','insurance','fitness'].includes(documentType);
+  if (!uri || !['identity','license','rc','pollution','insurance','fitness','permit','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
+  const vehicleDocument = ['rc','pollution','insurance','fitness','permit'].includes(documentType);
   if (vehicleDocument && !vehicleId) throw new Error('इस दस्तावेज़ के लिए संबंधित वाहन चुनना जरूरी है।');
   if (!vehicleDocument && vehicleId) throw new Error('Aadhaar, Licence और Live Photo Driver-level documents हैं; इनके लिए वाहन न चुनें।');
   if (vehicleDocument) {
     const owned = result(await supabase.from('vehicles').select('id').eq('id', vehicleId).eq('driver_id', user.id).maybeSingle());
     if (!owned) throw new Error('चुना गया वाहन आपके खाते से संबंधित नहीं है।');
   }
-  if (['license','insurance','pollution','fitness'].includes(documentType) && !/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution और Fitness Certificate की expiry date YYYY-MM-DD में भरना जरूरी है।');
-  if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt)) || (!Number.isFinite(Date.parse(expiresAt)) || new Date(expiresAt).toISOString().slice(0,10)!==expiresAt) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
+  if (['license','insurance','pollution','fitness','permit'].includes(documentType) && !/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution, Fitness और Commercial Permit की expiry date YYYY-MM-DD में भरना जरूरी है।');
+  if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt)) || (!Number.isFinite(Date.parse(expiresAt)) || new Date(expiresAt).toISOString().slice(0,10)!==expiresAt) || expiresAt < new Date(Date.now()+330*60000).toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
   const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
   const ext = (cleanName.split('.').pop() || '').toLowerCase();
   const types = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
@@ -2003,16 +2003,14 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
       p_passenger_capacity:Number.isInteger(safeOcr.passengerCapacity) ? safeOcr.passengerCapacity : null
     });
     if (metadata.error) {
-      await supabase.from('driver_documents').delete().eq('id', saved.data.id).eq('driver_id', user.id);
-      await supabase.storage.from('driver-documents').remove([path]);
-      throw metadata.error;
+      console.warn('RC OCR unavailable; saved document remains pending for manual review.', metadata.error.message);
     }
   }
   return saved.data;
 }
 export async function getAdminPendingDriverDocuments() {
   await currentUser();
-  return result(await supabase.rpc('admin_list_pending_driver_documents'));
+  return result(await supabase.rpc('admin_list_pending_driver_documents_v2'));
 }
 export async function reviewAdminDriverDocument(id,status,reviewNote = null) {
   await currentUser();
@@ -2026,12 +2024,12 @@ export async function getDriverDocumentSignedUrl(path) {
   if (response.error) throw response.error;
   return response.data.signedUrl;
 }
-export async function getAdminDriverRcDocumentUrl(driverId) {
+export async function getAdminDriverRcDocumentUrl(driverId, vehicleId) {
   await currentUser();
-  if (!driverId) throw new Error('Driver ID जरूरी है।');
+  if (!driverId || !vehicleId) throw new Error('संबंधित Driver और वाहन जरूरी हैं।');
   const row = result(await supabase.from('driver_documents').select('storage_path,review_status,created_at')
-    .eq('driver_id',driverId).eq('document_type','rc').order('created_at',{ascending:false}).limit(1).maybeSingle());
-  if (!row?.storage_path) throw new Error('इस Driver की RC फोटो अभी जमा नहीं हुई है।');
+    .eq('driver_id',driverId).eq('vehicle_id',vehicleId).eq('document_type','rc').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle());
+  if (!row?.storage_path) throw new Error('इस वाहन की RC फोटो अभी जमा नहीं हुई है।');
   const response = await supabase.storage.from('driver-documents').createSignedUrl(row.storage_path,300);
   if (response.error) throw response.error;
   return { url:response.data.signedUrl, review_status:row.review_status };

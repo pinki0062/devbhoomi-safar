@@ -1,3 +1,4 @@
+import { getDriverDocumentChecklist, documentApprovalBlock, DRIVER_DOCUMENT_LABELS, indiaDate } from './src/services/driverDocumentRequirements.mjs';
 
 import React, { useState, useEffect, useRef } from 'react';
 import * as Location from 'expo-location';
@@ -3675,7 +3676,7 @@ export default function App() {
       </>;
     }
     if (page === 'approvalsList') {
-      return <><View style={{ marginBottom:10 }}><Button title="Approvals Refresh करें" color="#4267A5" onPress={() => loadAdminSection('approvals')} /></View><Text style={styles.cardSub}>Driver को Approve करने से पहले उसके अपने Save किए हुए Active Service Areas, Admin की क्षेत्र-सीमा, Driving Licence, RC, Pollution, Insurance, Live Photo और कम-से-कम एक Approved Vehicle जाँचे जाएँगे। उत्तराखंड के सभी 13 जिले शामिल हैं। कमी होने पर सिस्टम Approval रोक देगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+      return <><View style={{ marginBottom:10 }}><Button title="Approvals Refresh करें" color="#4267A5" onPress={() => loadAdminSection('approvals')} /></View><Text style={styles.cardSub}>Driver को Approve करने से पहले उसके अपने Save किए हुए Active Service Areas, Admin की क्षेत्र-सीमा, Aadhaar, Driving Licence, Live Photo और हर वाहन की RC, Pollution, Insurance, Fitness, Commercial Permit तथा कम-से-कम एक Approved Vehicle जाँचे जाएँगे। उत्तराखंड के सभी 13 जिले शामिल हैं। कमी होने पर सिस्टम Approval रोक देगा।</Text>{roleItems.filter(item => item._kind === 'driver').map(item => <View key={`${item._kind}-${item._id}`} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         <Text style={styles.cardTitle}>Driver · {item.name || item.user_id || item.id}</Text>
         <Text style={styles.cardSub}>{item.address || item.verification_status || item.approval_status || ''}</Text>
         {item._kind === 'driver' && item._approvalChecklist ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
@@ -3683,7 +3684,7 @@ export default function App() {
           {['identity','license','live_photo'].map(doc => <Text key={doc} style={styles.cardSub}>Driver {doc.toUpperCase()}: {item._approvalChecklist.documents?.[doc] || 'missing'}</Text>)}
           {(item._approvalChecklist.vehicles || []).map(vehicle => <View key={vehicle.vehicle_id} style={{padding:8,borderWidth:1,borderColor:'#DCE7EF',borderRadius:10,marginTop:6}}>
             <Text style={styles.cardTitle}>Vehicle · {vehicle.registration_number || vehicle.category || vehicle.vehicle_id}</Text>
-            {['rc','pollution','insurance','fitness'].map(doc => <Text key={doc} style={styles.cardSub}>{doc.toUpperCase()}: {vehicle.documents?.[doc] || 'missing'}</Text>)}
+            {['rc','pollution','insurance','fitness','permit'].map(doc => <Text key={doc} style={styles.cardSub}>{doc.toUpperCase()}: {vehicle.documents?.[doc] || 'missing'}</Text>)}
           </View>)}
           <Text style={styles.cardSub}>Approved Vehicles: {item._approvalChecklist.approved_vehicles || 0} · Pending Vehicles: {item._approvalChecklist.pending_vehicles || 0}</Text>
           <Text style={styles.cardSub}>Driver द्वारा चुने और Save किए क्षेत्र: {item._approvalChecklist.assigned_service_areas || 0}</Text>
@@ -3691,7 +3692,7 @@ export default function App() {
           {item._approvalChecklist.driver_review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>पिछला Reject कारण: {item._approvalChecklist.driver_review_note}</Text> : null}
           {Object.entries(item._approvalChecklist.document_review_notes || {}).map(([doc,note]) => <Text key={doc} style={[styles.cardSub,{color:'#B3261E'}]}>{doc.toUpperCase()} कारण: {note}</Text>)}
           {(item._approvalChecklist.vehicle_review_notes || []).map(v => <Text key={v.vehicle_id} style={[styles.cardSub,{color:'#B3261E'}]}>Vehicle {v.category} ({v.registration_number}) कारण: {v.review_note}</Text>)}
-          <Text style={styles.cardSub}>Approval के लिए Licence, RC, Pollution, Insurance और Live Photo पाँचों के latest versions Approved और कम-से-कम एक Vehicle Approved होना जरूरी है। Service Area चयन Approval के लिए अनिवार्य नहीं है।</Text>
+          <Text style={styles.cardSub}>Approval के लिए व्यक्तिगत और हर वाहन के सभी जरूरी दस्तावेज़ों की नवीनतम वैध कॉपी तथा कम-से-कम एक Approved Vehicle जरूरी है। Service Area चयन Approval के लिए अनिवार्य नहीं है।</Text>
         </View> : item._kind === 'driver' && item._approvalChecklistError ? <Text style={styles.cardSub}>Approval checklist: {item._approvalChecklistError}</Text> : null}
         {item._kind === 'driver' && adminMenuAllowed('serviceAreas') ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardSub}>Admin द्वारा निर्धारित Service Areas (इनको Ride Matching में प्राथमिकता मिलेगी):</Text>
@@ -3782,7 +3783,7 @@ export default function App() {
       return <>{roleItems.length === 0 ? <Text style={styles.empty}>कोई Pending वाहन नहीं है।</Text> : roleItems.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
         <Text style={styles.cardTitle}>{item.category} · {item.registration_number}</Text>
         <Text style={styles.cardSub}>Driver: {item.driver_id} · {item.company || ''} {item.model || item.make_model || ''} · Driver-entered seats: {item.seats} · {item.fuel_type || 'Fuel not set'} · {(item.facilities || []).join(', ')}</Text>
-        <Button title="Driver की RC फोटो देखें (5 मिनट)" color="#4267A5" onPress={() => runBusy(async () => { const doc = await getAdminDriverRcDocumentUrl(item.driver_id); await Linking.openURL(doc.url); if (doc.review_status !== 'approved') Alert.alert('RC अभी Pending है','Capacity Verify करने से पहले Driver Documents में RC को Admin द्वारा Approve करना जरूरी है।'); })} />
+        <Button title="Driver की RC फोटो देखें (5 मिनट)" color="#4267A5" onPress={() => runBusy(async () => { const doc = await getAdminDriverRcDocumentUrl(item.driver_id,item.id); await Linking.openURL(doc.url); if (doc.review_status !== 'approved') Alert.alert('RC अभी Pending है','Capacity Verify करने से पहले Driver Documents में RC को Admin द्वारा Approve करना जरूरी है।'); })} />
         <View style={styles.fieldWrap}><Text style={styles.fieldLabel}>RC देखकर Passenger Capacity दर्ज करें (Driver की सीट शामिल न करें)</Text><TextInput style={styles.input} keyboardType="number-pad" value={form[`vehicle_rc_capacity_${item.id}`] ?? String(item.seats || '')} onChangeText={v => update(`vehicle_rc_capacity_${item.id}`,v.replace(/[^0-9]/g,''))} placeholder="RC में स्वीकृत Passenger Seats" /></View>
         <Text style={styles.cardTitle}>Admin Fare Classification / किराया श्रेणी</Text>
         <Text style={styles.cardSub}>यह चयन केवल Admin करेगा। Driver को किराया दर या श्रेणी बदलने का अधिकार नहीं है।</Text>
@@ -3800,10 +3801,11 @@ export default function App() {
     }
     if (page === 'driverDocumentReviewList') {
       return <>{roleItems.length === 0 ? <Text style={styles.empty}>कोई Pending ड्राइवर दस्तावेज़ नहीं है।</Text> : roleItems.map(item => <View key={item.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-        <Text style={styles.cardTitle}>{item.document_type} · Driver {item.driver_id}</Text>
+        <Text style={styles.cardTitle}>{DRIVER_DOCUMENT_LABELS[item.document_type] || item.document_type}</Text>
         <Text style={styles.cardSub}>Pending · {item.created_at ? new Date(item.created_at).toLocaleString() : ''}</Text>
-        {item.vehicle_id ? <Text style={styles.cardSub}>संबंधित वाहन: {item.vehicle_registration_number || item.vehicle_category || item.vehicle_id}</Text> : (['rc','pollution','insurance','fitness'].includes(item.document_type) ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>चेतावनी: पुराने वाहन दस्तावेज़ में Vehicle Mapping नहीं है; वाहन सत्यापित किए बिना Approve न करें।</Text> : <Text style={styles.cardSub}>Driver-level document</Text>)}
-        {['license','pollution','insurance','fitness'].includes(item.document_type) ? <Text style={[styles.cardSub,{color:!item.expires_at || item.expires_at < new Date().toISOString().slice(0,10) ? '#B3261E' : '#5D7180'}]}>Expiry: {item.expires_at || 'दर्ज नहीं'} </Text> : null}
+        {item.vehicle_id ? <Text style={styles.cardSub}>संबंधित वाहन: {item.vehicle_registration_number || item.vehicle_category || item.vehicle_id}</Text> : (['rc','pollution','insurance','fitness','permit'].includes(item.document_type) ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>चेतावनी: पुराने वाहन दस्तावेज़ में Vehicle Mapping नहीं है; वाहन सत्यापित किए बिना Approve न करें।</Text> : <Text style={styles.cardSub}>Driver-level document</Text>)}
+        {['license','pollution','insurance','fitness','permit'].includes(item.document_type) ? <Text style={[styles.cardSub,{color:!item.expires_at || item.expires_at < indiaDate() ? '#B3261E' : '#5D7180'}]}>Expiry: {item.expires_at || 'दर्ज नहीं'} </Text> : null}
+        {documentApprovalBlock(item) ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>{documentApprovalBlock(item)}</Text> : null}
         {item.document_type === 'rc' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardSub}>OCR सुझाव / OCR suggestions (Admin verification जरूरी)</Text>
           <Text style={styles.cardSub}>Registration Number: {item.ocr_registration_number || 'नहीं पढ़ा गया'}</Text>
@@ -3815,7 +3817,7 @@ export default function App() {
         <Button title="दस्तावेज़ 5 मिनट के लिए खोलें" onPress={() => runBusy(async () => { const url = await getDriverDocumentSignedUrl(item.storage_path); await Linking.openURL(url); })} />
         <View style={styles.fieldWrap}><Text style={styles.fieldLabel}>दस्तावेज़ Reject करने का कारण (जरूरी)</Text><TextInput style={styles.input} multiline maxLength={500} value={form[`document_reject_${item.id}`] || ''} onChangeText={v => update(`document_reject_${item.id}`,v)} placeholder="फोटो साफ नहीं, गलत दस्तावेज़, जानकारी mismatch आदि" /></View>
         <View style={{flexDirection:'row',gap:8}}>
-          <Button title="Approve" onPress={() => runBusy(async () => { await reviewAdminDriverDocument(item.id,'approved'); setRoleItems(old => old.filter(x => x.id !== item.id)); })} />
+          <Button title="Approve" disabled={!!documentApprovalBlock(item)} onPress={() => runBusy(async () => { const block = documentApprovalBlock(item); if (block) throw new Error(block); await reviewAdminDriverDocument(item.id,'approved'); setRoleItems(old => old.filter(x => x.id !== item.id)); })} />
           <Button title="Reject" color="#B3261E" onPress={() => runBusy(async () => { const note=String(form[`document_reject_${item.id}`] || '').trim(); if(!note) throw new Error('दस्तावेज़ Reject करने का कारण लिखें।'); await reviewAdminDriverDocument(item.id,'rejected',note); setRoleItems(old => old.filter(x => x.id !== item.id)); })} />
         </View>
       </View>)}</>;
@@ -4042,13 +4044,8 @@ export default function App() {
     }
 
     if (page === 'driverVehicles') {
-      const requiredDocTypes = ['identity','license','rc','pollution','insurance','fitness','live_photo'];
-      const latestDocByType = Object.fromEntries(requiredDocTypes.map(type => [
-        type,
-        driverDocumentRows.filter(row => row.document_type === type)
-          .sort((x,y) => new Date(y.created_at || 0) - new Date(x.created_at || 0))[0]
-      ]));
-      const approvedDocs = requiredDocTypes.filter(type => latestDocByType[type]?.review_status === 'approved').length;
+      const checklist = getDriverDocumentChecklist(driverDocumentRows, ownedVehicles);
+      const docStatus = {missing:'जमा करना बाकी',pending:'Admin जाँच बाकी',approved:'स्वीकृत',rejected:'नई कॉपी दें',expired:'समाप्ति तारीख जाँचें'};
       const serviceAreaCount = (driverProfile?.service_areas?.length || 0);
       const adminAreaLimit = driverProfile?.admin_service_areas?.length || 0;
       const approvedVehicles = ownedVehicles.filter(v => v.active && v.verification_status === 'approved').length;
@@ -4059,7 +4056,13 @@ export default function App() {
           {driverProfile.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {driverProfile.review_note}</Text> : null}
           <Text style={styles.cardSub}>आपके चुने हुए Service Areas: {serviceAreaCount ? serviceAreaCount : 'अभी नहीं चुने'}</Text>
           {adminAreaLimit > 0 ? <Text style={styles.cardSub}>Admin की अधिकतम क्षेत्र सीमा: {adminAreaLimit} · Ride इन्हीं चुने हुए क्षेत्रों में मिलेगी।</Text> : null}
-          <Text style={styles.cardSub}>Required document types: {approvedDocs}/{requiredDocTypes.length} approved (हर वाहन की अलग जाँच होगी)</Text>
+          <Text style={styles.cardSub}>दस्तावेज़ स्वीकृत: {checklist.approved}/{checklist.total}</Text>
+          <Text style={styles.cardTitle}>व्यक्तिगत दस्तावेज़</Text>
+          {checklist.personal.map(doc => <Text key={doc.type} style={[styles.cardSub,{color:doc.status==='approved'?GREEN:'#B26A20'}]}>{doc.label}: {docStatus[doc.status] || doc.status}</Text>)}
+          {checklist.byVehicle.map(group => <View key={group.vehicle.id} style={{padding:10,marginTop:8,borderWidth:1,borderColor:'#DCE7EF',borderRadius:10}}>
+            <Text style={styles.cardTitle}>{group.vehicle.registration_number || group.vehicle.make_model || 'वाहन'}</Text>
+            {group.documents.map(doc => <Text key={doc.type} style={[styles.cardSub,{color:doc.status==='approved'?GREEN:'#B26A20'}]}>{doc.label}: {docStatus[doc.status] || doc.status}</Text>)}
+          </View>)}
           <Text style={styles.cardSub}>Approved Vehicles: {approvedVehicles}</Text>
           <Text style={styles.cardSub}>Online होने के लिए Driver Approval और कम-से-कम एक Active Approved Vehicle जरूरी है। Local Taxi की locality-based matching बेहतर करने के लिए अपने Active Service Areas चुनकर Save करें।</Text>
           <Button title="मेरे Service Areas" onPress={() => runBusy(async () => { const areas = await getDriverAvailableServiceAreas(); setDriverAreaRows(areas || []); setSelectedDriverAreaIds(driverProfile.service_areas?.length ? driverProfile.service_areas : (driverProfile.admin_service_areas || [])); go('serviceAreasDriver'); })} />
@@ -4190,7 +4193,7 @@ export default function App() {
           <Button title="चारधाम यात्रा · पूरी गाड़ी की बुकिंग" onPress={loadCharDham} />
         <Button title="मेरी चारधाम बुकिंग देखें" color="#4267A5" onPress={loadMyCharDhamBookings} />
           {tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).length ? tourPackages.filter(p => !/char\\s*dham/i.test(String(p.title || ''))).map(p => (
-            <Card key={p.id} title={p.title} subtitle={`वयस्क ₹${p.adult_price ?? p.price ?? '—'} · बच्चा ₹${p.child_price ?? '—'} · ${p.duration_days || '—'} दिन`} icon="🏔️" onPress={() => {
+            <Card key={p.id} title={p.title} subtitle={`वयस्क ₹${p.adult_price ?? p.price ?? '—'} · बच्चा ₹${p.child_price ?? '—'} · ${p.duration_days || '—'} दिन`} icon="🏔️" imageUri={p.image_url} onPress={() => {
               go('tourPackageDetail');
               setForm({ package_id: p.id, package_title: p.title, adults: '1', children: '0' });
             }} />
@@ -5839,18 +5842,18 @@ export default function App() {
     if (page === 'documents' && role === 'driver') {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>मेरे ड्राइवर दस्तावेज़ / My Driver Documents</Text>
-        <Text style={styles.cardSub}>दस्तावेज़ प्रकार चुनें। Masked Aadhaar Card (पहले 8 अंक छिपे हुए), Driving Licence, Vehicle RC, Pollution Certificate, Insurance, Fitness Certificate और Live Photo की नवीनतम कॉपी Admin से Approved होनी चाहिए। Aadhaar नंबर अलग से टाइप न करें। Approved Driver इनमें से कोई दस्तावेज़ दोबारा जमा करेगा, तो सुरक्षा के लिए उसकी Profile Pending और Offline हो जाएगी; Admin की नई मंज़ूरी के बाद ही वह फिर Online हो सकेगा।</Text>
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['identity','Aadhaar Card'],['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['fitness','Vehicle Fitness Certificate'],['live_photo','Live Photo']].map(([v,label]) => <Button key={v} title={label} color={documentType===v?GREEN:'#173B8F'} onPress={() => { setDocumentType(v); setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); setDriverDocumentExpiry(''); }} />)}</View>
-        {['rc','pollution','insurance','fitness'].includes(documentType) ? <View style={styles.fieldWrap}>
+        <Text style={styles.cardSub}>दस्तावेज़ प्रकार चुनें। Masked Aadhaar Card (पहले 8 अंक छिपे हुए), Driving Licence, Vehicle RC, Pollution Certificate, Insurance, Fitness Certificate, Taxi / Commercial Permit और Live Photo की नवीनतम कॉपी Admin से Approved होनी चाहिए। Aadhaar नंबर अलग से टाइप न करें। Approved Driver इनमें से कोई दस्तावेज़ दोबारा जमा करेगा, तो सुरक्षा के लिए उसकी Profile Pending और Offline हो जाएगी; Admin की नई मंज़ूरी के बाद ही वह फिर Online हो सकेगा।</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['identity','Aadhaar Card'],['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['fitness','Vehicle Fitness Certificate'],['permit','Taxi / Commercial Permit'],['live_photo','Live Photo']].map(([v,label]) => <Button key={v} title={label} color={documentType===v?GREEN:'#173B8F'} onPress={() => { setDocumentType(v); setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); setDriverDocumentExpiry(''); }} />)}</View>
+        {['rc','pollution','insurance','fitness','permit'].includes(documentType) ? <View style={styles.fieldWrap}>
           <Text style={styles.fieldLabel}>किस वाहन का {documentType.toUpperCase()} दस्तावेज़ है? (अनिवार्य)</Text>
           {(ownedVehicles || []).map(vehicle => <Button key={vehicle.id} title={`${selectedVehicleDocumentId===vehicle.id?'✓ ':''}${vehicle.registration_number || vehicle.make_model || vehicle.category || 'Vehicle'}`} color={selectedVehicleDocumentId===vehicle.id?GREEN:'#173B8F'} onPress={() => { if(selectedVehicleDocumentId!==vehicle.id){setSelectedVehicleDocumentId(vehicle.id);setSelectedDriverDocument(null);setDriverDocumentExpiry('');} }} />)}
           {!ownedVehicles?.length ? <Text style={styles.cardSub}>पहले अपना वाहन जोड़ें और Admin से उसकी जाँच कराएँ।</Text> : null}
         </View> : null}
-        {['license','insurance','pollution','fitness'].includes(documentType) ? <View style={styles.fieldWrap}><Text style={styles.fieldLabel}>दस्तावेज़ की समाप्ति तारीख (अनिवार्य)</Text>{Platform.OS==='android'?<TouchableOpacity style={[styles.input,{justifyContent:'center'}]} onPress={()=>runBusy(()=>openNativeDateTimePicker('driverDocumentExpiry',driverDocumentExpiry,true,(_key,value)=>setDriverDocumentExpiry(value)))}><Text style={styles.cardTitle}>{driverDocumentExpiry?driverDocumentExpiry.split('-').reverse().join('/'):'📅 तारीख चुनें'}</Text></TouchableOpacity>:<TextInput style={styles.input} value={driverDocumentExpiry} onChangeText={setDriverDocumentExpiry} placeholder="YYYY-MM-DD" placeholderTextColor="#888"/>}</View>:null}
+        {['license','insurance','pollution','fitness','permit'].includes(documentType) ? <View style={styles.fieldWrap}><Text style={styles.fieldLabel}>दस्तावेज़ की समाप्ति तारीख (अनिवार्य)</Text>{Platform.OS==='android'?<TouchableOpacity style={[styles.input,{justifyContent:'center'}]} onPress={()=>runBusy(()=>openNativeDateTimePicker('driverDocumentExpiry',driverDocumentExpiry,true,(_key,value)=>setDriverDocumentExpiry(value)))}><Text style={styles.cardTitle}>{driverDocumentExpiry?driverDocumentExpiry.split('-').reverse().join('/'):'📅 तारीख चुनें'}</Text></TouchableOpacity>:<TextInput style={styles.input} value={driverDocumentExpiry} onChangeText={setDriverDocumentExpiry} placeholder="YYYY-MM-DD" placeholderTextColor="#888"/>}</View>:null}
         {documentType === 'live_photo' ? <Button title="कैमरा खोलकर Live Photo लें" onPress={async () => { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) throw new Error('Live Photo के लिए Camera permission जरूरी है।'); const shot = await ImagePicker.launchCameraAsync({ mediaTypes:['images'], quality:0.8 }); if (!shot.canceled && shot.assets?.[0]) setSelectedDriverDocument({ ...shot.assets[0], name:`driver-live-photo-${Date.now()}.jpg` }); }} /> : documentType === 'rc' ? <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="कैमरा से RC फोटो लें" onPress={async () => { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) throw new Error('RC फोटो लेने के लिए Camera permission जरूरी है।'); const shot = await ImagePicker.launchCameraAsync({ mediaTypes:['images'], allowsEditing:true, quality:0.85 }); if (!shot.canceled && shot.assets?.[0]) setSelectedDriverDocument({ ...shot.assets[0], name:`vehicle-rc-${Date.now()}.jpg` }); }} /><Button title="Gallery से RC चुनें" color="#4267A5" onPress={async () => { const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!permission.granted) throw new Error('Gallery permission जरूरी है।'); const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes:['images'], allowsEditing:true, quality:0.85 }); if (!picked.canceled && picked.assets?.[0]) setSelectedDriverDocument({ ...picked.assets[0], name:`vehicle-rc-${Date.now()}.jpg` }); }} /></View> : <Button title="PDF / JPG / PNG दस्तावेज़ चुनें" onPress={async () => { const picked = await DocumentPicker.getDocumentAsync({type:['application/pdf','image/jpeg','image/png','image/webp'],copyToCacheDirectory:true,multiple:false}); if (!picked.canceled && picked.assets?.[0]) { const asset = picked.assets[0]; if (asset.size && asset.size > 10 * 1024 * 1024) { Alert.alert('फाइल बहुत बड़ी है', 'कृपया 10 MB से छोटी PDF/JPG/PNG फाइल चुनें।'); return; } setSelectedDriverDocument(asset); } }} />}
         {documentType === 'rc' ? <Text style={styles.cardSub}>RC फोटो से Android पर Google ML Kit OCR Registration Number और Seating Capacity के सुझाव निकालेगा। OCR परिणाम केवल Admin review के लिए है; अंतिम RC verification Admin करेगा.</Text> : null}
         {selectedDriverDocument ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>{selectedDriverDocument.name}</Text><Text style={styles.cardSub}>{Math.round((selectedDriverDocument.size||0)/1024)} KB · Max 10 MB</Text><Button title="Admin जाँच के लिए अपलोड करें" onPress={() => runBusy(async () => { let ocrData = null;
-          if (['rc','pollution','insurance','fitness'].includes(documentType) && !selectedVehicleDocumentId) throw new Error('पहले संबंधित वाहन चुनें।');
+          if (['rc','pollution','insurance','fitness','permit'].includes(documentType) && !selectedVehicleDocumentId) throw new Error('पहले संबंधित वाहन चुनें।');
           if (documentType === 'rc') {
             try {
               const { default: TextRecognition } = await import('@react-native-ml-kit/text-recognition');
@@ -5861,13 +5864,13 @@ export default function App() {
               console.warn('On-device RC OCR failed; document will still be sent for manual Admin review.', ocrError);
             }
           }
-          await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,vehicleId:['rc','pollution','insurance','fitness'].includes(documentType)?selectedVehicleDocumentId:null,expiresAt:['license','insurance','pollution','fitness'].includes(documentType)?driverDocumentExpiry:null,ocrData});
+          await uploadMyDriverDocument({uri:selectedDriverDocument.uri,fileName:selectedDriverDocument.name,documentType,vehicleId:['rc','pollution','insurance','fitness','permit'].includes(documentType)?selectedVehicleDocumentId:null,expiresAt:['license','insurance','pollution','fitness','permit'].includes(documentType)?driverDocumentExpiry:null,ocrData});
           if (documentType === 'rc' && ocrData) {
             Alert.alert('RC OCR सुझाव', 'Registration: ' + (ocrData.registrationNumber || 'नहीं पढ़ा गया') + ' | Passenger Capacity: ' + (ocrData.passengerCapacity || 'नहीं पढ़ी गई') + ' | Admin अंतिम पुष्टि करेगा।');
           } setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); const rows=await getMyDriverDocuments(); setRoleItems(rows||[]); setDriverDocumentRows(rows||[]); Alert.alert('दस्तावेज़ भेज दिया','Admin approval के लिए Pending में है।'); })} /></View> : null}
         <Button title="दस्तावेज़ स्थिति देखें / Refresh document status" onPress={() => runBusy(async () => { const rows = await getMyDriverDocuments(); setRoleItems(rows || []); setDriverDocumentRows(rows || []); })} />
         {driverDocumentRows.map(row => <View key={row.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{({identity:'Aadhaar Card',license:'Driving Licence',rc:'Vehicle RC',pollution:'Pollution Certificate',insurance:'Insurance',fitness:'Fitness Certificate',live_photo:'Live Photo'})[row.document_type] || row.document_type}</Text>{row.vehicle_id?<Text style={styles.cardSub}>वाहन: {ownedVehicles.find(vehicle=>vehicle.id===row.vehicle_id)?.registration_number || 'संबंधित वाहन रिकॉर्ड जाँचें'}</Text>:null}
+          <Text style={styles.cardTitle}>{DRIVER_DOCUMENT_LABELS[row.document_type] || row.document_type}</Text>{row.vehicle_id?<Text style={styles.cardSub}>वाहन: {ownedVehicles.find(vehicle=>vehicle.id===row.vehicle_id)?.registration_number || 'संबंधित वाहन रिकॉर्ड जाँचें'}</Text>:null}
           <Text style={styles.cardSub}>स्थिति / Status: {row.review_status === 'approved' ? 'Approved / स्वीकृत' : row.review_status === 'rejected' ? 'Rejected / अस्वीकृत — नई कॉपी जमा करें' : 'Pending / जाँच बाकी'}</Text>
           {row.expires_at ? <Text style={styles.cardSub}>Expiry: {row.expires_at}</Text> : null}
           {row.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {row.review_note}</Text> : null}
