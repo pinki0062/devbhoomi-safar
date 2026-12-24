@@ -13,10 +13,11 @@ import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
 import { getCurrentPickupAddress, getDrivingRoute, searchGooglePlaces, getGooglePlaceDetails } from './src/services/maps';
 import {
-  View, Text, TextInput, ScrollView, TouchableOpacity, Image, Animated, Dimensions,
+  View, Text, ScrollView, TouchableOpacity, Image, Animated, Dimensions,
   StyleSheet, SafeAreaView, StatusBar, Alert, Linking, Share, KeyboardAvoidingView, Platform, AppState
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
+import { DriverFocusedInput as TextInput, DriverFocusContext, useDriverFocusController } from './src/services/DriverFocusedInput';
 import DemoMode from './src/screens/DemoMode';
 import { pushRegistration } from './src/services/pushRegistration';
 import { installNotificationPresentation, isAdminMessageResponse } from './src/services/notificationPresentation.mjs';
@@ -413,6 +414,8 @@ export default function App() {
   const [taxiFarePreviewStatus, setTaxiFarePreviewStatus] = useState('');
   const farePreviewTimer = useRef(null);
   const mainScrollRef = useRef(null);
+  const stableDriverKeyboard = role === 'driver' && Platform.OS === 'android';
+  const driverFocus = useDriverFocusController(mainScrollRef, stableDriverKeyboard, page);
   const [records, setRecords] = useState([]);
   const [sessionUser, setSessionUser] = useState(null);
   const localEmergency = useLocalEmergencyAlarm({ role, userId:sessionUser?.id, demo:page==='demoMode', lang });
@@ -1685,8 +1688,7 @@ export default function App() {
       await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
       result = await registerMyDriverProfile({ serviceAreas: [] });
       setDriverProfile(result);
-      const availableAreas = await getDriverAvailableServiceAreas();
-      setDriverAreaRows(availableAreas || []);
+      setDriverAreaRows([]);
       const existingAreas = result.service_areas?.length
         ? result.service_areas
         : (result.admin_service_areas || []);
@@ -1704,8 +1706,8 @@ export default function App() {
       if (!/^[A-Z0-9]{6,12}$/.test(registrationNumber)) throw new Error('Vehicle Registration Number सही भरें, जैसे UK07AB1234।');
       if (!Number.isInteger(seats) || seats < 1 || seats > 20) throw new Error('Seats की संख्या 1 से 20 के बीच पूरी संख्या होनी चाहिए।');
       result = await addMyVehicle({ category, company: form.vehicle_company, model: form.vehicle_model, registration_number: registrationNumber, seats, fuel_type: form.fuel_type, facilities: String(form.facilities || '').split(',').map(x=>x.trim()).filter(Boolean), ownerIsSelf: true });
-      const rows = await getMyVehicles(); setOwnedVehicles(rows || []);
-      setForm({});
+      setOwnedVehicles(old => [result, ...old.filter(vehicle => vehicle.id!==result.id)]);
+      setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); setDriverDocumentExpiry(''); setDocumentType('identity');
       go('documents');
       Alert.alert('वाहन जोड़ा गया', 'वाहन Pending में सेव हुआ है। अब Aadhaar, Driving Licence, RC, Pollution, Insurance, Fitness Certificate और Live Photo अपलोड करें। उसके बाद Service Area चुनें।');
       return result;
@@ -1732,8 +1734,8 @@ export default function App() {
       if (!['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(selectedVehicle.category || '').toLowerCase())) {
         throw new Error('Sharing Trip के लिए केवल Approved Car या Taxi Vehicle मान्य है। Scooter, Bike और Auto केवल Local सेवा के लिए हैं।');
       }
-      const departure = new Date(form.departure_at);
-      if (!form.vehicle_id || !form.pickup || !form.drop || Number.isNaN(departure.getTime())) throw new Error('Vehicle, pickup, drop और departure time भरें।')
+      const departure = parseLocalTravelDateTime(form.date, form.time);
+      if (!form.vehicle_id || !form.pickup || !form.drop || !departure) throw new Error('वाहन, Pickup, Drop और जाने की सही तारीख तथा समय चुनें।');
       // Sharing Trip pickup AND drop must both be resolved by Google Places.
       // Drivers may type any village/locality/address manually, but must select
       // the matching Google suggestion so the saved trip has verified place IDs
@@ -2339,13 +2341,16 @@ export default function App() {
     return (
       <View key={field} style={styles.fieldWrap}>
         <Text style={styles.fieldLabel}>{label(field)}</Text>
-        <TextInput style={styles.input} placeholder={label(field)} placeholderTextColor="#888" value={form[field] || ''} keyboardType={keyboardType}
+        <TextInput style={styles.input} placeholder={label(field)} placeholderTextColor="#888" value={form[field] || ''} keyboardType={role==='driver' && field==='seats'?'number-pad':keyboardType}
+          autoCapitalize={role==='driver' && field==='registration_number'?'characters':undefined}
+          autoCorrect={role==='driver' && field==='registration_number'?false:undefined}
+          maxLength={role==='driver' && field==='seats'?2:undefined}
           onChangeText={(v) => locationFields.includes(field) ? onLocationTextChange(field,v) : update(field,v)}
           onFocus={(event) => {
             // Scroll only enough to reveal the focused input above Android's keyboard.
             // Never jump the entire form to its end.
             const focusedInputTag = event?.nativeEvent?.target;
-            if (Platform.OS === 'android' && focusedInputTag) {
+            if (Platform.OS === 'android' && !stableDriverKeyboard && focusedInputTag) {
               setTimeout(() => {
                 const responder = mainScrollRef.current?.getScrollResponder?.();
                 responder?.scrollResponderScrollNativeHandleToKeyboard?.(focusedInputTag, 112, true);
@@ -4269,11 +4274,11 @@ export default function App() {
     } else if (page === 'register' && role === 'hotel') {
       fields = ['name', 'owner_name', 'owner_phone', 'hotel_registration_number', 'address', 'hotel_facilities', 'message'];
     } else if (page === 'addVehicle') {
-      fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'fuel_type', 'facilities'];
+      fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'facilities'];
     } else if (page === 'publishTrip') {
-      fields = ['vehicle_id', 'pickup', 'drop', 'departure_at'];
+      fields = role==='driver'?['pickup','drop','date','time']:['vehicle_id', 'pickup', 'drop', 'departure_at'];
     } else if (page === 'publishPersonalRoute') {
-      fields = ['vehicle_id', 'pickup', 'drop', 'date', 'time'];
+      fields = role==='driver'?['pickup','drop','date','time']:['vehicle_id', 'pickup', 'drop', 'date', 'time'];
     } else if (page === 'hotelLocation' && role === 'hotel') {
       fields = ['address'];
 
@@ -5149,7 +5154,7 @@ export default function App() {
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Vehicle Category चुनें</Text>
             <Text style={styles.cardSub}>सही प्रकार चुनें। Scooter/Bike केवल Local rides के लिए हैं; Outstation Personal और Sharing में केवल Car/Taxi मान्य हैं। Vehicle Admin की जाँच तक Pending रहेगा।</Text>
             <View style={{ flexDirection:'row', flexWrap:'wrap', gap:8 }}>
-              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV'],['seven_seater','7 Seater'],['innova_crysta','Innova Crysta'],['tempo_traveller','Tempo Traveller']].map(([value,title]) => <Button key={value} title={form.vehicle === value ? `✓ ${title}` : title} color={form.vehicle === value ? GREEN : '#173B8F'} onPress={() => update('vehicle',value)} />)}
+              {[['scooter','Scooter'],['bike','Bike'],['auto','Auto'],['max_bolero','Max / Bolero'],['sedan','Sedan'],['suv_muv','SUV / MUV (Innova / Crysta)'],['seven_seater','7 Seater'],['tempo_traveller','Tempo Traveller']].map(([value,title]) => <Button key={value} title={form.vehicle === value ? `✓ ${title}` : title} color={form.vehicle === value ? GREEN : '#173B8F'} onPress={() => update('vehicle',value)} />)}
             </View>
             <Text style={styles.cardSub}>{lang === 'hi' ? 'किराया ड्राइवर नहीं भरेगा। वाहन की RTO श्रेणी और AC/Non-AC स्थिति Admin जाँचकर तय करेगा; किराया Admin की दर सूची से निकलेगा।' : 'Admin RTO श्रेणी और AC/Non-AC की पुष्टि करेगा; ड्राइवर किराया नहीं भरता।'}</Text>
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'ईंधन का प्रकार' : 'Fuel Type'}</Text>
@@ -5275,13 +5280,13 @@ export default function App() {
           </View>)}
           {page === 'publishPersonalRoute' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Personal Outstation Route / Departure</Text><Text style={styles.cardSub}>यह Sharing Trip से अलग है। अपनी गाड़ी का verified Pickup, Drop और जाने का समय डालें। Route की दूरी और अवधि Maps से जाँची जाएगी।</Text></View> : null}
           {page === 'publishPersonalRoute' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>मेरे घोषित Route / My Routes</Text>{(roleItems || []).filter(route => route && route.id).map(route => <View key={route.id} style={{paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#D8E5EF'}}><Text style={styles.cardSub}>{route.pickup} → {route.drop_location}</Text><Text style={styles.cardSub}>Departure: {new Date(route.departure_at).toLocaleString()} · {route.distance_km} km · {route.active ? 'Active' : 'Reserved / Inactive'}</Text>{route.active ? <Button title='इस Route को बंद करें' color='#B3261E' onPress={() => runBusy(async () => { await deactivateMyPersonalOutstationRoute(route.id); setRoleItems(await getMyPersonalOutstationRoutes() || []); })} /> : null}</View>)}{!(roleItems || []).some(route => route && route.id) ? <Text style={styles.cardSub}>अभी कोई Route प्रकाशित नहीं है।</Text> : null}</View> : null}
-          {page === 'publishPersonalRoute' && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && v.rc_capacity_verified === true && !['bike','scooter','auto'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${v.category} · ${v.registration_number}`} subtitle={`RC verified capacity: ${v.rc_passenger_capacity || v.seats}`} icon="🚙" onPress={() => update('vehicle_id',v.id)} />)}
+          {page === 'publishPersonalRoute' && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && v.rc_capacity_verified === true && !['bike','scooter','auto'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${form.vehicle_id===v.id?"✓ ":""}${v.registration_number} · ${v.category}`} subtitle={`RC verified capacity: ${v.rc_passenger_capacity || v.seats}`} icon="🚙" onPress={() => update('vehicle_id',v.id)} />)}
           {page === 'publishTrip' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={styles.cardTitle}>अपना Pickup और Drop खुद लिखें</Text>
             <Text style={styles.cardSub}>कोई fixed गाँव, कस्बा या locality list नहीं है। Pickup और Drop दोनों में गाँव/कस्बे/पते का नाम खुद लिखें; Google Maps के सुझाव में सही जगह चुनकर पुष्टि करें। सुझाव न दिखे तो नाम थोड़ा बदलकर खोजें। पुष्टि के बिना Trip प्रकाशित नहीं होगी।</Text>
             <Text style={styles.cardSub}>Platform की मौजूदा driver-approval/Service Area authorization जाँच backend में बनी रहेगी; यह सूची ग्राहक के सामने route चुनने के लिए नहीं दिखाई जाएगी।</Text>
           </View> : null}
-          {page === 'publishTrip' && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${v.category} · ${v.registration_number}`} subtitle={`RC Passenger Capacity: ${v.seats} · Trip seats Admin-approved layout से तय · ID: ${v.id}`} icon="🚐" onPress={() => update('vehicle_id', v.id)} />)}
+          {page === 'publishTrip' && ownedVehicles.filter(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())).map(v => <Card key={v.id} title={`${form.vehicle_id===v.id?"✓ ":""}${v.registration_number} · ${v.category}`} subtitle={`RC Passenger Capacity: ${v.seats} · Trip seats Admin-approved layout से तय`} icon="🚐" onPress={() => update('vehicle_id', v.id)} />)}
           {page === 'publishTrip' && !ownedVehicles.some(v => v.active && v.verification_status === 'approved' && ['max_bolero','sedan','suv_muv','seven_seater','tempo_traveller'].includes(String(v.category || '').toLowerCase())) ? <Text style={styles.cardSub}>Sharing Trip प्रकाशित करने के लिए Approved Max / Bolero, Sedan, SUV / MUV, 7 Seater या Tempo Traveller जरूरी है।</Text> : null}
           {page === 'ads' && role === 'admin' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={styles.cardTitle}>विज्ञापन फोटो (10:3 बैनर)</Text>
@@ -5305,7 +5310,7 @@ export default function App() {
           {page === 'publishTrip' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardSub}>यात्री सीटों की संख्या Admin द्वारा approve किए गए वास्तविक Physical Seat Layout से server अपने-आप तय करेगा। यह संख्या RC passenger capacity से अधिक नहीं हो सकती। Driver client से सीट संख्या बदलकर सीमा पार नहीं कर सकता। कुल किराया अपने-आप निकलेगा: Google Maps की दूरी × इस गाड़ी की पहाड़ी प्रति KM दर। उदाहरण: RC capacity 9 हो लेकिन Admin ने सुरक्षित रूप से 6 वास्तविक passenger seats approve की हों, तो Trip में 6 सीटें ही बनेंगी।</Text></View> : null}
           {fields.map((f) => ((f === 'area_type' || f === 'vehicle_category') && page === 'fares' && role === 'admin') || (f === 'vehicle' && ['local','personal'].includes(page)) ? null : renderField(f, f === 'mobile' ? 'phone-pad' : (['adults','children','guests','quantity','seats','total_seats','fare_per_seat','total_route_fare','price_per_night','total_inventory','adult_price','child_price','duration_days','plain_rate_per_km','hill_rate_per_km','waiting_rate_per_hour','base_fare','minimum_fare','per_km','waiting_rate','night_rate','included_km','included_fare','discount_percent'].includes(f) ? 'numeric' : 'default')))}
           {page === 'fares' && role === 'admin' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Fare Components (₹)</Text><Text style={styles.cardSub}>Base Fare = शुरुआती किराया · Minimum Fare = न्यूनतम कुल किराया सीमा · Per KM = प्रति किलोमीटर · Waiting = प्रतीक्षा दर · Night = रात्रि शुल्क · Discount % = ग्राहक को मिलने वाली Admin-निर्धारित छूट (0–100%)। ग्राहक को Original Fare, Discount और Final Payable दिखेगा।</Text><TouchableOpacity style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]} onPress={() => setForm(old => ({ ...old, active:old.active === false ? true : false }))}><Text style={styles.cardTitle}>Fare Rule स्थिति: {form.active === false ? 'Inactive' : 'Active'}</Text><Text style={styles.cardSub}>Active नियम ही नई Taxi Fare Quote में इस्तेमाल होगा। Active करने पर उसी terrain और vehicle category का पुराना Active Rule अपने-आप inactive होगा।</Text></TouchableOpacity></View> : null}
-          <Button title={t.submit} onPress={submit} />
+          <Button title={role==='driver' && page==='register'?(lang==='hi'?'नाम सेव करें और आगे बढ़ें':'Save name and continue'):role==='driver' && page==='addVehicle'?(lang==='hi'?'वाहन सेव करें और दस्तावेज़ जोड़ें':'Save vehicle and add documents'):t.submit} onPress={submit} />
         </>
       );
     }
@@ -5838,10 +5843,10 @@ export default function App() {
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[['identity','Aadhaar Card'],['license','Driving Licence'],['rc','Vehicle RC'],['pollution','Pollution Certificate'],['insurance','Insurance'],['fitness','Vehicle Fitness Certificate'],['live_photo','Live Photo']].map(([v,label]) => <Button key={v} title={label} color={documentType===v?GREEN:'#173B8F'} onPress={() => { setDocumentType(v); setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); setDriverDocumentExpiry(''); }} />)}</View>
         {['rc','pollution','insurance','fitness'].includes(documentType) ? <View style={styles.fieldWrap}>
           <Text style={styles.fieldLabel}>किस वाहन का {documentType.toUpperCase()} दस्तावेज़ है? (अनिवार्य)</Text>
-          {(ownedVehicles || []).map(vehicle => <Button key={vehicle.id} title={`${selectedVehicleDocumentId===vehicle.id?'✓ ':''}${vehicle.registration_number || vehicle.make_model || vehicle.category || 'Vehicle'}`} color={selectedVehicleDocumentId===vehicle.id?GREEN:'#173B8F'} onPress={() => setSelectedVehicleDocumentId(vehicle.id)} />)}
+          {(ownedVehicles || []).map(vehicle => <Button key={vehicle.id} title={`${selectedVehicleDocumentId===vehicle.id?'✓ ':''}${vehicle.registration_number || vehicle.make_model || vehicle.category || 'Vehicle'}`} color={selectedVehicleDocumentId===vehicle.id?GREEN:'#173B8F'} onPress={() => { if(selectedVehicleDocumentId!==vehicle.id){setSelectedVehicleDocumentId(vehicle.id);setSelectedDriverDocument(null);setDriverDocumentExpiry('');} }} />)}
           {!ownedVehicles?.length ? <Text style={styles.cardSub}>पहले अपना वाहन जोड़ें और Admin से उसकी जाँच कराएँ।</Text> : null}
         </View> : null}
-        {['license','insurance','pollution','fitness'].includes(documentType) ? <TextInput style={styles.input} value={driverDocumentExpiry} onChangeText={setDriverDocumentExpiry} placeholder="Expiry Date (YYYY-MM-DD) — अनिवार्य" placeholderTextColor="#888" /> : null}
+        {['license','insurance','pollution','fitness'].includes(documentType) ? <View style={styles.fieldWrap}><Text style={styles.fieldLabel}>दस्तावेज़ की समाप्ति तारीख (अनिवार्य)</Text>{Platform.OS==='android'?<TouchableOpacity style={[styles.input,{justifyContent:'center'}]} onPress={()=>runBusy(()=>openNativeDateTimePicker('driverDocumentExpiry',driverDocumentExpiry,true,(_key,value)=>setDriverDocumentExpiry(value)))}><Text style={styles.cardTitle}>{driverDocumentExpiry?driverDocumentExpiry.split('-').reverse().join('/'):'📅 तारीख चुनें'}</Text></TouchableOpacity>:<TextInput style={styles.input} value={driverDocumentExpiry} onChangeText={setDriverDocumentExpiry} placeholder="YYYY-MM-DD" placeholderTextColor="#888"/>}</View>:null}
         {documentType === 'live_photo' ? <Button title="कैमरा खोलकर Live Photo लें" onPress={async () => { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) throw new Error('Live Photo के लिए Camera permission जरूरी है।'); const shot = await ImagePicker.launchCameraAsync({ mediaTypes:['images'], quality:0.8 }); if (!shot.canceled && shot.assets?.[0]) setSelectedDriverDocument({ ...shot.assets[0], name:`driver-live-photo-${Date.now()}.jpg` }); }} /> : documentType === 'rc' ? <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="कैमरा से RC फोटो लें" onPress={async () => { const permission = await ImagePicker.requestCameraPermissionsAsync(); if (!permission.granted) throw new Error('RC फोटो लेने के लिए Camera permission जरूरी है।'); const shot = await ImagePicker.launchCameraAsync({ mediaTypes:['images'], allowsEditing:true, quality:0.85 }); if (!shot.canceled && shot.assets?.[0]) setSelectedDriverDocument({ ...shot.assets[0], name:`vehicle-rc-${Date.now()}.jpg` }); }} /><Button title="Gallery से RC चुनें" color="#4267A5" onPress={async () => { const permission = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!permission.granted) throw new Error('Gallery permission जरूरी है।'); const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes:['images'], allowsEditing:true, quality:0.85 }); if (!picked.canceled && picked.assets?.[0]) setSelectedDriverDocument({ ...picked.assets[0], name:`vehicle-rc-${Date.now()}.jpg` }); }} /></View> : <Button title="PDF / JPG / PNG दस्तावेज़ चुनें" onPress={async () => { const picked = await DocumentPicker.getDocumentAsync({type:['application/pdf','image/jpeg','image/png','image/webp'],copyToCacheDirectory:true,multiple:false}); if (!picked.canceled && picked.assets?.[0]) { const asset = picked.assets[0]; if (asset.size && asset.size > 10 * 1024 * 1024) { Alert.alert('फाइल बहुत बड़ी है', 'कृपया 10 MB से छोटी PDF/JPG/PNG फाइल चुनें।'); return; } setSelectedDriverDocument(asset); } }} />}
         {documentType === 'rc' ? <Text style={styles.cardSub}>RC फोटो से Android पर Google ML Kit OCR Registration Number और Seating Capacity के सुझाव निकालेगा। OCR परिणाम केवल Admin review के लिए है; अंतिम RC verification Admin करेगा.</Text> : null}
         {selectedDriverDocument ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>{selectedDriverDocument.name}</Text><Text style={styles.cardSub}>{Math.round((selectedDriverDocument.size||0)/1024)} KB · Max 10 MB</Text><Button title="Admin जाँच के लिए अपलोड करें" onPress={() => runBusy(async () => { let ocrData = null;
@@ -5861,14 +5866,14 @@ export default function App() {
             Alert.alert('RC OCR सुझाव', 'Registration: ' + (ocrData.registrationNumber || 'नहीं पढ़ा गया') + ' | Passenger Capacity: ' + (ocrData.passengerCapacity || 'नहीं पढ़ी गई') + ' | Admin अंतिम पुष्टि करेगा।');
           } setSelectedDriverDocument(null); setSelectedVehicleDocumentId(''); const rows=await getMyDriverDocuments(); setRoleItems(rows||[]); setDriverDocumentRows(rows||[]); Alert.alert('दस्तावेज़ भेज दिया','Admin approval के लिए Pending में है।'); })} /></View> : null}
         <Button title="दस्तावेज़ स्थिति देखें / Refresh document status" onPress={() => runBusy(async () => { const rows = await getMyDriverDocuments(); setRoleItems(rows || []); setDriverDocumentRows(rows || []); })} />
-        {roleItems.map(row => <View key={row.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-          <Text style={styles.cardTitle}>{row.document_type}</Text>
+        {driverDocumentRows.map(row => <View key={row.id} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
+          <Text style={styles.cardTitle}>{({identity:'Aadhaar Card',license:'Driving Licence',rc:'Vehicle RC',pollution:'Pollution Certificate',insurance:'Insurance',fitness:'Fitness Certificate',live_photo:'Live Photo'})[row.document_type] || row.document_type}</Text>{row.vehicle_id?<Text style={styles.cardSub}>वाहन: {ownedVehicles.find(vehicle=>vehicle.id===row.vehicle_id)?.registration_number || 'संबंधित वाहन रिकॉर्ड जाँचें'}</Text>:null}
           <Text style={styles.cardSub}>स्थिति / Status: {row.review_status === 'approved' ? 'Approved / स्वीकृत' : row.review_status === 'rejected' ? 'Rejected / अस्वीकृत — नई कॉपी जमा करें' : 'Pending / जाँच बाकी'}</Text>
           {row.expires_at ? <Text style={styles.cardSub}>Expiry: {row.expires_at}</Text> : null}
           {row.review_note ? <Text style={[styles.cardSub,{color:'#B3261E'}]}>Admin का कारण: {row.review_note}</Text> : null}
           <Text style={styles.cardSub}>{row.created_at ? new Date(row.created_at).toLocaleString() : ''}</Text>
         </View>)}
-        {!roleItems.length ? <Text style={styles.empty}>अभी कोई दस्तावेज़ जमा नहीं है। ऊपर से PDF/JPG/PNG/WEBP चुनकर Admin जाँच के लिए भेजें।</Text> : null}
+        {!driverDocumentRows.length ? <Text style={styles.empty}>अभी कोई दस्तावेज़ जमा नहीं है। ऊपर से PDF/JPG/PNG/WEBP चुनकर Admin जाँच के लिए भेजें।</Text> : null}
       </>;
     }
     if (page === 'bookings' && role === 'driver') {
@@ -6170,6 +6175,7 @@ export default function App() {
   const isPanel = page === 'panel';
 
   return (
+    <DriverFocusContext.Provider value={driverFocus.context}>
     <SafeAreaView style={styles.safe}>
       <StatusBar backgroundColor={role === 'admin' ? ADMIN_DEEP : DARK} barStyle="light-content" translucent={false} />
       <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
@@ -6192,7 +6198,7 @@ export default function App() {
         }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>Devbhoomi Safar</Text></TouchableOpacity>
       </View>
 
-      <ScrollView key={page === 'declaration' ? `partner-declaration-${declarationRole}-${declarationDoc?.version}-${lang}` : 'main-scroll'} ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}>
+      <ScrollView key={page === 'declaration' ? `partner-declaration-${declarationRole}-${declarationDoc?.version}-${lang}` : 'main-scroll'} ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={stableDriverKeyboard ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} scrollsChildToFocus={!stableDriverKeyboard} onLayout={stableDriverKeyboard ? driverFocus.onLayout : undefined} onScrollBeginDrag={stableDriverKeyboard ? driverFocus.onScrollBeginDrag : undefined}>
         {role === 'admin' && sessionUser?.id && adminAccess?.active===true && adminMenuAllowed('safety') ? <SosAlarmDuty key={sessionUser.id} userId={sessionUser.id} isSafetyPage={page==='safetyList'} hintId={notificationRows.find(row=>row.entity_type==='sos_incident')?.id} refreshKey={sosMonitorRefreshKey} onOpenSafety={()=>loadAdminSection('safety')} /> : null}
         {localEmergency.active && !(role === 'customer' && page === 'panel' && localEmergency.active === 'customer') && !(role === 'driver' && page === 'rides' && sharingDriverTrips.some(trip => trip.trip_status === 'started' && localEmergency.active === `driver:${trip.trip_id}`)) ? <EmergencyButton lang={lang} active onPress={localEmergency.stop} /> : null}
         {localEmergency.active && localEmergency.soundError ? <Text accessibilityLiveRegion="polite" style={{color:'#B3261E',textAlign:'center',marginBottom:8}}>{lang === 'hi' ? 'Emergency आवाज नहीं बज सकी। फोन की Sound settings जाँचें। 112 सहायता उपलब्ध है।' : 'Emergency sound could not play. Check phone sound settings. 112 assistance remains available.'}</Text> : null}
@@ -6508,6 +6514,7 @@ export default function App() {
       </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </DriverFocusContext.Provider>
   );
 }
 
