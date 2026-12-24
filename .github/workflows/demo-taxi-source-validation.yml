@@ -24,7 +24,7 @@ jobs:
       - name: Checkout exact branch source
         uses: actions/checkout@v4
         with:
-          ref: feature/sharing-trip-public-live-map
+          ref: ${{ github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -40,7 +40,7 @@ jobs:
           const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
           if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
-          if(app.expo?.android?.versionCode!==376) throw Error('Expected Android versionCode 376');
+          if(app.expo?.android?.versionCode!==377) throw Error('Expected Android versionCode 377');
           for(const section of ['dependencies','devDependencies']) {
             for(const [name,version] of Object.entries(pkg[section]||{})) {
               if(lock.packages?.['']?.[section]?.[name]!==version) throw Error('Lockfile mismatch: '+section+'.'+name);
