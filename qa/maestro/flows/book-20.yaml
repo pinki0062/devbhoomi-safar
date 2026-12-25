@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/public.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Tour Packages"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Tour Packages"}}
+- {"scrollUntilVisible":{"element":{"text":"Explore Destinations"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Explore Destinations"}}

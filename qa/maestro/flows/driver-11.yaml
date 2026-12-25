@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Driver Document Review"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Driver Document Review"}}
+- {"extendedWaitUntil":{"visible":{"text":"Driver Document Review"},"timeout":30000}}

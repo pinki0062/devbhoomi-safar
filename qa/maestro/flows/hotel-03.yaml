@@ -1,0 +1,9 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/hotel.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Hotel / Homestay Registration"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Hotel / Homestay Registration"}}
+- {"scrollUntilVisible":{"element":{"text":"होटल की Category चुनें \\*"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"होटल की Category चुनें \\*"}}
+- {"scrollUntilVisible":{"element":{"text":"Full hotel address"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Full hotel address"}}

@@ -1,0 +1,13 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/public.yaml"}}
+- {"tapOn":{"text":"हिंदी"}}
+- {"scrollUntilVisible":{"element":{"text":"मोबाइल OTP लॉगिन"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"मोबाइल OTP लॉगिन"}}
+- {"launchApp":{"clearState":false,"stopApp":true}}
+- {"extendedWaitUntil":{"visible":{"text":"Devbhoomi Safar"},"timeout":30000}}
+- {"tapOn":{"text":"English"}}
+- {"scrollUntilVisible":{"element":{"text":"Mobile OTP Login"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Mobile OTP Login"}}
+- {"scrollUntilVisible":{"element":{"text":"Verify mobile number"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Verify mobile number"}}

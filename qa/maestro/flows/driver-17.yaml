@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Ride Requests"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Ride Requests"}}
+- {"extendedWaitUntil":{"visible":{"text":"Ride Requests"},"timeout":30000}}

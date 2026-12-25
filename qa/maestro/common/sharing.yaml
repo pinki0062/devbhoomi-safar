@@ -1,0 +1,9 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/outstation.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Sharing Taxi"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Sharing Taxi"}}
+- {"scrollUntilVisible":{"element":{"text":"Find available Sharing Taxis"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Find available Sharing Taxis"}}
+- {"scrollUntilVisible":{"element":{"text":"Search available taxis"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Search available taxis"}}

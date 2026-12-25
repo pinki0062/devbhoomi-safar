@@ -1,0 +1,10 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/session.yaml"}}
+- {"launchApp":{"clearState":false,"stopApp":true}}
+- {"extendedWaitUntil":{"visible":{"text":"Devbhoomi Safar"},"timeout":30000}}
+- {"scrollUntilVisible":{"element":{"text":"Logout"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Logout"}}
+- {"runFlow":{"when":{"visible":{"text":"OK"}},"commands":[{"tapOn":{"text":"OK"}}]}}
+- {"scrollUntilVisible":{"element":{"text":"Mobile OTP Login"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Mobile OTP Login"}}

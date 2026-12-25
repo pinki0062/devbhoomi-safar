@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Local Fare Rules"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Local Fare Rules"}}
+- {"extendedWaitUntil":{"visible":{"text":"Local Fare Rules"},"timeout":30000}}

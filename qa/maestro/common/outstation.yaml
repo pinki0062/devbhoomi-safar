@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/public.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Outstation Taxi"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Outstation Taxi"}}
+- {"extendedWaitUntil":{"visible":{"text":"Outstation Taxi"},"timeout":30000}}

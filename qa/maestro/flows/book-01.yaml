@@ -1,0 +1,8 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/public.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Local Taxi"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Local Taxi"}}
+- {"extendedWaitUntil":{"visible":{"text":"Coming soon"},"timeout":30000}}
+- {"assertVisible":{"text":"This service will be available soon on Devbhoomi Safar\\."}}
+- {"tapOn":{"text":"OK"}}

@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver-docs.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Live Photo"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Live Photo"}}
+- {"scrollUntilVisible":{"element":{"text":"कैमरा खोलकर Live Photo लें"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"कैमरा खोलकर Live Photo लें"}}

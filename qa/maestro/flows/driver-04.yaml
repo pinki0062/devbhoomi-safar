@@ -1,0 +1,13 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Add Vehicle"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Add Vehicle"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle Category चुनें"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Vehicle Category चुनें"}}
+- {"assertVisible":{"text":"Max / Bolero"}}
+- {"assertVisible":{"text":"Sedan"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle registration number"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Vehicle registration number"}}
+- {"scrollUntilVisible":{"element":{"text":"Passenger seats \\(excluding driver\\)"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Passenger seats \\(excluding driver\\)"}}

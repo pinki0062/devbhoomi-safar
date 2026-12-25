@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/hotel.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Rooms & Rates"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Rooms & Rates"}}
+- {"extendedWaitUntil":{"visible":{"text":"Rooms & Rates"},"timeout":30000}}

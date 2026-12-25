@@ -1,0 +1,32 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/ads.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"चुनी गई फाइलें: 0/4"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"चुनी गई फाइलें: 0/4"}}
+- {"tapOn":{"text":"Poster फोटो / वीडियो चुनें"}}
+- {"runFlow":{"when":{"visible":{"text":"Show roots"}},"commands":[{"tapOn":{"text":"Show roots"}}]}}
+- {"runFlow":{"when":{"visible":{"text":"Downloads"}},"commands":[{"tapOn":{"text":"Downloads"}}]}}
+- {"extendedWaitUntil":{"visible":{"text":"qa-dsafar-poster\\.png"},"timeout":30000}}
+- {"tapOn":{"text":"qa-dsafar-poster\\.png"}}
+- {"runFlow":{"when":{"visible":{"text":"Select"}},"commands":[{"tapOn":{"text":"Select"}}]}}
+- {"extendedWaitUntil":{"visible":{"text":"चुनी गई फाइलें: 1/4"},"timeout":30000}}
+- {"assertVisible":{"text":".*qa-dsafar-poster\\.png.*फोटो.*"}}
+- {"tapOn":{"text":"और फोटो / वीडियो चुनें \\(अधिकतम 4\\)"}}
+- {"runFlow":{"when":{"visible":{"text":"Show roots"}},"commands":[{"tapOn":{"text":"Show roots"}}]}}
+- {"runFlow":{"when":{"visible":{"text":"Downloads"}},"commands":[{"tapOn":{"text":"Downloads"}}]}}
+- {"extendedWaitUntil":{"visible":{"text":"qa-dsafar-video\\.mp4"},"timeout":30000}}
+- {"tapOn":{"text":"qa-dsafar-video\\.mp4"}}
+- {"runFlow":{"when":{"visible":{"text":"Select"}},"commands":[{"tapOn":{"text":"Select"}}]}}
+- {"extendedWaitUntil":{"visible":{"text":"चुनी गई फाइलें: 2/4"},"timeout":30000}}
+- {"assertVisible":{"text":".*qa-dsafar-video\\.mp4.*वीडियो \\(ऑडियो सहित\\).*"}}
+- {"tapOn":{"text":"फाइल 2 हटाएँ"}}
+- {"extendedWaitUntil":{"visible":{"text":"चुनी गई फाइलें: 1/4"},"timeout":30000}}
+- {"tapOn":{"text":"और फोटो / वीडियो चुनें \\(अधिकतम 4\\)"}}
+- {"pressKey":"BACK"}
+- {"extendedWaitUntil":{"visible":{"text":"चुनी गई फाइलें: 1/4"},"timeout":30000}}
+- {"tapOn":{"text":"फाइल 1 हटाएँ"}}
+- {"extendedWaitUntil":{"visible":{"text":"चुनी गई फाइलें: 0/4"},"timeout":30000}}
+- {"scrollUntilVisible":{"element":{"text":"4 Poster सेव करें"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"4 Poster सेव करें"}}
+- {"extendedWaitUntil":{"visible":{"text":"कम से कम 1 और अधिकतम 4 फोटो / वीडियो चुनें।"},"timeout":30000}}
+- {"tapOn":{"text":"OK"}}

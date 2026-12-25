@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver-docs.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle RC"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Vehicle RC"}}
+- {"scrollUntilVisible":{"element":{"text":".*OCR.*"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":".*OCR.*"}}

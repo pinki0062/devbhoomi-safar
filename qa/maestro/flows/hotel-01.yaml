@@ -1,0 +1,10 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/session.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Hotel Owner"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Hotel Owner"}}
+- {"extendedWaitUntil":{"visible":{"text":".*(Self-Declaration|Declaration).*"},"timeout":30000}}
+- {"scrollUntilVisible":{"element":{"text":"I have read the full self-declaration above and agree to its terms\\."},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"I have read the full self-declaration above and agree to its terms\\."}}
+- {"scrollUntilVisible":{"element":{"text":"Accept Declaration & Continue"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Accept Declaration & Continue"}}

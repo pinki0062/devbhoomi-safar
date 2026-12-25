@@ -1,0 +1,20 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/parcel.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"E\\.g\\. Aman Rawat"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"E\\.g\\. Aman Rawat"}}
+- {"inputText":"QA Sender"}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA Sender"}}
+- {"scrollUntilVisible":{"element":{"text":"E\\.g\\. Neha Joshi"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"E\\.g\\. Neha Joshi"}}
+- {"inputText":"QA Receiver"}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA Receiver"}}
+- {"scrollUntilVisible":{"element":{"text":"Parcel weight \\(kg\\)"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Parcel weight \\(kg\\)"}}
+- {"assertNotVisible":{"text":"Length \\(cm\\)"}}
+- {"assertNotVisible":{"text":"Width \\(cm\\)"}}
+- {"assertNotVisible":{"text":"Height \\(cm\\)"}}
+- {"scrollUntilVisible":{"element":{"text":"Packing details \\(optional\\)"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Packing details \\(optional\\)"}}

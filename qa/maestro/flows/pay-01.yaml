@@ -1,0 +1,9 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Payment Gateway Settings"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Payment Gateway Settings"}}
+- {"scrollUntilVisible":{"element":{"text":"none · (test|live) · (not_connected|disabled)"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"none · (test|live) · (not_connected|disabled)"}}
+- {"scrollUntilVisible":{"element":{"text":"Payment Transaction History / भुगतान इतिहास"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Payment Transaction History / भुगतान इतिहास"}}

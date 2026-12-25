@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Document Expiry Alerts"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Document Expiry Alerts"}}
+- {"extendedWaitUntil":{"visible":{"text":"Document Expiry Alerts"},"timeout":30000}}

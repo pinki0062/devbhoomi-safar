@@ -1,0 +1,12 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/public.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"E\\.g\\. 98•••••••• \\(10 digits\\)"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"E\\.g\\. 98•••••••• \\(10 digits\\)"}}
+- {"inputText":"123456789"}
+- "hideKeyboard"
+- {"scrollUntilVisible":{"element":{"text":"Verify mobile number"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Verify mobile number"}}
+- {"extendedWaitUntil":{"visible":{"text":"Enter a valid 10-digit Indian mobile number\\."},"timeout":30000}}
+- {"tapOn":{"text":"OK"}}
+- {"assertNotVisible":{"text":"First-time mobile verification"}}

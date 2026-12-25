@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Advertisement Management"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Advertisement Management"}}
+- {"scrollUntilVisible":{"element":{"text":"1\\. Poster — अधिकतम 4 फोटो / वीडियो"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"1\\. Poster — अधिकतम 4 फोटो / वीडियो"}}

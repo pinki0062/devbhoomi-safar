@@ -1,0 +1,5 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/hotel-search.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Find hotels near this place"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Find hotels near this place"}}

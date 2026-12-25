@@ -1,0 +1,13 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Registration"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Registration"}}
+- {"scrollUntilVisible":{"element":{"text":"Full name"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Full name"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle registration number"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Vehicle registration number"}}
+- {"scrollUntilVisible":{"element":{"text":".*(Taxi / Commercial Permit|Commercial Permit).*"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":".*(Taxi / Commercial Permit|Commercial Permit).*"}}
+- {"scrollUntilVisible":{"element":{"text":".*(Submit Registration|Save All).*"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":".*(Submit Registration|Save All).*"}}
