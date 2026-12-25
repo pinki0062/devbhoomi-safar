@@ -1283,19 +1283,21 @@ export default function App() {
     go('tourismExplorer');
   });
 
-  const loadHistory = () => runBusy(async () => {
-    const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
-    let passengerInsurance = [];
-    try { passengerInsurance = await getMySharingPassengerInsurance() || []; }
-    catch (insuranceError) { console.warn('Customer Sharing insurance status is not available yet:', insuranceError?.message || insuranceError); }
-    setMySharingPassengerInsuranceRows(passengerInsurance);
-    const merged = [
-      ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
-      ...(sharing || []).map(x => ({ ...x, id: x.booking_id, _kind: 'Sharing Taxi' }))
-    ].sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-    setRemoteItems(merged);
-    go('history');
-  });
+  const refreshCustomerHistory = async () => {
+    const sources=[['Taxi',getMyTaxiBookings],['Sharing Taxi',getMySharingBookings],['Hotel',getMyHotelBookings],['Tour',getMyTourBookings],['Parcel',getMyParcelBookings]];
+    const results=await Promise.allSettled(sources.map(([,load])=>load()));
+    if(results.every(x=>x.status==='rejected'))throw results[0].reason;
+    const merged=[],failed=[];
+    results.forEach((x,i)=>{
+      const kind=sources[i][0];
+      if(x.status==='rejected'){failed.push(kind);return;}
+      for(const row of x.value||[])merged.push({...row,_kind:kind,...(kind==='Sharing Taxi'?{id:row.booking_id}:{}),...(kind==='Hotel'?{hotel_name:row.hotels?.name||row.hotel_name}:{} )});
+    });
+    setRemoteItems(merged.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)));
+    try{setMySharingPassengerInsuranceRows(await getMySharingPassengerInsurance()||[]);}catch{}
+    if(failed.length)Alert.alert(lang==='hi'?'कुछ बुकिंग लोड नहीं हुईं':'Some bookings could not load',failed.join(', '));
+  };
+  const loadHistory=()=>runBusy(async()=>{await refreshCustomerHistory();go('history');});
 
   const requestTaxiCancellation = (booking) => Alert.alert(
     lang === 'hi' ? 'टैक्सी बुकिंग रद्द करें?' : 'Cancel taxi booking?',
@@ -1322,12 +1324,7 @@ export default function App() {
       { text: lang === 'hi' ? 'नहीं' : 'Keep booking', style: 'cancel' },
       { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Cancel booking', style: 'destructive', onPress: () => runBusy(async () => {
         await cancelSharingBooking(booking.booking_id || booking.id);
-        const [taxi, sharing] = await Promise.all([getMyTaxiBookings(), getMySharingBookings()]);
-        let passengerInsurance = [];
-        try { passengerInsurance = await getMySharingPassengerInsurance() || []; }
-        catch (insuranceError) { console.warn('Customer Sharing insurance status refresh unavailable:', insuranceError?.message || insuranceError); }
-        setMySharingPassengerInsuranceRows(passengerInsurance);
-        setRemoteItems([...(taxi || []).map(x => ({...x,_kind:'Taxi'})), ...(sharing || []).map(x => ({...x,id:x.booking_id,_kind:'Sharing Taxi'}))].sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0)));
+        await refreshCustomerHistory();
         Alert.alert(lang === 'hi' ? 'बुकिंग रद्द हो गई' : 'Booking cancelled', lang === 'hi' ? 'सीटें ट्रिप में वापस जोड़ दी गई हैं।' : 'Seats have been returned to the trip.');
       }) }
     ]
@@ -1346,16 +1343,7 @@ export default function App() {
         { text: lang === 'hi' ? 'नहीं' : 'Keep booking', style: 'cancel' },
         { text: lang === 'hi' ? 'हाँ, रद्द करें' : 'Yes, cancel', style: 'destructive', onPress: () => runBusy(async () => {
           await cancelHotelBooking(bookingId);
-          const [taxi, hotels, tours, parcels] = await Promise.all([
-            getMyTaxiBookings(), getMyHotelBookings(), getMyTourBookings(), getMyParcelBookings()
-          ]);
-          const merged = [
-            ...(taxi || []).map(x => ({ ...x, _kind: 'Taxi' })),
-            ...(hotels || []).map(x => ({ ...x, _kind: 'Hotel' })),
-            ...(tours || []).map(x => ({ ...x, _kind: 'Tour' })),
-            ...(parcels || []).map(x => ({ ...x, _kind: 'Parcel' }))
-          ].sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-          setRemoteItems(merged);
+          await refreshCustomerHistory();
           Alert.alert(lang === 'hi' ? 'अनुरोध पूरा' : 'Request completed', lang === 'hi' ? 'होटल बुकिंग रद्द करने का अनुरोध सर्वर ने स्वीकार किया। Refund की स्थिति payment provider और cancellation policy के अनुसार जाँचें।' : 'The server accepted the hotel cancellation request. Check refund status according to the payment provider and cancellation policy.');
         }) }
       ]
@@ -4035,7 +4023,7 @@ export default function App() {
           </View> : null}
         </> : null}
         {page === 'hotelOwnerBookings' ? <><Text style={styles.cardSub}>Booking: {item.booking_status || '—'} · Payment: {item.payment_status || '—'} · Method: {item.payment_method || '—'}</Text>
-        {item.booking_status === 'confirmed' && item.check_in === new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}) ? <>
+        {item.booking_status === 'confirmed' && item.check_in === indiaDate() ? <>
           <Text style={styles.cardSub}>Customer से 6 अंकों का Check-in OTP लें और यहाँ दर्ज करके सत्यापित करें। OTP केवल आज की Check-in तारीख पर मान्य है।</Text>
           <TextInput fieldTitle={lang==='hi'?"चेक-इन OTP":"Check-in OTP"} style={styles.input} keyboardType="number-pad" maxLength={6} placeholder={lang==='hi'?"ग्राहक के 6 अंकों का चेक-इन OTP":"Customer’s 6-digit check-in OTP"} value={form[`hotel_checkin_owner_otp_${item.id}`]||''} onChangeText={v=>update(`hotel_checkin_owner_otp_${item.id}`,v.replace(/\\D/g,'').slice(0,6))}/>
           <Button title="Check-in OTP सत्यापित करें" color={ORANGE} onPress={()=>runBusy(async()=>{await verifyHotelCheckinOtp(item.id,form[`hotel_checkin_owner_otp_${item.id}`]);setForm(old=>({...old,[`hotel_checkin_owner_verified_${item.id}`]:true,[`hotel_checkin_owner_otp_${item.id}`] : ''}));Alert.alert('Check-in सत्यापित','Customer का OTP सही है। Check-in सत्यापन Audit Log में दर्ज हो गया है।');})}/>
@@ -5440,6 +5428,11 @@ export default function App() {
               {r._kind === 'Taxi' ? <>
                 <Text style={styles.cardSub}>{r.pickup || '—'} → {r.drop_location || '—'}</Text>
                 <Text style={styles.cardSub}>समय: {r.scheduled_at ? new Date(r.scheduled_at).toLocaleString() : '—'} · वाहन: {r.vehicle_category || '—'}</Text>
+                {r.actual_driver_snapshot?.full_name?<View style={styles.infoBox}>
+                  <Text style={styles.cardTitle}>{lang==='hi'?'यात्रा के लिए आपका ड्राइवर':'Your assigned driver'}: {r.actual_driver_snapshot.full_name}</Text>
+                  <Text style={styles.cardSub}>{lang==='hi'?'गाड़ी नंबर':'Vehicle number'}: {r.actual_driver_snapshot.registration_number||'—'}</Text>
+                  {r.actual_driver_snapshot.is_replacement?<Text style={styles.cardSub}>{lang==='hi'?'Devbhoomi Safar द्वारा सत्यापित बदली ड्राइवर':'Replacement driver verified by Devbhoomi Safar'}</Text>:null}
+                </View>:null}
                 <Text style={styles.cardSub}>Final Payable / किराया: {r.fare_quote != null ? `₹${r.fare_quote}` : '—'} · {r.driver_id ? 'Driver assigned' : 'अभी Driver आवंटित नहीं'}</Text>
                 {(r.fare_snapshot?.final_driver_quote?.original_fare ?? r.fare_snapshot?.original_fare) != null ? <Text style={styles.cardSub}>Original Fare: ₹{Number(r.fare_snapshot?.final_driver_quote?.original_fare ?? r.fare_snapshot?.original_fare).toFixed(2)} · Discount: {Number(r.fare_snapshot?.final_driver_quote?.discount_percent ?? r.fare_snapshot?.discount_percent ?? 0)}% (₹{Number(r.fare_snapshot?.final_driver_quote?.discount_amount ?? r.fare_snapshot?.discount_amount ?? 0).toFixed(2)}) · Final Payable: ₹{Number(r.fare_quote || 0).toFixed(2)}</Text> : null}
                 {r.booking_type==='local' && r.fare_snapshot?.pending_driver_quote ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
@@ -5501,8 +5494,8 @@ export default function App() {
               </> : null}
               {r._kind === 'Hotel' ? <>
                 <Text style={styles.cardSub}>Check-in: {r.check_in || '—'} · Check-out: {r.check_out || '—'}</Text>
-                <Text style={styles.cardSub}>Guests: {r.guests || '—'} · Amount: {r.amount != null ? `₹${r.amount}` : '—'}</Text>
-                {r.booking_status === 'confirmed' && r.check_in === new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}) ? <>
+                <Text style={styles.cardSub}>Guests: {r.guests || '—'} · Amount: {(r.total_amount??r.amount)!=null ? `₹${r.total_amount??r.amount}` : '—'}</Text>
+                {r.booking_status === 'confirmed' && r.check_in === indiaDate() ? <>
                   <Text style={styles.cardSub}>आज Check-in के समय Customer App में OTP बनाएँ और इसे केवल अपने Hotel Owner को बताएँ। OTP 5 मिनट तक मान्य रहेगा।</Text>
                   {form[`hotel_checkin_customer_otp_${r.id}`] ? <Text style={[styles.cardTitle,{fontSize:24,letterSpacing:5,color:ORANGE}]}>{form[`hotel_checkin_customer_otp_${r.id}`]}</Text> : null}
                   <Button title={form[`hotel_checkin_customer_otp_${r.id}`] ? 'नया Check-in OTP बनाएँ' : 'Check-in OTP बनाएँ'} color={ORANGE} onPress={()=>runBusy(async()=>{const generated=await generateHotelCheckinOtp(r.id);setForm(old=>({...old,[`hotel_checkin_customer_otp_${r.id}`]:generated.otp}));Alert.alert('Check-in OTP तैयार है','इसे केवल Hotel Owner को बताएँ। यह 5 मिनट तक मान्य है।');})}/>
@@ -5524,6 +5517,11 @@ export default function App() {
                   go('hotelBookingChat');
                 })} /> : null}
               </> : null}
+              {r._kind==='Parcel'?<>
+                <Text style={styles.cardSub}>{lang==='hi'?'भेजने वाला':'Sender'}: {r.parcel_details?.sender_name||'—'} · {lang==='hi'?'प्राप्तकर्ता':'Receiver'}: {r.parcel_details?.receiver_name||'—'}</Text>
+                <Button title={lang==='hi'?'पार्सल OTP की जानकारी भेजें':'Share parcel OTP instructions'} onPress={()=>Share.share({message:lang==='hi'?'Devbhoomi Safar ऐप में पार्सल के लिए दर्ज अपने मोबाइल नंबर से लॉगिन करें। ग्राहक पैनल में “पार्सल देने / लेने का OTP” खोलें और केवल पार्सल लेते या देते समय ड्राइवर को OTP बताएँ।':'Sign in to Devbhoomi Safar using the sender or receiver number recorded for the parcel. Open Customer Panel → Parcel handover OTP. Share the OTP with the assigned driver only at handover.'})}/>
+                <Button title={lang==='hi'?'पार्सल OTP खोलें':'Open parcel handover OTP'} onPress={()=>runBusy(async()=>{setParcelHandoverCodes({});setParcelHandoverRows(await listMyParcelHandoverCodes()||[]);go('parcelHandover');})}/>
+              </>:null}
               <Text style={styles.cardSub}>{r.created_at || ''}</Text>
             </View>)}
         </>
