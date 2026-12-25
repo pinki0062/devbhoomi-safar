@@ -1,0 +1,76 @@
+name: D-SAFAR Independent Android QA - Existing v378 artifact
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/sharing-trip-public-live-map]
+    paths: [.github/workflows/qa-existing-v378-android.yml]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dsafar-existing-v378-android-qa
+  cancel-in-progress: false
+jobs:
+  startup-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Download already-built artifact without recompiling
+        uses: actions/download-artifact@v4
+        with:
+          name: DEV-BHOOMI-SAFAR-STAGING-TEST-v378
+          run-id: 51727499265
+          github-token: ${{ github.token }}
+          path: qa-existing-artifact
+      - name: Verify artifact SHA-256, signing and exact Staging identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t apks < <(find qa-existing-artifact -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          apk="${apks[0]}"
+          checksum_file="$(find qa-existing-artifact -type f -name apk-sha256.txt -print -quit)"
+          info_file="$(find qa-existing-artifact -type f -name apk-build-info.txt -print -quit)"
+          test -n "$checksum_file" && test -n "$info_file"
+          read -r expected rest < "$checksum_file"
+          [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]]
+          actual="$(sha256sum "$apk" | cut -d ' ' -f 1)"
+          test "$expected" = "$actual"
+          grep -Fx 'commit=3d7f10427d0dceb5e72293505aeed8342acdc8e8' "$info_file"
+          grep -Fx 'versionCode=378' "$info_file"
+          grep -Fx 'project=staging' "$info_file"
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$apk" | grep -F "package: name='com.devbhoomisafar.app' versionCode='378'"
+          "$(dirname "$AAPT")/apksigner" verify --verbose "$apk"
+          mkdir -p qa-evidence
+          printf 'apk_sha256=%s\nsource_commit=%s\n' "$actual" '3d7f10427d0dceb5e72293505aeed8342acdc8e8' > qa-evidence/artifact-identity.txt
+          echo "DSAFAR_QA_APK=$(realpath "$apk")" >> "$GITHUB_ENV"
+      - name: Enable KVM
+        shell: bash
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run independent launch and resume checks on existing signed APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash .github/scripts/qa-existing-apk-startup.sh
+      - name: Preserve startup evidence even after failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v378-independent-startup-evidence
+          path: qa-evidence/
+          if-no-files-found: warn
+          retention-days: 7
