@@ -1,0 +1,179 @@
+name: Staging APK and public Maestro QA
+on:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/staging-maestro-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dsafar-staging-maestro-public
+  cancel-in-progress: false
+env:
+  CI: 'true'
+  EXPO_NO_TELEMETRY: '1'
+  MAESTRO_CLI_NO_ANALYTICS: 'true'
+jobs:
+  build:
+    if: github.repository == 'pinki0062/devbhoomi-safar' && github.ref == 'refs/heads/feature/sharing-trip-public-live-map'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Check source, package, staging target and 100-case mapping
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:App.js)" = '3c8f87d18813a3c7f37254042dc85f9f83f5531a'
+          git merge-base --is-ancestor dba2b776687aa735f2511939464edb4a29ae9e1a HEAD
+          node <<'NODE'
+          const fs=require('fs');
+          const app=require('./app.json').expo;
+          const code=fs.readFileSync('src/services/supabase.js','utf8');
+          if(app.android.package!=='com.devbhoomisafar.app' || app.android.versionCode!==378) throw Error('Unexpected app identity');
+          if(!code.includes("https://skjrjqavyarvvqbuveyn.supabase.co") || code.includes('azxlgjqxhncamdykdzjn')) throw Error('Not staging-only source');
+          if(!fs.existsSync('package-lock.json')) throw Error('Lockfile missing');
+          NODE
+          python3 qa/maestro/run.py --check
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo configuration and JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx expo config --type public >/dev/null
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','index.js','src/services/backend.js','src/services/supabase.js']){p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});console.log(f+' syntax OK')}"
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Build a single signed Staging test APK
+        working-directory: android
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 --console=plain assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+      - name: Verify signed APK and create build receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          "$sdk/apksigner" verify "$apk"
+          "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/dsafar-badging.txt"
+          grep -F "package: name='com.devbhoomisafar.app' versionCode='378'" "$RUNNER_TEMP/dsafar-badging.txt"
+          mkdir -p staging-candidate
+          cp "$apk" staging-candidate/devbhoomi-safar-staging.apk
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,zipfile
+          apk=pathlib.Path('staging-candidate/devbhoomi-safar-staging.apk')
+          with zipfile.ZipFile(apk) as z:
+              entries=z.namelist()
+              bundles=[n for n in entries if n.endswith(('.bundle','.hbc'))]
+              assert bundles, 'No JS/Hermes bundle'
+              payload=b''.join(z.read(n) for n in bundles)
+              def has(ref): return any(ref.encode(enc) in payload for enc in ('utf-8','utf-16le'))
+              assert has('skjrjqavyarvvqbuveyn') and not has('azxlgjqxhncamdykdzjn'), 'Staging bundle check failed'
+              assert any(n.startswith('lib/x86_64/') and n.endswith('.so') for n in entries), 'Emulator ABI missing'
+              assert any(n.startswith('lib/arm64-v8a/') and n.endswith('.so') for n in entries), 'ARM64 ABI missing'
+          with apk.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
+          receipt=dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=378,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
+          pathlib.Path('staging-candidate/build-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          print('Verified staging candidate SHA-256:',sha)
+          PY
+      - name: Save the verified test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Candidate
+          path: staging-candidate/
+          if-no-files-found: error
+          retention-days: 7
+  public-maestro:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Candidate
+          path: staging-candidate
+      - name: Install official Maestro CLI and check Android tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --proto '=https' https://get.maestro.mobile.dev -o "$RUNNER_TEMP/install-maestro.sh"
+          bash "$RUNNER_TEMP/install-maestro.sh"
+          test -x "$HOME/.maestro/bin/maestro"
+          "$HOME/.maestro/bin/maestro" --version
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Enable KVM for standard hosted Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare disposable public-only test runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/dsafar-public-test.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          adb wait-for-device
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          mapfile -t devices < <(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ {print $1}')
+          test "${#devices[@]}" -eq 1
+          device="${devices[0]}"
+          adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
+          python3 qa/maestro/run.py --run --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --profile public --confirm-disposable-staging --report qa-results/public-results.json
+          SH
+          chmod +x "$RUNNER_TEMP/dsafar-public-test.sh"
+      - name: Run 11 public UI probes on the exact Staging APK
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash "$RUNNER_TEMP/dsafar-public-test.sh"
+      - name: Save status-only report (no screenshots, credentials or device logs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Public-Report
+          path: qa-results/public-results.json
+          if-no-files-found: warn
+          retention-days: 7
