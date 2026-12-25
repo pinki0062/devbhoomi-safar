@@ -1,0 +1,240 @@
+name: Staging Step 5 diagnostic retest of existing APK
+on:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/staging-maestro-triage.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dsafar-staging-maestro-triage
+  cancel-in-progress: false
+env:
+  CI: 'true'
+  MAESTRO_CLI_NO_ANALYTICS: 'true'
+jobs:
+  triage:
+    if: github.repository == 'pinki0062/devbhoomi-safar' && github.ref == 'refs/heads/feature/sharing-trip-public-live-map'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Download exact verified candidate from Step 4 (no APK rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Candidate
+          path: staging-candidate
+          repository: pinki0062/devbhoomi-safar
+          run-id: 51804206801
+          github-token: ${{ github.token }}
+      - name: Verify previous candidate bytes before starting emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          echo '6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d  staging-candidate/devbhoomi-safar-staging.apk' | sha256sum --check
+          python3 qa/maestro/run.py --check
+      - name: Install official Maestro CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --proto '=https' https://get.maestro.mobile.dev -o "$RUNNER_TEMP/install-maestro.sh"
+          bash "$RUNNER_TEMP/install-maestro.sh"
+          test -x "$HOME/.maestro/bin/maestro"
+          "$HOME/.maestro/bin/maestro" --version
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare status-only diagnostic script
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/dsafar-triage.py" <<'PY'
+          import argparse, hashlib, importlib.util, json, os, pathlib, re, subprocess, tempfile, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+          from types import SimpleNamespace
+          
+          root=pathlib.Path.cwd()
+          suite=root/'qa/maestro'
+          spec=importlib.util.spec_from_file_location('dsafar_runner',suite/'run.py')
+          runner=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(runner)
+          data=runner.check()
+          p=argparse.ArgumentParser()
+          p.add_argument('--device',required=True)
+          p.add_argument('--apk',type=pathlib.Path,required=True)
+          p.add_argument('--receipt',type=pathlib.Path,required=True)
+          a=p.parse_args()
+          receipt,device=runner.verify_candidate(a,data)
+          assert receipt['sha256']=='6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d', 'Original APK hash mismatch'
+          assert receipt['source_commit']=='f774c8476ef0d1fab62ea945af0d42b2175e48ef', 'Original source mismatch'
+          ids=['BOOK-01','BOOK-09','BOOK-20','LOGIN-01','LOGIN-02','PARCEL-01','PARCEL-05']
+          cases={c['id']:c for c in data['cases']}
+          assert all(cases[i]['profile']=='public' and not cases[i]['requires'] for i in ids)
+          help_text=subprocess.check_output(['maestro','test','--help'],text=True,stderr=subprocess.STDOUT,timeout=30)
+          assert '--format' in help_text and '--output' in help_text, 'JUnit CLI options unavailable'
+          known=[
+           'Devbhoomi Safar','English','हिंदी','Local Taxi','Coming soon','This service will be available soon on Devbhoomi Safar.',
+           'DEV BHOOMI SAFAR · COMING SOON','Service status unavailable','Service unavailable','Outstation Taxi','Personal Taxi','Sharing Taxi',
+           'Search available taxis','Find available Sharing Taxis','Error','Unable to complete this action. Check your details and try again.',
+           'Sharing Taxi खोजने के लिए From, To और यात्रा की तारीख भरें।','Tour Packages','Explore Destinations','Destinations','Explore Garhwal and Kumaon',
+           'मोबाइल OTP लॉगिन','Mobile OTP Login','Verify mobile number','First-time mobile verification','Enter a valid 10-digit Indian mobile number.',
+           'E.g. 98•••••••• (10 digits)','123456789','Verify OTP','Parcel Booking','Parcel Service','Sender’s full name','Recipient’s full name',
+           'E.g. Aman Rawat','E.g. Neha Joshi','QA Sender','QA Receiver','Parcel weight (kg)','Packing details (optional)',
+           'Length (cm)','Width (cm)','Height (cm)','Choose parcel photo','Parcel photo (optional)','Permission required',
+           'Allow gallery access to select a photo.','Allow','Don’t allow',"Don't allow",'Allow all photos','Select photos and videos',
+           'Photos','Albums','Browse','Recent','Downloads','No photos or videos','OK'
+          ]
+          def labels_from_flow(path):
+              found=[]
+              for line in path.read_text(encoding='utf-8').splitlines()[2:]:
+                  c=json.loads(line[2:])
+                  if not isinstance(c,dict): continue
+                  cmd,value=next(iter(c.items()))
+                  if cmd=='runFlow' and 'file' in value:
+                      target=(path.parent/value['file']).resolve()
+                      assert target.parent.name=='common'
+                      found.extend(labels_from_flow(target))
+                  elif isinstance(value,dict):
+                      selector=value.get('element',value.get('visible',value))
+                      if isinstance(selector,dict) and isinstance(selector.get('text'),str):
+                          found.append((cmd,selector['text']))
+              return found
+          def safe_failure(junit,output,labels):
+              message=''
+              try:
+                  xml=ET.parse(junit).getroot()
+                  for node in xml.iter():
+                      if node.tag.split('}')[-1] in ('failure','error'):
+                          message+=' '+str(node.get('message',''))+' '+str(node.text or '')
+              except (ET.ParseError,OSError): pass
+              # Raw text remains in memory only. Publish allow-listed source selectors and fixed categories.
+              stripped=re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]','',output)
+              trailing='\n'.join(stripped.splitlines()[-80:])
+              failure_context=message+'\n'+'\n'.join(l for l in trailing.splitlines() if re.search(r'fail|error|not found|assertion|timeout',l,re.I))
+              base=failure_context.lower()
+              kinds=[]
+              for name,pattern in [
+                ('ASSERTION',r'assertion|assert that|not visible|is visible'),
+                ('ELEMENT_NOT_FOUND',r'element not found|could not find|no element|not found'),
+                ('TIMEOUT',r'timeout|timed out'),
+                ('COMMAND_OR_DRIVER',r'unknown command|invalid command|yaml|driver|instrumentation|socket|connection refused'),
+                ('PERMISSION',r'permission'),
+              ]:
+                  if re.search(pattern,base): kinds.append(name)
+              def present(label,source):
+                  variants=[label,label.replace('\\','')]
+                  return any(x and x in source for x in variants)
+              from_failure=[dict(command=cmd,selector=label) for cmd,label in labels if present(label,failure_context)]
+              # Keep only a short list of commands whose known labels occur in the last CLI status lines.
+              command_lines='\n'.join(l for l in trailing.splitlines() if re.search(r'tap on|assert|scroll|wait|not found',l,re.I))
+              from_tail=[dict(command=cmd,selector=label) for cmd,label in labels if present(label,command_lines)]
+              return {'failure_kinds':kinds or ['UNCLASSIFIED'],'failure_selector_matches':from_failure[:20],'recent_selector_matches':from_tail[-12:],'junit_available':junit.is_file()}
+          def snapshot():
+              path='/sdcard/dsafar-qa-triage.xml'
+              adb=['adb','-s',a.device]
+              try:
+                  subprocess.run(adb+['shell','uiautomator','dump',path],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=30)
+                  result=subprocess.run(adb+['exec-out','cat',path],capture_output=True,check=True,timeout=20)
+                  xml=ET.fromstring(result.stdout)
+                  strings={v for n in xml.iter('node') for v in (n.get('text',''),n.get('content-desc','')) if v}
+                  return {'snapshot_available':True,'visible_known_labels':[v for v in known if v in strings]}
+              except (subprocess.SubprocessError,OSError,ET.ParseError): return {'snapshot_available':False,'visible_known_labels':[]}
+              finally:
+                  try: subprocess.run(adb+['shell','rm','-f',path],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=10,check=False)
+                  except (subprocess.SubprocessError,OSError): pass
+          report={'candidate':receipt,'device':device,'source_run':51804206801,'acceptance':'NOT_CERTIFIED','rows':[]}
+          out=root/'qa-results/triage.json'
+          out.parent.mkdir(exist_ok=True)
+          def save():
+              out.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          save()
+          def run(case_id,flow,variant='ORIGINAL'):
+              print('RUN TRIAGE',case_id,variant,flush=True)
+              row={'id':case_id,'variant':variant,'acceptance_status':'NOT_CERTIFIED'}
+              labels=labels_from_flow(flow)
+              with tempfile.TemporaryDirectory(prefix='dsafar-triage-') as tmp:
+                  junit=pathlib.Path(tmp)/'junit.xml'
+                  try:
+                      proc=subprocess.run(['maestro','--device',a.device,'test','--format','junit','--output',str(junit),str(flow)],cwd=tmp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=600)
+                      row['exit_code']=proc.returncode
+                      row['status']='UI_PASS_ONLY' if proc.returncode==0 else 'UI_FAIL'
+                      if proc.returncode!=0:
+                          row.update(safe_failure(junit,proc.stdout,labels))
+                          row.update(snapshot())
+                  except (subprocess.TimeoutExpired,OSError):
+                      row['status']='UI_EXECUTION_ERROR'
+                      row.update(snapshot())
+              report['rows'].append(row)
+              save()
+              print('TRIAGE_RESULT '+json.dumps(row,ensure_ascii=False),flush=True)
+          for i in ids:
+              run(i,suite/cases[i]['flow'])
+          # Explicit diagnostic variant, not a replacement for the original acceptance probe.
+          # Source's actual English Home tile is "Destinations"; assertion still requires both tiles.
+          source=suite/cases['BOOK-20']['flow']
+          variant=source.with_name('book-20-triage-variant.yaml')
+          assert not variant.exists()
+          original=source.read_text(encoding='utf-8')
+          assert original.count('Explore Destinations')==2
+          variant.write_text(original.replace('Explore Destinations','Destinations'),encoding='utf-8')
+          try: run('BOOK-20',variant,'SOURCE_LABEL_DESTINATIONS')
+          finally: variant.unlink()
+          report['finished_utc']=datetime.now(timezone.utc).isoformat()
+          save()
+          # Keep diagnostic job red when original assertions failed. Report is not acceptance certification.
+          raise SystemExit(0 if all(r['status']=='UI_PASS_ONLY' for r in report['rows']) else 2)
+          PY
+          python3 -m py_compile "$RUNNER_TEMP/dsafar-triage.py"
+          cat > "$RUNNER_TEMP/dsafar-triage.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          adb wait-for-device
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          mapfile -t devices < <(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ {print $1}')
+          test "${#devices[@]}" -eq 1
+          device="${devices[0]}"
+          adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
+          python3 "$RUNNER_TEMP/dsafar-triage.py" --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device"
+          SH
+          chmod +x "$RUNNER_TEMP/dsafar-triage.sh"
+      - name: Diagnose seven original failures; compare source-confirmed destination label
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash "$RUNNER_TEMP/dsafar-triage.sh"
+      - name: Save only sanitized triage metadata (no raw logs, XML or screenshots)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSafar-Staging-Step5-Triage
+          path: qa-results/triage.json
+          if-no-files-found: warn
+          retention-days: 7
