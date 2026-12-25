@@ -11,6 +11,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ROOM_FACILITIES, roomDraft, roomTypeLabel, roomTypeOptions, bedTypeOptions, roomDetailLabel, stepRoomCount, allocateRoomGuests } from './src/services/hotelRoomDetails.mjs';
 import { createAdAudioPreference } from './src/services/adAudioPreference.mjs';
+import { adAssetKind, mergeAdPickerSelection } from './src/services/adPosterSelection.mjs';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import { VideoView, useVideoPlayer, createVideoPlayer } from 'expo-video';
@@ -1521,7 +1522,10 @@ export default function App() {
             callback(value);
           };
           timeout = setTimeout(() => finish(reject, new Error('वीडियो की अवधि जाँचने में समय लग गया। कृपया छोटी या दूसरी वीडियो चुनें।')), 15000);
-          sourceSubscription = player.addListener('sourceLoad', event => finish(resolve, Number(event.duration)));
+          sourceSubscription = player.addListener('sourceLoad', event => {
+            const loadedDuration = Number(event.duration);
+            if (Number.isFinite(loadedDuration) && loadedDuration > 0) finish(resolve, loadedDuration);
+          });
           statusSubscription = player.addListener('statusChange', event => {
             if (event.status === 'error') finish(reject, new Error('वीडियो फाइल पढ़ी नहीं जा सकी। कृपया दूसरी फाइल चुनें।'));
             else if (event.status === 'readyToPlay' && Number.isFinite(player.duration) && player.duration > 0) finish(resolve, Number(player.duration));
@@ -4524,17 +4528,17 @@ export default function App() {
         });
       };
       const chooseAdPhoto = async () => {
-        const picked = await DocumentPicker.getDocumentAsync({
-          type:['image/*','video/mp4','video/quicktime','video/webm','video/3gpp'],
-          copyToCacheDirectory:true, multiple:true
-        });
-        if (!picked.canceled && picked.assets?.length) {
-          await validateAdVideoDuration(picked.assets);
-          const combined = [...selectedAdMedia, ...picked.assets];
-          if (combined.length > 4) { Alert.alert('सीमा पूरी', 'Poster में अधिकतम 4 फोटो/वीडियो फाइलें चुन सकते हैं।'); return; }
-          setSelectedAdMedia(combined);
-          const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || '') || String(item.mimeType || '').startsWith('image/'));
-          if (firstImage) setSelectedAdImage(firstImage);
+        try {
+          const picked = await DocumentPicker.getDocumentAsync({
+            type:['image/*','video/mp4','video/quicktime','video/webm','video/3gpp'],
+            copyToCacheDirectory:true, multiple:true
+          });
+          const selection = mergeAdPickerSelection(selectedAdMedia, picked, { limit:4, visualOnly:true });
+          if (!selection) return;
+          setSelectedAdMedia(selection.assets);
+          setSelectedAdImage(selection.firstImage);
+        } catch (error) {
+          Alert.alert('फोटो / वीडियो नहीं चुना गया', error?.message || 'कृपया फाइल दोबारा चुनें।');
         }
       };
       return <>
@@ -4555,12 +4559,13 @@ export default function App() {
         <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardTitle}>1. Poster — अधिकतम 4 फोटो / वीडियो</Text>
           <Text style={styles.cardSub}>फोटो और वीडियो दोनों स्वीकार होंगे। वीडियो की आवाज़ सुरक्षित रहेगी और Home Page पर native controls के साथ चलेगा।</Text>
-          <Button title={selectedAdMedia.length ? 'Poster Media बदलें (अधिकतम 4)' : 'Poster फोटो / वीडियो चुनें'} color="#4267A5" onPress={chooseAdPhoto} />
+          <Button title={selectedAdMedia.length ? 'और फोटो / वीडियो चुनें (अधिकतम 4)' : 'Poster फोटो / वीडियो चुनें'} color="#4267A5" onPress={chooseAdPhoto} />
           <Text style={styles.cardSub}>चुनी गई फाइलें: {selectedAdMedia.length}/4</Text>
-          {selectedAdMedia.map((item,index)=><Text key={item.uri || index} style={styles.cardSub}>{index+1}. {item.name || 'Poster media'} · {String(item.mimeType || '').startsWith('video/') ? 'वीडियो (ऑडियो सहित)' : 'फोटो'}</Text>)}
+          {selectedAdMedia.map((item,index)=><View key={item.uri || index} style={{ flexDirection:'row', alignItems:'center', gap:8 }}><Text style={[styles.cardSub,{ flex:1 }]}>{index+1}. {item.name || 'Poster media'} · {adAssetKind(item)==='video' ? 'वीडियो (ऑडियो सहित)' : 'फोटो'}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={`फाइल ${index+1} हटाएँ`} onPress={()=>{ const remaining=selectedAdMedia.filter(asset=>asset.uri!==item.uri); setSelectedAdMedia(remaining); setSelectedAdImage(remaining.find(asset=>adAssetKind(asset)==='image') || null); }} style={{ padding:12 }}><Text style={{color:'#B3261E',fontWeight:'700'}}>हटाएँ</Text></TouchableOpacity></View>)}
+          {selectedAdMedia.length>0 && <Text style={styles.cardSub}>सेव करते समय वीडियो की 20 सेकंड की सीमा जाँची जाएगी।</Text>}
           <Text style={styles.fieldLabel}>चारों Poster के नीचे दिखने वाली एक लाइन</Text>
           <TextInput style={styles.input} value={form.poster_caption || ''} onChangeText={v=>update('poster_caption',v)} placeholder={lang==='hi'?"जैसे: उत्तराखंड की यात्रा अब आसान":"E.g. Explore Uttarakhand with ease"} placeholderTextColor={FORM_HINT_COLOR} />
-          <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो चुनें','कम से कम 1 और अधिकतम 4 फोटो चुनें।');return;} submit({ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(form.poster_caption||'')}); }} />
+          <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो / वीडियो चुनें','कम से कम 1 और अधिकतम 4 फोटो / वीडियो चुनें।');return;} submit({ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(form.poster_caption||'')}); }} />
         </View>
         <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardTitle}>2. पहली नीली पट्टी — Devbhoomi Safar</Text>
@@ -5176,17 +5181,17 @@ export default function App() {
     }
 
     const chooseAdminAdImage = async () => {
-      const picked = await DocumentPicker.getDocumentAsync({
-        type: ['image/*','video/*','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','audio/*'],
-        copyToCacheDirectory: true, multiple: true
-      });
-      if (!picked.canceled && picked.assets?.length) {
-        await validateAdVideoDuration(picked.assets);
-        const combined = [...selectedAdMedia, ...picked.assets];
-        if (combined.length > 12) { Alert.alert('सीमा पूरी', 'एक विज्ञापन में अधिकतम 12 media files चुन सकते हैं।'); return; }
-        setSelectedAdMedia(combined);
-        const firstImage = combined.find(item => /\.(jpg|jpeg|png|webp|heic|heif|bmp|gif)$/i.test(item.name || item.uri || ''));
-        if (firstImage) setSelectedAdImage(firstImage);
+      try {
+        const picked = await DocumentPicker.getDocumentAsync({
+          type:['image/*','video/*','application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','text/plain','audio/*'],
+          copyToCacheDirectory:true, multiple:true
+        });
+        const selection = mergeAdPickerSelection(selectedAdMedia, picked, { limit:12 });
+        if (!selection) return;
+        setSelectedAdMedia(selection.assets);
+        setSelectedAdImage(selection.firstImage);
+      } catch (error) {
+        Alert.alert('फाइल नहीं चुनी गई', error?.message || 'कृपया फाइल दोबारा चुनें।');
       }
     };
 
