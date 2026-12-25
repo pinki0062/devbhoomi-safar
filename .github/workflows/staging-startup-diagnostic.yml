@@ -1,0 +1,242 @@
+name: Staging Step 5 isolate Android startup and Maestro
+on:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/staging-startup-diagnostic.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dsafar-staging-maestro-triage
+  cancel-in-progress: false
+env:
+  CI: 'true'
+  MAESTRO_CLI_NO_ANALYTICS: 'true'
+jobs:
+  startup:
+    if: github.repository == 'pinki0062/devbhoomi-safar' && github.ref == 'refs/heads/feature/sharing-trip-public-live-map'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Reuse the exact original APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Candidate
+          path: staging-candidate
+          repository: pinki0062/devbhoomi-safar
+          run-id: 51804206801
+          github-token: ${{ github.token }}
+      - name: Verify source and APK before emulator starts
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          echo '6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d  staging-candidate/devbhoomi-safar-staging.apk' | sha256sum --check
+          python3 qa/maestro/run.py --check
+      - name: Install Maestro (same version as earlier runs)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent --location --proto '=https' https://get.maestro.mobile.dev -o "$RUNNER_TEMP/install-maestro.sh"
+          bash "$RUNNER_TEMP/install-maestro.sh"
+          test -x "$HOME/.maestro/bin/maestro"
+          version=$("$HOME/.maestro/bin/maestro" --version)
+          printf '%s\n' "$version"
+          printf '%s\n' "$version" | grep -Fx '2.14.0'
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare bounded startup diagnostic
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/dsafar-startup.py" <<'PY'
+          import argparse, importlib.util, json, pathlib, re, subprocess, tempfile, time, xml.etree.ElementTree as ET
+          from datetime import datetime,timezone
+          from types import SimpleNamespace
+          
+          root=pathlib.Path.cwd()
+          p=argparse.ArgumentParser()
+          p.add_argument('--device',required=True); p.add_argument('--apk',type=pathlib.Path,required=True); p.add_argument('--receipt',type=pathlib.Path,required=True)
+          a=p.parse_args()
+          pkg='com.devbhoomisafar.app'
+          adb=['adb','-s',a.device]
+          spec=importlib.util.spec_from_file_location('runner',root/'qa/maestro/run.py')
+          runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
+          data=runner.check()
+          receipt,model=runner.verify_candidate(a,data)
+          assert receipt['sha256']=='6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d'
+          assert receipt['source_commit']=='f774c8476ef0d1fab62ea945af0d42b2175e48ef'
+          out=root/'qa-results/startup-diagnostic.json';out.parent.mkdir(exist_ok=True)
+          report={'candidate':receipt,'device':model,'acceptance':'NOT_CERTIFIED','started_utc':datetime.now(timezone.utc).isoformat(),'events':[]}
+          def save():
+              out.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          def record(row):
+              report['events'].append(row);save();print('STARTUP_DIAGNOSTIC '+json.dumps(row,ensure_ascii=False),flush=True)
+          def cmd(args,timeout=30):
+              try:
+                  r=subprocess.run(adb+args,capture_output=True,text=True,errors='replace',timeout=timeout)
+                  return r.returncode,r.stdout+'\n'+r.stderr
+              except (subprocess.SubprocessError,OSError): return -1,''
+          def pids():
+              _,raw=cmd(['shell','pidof',pkg])
+              return [x for x in raw.split() if x.isdigit()]
+          known=['Devbhoomi Safar','DEV BHOOMI SAFAR','देवभूमि सफर','English','हिंदी','Choose a Service','सेवाएँ चुनें','D-SAFAR','App isn’t responding','App keeps stopping','Close app','Open app again','OK','Allow','Don’t allow',"Don't allow",'While using the app','Allow all the time','Only this time','Allow notifications']
+          def window_type(s):
+              if pkg in s:return 'D_SAFAR'
+              if 'permissioncontroller' in s or 'packageinstaller' in s:return 'PERMISSION_CONTROLLER'
+              if 'launcher' in s.lower():return 'LAUNCHER'
+              if 'systemui' in s.lower():return 'SYSTEM_UI'
+              if not s:return 'UNAVAILABLE'
+              return 'OTHER'
+          def ui_snapshot():
+              path='/sdcard/dsafar-startup-diagnostic.xml'
+              result={'snapshot_available':False,'known_text':[],'known_content_desc':[],'ui_package_types':[]}
+              cmd(['shell','rm','-f',path],10)
+              try:
+                  code,_=cmd(['shell','uiautomator','dump','--compressed',path],25)
+                  if code!=0:return result
+                  code,raw=cmd(['exec-out','cat',path],15)
+                  if code!=0:return result
+                  # No raw XML or UI text is persisted or logged.
+                  end=raw.rfind('</hierarchy>')
+                  if end<0:return result
+                  xml=ET.fromstring(raw[:end+len('</hierarchy>')].strip())
+                  nodes=list(xml.iter('node'))
+                  texts={n.get('text','') for n in nodes};descs={n.get('content-desc','') for n in nodes}
+                  result={'snapshot_available':True,'known_text':[v for v in known if v in texts],'known_content_desc':[v for v in known if v in descs],'ui_package_types':sorted({window_type(n.get('package','')) for n in nodes})}
+                  return result
+              except ET.ParseError:return result
+              finally:cmd(['shell','rm','-f',path],10)
+          def crash_flags(current_pids):
+              _,crash=cmd(['logcat','-d','-b','crash','-t','500'],20)
+              # Isolate crash records explicitly tagged with our app. Never export logcat text.
+              associated=[]
+              for block in re.split(r'(?=FATAL EXCEPTION:)',crash):
+                  if pkg in block:associated.append(block)
+              crash='\n'.join(associated)
+              app_logs=''
+              for pid in current_pids:
+                  _,chunk=cmd(['logcat','-d','--pid='+pid,'-t','700'],20);app_logs+=chunk
+              merged=crash+'\n'+app_logs
+              categories=[]
+              for flag,pattern in [
+                ('FATAL_EXCEPTION',r'FATAL EXCEPTION'),('NATIVE_CRASH',r'Fatal signal|SIGSEGV|SIGABRT'),
+                ('NATIVE_LIBRARY_LOAD',r'UnsatisfiedLinkError|could not load.*\.so|SoLoader.*error'),
+                ('JS_EXCEPTION',r'ReactNativeJS.*(?:TypeError|ReferenceError|Invariant Violation|Error:)'),
+                ('SCRIPT_LOAD',r'Unable to load script|Unable to load JS bundle|Hermes.*(?:error|failed)'),
+                ('ACTIVITY_START_FAILURE',r'Unable to start activity|ActivityNotFoundException'),
+                ('OUT_OF_MEMORY',r'OutOfMemoryError'),('MAPS_API_KEY',r'API key not found|Google Maps Android API.*key'),
+                ('EXPO_CONFIG',r'No Firebase App|Default FirebaseApp is not initialized|expo\.modules.*(?:Exception|Error)'),
+                ('SECURITY_EXCEPTION',r'SecurityException'),('ANR',r'ANR in '+re.escape(pkg)),
+              ]:
+                  if re.search(pattern,merged,re.I):categories.append(flag)
+              # Return only known exception class names, not messages, paths, tokens or stack traces.
+              classes=sorted(set(re.findall(r'\b(?:java\.lang|android\.content|com\.facebook\.react\.common)\.[A-Za-z][A-Za-z0-9]*(?:Exception|Error)\b',crash)))
+              return {'app_crash_buffer_record':bool(crash.strip()),'error_flags':categories,'exception_classes':classes[:10]}
+          def sample(stage,elapsed):
+              ids=pids()
+              _,activities=cmd(['shell','dumpsys','activity','activities'],15)
+              _,windows=cmd(['shell','dumpsys','window','windows'],15)
+              resumed=' '.join(l for l in activities.splitlines() if re.search(r'topResumedActivity|mResumedActivity',l))
+              focus=' '.join(l for l in windows.splitlines() if re.search(r'mCurrentFocus|mFocusedApp',l))
+              row={'stage':stage,'elapsed_s':elapsed,'app_process_alive':bool(ids),'resumed':window_type(resumed),'focused':window_type(focus)}
+              row.update(ui_snapshot());row.update(crash_flags(ids));record(row);return row
+          save()
+          # Disposable emulator only: fresh state; no accounts, network providers, booking or payment actions.
+          cmd(['shell','input','keyevent','KEYCODE_WAKEUP'])
+          cmd(['shell','wm','dismiss-keyguard'])
+          cmd(['shell','am','force-stop',pkg])
+          clear_code,clear_text=cmd(['shell','pm','clear',pkg])
+          assert clear_code==0 and 'Success' in clear_text,'Could not reset disposable app'
+          cmd(['logcat','-b','crash','-c'],10)
+          rc,res=cmd(['shell','cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',pkg])
+          component=next((l.strip() for l in reversed(res.splitlines()) if re.fullmatch(re.escape(pkg)+r'/[.A-Za-z0-9_.$]+',l.strip())),None)
+          assert rc==0 and component,'Launcher component could not be resolved'
+          code,start=cmd(['shell','am','start','-W','-n',component],40)
+          record({'stage':'DIRECT_AM_START','command_exit_code':code,'status_ok':bool(re.search(r'Status:\s*ok',start,re.I)),'activity_resolved':True})
+          samples=[]
+          for pause,elapsed in [(5,5),(10,15),(15,30)]:
+              time.sleep(pause);samples.append(sample('DIRECT_LAUNCH',elapsed))
+          # Distinguish an Android launch failure from a Robot selector/clear-state failure.
+          # Even if Android UI hierarchy is incomplete, a running foreground app is worth a read-only smoke assertion.
+          ready=any(s['app_process_alive'] and (s['resumed']=='D_SAFAR' or s['focused']=='D_SAFAR' or 'D_SAFAR' in s['ui_package_types']) for s in samples)
+          def maestro(stage,flow):
+              with tempfile.TemporaryDirectory(prefix='dsafar-startup-') as tmp:
+                  try:
+                      r=subprocess.run(['maestro','--device',a.device,'test','--format','junit','--output',str(pathlib.Path(tmp)/'result.xml'),str(flow)],cwd=tmp,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,errors='replace',timeout=150)
+                      row={'stage':stage,'exit_code':r.returncode,'status':'UI_PASS_ONLY' if r.returncode==0 else 'UI_FAIL'}
+                      raw=r.stdout
+                      row['mentions_brand_wait']=('Devbhoomi Safar' in raw and bool(re.search(r'fail|not found|assertion',raw,re.I)))
+                  except (subprocess.TimeoutExpired,OSError):
+                      row={'stage':stage,'status':'UI_EXECUTION_ERROR'}
+                  record(row)
+              sample(stage+'_AFTER',0)
+              return row['status']
+          if ready:
+              with tempfile.TemporaryDirectory(prefix='dsafar-startup-flow-') as tmp:
+                  smoke=pathlib.Path(tmp)/'existing-home.yaml'
+                  smoke.write_text('appId: '+pkg+'\n---\n- {"extendedWaitUntil":{"visible":{"text":"Devbhoomi Safar"},"timeout":30000}}\n- {"assertVisible":{"text":"English"}}\n',encoding='utf-8')
+                  report['no_clear_state_smoke']=maestro('MAESTRO_EXISTING_HOME',smoke)
+              report['original_clear_state_smoke']=maestro('MAESTRO_ORIGINAL_PUBLIC_HELPER',root/'qa/maestro/common/public.yaml')
+          else:
+              report['no_clear_state_smoke']='BLOCKED_APP_NOT_FOREGROUND'
+              report['original_clear_state_smoke']='BLOCKED_APP_NOT_FOREGROUND'
+          report['finished_utc']=datetime.now(timezone.utc).isoformat();save()
+          print('STARTUP_SUMMARY '+json.dumps({k:report[k] for k in ('no_clear_state_smoke','original_clear_state_smoke','acceptance')}),flush=True)
+          raise SystemExit(0 if ready and report['no_clear_state_smoke']=='UI_PASS_ONLY' and report['original_clear_state_smoke']=='UI_PASS_ONLY' else 2)
+          PY
+          python3 -m py_compile "$RUNNER_TEMP/dsafar-startup.py"
+          cat > "$RUNNER_TEMP/dsafar-startup.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          adb wait-for-device
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          mapfile -t devices < <(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ {print $1}')
+          test "${#devices[@]}" -eq 1
+          device="${devices[0]}"
+          adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
+          python3 "$RUNNER_TEMP/dsafar-startup.py" --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device"
+          SH
+          chmod +x "$RUNNER_TEMP/dsafar-startup.sh"
+      - name: Direct Android launch then compare Maestro with and without reset
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash "$RUNNER_TEMP/dsafar-startup.sh"
+      - name: Save only categorical startup evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: DSafar-Staging-Startup-Diagnostic
+          path: qa-results/startup-diagnostic.json
+          retention-days: 7
+          if-no-files-found: warn
