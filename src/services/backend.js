@@ -721,12 +721,18 @@ export async function getMyParcelBookings() {
 }
 export async function getMyTripParcels() { await currentUser(); return result(await supabase.rpc('driver_list_trip_parcels')); }
 export async function setMyParcelInTransit(bookingId) { await currentUser(); return result(await supabase.rpc('driver_set_parcel_in_transit', { p_booking_id: bookingId })); }
-export async function sendMyParcelOtp(bookingId, challengeType) {
+export async function listMyParcelHandoverCodes() {
   await currentUser();
-  const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'send', booking_id: bookingId, challenge_type: challengeType } });
-  if (response.error) throw response.error;
-  if (response.data?.error) throw new Error(response.data.error);
-  if (response.data?.sent !== true) throw new Error('OTP भेजे जाने की पुष्टि नहीं मिली।');
+  return result(await supabase.rpc('list_my_parcel_handover_codes'));
+}
+export async function generateParcelHandoverOtp(bookingId, challengeType) {
+  await currentUser();
+  const response=await supabase.functions.invoke('parcel-otp',{body:{action:'generate',booking_id:bookingId,challenge_type:challengeType}});
+  if(response.error){
+    let info;try{info=await response.error.context?.json()}catch{}
+    throw new Error(info?.error||'पार्सल OTP अभी उपलब्ध नहीं है।');
+  }
+  if(response.data?.generated!==true||!/^\d{6}$/.test(response.data.otp))throw new Error('पार्सल OTP बनाने की पुष्टि नहीं हुई।');
   return response.data;
 }
 async function uploadParcelDriverProof(userId, bookingId, uri, label) {
@@ -740,24 +746,32 @@ async function uploadParcelDriverProof(userId, bookingId, uri, label) {
 }
 export async function verifyMyParcelOtp(bookingId, challengeType, otp, proofUri, signatureUri) {
   const user = await currentUser();
-  let proofPath = null, signaturePath = null;
+  let proofPath = null, signaturePath = null, verificationStarted=false, rejected=false;
   try {
+    if (!/^\d{6}$/.test(String(otp||''))) throw new Error('छह अंकों का पार्सल OTP लिखें।');
     if (challengeType === 'delivery') {
       proofPath = await uploadParcelDriverProof(user.id, bookingId, proofUri, 'delivery');
       signaturePath = await uploadParcelDriverProof(user.id, bookingId, signatureUri, 'signature');
     }
+    verificationStarted=true;
     const response = await supabase.functions.invoke('parcel-otp', { body: {
       action: 'verify', booking_id: bookingId, challenge_type: challengeType, otp,
       delivery_proof_path: proofPath, signature_path: signaturePath
     }});
-    if (response.error) throw response.error;
-    if (response.data?.error) throw new Error(response.data.error);
+    if (response.error) {
+      const status=response.error.context?.status;
+      rejected=Number.isInteger(status)&&status>=400&&status<500;
+      let detail;try{detail=await response.error.context?.json()}catch{}
+      throw new Error(rejected?(detail?.error||'पार्सल OTP सत्यापित नहीं हुआ।'):'सर्वर से पुष्टि नहीं मिली। दोबारा कोशिश करने से पहले पार्सल की स्थिति ताज़ा करें।');
+    }
+    if (response.data?.error) { rejected=true; throw new Error(response.data.error); }
     if (challengeType === 'pickup' && response.data?.parcel_status !== 'picked_up') throw new Error('Pickup OTP verification was not confirmed.');
     if (challengeType === 'delivery' && response.data?.parcel_status !== 'delivered') throw new Error('Delivery OTP verification was not confirmed.');
     return response.data;
   } catch (error) {
     const paths = [proofPath, signaturePath].filter(Boolean);
-    if (paths.length) await supabase.storage.from('parcel-private').remove(paths);
+    // Do not delete proof after an ambiguous network failure: verification may have committed.
+    if (paths.length && (!verificationStarted || rejected)) await supabase.storage.from('parcel-private').remove(paths);
     throw error;
   }
 }

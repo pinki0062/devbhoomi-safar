@@ -17,50 +17,13 @@ Deno.serve(async(req:Request)=>{
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
   const body=await req.json(),action=String(body?.action||""),bookingId=String(body?.booking_id||""),type=String(body?.challenge_type||"");
-  if(!bookingId||!["pickup","delivery"].includes(type))return json({error:"Booking ID and pickup/delivery challenge type required"},400);
-  const {data:driverProfile}=await admin.from("driver_profiles").select("verification_status").eq("user_id",authData.user.id).maybeSingle();
-  if(driverProfile?.verification_status!=="approved")return json({error:"Admin-approved driver profile required"},403);
-  const {data:booking,error}=await admin.from("parcel_bookings").select("id,status,shared_trip_id,assigned_driver_id,assigned_vehicle_id,assigned_route_type,assigned_route_id,parcel_details").eq("id",bookingId).maybeSingle();
-  if(error||!booking)return json({error:"Parcel booking not found"},404);
-  let route:any=null;
-  if(booking.assigned_route_type==="personal"&&booking.assigned_route_id){
-   const {data}=await admin.from("driver_personal_outstation_routes").select("id,driver_id,vehicle_id,active,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&data.active&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
-  }else if(booking.assigned_route_type==="sharing"&&booking.assigned_route_id){
-   const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.assigned_route_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status)&&new Date(data.departure_at).getTime()>=Date.now()-12*60*60*1000)route=data;
-  }else if(booking.shared_trip_id){
-   const {data}=await admin.from("shared_taxi_trips").select("id,driver_id,vehicle_id,status,departure_at").eq("id",booking.shared_trip_id).maybeSingle();
-   if(data&&data.driver_id===authData.user.id&&["scheduled","started"].includes(data.status))route=data;
-  }
-  if(!route)return json({error:"Only the assigned active Personal or Sharing route driver can manage this parcel"},403);
-  const assignedDriver=booking.assigned_driver_id||route.driver_id;
-  const assignedVehicle=booking.assigned_vehicle_id||route.vehicle_id;
-  if(assignedDriver!==authData.user.id)return json({error:"Only the assigned driver can manage this parcel"},403);
-  const {data:vehicle}=await admin.from("vehicles").select("active,verification_status").eq("id",assignedVehicle).maybeSingle();
-  if(!vehicle?.active||vehicle.verification_status!=="approved")return json({error:"Admin-approved active vehicle required"},403);
-  const expected=type==="pickup"?"accepted":"in_transit";
-  if(booking.status!==expected)return json({error:type==="pickup"?"Parcel must be accepted before pickup OTP":"Parcel must be in transit before delivery OTP"},409);
-  if(action==="send"){
-   const sid=Deno.env.get("TWILIO_ACCOUNT_SID"),token=Deno.env.get("TWILIO_AUTH_TOKEN"),from=Deno.env.get("TWILIO_FROM_NUMBER"),serviceSid=Deno.env.get("TWILIO_MESSAGING_SERVICE_SID");
-   if(!sid||!token||(!from&&!serviceSid))return json({error:"Twilio SMS secrets are not configured"},503);
-   const details=booking.parcel_details||{};
-   const raw=type==="pickup"?(details.sender_phone||details.sender_mobile):(details.receiver_phone||details.receiver_mobile);
-   const phone=String(raw||"").replace(/\s+/g,"");
-   if(!/^\+?[1-9]\d{9,14}$/.test(phone))return json({error:type==="pickup"?"Valid sender mobile number is missing":"Valid receiver mobile number is missing"},409);
-   const {data:old}=await admin.from("parcel_otp_challenges").select("last_sent_at,verified_at").eq("parcel_booking_id",bookingId).eq("challenge_type",type).maybeSingle();
-   if(old?.verified_at)return json({error:"This OTP challenge has already been completed"},409);
-   if(old?.last_sent_at&&Date.now()-new Date(old.last_sent_at).getTime()<60000)return json({error:"Wait 60 seconds before resending OTP"},429);
-   const otp=makeOtp(),now=new Date();
-   const {error:saveError}=await admin.from("parcel_otp_challenges").upsert({parcel_booking_id:bookingId,challenge_type:type,driver_id:authData.user.id,otp_hash:await hash(bookingId+":"+type+":"+otp),expires_at:new Date(now.getTime()+300000).toISOString(),attempts:0,last_sent_at:now.toISOString(),verified_at:null,created_at:now.toISOString()},{onConflict:"parcel_booking_id,challenge_type"});
-   if(saveError)return json({error:"Could not create parcel OTP"},500);
-   const to=phone.startsWith("+")?phone:"+91"+phone.replace(/^0/,"").replace(/\D/g,"");
-   const params=new URLSearchParams({To:to,Body:`Devbhoomi Safar parcel ${type} OTP: ${otp}. Valid for 5 minutes. Share only to confirm ${type}.`});
-   if(serviceSid)params.set("MessagingServiceSid",serviceSid);else params.set("From",from!);
-   const response=await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`,{method:"POST",headers:{Authorization:"Basic "+btoa(sid+":"+token),"Content-Type":"application/x-www-form-urlencoded"},body:params.toString()});
-   const result=await response.json().catch(()=>({}));
-   if(!response.ok){await admin.from("parcel_otp_challenges").delete().eq("parcel_booking_id",bookingId).eq("challenge_type",type);return json({error:result?.message||"SMS provider rejected parcel OTP"},502);}
-   return json({sent:true,expires_in_seconds:300});
+  if(!/^[0-9a-f-]{36}$/i.test(bookingId)||!["pickup","delivery"].includes(type))return json({error:"Booking ID and pickup/delivery challenge type required"},400);
+  if(action==="generate"){
+   const otp=makeOtp();
+   const {data:status,error}=await admin.rpc("service_generate_parcel_handover_otp",{p_booking_id:bookingId,p_challenge_type:type,p_user_id:authData.user.id,p_otp_hash:await hash(bookingId+":"+type+":"+otp)});
+   if(error)return json({error:"Could not generate parcel OTP"},503);
+   if(status!=="generated")return json({error:status==="cooldown_or_used"?"Wait 60 seconds or OTP already used":status==="forbidden"?"Only the verified sender or receiver can generate this code":"Parcel handover is not available"},status==="forbidden"?403:status==="cooldown_or_used"?429:409);
+   return json({generated:true,otp,expires_in_seconds:300});
   }
   if(action==="verify"){
    const otp=String(body?.otp||"").trim();if(!/^\d{6}$/.test(otp))return json({error:"Enter the 6-digit OTP"},400);
@@ -74,5 +37,5 @@ Deno.serve(async(req:Request)=>{
    return json({verified:true,parcel_status:result.parcel_status});
   }
   return json({error:"Unsupported action"},400);
- }catch(e){return json({error:e instanceof Error?e.message:"Unexpected parcel OTP error"},500);}
+ }catch(e){return json({error:"Unexpected parcel OTP error"},500);}
 });

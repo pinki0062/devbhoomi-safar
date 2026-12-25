@@ -22,6 +22,7 @@ import {
   StyleSheet, SafeAreaView, StatusBar, Alert, Linking, Share, KeyboardAvoidingView, Platform, AppState, ActivityIndicator, BackHandler
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
+import { startMobilePhoneLogin, finishMobilePhoneLogin } from './src/services/mobilePhoneLogin';
 import { DriverFocusedInput as TextInput, DriverFocusContext, useDriverFocusController } from './src/services/DriverFocusedInput';
 import DemoMode from './src/screens/DemoMode';
 import { pushRegistration } from './src/services/pushRegistration';
@@ -29,10 +30,10 @@ import { installNotificationPresentation, isAdminMessageResponse } from './src/s
 import SosAlarmDuty from './src/services/SosAlarmDuty';
 import EmergencyButton, { useLocalEmergencyAlarm } from './src/services/EmergencyButton';
 import {
-  requestOtp, verifyOtp, signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
   createTaxiBooking, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, confirmSharingHomePickupAdvance,
-  getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, sendMyParcelOtp, verifyMyParcelOtp,
+  getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, listMyParcelHandoverCodes, generateParcelHandoverOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingPassengerInsurance, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, bookSharingSeatNumbersWithPassengers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
@@ -210,7 +211,7 @@ const words = {
     hotelService: 'होटल और होमस्टे',
     tour: 'टूर पैकेज', tourismExplorer: 'पर्यटन स्थल खोजें',
     parcel: 'पार्सल सेवा', parcelBookings: 'पार्सल बुकिंग प्रबंधन',
-    history: 'बुकिंग हिस्ट्री', adminMessages: 'मैसेज सेंटर', notifications: 'सूचनाएँ / Notifications',
+    parcelHandover: 'पार्सल देने / लेने का OTP', history: 'बुकिंग हिस्ट्री', adminMessages: 'मैसेज सेंटर', notifications: 'सूचनाएँ / Notifications',
     supportInbox: 'Help & Support संदेश', support: 'सहायता और शिकायत', subscription: 'ड्राइवर सब्सक्रिप्शन', subscriptionPayments: 'सब्सक्रिप्शन पेमेंट जाँच',
     profile: 'मेरी प्रोफाइल',
     register: 'रजिस्ट्रेशन',
@@ -284,7 +285,7 @@ const words = {
     hotelService: 'Hotel & Homestay',
     tour: 'Tour Packages', tourismExplorer: 'Explore Destinations',
     parcel: 'Parcel Service', parcelBookings: 'Parcel Booking Management',
-    history: 'Booking History', adminMessages: 'Message Center', notifications: 'Notifications',
+    parcelHandover: 'Parcel handover OTP', history: 'Booking History', adminMessages: 'Message Center', notifications: 'Notifications',
     support: 'Help & Complaints', subscription: 'Driver Subscription', subscriptionPayments: 'Subscription Payment Review',
     profile: 'My Profile',
     register: 'Registration',
@@ -356,7 +357,7 @@ const ADMIN_MENU_GROUPS = [
 ];
 
 const menu = {
-  customer: ['taxi', 'tour', 'parcel', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
+  customer: ['taxi', 'tour', 'parcel', 'parcelHandover', 'history', 'notifications', 'supportInbox', 'support', 'profile'],
   vehicle_owner: [],
   driver: ['register', 'driverVehicles', 'addVehicle', 'serviceAreasDriver', 'publishTrip', 'publishPersonalRoute', 'documents', 'subscription', 'rides', 'parcelRides', 'earnings', 'notifications', 'supportInbox', 'support'],
   hotel: ['register', 'hotelLocation', 'rooms', 'availability', 'hotelPhotos', 'hotelDocuments', 'bookings', 'earnings', 'supportChat', 'supportInbox', 'notifications', 'support', 'profile'],
@@ -366,7 +367,7 @@ const menu = {
 const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   taxi: '🚕', local: '🚖', outstation: '🚙',
   hotelLocation: '📍', hotelService: '🏨', tour: '🏔️', tourismExplorer: '🗺️', parcel: '📦',
-  history: '📋', support: '☎️', profile: '👤',
+  parcelHandover: '🔐', history: '📋', support: '☎️', profile: '👤',
   register: '📝', documents: '📄', rides: '🚘',
   earnings: '💰', rooms: '🛏️', availability: '📅',
   bookings: '📖', hotelPhotos: '🖼️', hotelDocuments: '📄', approvals: '✅', hotelPhotoReview: '🖼️', hotelDocumentReview: '📄', driverDocumentReview: '🚘', driverVehicleReview: '🚗', seatLayouts: '💺', vehicleOwnerReview: '🪪', fares: '💵', routeFares: '🛣️',
@@ -435,6 +436,8 @@ export default function App() {
   const emergencyIdentity = useRef(null);
   emergencyIdentity.current = sessionUser?.id || null;
   const [otpSent, setOtpSent] = useState(false);
+  const [loginChallenge, setLoginChallenge] = useState(null);
+  const loginRequestRef = useRef(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [tourPackages, setTourPackages] = useState([]);
@@ -612,7 +615,15 @@ export default function App() {
   const [pendingHomePickupRequests, setPendingHomePickupRequests] = useState([]);
   const [rideOtpSentBookings, setRideOtpSentBookings] = useState([]);
   const [driverParcelRows, setDriverParcelRows] = useState([]);
-  const [parcelOtpSent, setParcelOtpSent] = useState({});
+  const [parcelHandoverRows,setParcelHandoverRows]=useState([]);
+  const [parcelHandoverCodes,setParcelHandoverCodes]=useState({});
+  useEffect(()=>{
+    if(page!=='parcelHandover'){if(Object.keys(parcelHandoverCodes).length)setParcelHandoverCodes({});return;}
+    const entries=Object.entries(parcelHandoverCodes);
+    if(!entries.length)return;
+    const timer=setTimeout(()=>setParcelHandoverCodes(old=>Object.fromEntries(Object.entries(old).filter(([,x])=>x.expiresAt>Date.now()))),Math.max(10,Math.min(...entries.map(([,x])=>x.expiresAt))-Date.now()));
+    return ()=>clearTimeout(timer);
+  },[page,parcelHandoverCodes]);
   const [parcelProofPhotos, setParcelProofPhotos] = useState({});
   const [parcelSignaturePhotos, setParcelSignaturePhotos] = useState({});
   const [ownedHotels, setOwnedHotels] = useState([]);
@@ -1191,40 +1202,45 @@ export default function App() {
 
   const validateLoginPhone = () => {
     const digits = authPhone.replace(/\D/g, '');
-    if (!/^\d{10}$/.test(digits)) {
+    if (!/^[6-9]\d{9}$/.test(digits)) {
       throw new Error(lang === 'hi' ? 'कृपया 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें।' : 'Enter a valid 10-digit Indian mobile number.');
     }
     return `+91${digits}`;
   };
 
-  const sendLoginOtp = () => runBusy(async () => {
-    const phone = validateLoginPhone();
-    await requestOtp(phone);
-    setOtpSent(true);
-    setAuthCode('');
-    setOtpCooldown(60);
-    Alert.alert('OTP भेजा गया', 'SMS में आया OTP दर्ज करें।');
-  });
+  const sendLoginOtp = (forceMissedCall = false) => {
+    if(loginRequestRef.current || busy)return;
+    loginRequestRef.current=true;
+    return Promise.resolve(runBusy(async () => {
+      const phone = validateLoginPhone();
+      const challenge = await startMobilePhoneLogin(phone, lang, forceMissedCall === true);
+      setLoginChallenge(challenge);
+      setOtpSent(true);
+      setAuthCode('');
+      setOtpCooldown(60);
+    })).finally(()=>{loginRequestRef.current=false;});
+  };
 
-  const resendLoginOtp = () => runBusy(async () => {
-    if (otpCooldown > 0) throw new Error(`कृपया ${otpCooldown} सेकंड बाद OTP दोबारा भेजें।`);
-    const phone = validateLoginPhone();
-    await requestOtp(phone);
-    setAuthCode('');
-    setOtpCooldown(60);
-    Alert.alert('OTP दोबारा भेजा गया', 'नया SMS OTP दर्ज करें।');
-  });
+  const resendLoginOtp = () => {
+    if (otpCooldown > 0) return;
+    return sendLoginOtp(loginChallenge?.method === 'missed_call');
+  };
 
   const changeLoginPhone = (value) => {
     setAuthPhone(String(value || '').replace(/\D/g, '').slice(0, 10));
     setOtpSent(false);
+    setLoginChallenge(null);
     setAuthCode('');
     setOtpCooldown(0);
   };
 
-  const confirmLoginOtp = () => runBusy(async () => {
-    if (!authCode.trim()) throw new Error('OTP दर्ज करें।');
-    const verified = await verifyOtp(validateLoginPhone(), authCode.trim());
+  const confirmLoginOtp = () => {
+    if(loginRequestRef.current || busy)return;
+    loginRequestRef.current=true;
+    return Promise.resolve(runBusy(async () => {
+    if (loginChallenge?.method==='app_generated'&&!/^\d{6}$/.test(authCode.trim())) throw new Error(lang==='hi'?'छह अंकों का OTP दर्ज करें।':'Enter the six-digit OTP.');
+    const verified = await finishMobilePhoneLogin(validateLoginPhone(), loginChallenge, authCode.trim(), lang);
+    if(verified?.pending){Alert.alert(lang==='hi'?'मिस्ड कॉल अभी सत्यापित नहीं हुई':'Missed call not verified yet',lang==='hi'?'ऊपर दिए नंबर पर उसी मोबाइल नंबर से मिस्ड कॉल दें, फिर जाँचें।':'Give a missed call from the entered number, then check again.');return;}
     const verifiedUser = verified?.user || null;
     const verifiedSession = verified?.session || null;
     if (!verifiedUser || !verifiedSession?.access_token) {
@@ -1235,9 +1251,11 @@ export default function App() {
     setSessionUser(verifiedUser);
     await upsertMyProfile({ preferred_language: lang });
     setOtpSent(false);
+    setLoginChallenge(null);
     setAuthCode('');
-    Alert.alert('लॉगिन सफल', 'आपका मोबाइल नंबर सत्यापित हो गया है।');
-  });
+    Alert.alert(lang==='hi'?'लॉगिन सफल':'Login successful',lang==='hi'?'आपका मोबाइल नंबर सत्यापित हो गया है।':'Your mobile number is verified.');
+    })).finally(()=>{loginRequestRef.current=false;});
+  };
 
   const loadCharDham = () => runBusy(async () => {
     const rows = await getCharDhamRates();
@@ -5785,6 +5803,20 @@ export default function App() {
         {!adminSubscriptionPayments.length ? <Text style={styles.empty}>अभी कोई Subscription Payment Request नहीं है।</Text> : null}
       </>;
     }
+    if(page==='parcelHandover'&&role==='customer'){
+      const refresh=async()=>{setParcelHandoverCodes({});setParcelHandoverRows(await listMyParcelHandoverCodes()||[]);};
+      return <>
+        <Header title={lang==='hi'?'पार्सल देने / लेने का OTP':'Parcel handover OTP'} />
+        <Text style={styles.cardSub}>{lang==='hi'?'जिस नंबर पर पार्सल भेजा या मँगाया गया है, उसी नंबर से लॉगिन करें। केवल पार्सल देते या लेते समय OTP ड्राइवर को दिखाएँ।':'Sign in with the sender or receiver number used for the parcel. Show the OTP only at handover.'}</Text>
+        <Button title={lang==='hi'?'पार्सल सूची ताज़ा करें':'Refresh parcels'} onPress={()=>runBusy(refresh)} />
+        {!parcelHandoverRows.length?<Text style={styles.empty}>{lang==='hi'?'अभी आपके नंबर के लिए देने या लेने का पार्सल उपलब्ध नहीं है।':'No parcel is currently ready for handover to or from your number.'}</Text>:null}
+        {parcelHandoverRows.map(x=>{const k=x.booking_id+':'+x.challenge_type, code=parcelHandoverCodes[k];return <View key={k} style={styles.record}>
+          <Text style={styles.cardTitle}>{x.pickup} → {x.drop_location}</Text>
+          <Text style={styles.cardSub}>{x.challenge_type==='pickup'?(lang==='hi'?'पार्सल देना है':'Hand parcel to driver'):(lang==='hi'?'पार्सल लेना है':'Receive parcel from driver')}</Text>
+          {code&&code.expiresAt>Date.now()?<><Text selectable style={{fontSize:25,color:DARK,fontWeight:'900',textAlign:'center',letterSpacing:4,marginVertical:12}}>{code.otp}</Text><Text style={styles.cardSub}>{lang==='hi'?'यह OTP 5 मिनट तक मान्य है।':'This OTP is valid for 5 minutes.'}</Text></>:<Button title={lang==='hi'?'OTP बनाएँ':'Generate OTP'} disabled={busy} onPress={()=>runBusy(async()=>{const result=await generateParcelHandoverOtp(x.booking_id,x.challenge_type);setParcelHandoverCodes(old=>({...old,[k]:{otp:result.otp,expiresAt:Date.now()+Math.min(result.expires_in_seconds||300,300)*1000}}));})}/>}
+        </View>})}
+      </>;
+    }
     if (page === 'parcelDriver' && role === 'driver') {
       const refreshParcels = async () => setDriverParcelRows(await getMyTripParcels() || []);
       return <>
@@ -5796,18 +5828,18 @@ export default function App() {
           <Text style={styles.cardSub}>Status: {item.status} · {item.parcel_details?.description || 'Parcel'}</Text>
           <Text style={styles.cardSub}>Sender: {item.parcel_details?.sender_name || '—'} · Receiver: {item.parcel_details?.receiver_name || '—'}</Text>
           {item.status === 'accepted' ? <>
-            <Button title={parcelOtpSent[`${item.id}:pickup`] ? 'Pickup OTP दोबारा भेजें' : 'Sender को Pickup OTP भेजें'} color={ORANGE} onPress={() => runBusy(async () => { await sendMyParcelOtp(item.id,'pickup'); setParcelOtpSent(old => ({...old,[`${item.id}:pickup`]:true})); Alert.alert('OTP भेजा गया','Sender के मोबाइल पर Pickup OTP भेजा गया।'); })} />
-            {parcelOtpSent[`${item.id}:pickup`] ? <><TextInput fieldTitle={lang==='hi'?"पार्सल Pickup OTP":"Parcel pickup OTP"} style={styles.input} keyboardType="number-pad" maxLength={6} placeholder={lang==='hi'?"भेजने वाले का 6 अंकों का OTP":"Sender’s 6-digit OTP"} value={form[`parcel_pickup_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_pickup_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/><Button title="Pickup OTP सत्यापित करें" onPress={() => runBusy(async () => { await verifyMyParcelOtp(item.id,'pickup',form[`parcel_pickup_otp_${item.id}`]); await refreshParcels(); Alert.alert('Pickup सत्यापित','Parcel अब picked up है।'); })}/></> : null}
+            <Text style={styles.cardSub}>{lang==='hi'?'भेजने वाले को अपने मोबाइल से Devbhoomi Safar में पार्सल OTP खोलने और कोड दिखाने को कहें।':'Ask the sender to open Parcel handover OTP in Devbhoomi Safar and show their code.'}</Text>
+            <><TextInput fieldTitle={lang==='hi'?"पार्सल Pickup OTP":"Parcel pickup OTP"} style={styles.input} keyboardType="number-pad" maxLength={6} placeholder={lang==='hi'?"भेजने वाले का 6 अंकों का OTP":"Sender’s 6-digit OTP"} value={form[`parcel_pickup_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_pickup_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/><Button title="Pickup OTP सत्यापित करें" onPress={() => runBusy(async () => { await verifyMyParcelOtp(item.id,'pickup',form[`parcel_pickup_otp_${item.id}`]); await refreshParcels(); Alert.alert('Pickup सत्यापित','Parcel अब picked up है।'); })}/></>
           </> : null}
           {item.status === 'picked_up' ? <Button title="Parcel को Transit में डालें" onPress={() => runBusy(async () => { await setMyParcelInTransit(item.id); await refreshParcels(); })}/> : null}
           {item.status === 'in_transit' ? <>
-            <Button title={parcelOtpSent[`${item.id}:delivery`] ? 'Delivery OTP दोबारा भेजें' : 'Receiver को Delivery OTP भेजें'} color={ORANGE} onPress={() => runBusy(async () => { await sendMyParcelOtp(item.id,'delivery'); setParcelOtpSent(old => ({...old,[`${item.id}:delivery`]:true})); Alert.alert('OTP भेजा गया','Receiver के मोबाइल पर Delivery OTP भेजा गया।'); })}/>
-            {parcelOtpSent[`${item.id}:delivery`] ? <>
+            <Text style={styles.cardSub}>{lang==='hi'?'प्राप्तकर्ता अपने सत्यापित मोबाइल नंबर से ऐप में लॉगिन कर पार्सल OTP बनाएँगे। उनसे कोड लें।':'Ask the receiver to sign in with their verified number and generate their handover OTP.'}</Text>
+            <>
               <TextInput fieldTitle={lang==='hi'?"पार्सल Delivery OTP":"Parcel delivery OTP"} style={styles.input} keyboardType="number-pad" maxLength={6} placeholder={lang==='hi'?"प्राप्तकर्ता का 6 अंकों का OTP":"Recipient’s 6-digit OTP"} value={form[`parcel_delivery_otp_${item.id}`] || ''} onChangeText={v=>update(`parcel_delivery_otp_${item.id}`,v.replace(/\D/g,'').slice(0,6))}/>
               <Button title={parcelProofPhotos[item.id] ? 'Delivery Photo चुनी गई ✓' : 'Delivery Photo लें / चुनें'} onPress={()=>chooseParcelProofImage(item.id,'delivery')}/>
               <Button title={parcelSignaturePhotos[item.id] ? 'Receiver Signature Photo चुनी गई ✓' : 'Receiver Signature फोटो लें / चुनें'} onPress={()=>chooseParcelProofImage(item.id,'signature')}/>
               <Button title="OTP + Photo + Signature से Delivery Confirm करें" color={SUCCESS} onPress={()=>runBusy(async()=>{await verifyMyParcelOtp(item.id,'delivery',form[`parcel_delivery_otp_${item.id}`],parcelProofPhotos[item.id],parcelSignaturePhotos[item.id]);await refreshParcels();Alert.alert('Delivery Confirmed','Receiver OTP और दोनों proof सुरक्षित दर्ज हो गए।');})}/>
-            </> : null}
+            </>
           </> : null}
         </View>)}
         {!driverParcelRows.length ? <Text style={styles.empty}>अभी आपकी Trip पर कोई accepted Parcel booking नहीं है।</Text> : null}
@@ -6288,6 +6320,7 @@ export default function App() {
             setAuthPhone('');
             setAuthCode('');
             setOtpSent(false);
+            setLoginChallenge(null);
             setOtpCooldown(0);
             go('adminSecret');
           }
@@ -6369,16 +6402,23 @@ export default function App() {
                   <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
                     <Text style={{ color:'#172B4D', fontSize:16, fontWeight:'800' }}>🇮🇳 +91</Text>
                   </View>
-                  <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder={lang==='hi'?"जैसे: 98•••••••• (10 अंक)":"E.g. 98•••••••• (10 digits)"} keyboardType="number-pad" maxLength={10} value={authPhone} onChangeText={changeLoginPhone} />
+                  <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder={lang==='hi'?"जैसे: 98•••••••• (10 अंक)":"E.g. 98•••••••• (10 digits)"} keyboardType="number-pad" maxLength={10} value={authPhone} editable={!busy} onChangeText={changeLoginPhone} />
                 </View>
-                {otpSent && <>
-                  <Text style={styles.cardSub}>OTP इस नंबर पर भेजा गया: +91 {authPhone}</Text>
-                  <TextInput fieldTitle={lang==='hi'?"सत्यापन OTP":"Verification OTP"} style={styles.input} placeholder={lang==='hi'?"प्राप्त OTP: ••••••":"Received OTP: ••••••"} keyboardType="number-pad" value={authCode} onChangeText={setAuthCode} />
-                  <Button title="मोबाइल नंबर बदलें" onPress={() => changeLoginPhone(authPhone)} color="#777" />
-                  <Text style={styles.cardSub}>{otpCooldown > 0 ? `OTP दोबारा भेज सकते हैं: ${otpCooldown} सेकंड बाद` : 'OTP नहीं मिला? अब दोबारा भेज सकते हैं।'}</Text>
+                {otpSent && loginChallenge?.method==='missed_call' && <>
+                  <Text style={styles.cardTitle}>{lang==='hi'?'पहली बार मोबाइल सत्यापन':'First-time mobile verification'}</Text>
+                  <Text style={styles.cardSub}>{lang==='hi'?'अपने दर्ज किए हुए मोबाइल नंबर से नीचे दिए नंबर पर मिस्ड कॉल दें। फिर जाँचें।':'Give a missed call from your entered mobile number to the number below, then check.'}</Text>
+                  <Text selectable style={{fontSize:22,fontWeight:'800',color:DARK,textAlign:'center',marginVertical:8}}>{loginChallenge.callNumber}</Text>
+                  <Button title={lang==='hi'?'मिस्ड कॉल दें':'Give missed call'} disabled={busy} onPress={()=>{const n=loginChallenge.callNumber;if(/^\+?[0-9]{8,15}$/.test(n))Linking.openURL('tel:'+n).catch(()=>Alert.alert(lang==='hi'?'फोन नहीं खुला':'Could not open dialler'));}} />
                 </>}
-                <Button title={otpSent ? 'OTP सत्यापित करें' : 'OTP भेजें'} onPress={otpSent ? confirmLoginOtp : sendLoginOtp} />
-                {otpSent && <Button title={otpCooldown > 0 ? `OTP दोबारा भेजें (${otpCooldown}s)` : 'OTP दोबारा भेजें'} onPress={resendLoginOtp} disabled={otpCooldown > 0 || busy} color="#777" />}
+                {otpSent && loginChallenge?.method==='app_generated' && <>
+                  <Text style={styles.cardSub}>{lang==='hi'?'आपके सत्यापित फोन के लिए नया OTP:':'New OTP for your verified device:'}</Text>
+                  <Text selectable style={{fontSize:24,fontWeight:'800',color:DARK,textAlign:'center',letterSpacing:4,marginVertical:8}}>{loginChallenge.code}</Text>
+                  <TextInput fieldTitle={lang==='hi'?'ऊपर दिखा OTP लिखें':'Enter OTP shown above'} style={styles.input} placeholder="••••••" keyboardType="number-pad" maxLength={6} value={authCode} onChangeText={v=>setAuthCode(String(v).replace(/\D/g,'').slice(0,6))} />
+                </>}
+                <Button title={otpSent ? (loginChallenge?.method==='missed_call'?(lang==='hi'?'मिस्ड कॉल सत्यापित करें':'Check missed call'):(lang==='hi'?'OTP सत्यापित करें':'Verify OTP')) : (lang==='hi'?'मोबाइल सत्यापित करें':'Verify mobile number')} onPress={otpSent ? confirmLoginOtp : ()=>sendLoginOtp()} disabled={busy} />
+                {otpSent && <><Button title={lang==='hi'?'मोबाइल नंबर बदलें':'Change mobile number'} onPress={() => changeLoginPhone(authPhone)} disabled={busy} color="#777" />
+                  <Button title={otpCooldown>0?(lang==='hi'?`नया सत्यापन (${otpCooldown}s)`:`New verification (${otpCooldown}s)`):(lang==='hi'?'नया सत्यापन शुरू करें':'Start new verification')} onPress={resendLoginOtp} disabled={otpCooldown>0||busy} color="#777" />
+                </>}
               </> : <Button title="Logout" onPress={() => runBusy(async () => { const userId = sessionUser.id;
                 await pushRegistration.revoke(userId, { suspend:true, preservePreference:true });
                 try { await signOut(); setSessionUser(null); }
@@ -6495,6 +6535,8 @@ export default function App() {
                     runBusy(async () => { const rows = await getMyHotels(); setOwnedHotels(rows || []); const threads = await getHotelSupportThreads(); setChatThreads(threads || []); go('supportChat'); });
                   } else if (role === 'hotel' && (k === 'rooms' || k === 'availability' || k === 'hotelLocation' || k === 'hotelPhotos' || k === 'hotelDocuments')) {
                     runBusy(async () => { const rows = await getMyHotels(); setOwnedHotels(rows || []); setSelectedHotelPhoto(null); if(['rooms','hotelPhotos'].includes(k) && rows?.length===1){setHotelPhotoRows(await getMyHotelImages(rows[0].id)||[]);go(k,k==='rooms'?roomDraft(rows[0].id):{hotel_id:rows[0].id,image_type:'gallery'});}else{setHotelPhotoRows([]);go(k);} });
+                  } else if (role==='customer' && k==='parcelHandover') {
+                    runBusy(async()=>{setParcelHandoverCodes({});setParcelHandoverRows(await listMyParcelHandoverCodes()||[]);go('parcelHandover');});
                   } else if (role === 'driver' && k === 'parcelRides') {
                     runBusy(async () => { const rows = await getMyTripParcels(); setDriverParcelRows(rows || []); go('parcelDriver'); });
                   } else if (role === 'driver' && k === 'subscription') {
