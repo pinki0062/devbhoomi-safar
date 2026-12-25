@@ -1,4 +1,4 @@
-name: Staging APK and public Maestro QA
+name: Staging v379 API35 direct startup and public Maestro QA
 on:
   push:
     branches:
@@ -46,7 +46,7 @@ jobs:
           const fs=require('fs');
           const app=require('./app.json').expo;
           const code=fs.readFileSync('src/services/supabase.js','utf8');
-          if(app.android.package!=='com.devbhoomisafar.app' || app.android.versionCode!==378) throw Error('Unexpected app identity');
+          if(app.android.package!=='com.devbhoomisafar.app' || app.android.versionCode!==379) throw Error('Unexpected app identity');
           if(!code.includes("https://skjrjqavyarvvqbuveyn.supabase.co") || code.includes('azxlgjqxhncamdykdzjn')) throw Error('Not staging-only source');
           if(!fs.existsSync('package-lock.json')) throw Error('Lockfile missing');
           NODE
@@ -77,7 +77,7 @@ jobs:
           test -s "$apk"
           "$sdk/apksigner" verify "$apk"
           "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/dsafar-badging.txt"
-          grep -F "package: name='com.devbhoomisafar.app' versionCode='378'" "$RUNNER_TEMP/dsafar-badging.txt"
+          grep -F "package: name='com.devbhoomisafar.app' versionCode='379'" "$RUNNER_TEMP/dsafar-badging.txt"
           mkdir -p staging-candidate
           cp "$apk" staging-candidate/devbhoomi-safar-staging.apk
           python3 - <<'PY'
@@ -89,25 +89,28 @@ jobs:
               assert bundles, 'No JS/Hermes bundle'
               payload=b''.join(z.read(n) for n in bundles)
               def has(ref): return any(ref.encode(enc) in payload for enc in ('utf-8','utf-16le'))
-              assert has('skjrjqavyarvvqbuveyn') and not has('azxlgjqxhncamdykdzjn'), 'Staging bundle check failed'
+              assert has('https://skjrjqavyarvvqbuveyn.supabase.co') and not has('azxlgjqxhncamdykdzjn'), 'Staging bundle check failed'
+              import re
+              key=re.search(r"const SUPABASE_PUBLISHABLE_KEY\s*=\s*'([^']+)'",pathlib.Path('src/services/supabase.js').read_text())
+              assert key and key.group(1).startswith('sb_publishable_') and has(key.group(1)), 'Configured public client key missing in compiled bundle'
               assert any(n.startswith('lib/x86_64/') and n.endswith('.so') for n in entries), 'Emulator ABI missing'
               assert any(n.startswith('lib/arm64-v8a/') and n.endswith('.so') for n in entries), 'ARM64 ABI missing'
           with apk.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
-          receipt=dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=378,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
+          receipt=dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=379,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
           pathlib.Path('staging-candidate/build-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
           print('Verified staging candidate SHA-256:',sha)
           PY
       - name: Save the verified test candidate
         uses: actions/upload-artifact@v4
         with:
-          name: DSafar-Staging-Maestro-Candidate
+          name: DSafar-Staging-v379-Maestro-Candidate
           path: staging-candidate/
           if-no-files-found: error
           retention-days: 7
   public-maestro:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
         with:
@@ -122,7 +125,7 @@ jobs:
           packages: 'platform-tools build-tools;36.0.0'
       - uses: actions/download-artifact@v4
         with:
-          name: DSafar-Staging-Maestro-Candidate
+          name: DSafar-Staging-v379-Maestro-Candidate
           path: staging-candidate
       - name: Install official Maestro CLI and check Android tools
         shell: bash
@@ -146,6 +149,70 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # API34 showed a Pixel Launcher ANR over an already rendered Home; API35 displayed the same APK normally.
+          cat > "$RUNNER_TEMP/dsafar-direct-home.py" <<'PY'
+          import argparse, hashlib, importlib.util, json, pathlib, re, subprocess, tempfile, time, xml.etree.ElementTree as ET
+          from datetime import datetime, timezone
+          p=argparse.ArgumentParser();p.add_argument('--device',required=True);p.add_argument('--apk',type=pathlib.Path,required=True);p.add_argument('--receipt',type=pathlib.Path,required=True)
+          a=p.parse_args();pkg='com.devbhoomisafar.app';adb=['adb','-s',a.device];root=pathlib.Path.cwd();out=root/'qa-results';out.mkdir(exist_ok=True)
+          spec=importlib.util.spec_from_file_location('runner',root/'qa/maestro/run.py');runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
+          data=runner.check();receipt,device=runner.verify_candidate(a,data);assert receipt['version_code']==379
+          report={'candidate':receipt,'device':device,'android_api':35,'acceptance':'NOT_CERTIFIED','direct_home_verified':False,'samples':[]}
+          def save():
+              (out/'startup-gate.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          def call(args,timeout=30,binary=False):
+              try:
+                  r=subprocess.run(adb+args,capture_output=True,timeout=timeout)
+                  return r.returncode,r.stdout if binary else r.stdout.decode(errors='replace'),r.stderr.decode(errors='replace')
+              except (subprocess.SubprocessError,OSError):return -1,b'' if binary else '','TIMEOUT_OR_TOOL_ERROR'
+          def screenshot(path):
+              rc,png,_=call(['exec-out','screencap','-p'],25,True)
+              if rc==0 and png.startswith(b'\x89PNG\r\n\x1a\n'):
+                  path.write_bytes(png)
+                  return hashlib.sha256(png).hexdigest()
+              return None
+          def inspect(attempt):
+              rc,pid,_=call(['shell','pidof',pkg]);alive=rc==0 and bool(pid.strip())
+              rc,w,_=call(['shell','dumpsys','window']);focused=any(pkg in l for l in w.splitlines() if 'mCurrentFocus=' in l or 'mFocusedApp=' in l)
+              path='/sdcard/dsafar-direct-home.xml';call(['shell','rm','-f',path],10)
+              rc,stdout,stderr=call(['shell','uiautomator','dump','--compressed',path],30)
+              row={'attempt':attempt,'app_alive':alive,'app_focused':focused,'uiautomator_idle_error':bool(re.search(r'idle state|wait.*idle',stdout+'\n'+stderr,re.I)),'hierarchy_available':False,'brand_visible':False,'english_visible':False,'hindi_visible':False,'system_error_dialog':False}
+              if rc==0:
+                  rc,raw,_=call(['exec-out','cat',path],15)
+                  try:
+                      end=raw.rfind('</hierarchy>');assert end>=0
+                      nodes=list(ET.fromstring(raw[:end+12].strip()).iter('node'))
+                      app_text={n.get(k,'') for n in nodes if n.get('package')==pkg for k in ('text','content-desc')}
+                      all_text={n.get(k,'') for n in nodes for k in ('text','content-desc')}
+                      row.update(hierarchy_available=True,brand_visible='Devbhoomi Safar' in app_text,english_visible='English' in app_text,hindi_visible=bool({'हिंदी','हिन्दी'}&app_text),system_error_dialog=any(re.search(r'close app|keeps stopping|isn.t responding|not responding',v,re.I) for v in all_text))
+                  except (ET.ParseError,AssertionError):pass
+              call(['shell','rm','-f',path],10)
+              # All screenshots are from the fresh, unauthenticated emulator, before any public test.
+              path=out/('startup-'+str(attempt)+'.png');row['screenshot_sha256']=screenshot(path)
+              if not row['screenshot_sha256']:row['screenshot_unavailable']=True
+              row['home_verified']=bool(row['app_alive'] and row['app_focused'] and row['hierarchy_available'] and row['brand_visible'] and row['english_visible'] and row['hindi_visible'] and not row['system_error_dialog'] and row['screenshot_sha256'])
+              report['samples'].append(row);save();print('DIRECT_HOME_SAMPLE '+json.dumps(row,ensure_ascii=False),flush=True)
+              return row
+          save()
+          call(['shell','input','keyevent','KEYCODE_WAKEUP']);call(['shell','wm','dismiss-keyguard']);call(['shell','am','force-stop',pkg])
+          rc,clear,_=call(['shell','pm','clear',pkg]);assert rc==0 and 'Success' in clear
+          rc,component,_=call(['shell','cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',pkg]);component=next(l.strip() for l in reversed(component.splitlines()) if re.fullmatch(re.escape(pkg)+r'/[.A-Za-z0-9_.$]+',l.strip()))
+          call(['logcat','-b','all','-c']);rc,start,_=call(['shell','am','start','-W','-n',component],45);report['am_start_ok']=rc==0 and 'Status: ok' in start
+          time.sleep(12)
+          for attempt in range(1,6):
+              row=inspect(attempt)
+              if row['home_verified']:report['direct_home_verified']=True;break
+              if row['system_error_dialog']:break
+              time.sleep(5)
+          # Check app-specific fatal/ANR evidence; not an unrelated launcher process.
+          rc,raw,_=call(['logcat','-d','-b','all','-v','threadtime'],45);report['app_anr']=bool(re.search(r'ANR in '+re.escape(pkg),raw));report['app_androidruntime_process_record']=bool(re.search(r'Process: '+re.escape(pkg)+r'[^\n]*PID:',raw))
+          if report['app_anr'] or report['app_androidruntime_process_record']:report['direct_home_verified']=False
+          # Print only fixed, safe diagnostic fields. Raw logcat remains in runner memory.
+          report['finished_utc']=datetime.now(timezone.utc).isoformat();save()
+          print('DIRECT_HOME_GATE '+json.dumps({'direct_home_verified':report['direct_home_verified'],'app_anr':report['app_anr'],'app_androidruntime_process_record':report['app_androidruntime_process_record'],'candidate_sha256':receipt['sha256']},ensure_ascii=False),flush=True)
+          raise SystemExit(0 if report['am_start_ok'] and report['direct_home_verified'] else 2)
+          PY
+          python3 -m py_compile "$RUNNER_TEMP/dsafar-direct-home.py"
           cat > "$RUNNER_TEMP/dsafar-public-test.sh" <<'SH'
           #!/usr/bin/env bash
           set -euo pipefail
@@ -156,24 +223,28 @@ jobs:
           test "${#devices[@]}" -eq 1
           device="${devices[0]}"
           adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
+          python3 "$RUNNER_TEMP/dsafar-direct-home.py" --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device"
           python3 qa/maestro/run.py --run --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --profile public --confirm-disposable-staging --report qa-results/public-results.json
           SH
           chmod +x "$RUNNER_TEMP/dsafar-public-test.sh"
       - name: Run 11 public UI probes on the exact Staging APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: bash "$RUNNER_TEMP/dsafar-public-test.sh"
-      - name: Save status-only report (no screenshots, credentials or device logs)
+      - name: Save startup evidence and status-only public test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DSafar-Staging-Maestro-Public-Report
-          path: qa-results/public-results.json
+          name: DSafar-Staging-v379-Public-Report
+          path: |
+            qa-results/startup-gate.json
+            qa-results/startup-*.png
+            qa-results/public-results.json
           if-no-files-found: warn
           retention-days: 7
