@@ -35,7 +35,7 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devbhoomisafar.app",
-      "versionCode": 378,
+      "versionCode": 379,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
