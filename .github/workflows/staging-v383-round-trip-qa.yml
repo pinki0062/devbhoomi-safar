@@ -40,6 +40,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
+          git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
           test "$(git rev-parse HEAD:App.js)" = 'd659a47d02bc7249117b97b0ec0f67d77dba931c'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '3628537ab05cc4f000444090cff0363995578616'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '2f67ab7b81880d29af9b9d256f1cb008cb687238'
@@ -148,6 +150,8 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
+          git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
           test "$(git rev-parse HEAD:App.js)" = 'd659a47d02bc7249117b97b0ec0f67d77dba931c'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '3628537ab05cc4f000444090cff0363995578616'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '2f67ab7b81880d29af9b9d256f1cb008cb687238'
