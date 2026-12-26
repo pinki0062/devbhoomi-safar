@@ -1,0 +1,8 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/customer.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Parcel handover OTP"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Parcel handover OTP"}}
+- {"scrollUntilVisible":{"element":{"text":"Refresh parcels"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Refresh parcels"}}
+- {"extendedWaitUntil":{"visible":{"text":"Refresh parcels"},"timeout":30000}}

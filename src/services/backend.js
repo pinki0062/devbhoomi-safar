@@ -1,3 +1,9 @@
+import { prepareHotelPhoto } from './hotelPhotoMedia';
+import { makePhotoUploadKey, identifyPhoto } from './photoBinary.mjs';
+import { identifyDocument, matchesFileSignature, decodeGeneratedPng } from './storageBinary.mjs';
+import { readStorageFile } from './storageFile';
+import { friendlyError } from './userFacingErrors.mjs';
+import { validateRoomDraft } from './hotelRoomDetails.mjs';
 // Devbhoomi Safar backend service layer.
 // Configure src/services/supabase.js before using these methods.
 // All writes run through the signed-in user's session and existing RLS/RPC rules.
@@ -254,15 +260,9 @@ export async function getAdminTourPackages() { await currentUser(); return attac
 export async function uploadAdminTourPackageImage({ uri, fileName }) {
   const user = await currentUser();
   if (!uri) throw new Error('टूर पैकेज की फोटो चुनें।');
-  const cleanName = (fileName || `tour-package-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-  const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  if (!['jpg','jpeg','png','webp'].includes(ext)) throw new Error('केवल JPG, PNG या WEBP फोटो चुनें।');
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से पैकेज फोटो पढ़ी नहीं जा सकी।');
-  const body = await response.blob();
-  if (body.size > 5 * 1024 * 1024) throw new Error('पैकेज फोटो 5 MB से छोटी होनी चाहिए।');
-  const path = `${user.id}/${Date.now()}-${cleanName}`;
+  const body = await readStorageFile(uri, 5 * 1024 * 1024);
+  const {extension,contentType}=identifyPhoto(body);
+  const path = `${user.id}/${makePhotoUploadKey()}.${extension}`;
   const uploaded = await supabase.storage.from('tour-package-images').upload(path, body, { contentType, upsert: false });
   if (uploaded.error) throw uploaded.error;
   return path;
@@ -438,14 +438,9 @@ export async function createParcelBooking({ pickup, drop_location, parcel_detail
   const user = await currentUser();
   let photoPath = null;
   if (parcel_photo_uri) {
-    const cleanName = (parcel_photo_name || `parcel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const extension = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-    const contentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
-    const path = `${user.id}/${Date.now()}-${cleanName}`;
-    const response = await fetch(parcel_photo_uri);
-    if (!response.ok) throw new Error('फोन से पार्सल फोटो पढ़ी नहीं जा सकी।');
-    const body = await response.blob();
-    if (body.size > 5 * 1024 * 1024) throw new Error('पार्सल फोटो 5 MB से छोटी रखें।');
+    const body=await readStorageFile(parcel_photo_uri,5 * 1024 * 1024);
+    const {extension,contentType}=identifyPhoto(body);
+    const path=`${user.id}/${makePhotoUploadKey()}.${extension}`;
     const uploaded = await supabase.storage.from('parcel-private').upload(path, body, { contentType, upsert:false });
     if (uploaded.error) throw uploaded.error;
     photoPath = path;
@@ -726,47 +721,57 @@ export async function getMyParcelBookings() {
 }
 export async function getMyTripParcels() { await currentUser(); return result(await supabase.rpc('driver_list_trip_parcels')); }
 export async function setMyParcelInTransit(bookingId) { await currentUser(); return result(await supabase.rpc('driver_set_parcel_in_transit', { p_booking_id: bookingId })); }
-export async function sendMyParcelOtp(bookingId, challengeType) {
+export async function listMyParcelHandoverCodes() {
   await currentUser();
-  const response = await supabase.functions.invoke('parcel-otp', { body: { action: 'send', booking_id: bookingId, challenge_type: challengeType } });
-  if (response.error) throw response.error;
-  if (response.data?.error) throw new Error(response.data.error);
-  if (response.data?.sent !== true) throw new Error('OTP भेजे जाने की पुष्टि नहीं मिली।');
+  return result(await supabase.rpc('list_my_parcel_handover_codes'));
+}
+export async function generateParcelHandoverOtp(bookingId, challengeType) {
+  await currentUser();
+  const response=await supabase.functions.invoke('parcel-otp',{body:{action:'generate',booking_id:bookingId,challenge_type:challengeType}});
+  if(response.error){
+    let info;try{info=await response.error.context?.json()}catch{}
+    throw new Error(info?.error||'पार्सल OTP अभी उपलब्ध नहीं है।');
+  }
+  if(response.data?.generated!==true||!/^\d{6}$/.test(response.data.otp))throw new Error('पार्सल OTP बनाने की पुष्टि नहीं हुई।');
   return response.data;
 }
 async function uploadParcelDriverProof(userId, bookingId, uri, label) {
   if (!uri) throw new Error('डिलीवरी फोटो और Receiver Signature दोनों जरूरी हैं।');
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से फोटो पढ़ी नहीं जा सकी।');
-  const body = await response.blob();
-  if (body.size > 5 * 1024 * 1024) throw new Error('प्रूफ फोटो 5 MB से छोटी रखें।');
-  const ext = (uri.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
-  const contentType = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
-  const path = `${userId}/parcel-${label}-${bookingId}-${Date.now()}.${ext === 'png' || ext === 'webp' ? ext : 'jpg'}`;
+  const body=await readStorageFile(uri,5 * 1024 * 1024);
+  const {extension,contentType}=identifyPhoto(body);
+  const path=`${userId}/parcel-${label}-${bookingId}-${makePhotoUploadKey()}.${extension}`;
   const uploaded = await supabase.storage.from('parcel-private').upload(path, body, { contentType, upsert: false });
   if (uploaded.error) throw uploaded.error;
   return path;
 }
 export async function verifyMyParcelOtp(bookingId, challengeType, otp, proofUri, signatureUri) {
   const user = await currentUser();
-  let proofPath = null, signaturePath = null;
+  let proofPath = null, signaturePath = null, verificationStarted=false, rejected=false;
   try {
+    if (!/^\d{6}$/.test(String(otp||''))) throw new Error('छह अंकों का पार्सल OTP लिखें।');
     if (challengeType === 'delivery') {
       proofPath = await uploadParcelDriverProof(user.id, bookingId, proofUri, 'delivery');
       signaturePath = await uploadParcelDriverProof(user.id, bookingId, signatureUri, 'signature');
     }
+    verificationStarted=true;
     const response = await supabase.functions.invoke('parcel-otp', { body: {
       action: 'verify', booking_id: bookingId, challenge_type: challengeType, otp,
       delivery_proof_path: proofPath, signature_path: signaturePath
     }});
-    if (response.error) throw response.error;
-    if (response.data?.error) throw new Error(response.data.error);
+    if (response.error) {
+      const status=response.error.context?.status;
+      rejected=Number.isInteger(status)&&status>=400&&status<500;
+      let detail;try{detail=await response.error.context?.json()}catch{}
+      throw new Error(rejected?(detail?.error||'पार्सल OTP सत्यापित नहीं हुआ।'):'सर्वर से पुष्टि नहीं मिली। दोबारा कोशिश करने से पहले पार्सल की स्थिति ताज़ा करें।');
+    }
+    if (response.data?.error) { rejected=true; throw new Error(response.data.error); }
     if (challengeType === 'pickup' && response.data?.parcel_status !== 'picked_up') throw new Error('Pickup OTP verification was not confirmed.');
     if (challengeType === 'delivery' && response.data?.parcel_status !== 'delivered') throw new Error('Delivery OTP verification was not confirmed.');
     return response.data;
   } catch (error) {
     const paths = [proofPath, signaturePath].filter(Boolean);
-    if (paths.length) await supabase.storage.from('parcel-private').remove(paths);
+    // Do not delete proof after an ambiguous network failure: verification may have committed.
+    if (paths.length && (!verificationStarted || rejected)) await supabase.storage.from('parcel-private').remove(paths);
     throw error;
   }
 }
@@ -774,7 +779,7 @@ export async function getAvailableHotels() {
   // Never fetch owner contact, owner identity or registration number into the
   // public customer listing. Contact details require a separate confirmed-booking RPC.
   const hotels = result(await supabase.from('hotels')
-    .select('id,name,address,description,category,facilities,amenities,latitude,longitude,place_id,approval_status,created_at,hotel_rooms(id,hotel_id,room_type,total_inventory,price_per_night,active),hotel_images(id,hotel_id,storage_path,image_type,is_cover,approval_status,created_at)')
+    .select('id,name,address,description,category,facilities,amenities,latitude,longitude,place_id,approval_status,created_at,hotel_rooms(id,hotel_id,room_type,total_inventory,price_per_night,active,max_adults,max_children,bed_type,air_conditioned,attached_bathroom,hot_water,gst_included,extra_bed_charge,room_facilities,archived_at),hotel_images(id,hotel_id,room_id,storage_path,image_type,is_cover,approval_status,created_at)')
     .eq('approval_status', 'approved')
     .order('created_at', { ascending: false }));
 
@@ -793,8 +798,8 @@ export async function getAvailableHotels() {
     const visibleImages = imagesWithUrls.filter(image => image.image_url);
     return {
       ...hotel,
-      hotel_images: visibleImages.map(({ id, hotel_id, image_type, is_cover, approval_status, created_at, image_url }) => ({ id, hotel_id, image_type, is_cover, approval_status, created_at, image_url })),
-      cover_image_url: visibleImages.find(image => image.is_cover)?.image_url || visibleImages[0]?.image_url || null
+      hotel_images: visibleImages.map(({ id, hotel_id, room_id, image_type, is_cover, approval_status, created_at, image_url }) => ({ id, hotel_id, room_id, image_type, is_cover, approval_status, created_at, image_url })),
+      cover_image_url: visibleImages.find(image => !image.room_id && image.is_cover)?.image_url || visibleImages.find(image => !image.room_id)?.image_url || null
     };
   }));
 }
@@ -1061,6 +1066,9 @@ export async function getAdminTaxiDriverLiveLocation(bookingId) {
   return Array.isArray(rows) ? rows[0] || null : rows;
 }
 
+// Explicit projection: phone is only exposed through authorized owner/admin RPCs.
+const HOTEL_NON_CONTACT_COLUMNS = 'id,owner_id,name,address,description,amenities,approval_status,created_at,latitude,longitude,place_id,category,owner_name,registration_number,facilities';
+
 // HOTEL OWNER: submit a hotel and room records; public listing still requires admin approval.
 export async function registerMyHotel({ name, category, owner_name, owner_phone, registration_number, facilities = [], address, description = '', latitude = null, longitude = null, place_id = null }) {
   const user = await currentUser();
@@ -1075,7 +1083,7 @@ export async function registerMyHotel({ name, category, owner_name, owner_phone,
     owner_phone: String(owner_phone).replace(/\D/g,''), registration_number: String(registration_number || '').trim() || null,
     facilities: cleanFacilities, amenities: cleanFacilities, address: address.trim(), description,
     latitude, longitude, place_id, approval_status: 'pending'
-  }).select().single());
+  }).select(HOTEL_NON_CONTACT_COLUMNS).single());
 }
 export async function updateMyHotelLocation({ hotelId, address, latitude = null, longitude = null, placeId = null }) {
   await currentUser();
@@ -1101,9 +1109,25 @@ export async function addHotelRoom({ hotelId, roomType, totalInventory, pricePer
     price_per_night: rate, active: false
   }).select().single());
 }
+export async function saveMyHotelRoom(form) {
+  const user = await currentUser();
+  const values = validateRoomDraft(form);
+  const hotel = result(await supabase.from('hotels').select('id').eq('id',values.hotel_id).eq('owner_id',user.id).single());
+  if (!hotel) throw new Error('यह होटल आपके खाते से जुड़ा नहीं है।');
+  if (form.room_id) {
+    const {hotel_id, ...changes} = values;
+    return result(await supabase.from('hotel_rooms').update(changes).eq('id',form.room_id).eq('hotel_id',hotel_id).is('archived_at',null).select().single());
+  }
+  return result(await supabase.from('hotel_rooms').insert({...values,active:false}).select().single());
+}
+export async function archiveMyHotelRoom(hotelId, roomId) {
+  await currentUser();
+  return result(await supabase.from('hotel_rooms').update({active:false,archived_at:new Date().toISOString()})
+    .eq('id',roomId).eq('hotel_id',hotelId).is('archived_at',null).select().single());
+}
 export async function getMyHotels() {
   const user = await currentUser();
-  return result(await supabase.from('hotels').select('*,hotel_rooms(*)').eq('owner_id', user.id).order('created_at', { ascending: false }));
+  return result(await supabase.from('hotels').select(HOTEL_NON_CONTACT_COLUMNS + ',hotel_rooms(*)').eq('owner_id', user.id).order('created_at', { ascending: false }));
 }
 export async function setMyHotelRoomActive(roomId, active) {
   const user = await currentUser();
@@ -1117,43 +1141,69 @@ export async function setMyHotelRoomActive(roomId, active) {
 
 // HOTEL OWNER: upload a photo to the private bucket. The database/storage
 // policies keep the file in the owner's folder and create a pending review row.
-export async function uploadMyHotelImage({ hotelId, uri, fileName, imageType = 'gallery', isCover = false }) {
+export async function uploadMyHotelImage({ hotelId, roomId = null, uri, width, height, fileSize, uploadKey, imageType = 'gallery', isCover = false, onProgress = () => {} }) {
   const user = await currentUser();
-  if (!hotelId || !uri) throw new Error('होटल और फोटो दोनों चुनना जरूरी है।');
-
+  if (!hotelId) throw friendlyError('hotel_select');
+  if (!uri) throw friendlyError('photo_select');
   const hotel = result(await supabase.from('hotels').select('id,owner_id')
     .eq('id', hotelId).eq('owner_id', user.id).single());
-  if (!hotel) throw new Error('यह होटल आपके खाते से जुड़ा नहीं है।');
+  if (!hotel) throw friendlyError('hotel_select');
+  if (!['exterior','room','gallery'].includes(imageType)) throw friendlyError('invalid');
+  if (imageType === 'room') {
+    if (!roomId) throw friendlyError('room_select');
+    const room = result(await supabase.from('hotel_rooms').select('id').eq('id',roomId).eq('hotel_id',hotelId).is('archived_at',null).maybeSingle());
+    if (!room) throw friendlyError('room_select');
+  } else if (roomId) throw friendlyError('invalid');
 
-  const cleanName = (fileName || `hotel-${Date.now()}.jpg`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const extension = (cleanName.split('.').pop() || 'jpg').toLowerCase();
-  const contentType = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
-  const storagePath = `${user.id}/${hotelId}/${Date.now()}-${cleanName}`;
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से फोटो पढ़ी नहीं जा सकी।');
-  const fileBody = await response.blob();
-  if (fileBody.size > 10 * 1024 * 1024) throw new Error('फोटो का आकार 10 MB से कम रखें।');
+  const key = uploadKey || makePhotoUploadKey();
+  if (!/^[a-f0-9]{32}$/.test(key)) throw friendlyError('invalid');
+  const {buffer,extension,contentType} = await prepareHotelPhoto({uri,width,height,fileSize,onProgress});
+  const storagePath = `${user.id}/${hotelId}/${key}.${extension}`;
+  const bucket = supabase.storage.from('hotel-images');
+  const findSaved = async () => result(await supabase.from('hotel_images').select('*')
+    .eq('storage_path',storagePath).eq('hotel_id',hotelId).eq('owner_id',user.id).maybeSingle());
+  const checked = row => {
+    if ((row.room_id || null) !== roomId || row.image_type !== imageType) throw friendlyError('invalid');
+    return row;
+  };
+  const withPreview = async row => {
+    try {
+      const signed = await bucket.createSignedUrl(storagePath,60*60);
+      return {...row,image_url:signed.data?.signedUrl || uri};
+    } catch { return {...row,image_url:uri}; }
+  };
+  const existing = await findSaved();
+  if (existing) return withPreview(checked(existing));
 
-  const upload = await supabase.storage.from('hotel-images').upload(storagePath, fileBody, {
-    contentType, upsert: false
-  });
-  if (upload.error) throw upload.error;
-
+  onProgress('uploading');
+  const upload = await bucket.upload(storagePath, buffer, {contentType,upsert:false});
+  if (upload.error) {
+    // The same immutable key is deliberately reused after an interrupted attempt.
+    // No overwrite and no new metadata unless this owner's object really exists.
+    const duplicate = String(upload.error.statusCode)==='409' || Number(upload.error.status)===409 ||
+      /already exists|duplicate/i.test(String(upload.error.message));
+    if (!duplicate) throw upload.error;
+    const existingFile = await bucket.createSignedUrl(storagePath,60);
+    if (existingFile.error || !existingFile.data?.signedUrl) throw upload.error;
+  }
+  onProgress('saving');
   const saved = await supabase.from('hotel_images').insert({
-    hotel_id: hotelId,
-    owner_id: user.id,
-    storage_path: storagePath,
-    image_type: imageType,
-    is_cover: Boolean(isCover),
-    approval_status: 'pending'
+    hotel_id:hotelId, owner_id:user.id, storage_path:storagePath,
+    image_type:imageType, ...(roomId ? {room_id:roomId} : {}),
+    is_cover:Boolean(isCover) && !roomId, approval_status:'pending'
   }).select().single();
-
   if (saved.error) {
-    // Avoid leaving an unreferenced private file if metadata insertion fails.
-    await supabase.storage.from('hotel-images').remove([storagePath]);
+    // A connection may drop after commit. Recover the existing row before
+    // considering cleanup; never delete a file that might already be referenced.
+    const recovered = await findSaved();
+    if (recovered) return withPreview(checked(recovered));
+    // Definitive validation failures can remove our unreferenced object (RLS checks).
+    if (['23514','23503','23502','42501','P0001'].includes(String(saved.error.code))) {
+      await bucket.remove([storagePath]).catch(()=>{});
+    }
     throw saved.error;
   }
-  return saved.data;
+  return withPreview(saved.data);
 }
 
 export async function getMyHotelImages(hotelId) {
@@ -1180,20 +1230,9 @@ export async function uploadMyHotelDocument({ hotelId, uri, fileName, documentTy
     .eq('id', hotelId).eq('owner_id', user.id).single());
   if (!hotel) throw new Error('यह होटल आपके खाते से जुड़ा नहीं है।');
 
-  const cleanName = (fileName || `hotel-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const extension = (cleanName.split('.').pop() || '').toLowerCase();
-  const mimeTypes = {
-    pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg',
-    png: 'image/png', webp: 'image/webp'
-  };
-  const contentType = mimeTypes[extension];
-  if (!contentType) throw new Error('कृपया PDF, JPG, PNG या WEBP फाइल अपलोड करें।');
-
-  const storagePath = `${user.id}/${hotelId}/${Date.now()}-${cleanName}`;
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const fileBody = await response.blob();
-  if (fileBody.size > 10 * 1024 * 1024) throw new Error('दस्तावेज़ का आकार 10 MB से कम रखें।');
+  const fileBody=await readStorageFile(uri,10 * 1024 * 1024);
+  const {extension,contentType}=identifyDocument(fileBody,{photoOnly:documentType==='live_photo'});
+  const storagePath=`${user.id}/${hotelId}/${makePhotoUploadKey()}.${extension}`;
 
   const upload = await supabase.storage.from('hotel-documents').upload(storagePath, fileBody, {
     contentType, upsert: false
@@ -1363,7 +1402,7 @@ export async function getAdminDriverApprovalChecklist(driverId) {
 }
 export async function getAdminPendingHotels() {
   await currentUser();
-  return result(await supabase.from('hotels').select('*').eq('approval_status', 'pending'));
+  return result(await supabase.from('hotels').select(HOTEL_NON_CONTACT_COLUMNS).eq('approval_status', 'pending'));
 }
 export async function setAdminDriverStatus(driverId, status, reviewNote = null) {
   await currentUser();
@@ -1412,6 +1451,22 @@ export async function createCustomerSosIncident({ bookingId = null, note = null,
     p_longitude: safeLatitude !== null && safeLongitude !== null ? safeLongitude : null,
     p_accuracy_meters: safeLatitude !== null && safeLongitude !== null ? safeAccuracy : null,
     p_user_note: note
+  }));
+}
+
+export async function createDriverSosIncident({ tripId, latitude = null, longitude = null, accuracyMeters = null, note = null, idempotencyKey = null } = {}) {
+  await currentUser();
+  if (!tripId) throw new Error('Active Sharing Trip ID जरूरी है।');
+  const hasLat = latitude !== null && Number.isFinite(Number(latitude)) && Number(latitude) >= -90 && Number(latitude) <= 90;
+  const hasLng = longitude !== null && Number.isFinite(Number(longitude)) && Number(longitude) >= -180 && Number(longitude) <= 180;
+  const safeAccuracy = accuracyMeters !== null && Number.isFinite(Number(accuracyMeters)) && Number(accuracyMeters) >= 0 ? Number(accuracyMeters) : null;
+  return result(await supabase.rpc('create_driver_sos_incident', {
+    p_trip_id: tripId,
+    p_latitude: hasLat && hasLng ? Number(latitude) : null,
+    p_longitude: hasLat && hasLng ? Number(longitude) : null,
+    p_accuracy_meters: hasLat && hasLng ? safeAccuracy : null,
+    p_user_note: String(note || '').trim() || null,
+    p_idempotency_key: idempotencyKey
   }));
 }
 
@@ -1603,61 +1658,16 @@ export async function uploadAdminAdMedia({ uri, fileName, mimeType, size }) {
   if (suppliedMime && !genericMime && normalizedMime !== spec.mime) {
     throw new Error(`फाइल का प्रकार (${suppliedMime}) और नाम (.${ext}) मेल नहीं खाते। सही फाइल चुनें।`);
   }
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से विज्ञापन फाइल पढ़ी नहीं जा सकी।');
-  const body = await response.blob();
-  if (!body || !body.size) throw new Error('चुनी गई फाइल खाली है या पढ़ी नहीं जा सकी।');
-  // Verify file signatures where the React Native runtime supports reading Blob bytes.
-  // Some Android Blob implementations do not expose Blob.arrayBuffer(); in that case
-  // retain extension/MIME/size validation instead of rejecting a valid picked file.
-  try {
-    const headerBlob = body.slice(0, 16);
-    let rawBytes = null;
-    if (headerBlob && typeof headerBlob.arrayBuffer === 'function') {
-      rawBytes = await headerBlob.arrayBuffer();
-    } else if (typeof FileReader !== 'undefined') {
-      rawBytes = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error || new Error('File header read failed'));
-        reader.readAsArrayBuffer(headerBlob);
-      });
-    }
-    if (rawBytes) {
-      const bytes = new Uint8Array(rawBytes);
-      const ascii = (start, length) => String.fromCharCode(...bytes.slice(start, start + length));
-      const starts = (...values) => values.every((value, index) => bytes[index] === value);
-      let valid = true;
-      if (['jpg','jpeg'].includes(ext)) valid = starts(0xff,0xd8,0xff);
-      else if (ext === 'png') valid = starts(0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a);
-      else if (ext === 'gif') valid = ['GIF87a','GIF89a'].includes(ascii(0,6));
-      else if (ext === 'bmp') valid = ascii(0,2) === 'BM';
-      else if (ext === 'webp') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WEBP';
-      else if (['heic','heif','mp4','m4v','mov','m4a','3gp'].includes(ext)) valid = ascii(4,4) === 'ftyp';
-      else if (ext === 'webm') valid = starts(0x1a,0x45,0xdf,0xa3);
-      else if (ext === 'pdf') valid = ascii(0,5) === '%PDF-';
-      else if (ext === 'doc') valid = starts(0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1);
-      else if (ext === 'docx') valid = starts(0x50,0x4b,0x03,0x04);
-      else if (ext === 'wav') valid = ascii(0,4) === 'RIFF' && ascii(8,4) === 'WAVE';
-      else if (ext === 'mp3') valid = ascii(0,3) === 'ID3' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
-      else if (ext === 'txt') valid = !bytes.some(byte => byte === 0);
-      if (!valid) throw new Error('फाइल की वास्तविक सामग्री उसके extension से मेल नहीं खाती। सही फाइल चुनें।');
-    } else {
-      console.warn('Advertisement file header verification unavailable; extension, MIME and size checks remain active.');
-    }
-  } catch (error) {
-    if (error?.message?.includes('वास्तविक सामग्री')) throw error;
-    console.warn('Advertisement file header verification skipped on this device:', error?.message || error);
-  }
   const maxBytes = spec.kind === 'video' ? 50 : spec.kind === 'audio' ? 20 : 15;
-  if (body.size > maxBytes * 1024 * 1024) throw new Error(`यह फाइल ${maxBytes} MB से बड़ी है। छोटी फाइल चुनें।`);
-  if (size && Number(size) > 0 && Math.abs(Number(size) - body.size) > Math.max(1024 * 1024, Number(size) * 0.15)) {
+  const body=uri.startsWith('data:image/png;base64,') && ext==='png' ? decodeGeneratedPng(uri,maxBytes * 1024 * 1024) : await readStorageFile(uri,maxBytes * 1024 * 1024,size);
+  if (!matchesFileSignature(body,ext)) throw friendlyError('photo_format');
+  if (size && Number(size) > 0 && Math.abs(Number(size) - body.byteLength) > Math.max(1024 * 1024, Number(size) * 0.15)) {
     throw new Error('फाइल का आकार पढ़ने में अंतर मिला। कृपया फाइल दोबारा चुनें।');
   }
   const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${cleanName}`;
   const uploaded = await supabase.storage.from('advertisement-images').upload(path, body, { contentType: spec.mime, upsert: false });
-  if (uploaded.error) throw new Error(`विज्ञापन अपलोड नहीं हुआ: ${uploaded.error.message || 'Storage error'} (MIME: ${spec.mime})`);
-  return { path, mime_type: spec.mime, media_type: spec.kind, file_name: cleanName, size_bytes: body.size };
+  if (uploaded.error) throw uploaded.error;
+  return { path, mime_type: spec.mime, media_type: spec.kind, file_name: cleanName, size_bytes: body.byteLength };
 }
 
 export async function uploadAdminAdImage(input) {
@@ -1723,13 +1733,21 @@ export async function setAdminCustomerAccountStatus(userId, status) {
   }));
 }
 
+async function hotelMediaNames(rows) {
+  const ids=[...new Set((rows || []).map(row=>row.hotel_id).filter(Boolean))];
+  if (!ids.length) return new Map();
+  const {data,error}=await supabase.from('hotels').select('id,name,address').in('id',ids);
+  if (error) { if (__DEV__) console.log('Hotel media names:',error); return new Map(); }
+  return new Map((data || []).map(h=>[h.id,h]));
+}
 // ADMIN: review private hotel media through server-side admin-checked RPCs.
 export async function getAdminPendingHotelImages() {
   await currentUser();
   const rows = result(await supabase.rpc('admin_list_pending_hotel_images'));
+  const hotels = await hotelMediaNames(rows);
   return Promise.all((rows || []).map(async row => {
     const { data, error } = await supabase.storage.from('hotel-images').createSignedUrl(row.storage_path, 15 * 60);
-    return { ...row, preview_url: error ? null : data?.signedUrl || null };
+    return { ...row, hotel_name:hotels.get(row.hotel_id)?.name, hotel_address:hotels.get(row.hotel_id)?.address, preview_url: error ? null : data?.signedUrl || null };
   }));
 }
 export async function setAdminHotelImageStatus(imageId, status) {
@@ -1739,9 +1757,10 @@ export async function setAdminHotelImageStatus(imageId, status) {
 export async function getAdminPendingHotelDocuments() {
   await currentUser();
   const rows = result(await supabase.rpc('admin_list_pending_hotel_documents'));
+  const hotels = await hotelMediaNames(rows);
   return Promise.all((rows || []).map(async row => {
     const { data, error } = await supabase.storage.from('hotel-documents').createSignedUrl(row.storage_path, 15 * 60);
-    return { ...row, preview_url: error ? null : data?.signedUrl || null };
+    return { ...row, hotel_name:hotels.get(row.hotel_id)?.name, hotel_address:hotels.get(row.hotel_id)?.address, preview_url: error ? null : data?.signedUrl || null };
   }));
 }
 export async function setAdminHotelDocumentStatus(documentId, status) {
@@ -1780,13 +1799,11 @@ export async function sendHotelSupportMessage({ threadId, hotelId, body = '', at
     const safeName = (attachment.name || `attachment-${Date.now()}`).replace(/[^a-zA-Z0-9._-]/g, '_');
     // Storage policy expects thread_id/uid/file so ownership is checked against folder 2.
     attachmentPath = `${thread}/${user.id}/${Date.now()}-${safeName}`;
-    const response = await fetch(attachment.uri);
-    if (!response.ok) throw new Error('Attachment file पढ़ी नहीं जा सकी।');
-    const blob = await response.blob();
-    const contentType = attachment.mimeType || blob.type;
-    const allowedTypes = new Set(['image/jpeg','image/png','image/webp','application/pdf','text/plain','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
-    if (!allowedTypes.has(contentType)) throw new Error('यह फाइल प्रकार समर्थित नहीं है। कृपया JPG, PNG, WEBP, PDF, TXT या DOC/DOCX भेजें।');
-    if (blob.size > 10 * 1024 * 1024) throw new Error('Attachment का आकार 10 MB से कम रखें।');
+    const blob=await readStorageFile(attachment.uri,10 * 1024 * 1024);
+    const ext=safeName.split('.').pop().toLowerCase();
+    const allowed=new Set(['jpg','jpeg','png','webp','pdf','txt','doc','docx']);
+    if(!allowed.has(ext) || !matchesFileSignature(blob,ext)) throw friendlyError('photo_format');
+    const contentType=ADMIN_AD_FILE_TYPES[ext].mime;
     const up = await supabase.storage.from('hotel-chat-private').upload(attachmentPath, blob, {
       contentType, upsert: false
     });
@@ -1936,26 +1953,20 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
   const user = await currentUser();
   const profile = result(await supabase.from('driver_profiles').select('user_id').eq('user_id', user.id).maybeSingle());
   if (!profile) throw new Error('पहले Driver Registration पूरा करें, फिर दस्तावेज़ जमा करें।');
-  if (!uri || !['identity','license','rc','pollution','insurance','fitness','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
-  const vehicleDocument = ['rc','pollution','insurance','fitness'].includes(documentType);
+  if (!uri || !['identity','license','rc','pollution','insurance','fitness','permit','live_photo'].includes(documentType)) throw new Error('दस्तावेज़ और सही प्रकार चुनें।');
+  const vehicleDocument = ['rc','pollution','insurance','fitness','permit'].includes(documentType);
   if (vehicleDocument && !vehicleId) throw new Error('इस दस्तावेज़ के लिए संबंधित वाहन चुनना जरूरी है।');
   if (!vehicleDocument && vehicleId) throw new Error('Aadhaar, Licence और Live Photo Driver-level documents हैं; इनके लिए वाहन न चुनें।');
   if (vehicleDocument) {
     const owned = result(await supabase.from('vehicles').select('id').eq('id', vehicleId).eq('driver_id', user.id).maybeSingle());
     if (!owned) throw new Error('चुना गया वाहन आपके खाते से संबंधित नहीं है।');
   }
-  if (['license','insurance','pollution','fitness'].includes(documentType) && !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution और Fitness Certificate की expiry date YYYY-MM-DD में भरना जरूरी है।');
-  if (expiresAt && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(expiresAt)) || Number.isNaN(Date.parse(expiresAt)) || expiresAt < new Date().toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
-  const cleanName = (fileName || `driver-document-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-  const ext = (cleanName.split('.').pop() || '').toLowerCase();
-  const types = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp' };
-  if (!types[ext]) throw new Error('केवल PDF, JPG, PNG या WEBP फाइल अपलोड करें।');
-  const path = `${user.id}/${Date.now()}-${cleanName}`;
-  const response = await fetch(uri);
-  if (!response.ok) throw new Error('फोन से दस्तावेज़ पढ़ा नहीं जा सका।');
-  const blob = await response.blob();
-  if (!blob.size || blob.size > 10 * 1024 * 1024) throw new Error('फाइल खाली है या 10 MB से बड़ी है।');
-  const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType: types[ext], upsert:false });
+  if (['license','insurance','pollution','fitness','permit'].includes(documentType) && !/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt || ''))) throw new Error('License, Insurance, Pollution, Fitness और Commercial Permit की expiry date YYYY-MM-DD में भरना जरूरी है।');
+  if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(String(expiresAt)) || (!Number.isFinite(Date.parse(expiresAt)) || new Date(expiresAt).toISOString().slice(0,10)!==expiresAt) || expiresAt < new Date(Date.now()+330*60000).toISOString().slice(0,10))) throw new Error('Document की expiry date सही और भविष्य की होनी चाहिए।');
+  const blob=await readStorageFile(uri,10 * 1024 * 1024);
+  const {extension,contentType}=identifyDocument(blob,{photoOnly:documentType==='live_photo'});
+  const path=`${user.id}/${makePhotoUploadKey()}.${extension}`;
+  const uploaded = await supabase.storage.from('driver-documents').upload(path, blob, { contentType, upsert:false });
   if (uploaded.error) throw uploaded.error;
   const saved = await supabase.from('driver_documents').insert({ driver_id:user.id, vehicle_id:vehicleId || null, document_type:documentType, storage_path:path, review_status:'pending', expires_at:expiresAt || null }).select().single();
   if (saved.error) { await supabase.storage.from('driver-documents').remove([path]); throw saved.error; }
@@ -1968,16 +1979,14 @@ export async function uploadMyDriverDocument({ uri, fileName, documentType, vehi
       p_passenger_capacity:Number.isInteger(safeOcr.passengerCapacity) ? safeOcr.passengerCapacity : null
     });
     if (metadata.error) {
-      await supabase.from('driver_documents').delete().eq('id', saved.data.id).eq('driver_id', user.id);
-      await supabase.storage.from('driver-documents').remove([path]);
-      throw metadata.error;
+      console.warn('RC OCR unavailable; saved document remains pending for manual review.', metadata.error.message);
     }
   }
   return saved.data;
 }
 export async function getAdminPendingDriverDocuments() {
   await currentUser();
-  return result(await supabase.rpc('admin_list_pending_driver_documents'));
+  return result(await supabase.rpc('admin_list_pending_driver_documents_v2'));
 }
 export async function reviewAdminDriverDocument(id,status,reviewNote = null) {
   await currentUser();
@@ -1991,12 +2000,12 @@ export async function getDriverDocumentSignedUrl(path) {
   if (response.error) throw response.error;
   return response.data.signedUrl;
 }
-export async function getAdminDriverRcDocumentUrl(driverId) {
+export async function getAdminDriverRcDocumentUrl(driverId, vehicleId) {
   await currentUser();
-  if (!driverId) throw new Error('Driver ID जरूरी है।');
+  if (!driverId || !vehicleId) throw new Error('संबंधित Driver और वाहन जरूरी हैं।');
   const row = result(await supabase.from('driver_documents').select('storage_path,review_status,created_at')
-    .eq('driver_id',driverId).eq('document_type','rc').order('created_at',{ascending:false}).limit(1).maybeSingle());
-  if (!row?.storage_path) throw new Error('इस Driver की RC फोटो अभी जमा नहीं हुई है।');
+    .eq('driver_id',driverId).eq('vehicle_id',vehicleId).eq('document_type','rc').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle());
+  if (!row?.storage_path) throw new Error('इस वाहन की RC फोटो अभी जमा नहीं हुई है।');
   const response = await supabase.storage.from('driver-documents').createSignedUrl(row.storage_path,300);
   if (response.error) throw response.error;
   return { url:response.data.signedUrl, review_status:row.review_status };
@@ -2136,4 +2145,27 @@ export async function searchApprovedReplacementDrivers(phone) {
 export async function getAdminVehicleDriverChangeRequests() {
   await currentUser();
   return result(await supabase.rpc('admin_list_vehicle_driver_change_requests'));
+}
+
+
+export async function createSharingTripPublicLiveMapLink(tripId) {
+  await currentUser();
+  if (!tripId) throw new Error('Sharing Trip ID जरूरी है।');
+  const { data, error } = await supabase.functions.invoke('shared-trip-live-map', {
+    body: { action: 'create', trip_id: tripId }
+  });
+  if (error) throw error;
+  if (!data?.link) throw new Error(data?.error || 'Live Map link नहीं बन पाया।');
+  return data;
+}
+
+export async function revokeSharingTripPublicLiveMapLink(tripId) {
+  await currentUser();
+  if (!tripId) throw new Error('Sharing Trip ID जरूरी है।');
+  const { data, error } = await supabase.functions.invoke('shared-trip-live-map', {
+    body: { action: 'revoke', trip_id: tripId }
+  });
+  if (error) throw error;
+  if (data?.revoked !== true) throw new Error(data?.error || 'Live Map link बंद नहीं हो पाया।');
+  return true;
 }

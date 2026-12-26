@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/session.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Driver"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Driver"}}
+- {"extendedWaitUntil":{"visible":{"text":"Driver Panel"},"timeout":30000}}

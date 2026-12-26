@@ -1,0 +1,9 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Subscription Management"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Subscription Management"}}
+- {"scrollUntilVisible":{"element":{"text":"Subscription Master Switch / सदस्यता मुख्य नियंत्रण"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Subscription Master Switch / सदस्यता मुख्य नियंत्रण"}}
+- {"scrollUntilVisible":{"element":{"text":"वर्तमान स्थिति: OFF / बंद"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"वर्तमान स्थिति: OFF / बंद"}}

@@ -1,0 +1,94 @@
+name: D-SAFAR SOS Push — Isolated PostgreSQL Validation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/sos-push-postgres-validation.yml
+      - supabase/pending/sos_push_delivery.sql
+      - supabase/pending/sos_push_delivery_fixture.sql
+      - supabase/pending/sos_push_delivery_regression.sql
+      - supabase/functions/sos-push-worker/**
+      - tests/sos-push-worker.test.mjs
+      - tests/push-registration.test.mjs
+permissions:
+  contents: read
+concurrency:
+  group: dsafar-sos-push-isolated-validation
+  cancel-in-progress: false
+jobs:
+  isolated-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          # Fixed dummy password for this disposable CI service; not an application credential.
+          POSTGRES_PASSWORD: fixture-password-only
+          POSTGRES_DB: dsafar_push_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dsafar_push_test"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: fixture-password-only
+      PGDATABASE: dsafar_push_test
+      PGCONNECT_TIMEOUT: 5
+    steps:
+      - name: Checkout exact commit without persistent credentials
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js (no dependency installation)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run mocked registration and transport tests
+        run: |
+          set -euo pipefail
+          node --check supabase/functions/sos-push-worker/worker.mjs
+          node --check supabase/functions/sos-push-worker/index.ts
+          node --test tests/push-registration.test.mjs tests/sos-push-worker.test.mjs
+      - name: Verify isolated PostgreSQL service
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = "127.0.0.1"
+          test "$PGDATABASE" = "dsafar_push_test"
+          [[ "$PGPORT" =~ ^[0-9]+$ ]]
+          echo "PGPORT=$PGPORT" >> "$GITHUB_ENV"
+          psql --version
+          psql -X -v ON_ERROR_STOP=1 -Atc "select current_database(), current_setting('server_version')"
+      - name: Execute actual SQL fixture and security assertions
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/pending/sos_push_delivery_fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/pending/sos_push_delivery_regression.sql
+      - name: Verify atomic claim from two concurrent workers
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = "127.0.0.1"
+          # Regression fixture leaves two new incidents and exactly one eligible test device.
+          psql -X -v ON_ERROR_STOP=1 -Atc "set role service_role; select jsonb_array_length(public.dsafar_sos_push_claim(10));" > "$RUNNER_TEMP/claim-a.txt" &
+          first=$!
+          psql -X -v ON_ERROR_STOP=1 -Atc "set role service_role; select jsonb_array_length(public.dsafar_sos_push_claim(10));" > "$RUNNER_TEMP/claim-b.txt" &
+          second=$!
+          wait "$first"
+          wait "$second"
+          a=$(tail -n 1 "$RUNNER_TEMP/claim-a.txt")
+          b=$(tail -n 1 "$RUNNER_TEMP/claim-b.txt")
+          [[ "$a" =~ ^[0-9]+$ && "$b" =~ ^[0-9]+$ ]]
+          test "$((a+b))" -eq 1
+          echo "Concurrent workers claimed exactly one device wake-up: $a + $b"
+      - name: Report scope
+        run: echo 'Isolated PostgreSQL fixture and mocked provider tests only. No real notification, APK, Supabase migration/deployment or production access.'

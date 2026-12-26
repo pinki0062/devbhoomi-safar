@@ -1,0 +1,8 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"parcelRides"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"parcelRides"}}
+- {"scrollUntilVisible":{"element":{"text":"Refresh Parcel List"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Refresh Parcel List"}}
+- {"extendedWaitUntil":{"visible":{"text":"Refresh Parcel List"},"timeout":30000}}

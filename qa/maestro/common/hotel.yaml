@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/session.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Hotel Owner"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Hotel Owner"}}
+- {"extendedWaitUntil":{"visible":{"text":"Hotel Owner Panel"},"timeout":30000}}

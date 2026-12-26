@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Parcel Booking Management"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Parcel Booking Management"}}
+- {"extendedWaitUntil":{"visible":{"text":"Parcel Booking Management"},"timeout":30000}}

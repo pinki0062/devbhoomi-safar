@@ -1,0 +1,76 @@
+name: D-SAFAR Driver SOS — Isolated Abuse Guard Validation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/driver-sos-abuse-validation.yml
+      - supabase/pending/driver_sos_abuse_guard.sql
+      - supabase/pending/driver_sos_abuse_guard_fixture.sql
+permissions:
+  contents: read
+concurrency:
+  group: dsafar-driver-sos-abuse-validation
+  cancel-in-progress: false
+jobs:
+  isolated-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-password-only
+          POSTGRES_DB: dsafar_sos_guard_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dsafar_sos_guard_test"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: fixture-password-only
+      PGDATABASE: dsafar_sos_guard_test
+      PGCONNECT_TIMEOUT: 5
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify isolated database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = "127.0.0.1"
+          test "$PGDATABASE" = "dsafar_sos_guard_test"
+          [[ "$PGPORT" =~ ^[0-9]+$ ]]
+          echo "PGPORT=$PGPORT" >> "$GITHUB_ENV"
+          psql -X -v ON_ERROR_STOP=1 -Atc "select current_database(), current_setting('server_version')"
+      - name: Execute SQL fixture and role assertions
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f supabase/pending/driver_sos_abuse_guard_fixture.sql
+      - name: Verify simultaneous fresh request IDs coalesce
+        run: |
+          set -euo pipefail
+          for lane in a b; do
+            psql -X -q -v ON_ERROR_STOP=1 -Atc "set role authenticated; set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001'; select public.create_driver_sos_incident('20000000-0000-4000-8000-000000000008',p_idempotency_key=>gen_random_uuid());" > "$RUNNER_TEMP/sos-$lane.txt" &
+            if [ "$lane" = a ]; then first=$!; else second=$!; fi
+          done
+          wait "$first"
+          wait "$second"
+          a=$(tail -n 1 "$RUNNER_TEMP/sos-a.txt")
+          b=$(tail -n 1 "$RUNNER_TEMP/sos-b.txt")
+          [[ "$a" =~ ^[0-9a-f-]{36}$ && "$a" = "$b" ]]
+          test "$(psql -X -v ON_ERROR_STOP=1 -Atc "select count(*) from public.sos_incidents where trip_id='20000000-0000-4000-8000-000000000008'")" = 1
+          test "$(psql -X -v ON_ERROR_STOP=1 -Atc "select count(*) from public.audit_logs where target_id='$a' and action='driver_sos_triggered'")" = 1
+          echo 'PASS: two simultaneous fresh request IDs returned one incident, one audit record'
+      - name: Report scope
+        run: echo 'Disposable PostgreSQL 17 with minimal schema only; no live SOS, external alert, hosted schema change, APK or production access.'

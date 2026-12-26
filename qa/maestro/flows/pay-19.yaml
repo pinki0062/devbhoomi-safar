@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Financial Management"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Financial Management"}}
+- {"scrollUntilVisible":{"element":{"text":"Admin Financial Management / वित्तीय प्रबंधन"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Admin Financial Management / वित्तीय प्रबंधन"}}

@@ -1,0 +1,9 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/parcel.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Choose parcel photo"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Choose parcel photo"}}
+- {"extendedWaitUntil":{"visible":{"text":".*(Photos|Browse|Recent|Downloads).*"},"timeout":30000}}
+- {"pressKey":"BACK"}
+- {"extendedWaitUntil":{"visible":{"text":"Choose parcel photo"},"timeout":30000}}
+- {"assertVisible":{"text":"Parcel photo \\(optional\\)"}}

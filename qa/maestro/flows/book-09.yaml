@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/sharing.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Search available taxis"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Search available taxis"}}
+- {"extendedWaitUntil":{"visible":{"text":"Enter pickup, destination and travel date to search for sharing taxis\\."},"timeout":30000}}
+- {"tapOn":{"text":"OK"}}

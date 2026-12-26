@@ -1,0 +1,5 @@
+appId: com.devbhoomisafar.app
+---
+- {"launchApp":{"clearState":true,"stopApp":true}}
+- {"extendedWaitUntil":{"visible":{"text":"Devbhoomi Safar"},"timeout":30000}}
+- {"tapOn":{"text":"English"}}

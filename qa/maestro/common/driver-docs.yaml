@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Documents"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Documents"}}
+- {"scrollUntilVisible":{"element":{"text":"मेरे ड्राइवर दस्तावेज़ / My Driver Documents"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"मेरे ड्राइवर दस्तावेज़ / My Driver Documents"}}

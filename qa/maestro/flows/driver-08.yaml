@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver-docs.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle Fitness Certificate"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Vehicle Fitness Certificate"}}
+- {"scrollUntilVisible":{"element":{"text":"दस्तावेज़ की समाप्ति तारीख \\(अनिवार्य\\)"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"दस्तावेज़ की समाप्ति तारीख \\(अनिवार्य\\)"}}

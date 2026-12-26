@@ -1,0 +1,20 @@
+appId: com.devbhoomisafar.app
+---
+- {"launchApp":{"clearState":false,"stopApp":true}}
+- {"extendedWaitUntil":{"visible":{"text":"Devbhoomi Safar"},"timeout":30000}}
+- {"tapOn":{"text":"English"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"extendedWaitUntil":{"visible":{"text":"Secure Admin Access"},"timeout":30000}}
+- {"tapOn":{"text":"Admin email"}}
+- {"inputText":"${MAESTRO_QA_ADMIN_EMAIL}"}
+- {"tapOn":{"text":"Admin password"}}
+- {"inputText":"${MAESTRO_QA_ADMIN_PASSWORD}"}
+- {"tapOn":{"text":"Admin secret code"}}
+- {"inputText":"${MAESTRO_QA_ADMIN_CODE}"}
+- "hideKeyboard"
+- {"tapOn":{"text":"Admin Login & Verify"}}
+- {"extendedWaitUntil":{"visible":{"text":".*Admin Panel"},"timeout":30000}}

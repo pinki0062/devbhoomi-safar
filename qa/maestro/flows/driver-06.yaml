@@ -1,0 +1,19 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver-docs.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Aadhaar Card"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Aadhaar Card"}}
+- {"scrollUntilVisible":{"element":{"text":"Driving Licence"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Driving Licence"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle RC"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Vehicle RC"}}
+- {"scrollUntilVisible":{"element":{"text":"Pollution Certificate"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Pollution Certificate"}}
+- {"scrollUntilVisible":{"element":{"text":"Insurance"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Insurance"}}
+- {"scrollUntilVisible":{"element":{"text":"Vehicle Fitness Certificate"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Vehicle Fitness Certificate"}}
+- {"scrollUntilVisible":{"element":{"text":"Taxi / Commercial Permit"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Taxi / Commercial Permit"}}
+- {"scrollUntilVisible":{"element":{"text":"Live Photo"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Live Photo"}}

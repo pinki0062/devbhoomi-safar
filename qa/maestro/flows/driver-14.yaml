@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"My Service Areas"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"My Service Areas"}}
+- {"scrollUntilVisible":{"element":{"text":"मेरे Service Areas सेव करें"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"मेरे Service Areas सेव करें"}}

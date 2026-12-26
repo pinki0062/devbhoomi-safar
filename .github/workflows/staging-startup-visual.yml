@@ -1,0 +1,147 @@
+name: Staging Step 5 independent screenshot capture on identical APK
+on:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/staging-startup-visual.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dsafar-startup-visual-comparison
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.repository == 'pinki0062/devbhoomi-safar' && github.ref == 'refs/heads/feature/sharing-trip-public-live-map'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 35]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - uses: actions/download-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Candidate
+          path: staging-candidate
+          repository: pinki0062/devbhoomi-safar
+          run-id: 51804206801
+          github-token: ${{ github.token }}
+      - name: Verify exact prior Staging APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d  staging-candidate/devbhoomi-safar-staging.apk' | sha256sum --check
+      - name: Enable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare independent screen and UIAutomator checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/dsafar-visual.py" <<'PY'
+          import argparse,hashlib,json,pathlib,re,subprocess,time,tempfile
+          from datetime import datetime,timezone
+          p=argparse.ArgumentParser();p.add_argument('--device',required=True);p.add_argument('--apk',type=pathlib.Path,required=True);p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--api',required=True);a=p.parse_args()
+          pkg='com.devbhoomisafar.app';adb=['adb','-s',a.device];out=pathlib.Path('qa-results');out.mkdir(exist_ok=True)
+          receipt=json.loads(a.receipt.read_text());assert receipt['sha256']=='6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d' and receipt['source_commit']=='f774c8476ef0d1fab62ea945af0d42b2175e48ef' and receipt['staging_project_ref']=='skjrjqavyarvvqbuveyn'
+          def sha(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          assert sha(a.apk)==receipt['sha256']
+          def call(args,timeout=30,binary=False):
+              try:
+                  x=subprocess.run(adb+args,capture_output=True,timeout=timeout)
+                  return x.returncode,x.stdout if binary else x.stdout.decode(errors='replace'),x.stderr.decode(errors='replace')
+              except (subprocess.SubprocessError,OSError):return -1,b'' if binary else '','TIMEOUT_OR_TOOL_ERROR'
+          rc,path,_=call(['shell','pm','path',pkg]);assert rc==0 and len(path.strip().splitlines())==1 and path.startswith('package:')
+          with tempfile.TemporaryDirectory(prefix='dsafar-installed-') as tmp:
+              installed=pathlib.Path(tmp)/'base.apk';subprocess.run(adb+['pull',path.strip()[8:],str(installed)],capture_output=True,timeout=120,check=True);assert sha(installed)==receipt['sha256']
+          report={'candidate':receipt,'api':a.api,'acceptance':'NOT_CERTIFIED','screens':[]}
+          def save():
+              (out/('visual-'+a.api+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          def capture(stage):
+              row={'stage':stage};rc,pid,_=call(['shell','pidof',pkg]);row['app_alive']=rc==0 and bool(pid.strip())
+              rc,w,_=call(['shell','dumpsys','window']);row['app_focus']=any(pkg in l for l in w.splitlines() if 'mCurrentFocus=' in l or 'mFocusedApp=' in l)
+              rc,png,_=call(['exec-out','screencap','-p'],25,True)
+              assert rc==0 and png.startswith(b'\x89PNG\r\n\x1a\n'), 'screencap failed'
+              # User-authorized, fresh anonymous app startup only. No login, mobile number, OTP or other user action.
+              png_path=out/('fresh-startup-'+a.api+'-'+stage+'.png');png_path.write_bytes(png)
+              row['screenshot']=png_path.name;row['screenshot_sha256']=sha(png_path)
+              report['screens'].append(row);save()  # save evidence before hierarchy command
+              path='/sdcard/dsafar-visual.xml';call(['shell','rm','-f',path],10)
+              rc,stdout,stderr=call(['shell','uiautomator','dump','--compressed',path],30)
+              combined=stdout+'\n'+stderr
+              row['uiautomator_exit_code']=rc
+              row['uiautomator_idle_error']=bool(re.search(r'could not get idle state|idle state|timed out waiting for idle',combined,re.I))
+              row['uiautomator_timeout']=rc==-1
+              row['uiautomator_error_categories']=[name for name,pat in [('IDLE',r'idle state|wait.*idle'),('ROOT_NODE',r'null root node|root node.*null'),('TIMEOUT',r'timeout|timed out'),('PERMISSION',r'permission denied')] if re.search(pat,combined,re.I)]
+              if rc==0:
+                  r,xml,_=call(['exec-out','cat',path],15)
+                  row['ui_brand_label']='Devbhoomi Safar' in xml;row['ui_english_label']='English' in xml
+              call(['shell','rm','-f',path],10)
+              save();print('VISUAL_SAMPLE '+json.dumps(row),flush=True)
+          call(['shell','input','keyevent','KEYCODE_WAKEUP']);call(['shell','wm','dismiss-keyguard']);call(['shell','am','force-stop',pkg]);rc,clear,_=call(['shell','pm','clear',pkg]);assert rc==0 and 'Success' in clear
+          rc,component,_=call(['shell','cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',pkg]);component=next(l.strip() for l in reversed(component.splitlines()) if re.fullmatch(re.escape(pkg)+r'/[.A-Za-z0-9_.$]+',l.strip()))
+          call(['logcat','-b','all','-c'])
+          rc,start,_=call(['shell','am','start','-W','-n',component],45);report['am_start_ok']=rc==0 and 'Status: ok' in start
+          time.sleep(12);capture('FIRST');time.sleep(10);capture('SECOND')
+          rc,logs,_=call(['logcat','-d','-b','all','-v','threadtime'],40)
+          report['app_anr']=bool(re.search(r'ANR in '+re.escape(pkg),logs))
+          report['app_androidruntime_process_record']=bool(re.search(r'Process: '+re.escape(pkg)+r'[^\n]*PID:',logs))
+          report['finished_utc']=datetime.now(timezone.utc).isoformat();report['home_visible']='REQUIRES_VISUAL_INSPECTION';save()
+          print('VISUAL_CAPTURE_COMPLETE '+json.dumps({'api':a.api,'screens':len(report['screens']),'app_anr':report['app_anr'],'app_androidruntime_process_record':report['app_androidruntime_process_record']}),flush=True)
+          # Successful capture is not a UI test pass. Review the actual screens separately.
+          PY
+          python3 -m py_compile "$RUNNER_TEMP/dsafar-visual.py"
+          cat > "$RUNNER_TEMP/dsafar-visual.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          adb wait-for-device
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          mapfile -t devices < <(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ {print $1}')
+          test "${#devices[@]}" -eq 1
+          device="${devices[0]}"
+          adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
+          python3 "$RUNNER_TEMP/dsafar-visual.py" --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --api "$TEST_API"
+          SH
+          chmod +x "$RUNNER_TEMP/dsafar-visual.sh"
+      - name: Same original APK, direct Android screen verification
+        env:
+          TEST_API: ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash "$RUNNER_TEMP/dsafar-visual.sh"
+      - name: Fresh anonymous startup screenshots and bounded status evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DSafar-Visual-API-${{ matrix.api }}
+          path: qa-results/
+          retention-days: 1
+          if-no-files-found: warn

@@ -1,0 +1,9 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Settings"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Settings"}}
+- {"scrollUntilVisible":{"element":{"text":"Security Money Controls / सिक्योरिटी मनी नियंत्रण"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Security Money Controls / सिक्योरिटी मनी नियंत्रण"}}
+- {"scrollUntilVisible":{"element":{"text":"वर्तमान स्थिति: OFF / बंद"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"वर्तमान स्थिति: OFF / बंद"}}

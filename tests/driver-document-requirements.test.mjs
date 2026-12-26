@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {getDriverDocumentChecklist, documentApprovalBlock, DRIVER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES} from '../src/services/driverDocumentRequirements.mjs';
+const today='2026-12-24';
+const vehicles=[{id:'one',registration_number:'UK01AA1234'},{id:'two',registration_number:'UK02BB1234'}];
+const row=(type,vehicle=null,extra={})=>({id:vehicle+'-'+type,document_type:type,vehicle_id:vehicle,review_status:'approved',created_at:'2026-12-23T00:00:00Z',expires_at:'2027-12-31',...extra});
+const full=()=>[...DRIVER_DOCUMENT_TYPES.map(t=>row(t)),...vehicles.flatMap(v=>VEHICLE_DOCUMENT_TYPES.map(t=>row(t,v.id)))];
+test('each vehicle has five distinct mandatory slots and no RC is reused',()=>{const docs=full().filter(d=>!(d.vehicle_id==='two'&&d.document_type==='rc'));const c=getDriverDocumentChecklist(docs,vehicles,today);assert.equal(c.total,13);assert.equal(c.approved,12);assert.equal(c.byVehicle[1].documents[0].status,'missing');assert.equal(c.ready,false)});
+test('missing permit and latest rejected document prevent readiness',()=>{const docs=full().filter(d=>!(d.vehicle_id==='two'&&d.document_type==='permit'));docs.push(row('rc','one',{id:'new-rc',review_status:'rejected',created_at:'2026-12-24T00:00:00Z'}));const c=getDriverDocumentChecklist(docs,vehicles,today);assert.equal(c.approved,11);assert.equal(c.byVehicle[0].documents[0].status,'rejected');assert.equal(c.ready,false)});
+test('expiry and vehicle mapping checks',()=>{assert.ok(documentApprovalBlock(row('permit','one',{expires_at:'2026-12-23'}),today));assert.ok(documentApprovalBlock(row('permit','one',{expires_at:null}),today));assert.ok(documentApprovalBlock(row('rc'),today));assert.ok(documentApprovalBlock(row('identity','one'),today));assert.equal(documentApprovalBlock(row('rc','one',{expires_at:null}),today),'');assert.equal(getDriverDocumentChecklist(full(),vehicles,today).ready,true)});
+test('no vehicles never counts as complete',()=>assert.equal(getDriverDocumentChecklist(full(),[],today).ready,false));

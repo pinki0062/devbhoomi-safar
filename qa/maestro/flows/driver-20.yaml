@@ -1,0 +1,6 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Earnings & Payments"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Earnings & Payments"}}
+- {"extendedWaitUntil":{"visible":{"text":"Earnings & Payments"},"timeout":30000}}

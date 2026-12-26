@@ -1,0 +1,254 @@
+name: Staging Step 5 full Android logcat root-cause diagnostic
+on:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - .github/workflows/staging-startup-diagnostic.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: dsafar-staging-maestro-triage
+  cancel-in-progress: false
+env:
+  CI: 'true'
+jobs:
+  root-cause:
+    if: github.repository == 'pinki0062/devbhoomi-safar' && github.ref == 'refs/heads/feature/sharing-trip-public-live-map'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+      - name: Download exact original Staging APK
+        uses: actions/download-artifact@v4
+        with:
+          name: DSafar-Staging-Maestro-Candidate
+          path: staging-candidate
+          repository: pinki0062/devbhoomi-safar
+          run-id: 51804206801
+          github-token: ${{ github.token }}
+      - name: Verify same APK and source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = f774c8476ef0d1fab62ea945af0d42b2175e48ef
+          echo '6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d  staging-candidate/devbhoomi-safar-staging.apk' | sha256sum --check
+          echo "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Enable KVM
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -e /dev/kvm
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Prepare full logcat and targeted app crash/ANR evidence collector
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/dsafar-root-cause.py" <<'PY'
+          import argparse, collections, hashlib, json, os, pathlib, re, subprocess, tempfile, time, xml.etree.ElementTree as ET, zipfile
+          from datetime import datetime, timezone
+          
+          p=argparse.ArgumentParser();p.add_argument('--device',required=True);p.add_argument('--apk',type=pathlib.Path,required=True);p.add_argument('--receipt',type=pathlib.Path,required=True)
+          a=p.parse_args();pkg='com.devbhoomisafar.app';adb=['adb','-s',a.device];output=pathlib.Path('qa-results/startup-root-cause.json');output.parent.mkdir(exist_ok=True)
+          def digest(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          receipt=json.loads(a.receipt.read_text())
+          assert receipt=={'sha256':'6a50a6b64e92d15e3294c15ec2887c25e5dc83635487a25eed13d539ea1cd81d','source_commit':'f774c8476ef0d1fab62ea945af0d42b2175e48ef','version_code':378,'package':pkg,'staging_project_ref':'skjrjqavyarvvqbuveyn'}, 'Original receipt mismatch'
+          assert digest(a.apk)==receipt['sha256'],'APK hash mismatch'
+          def checked(args,timeout=45):
+              return subprocess.run(args,capture_output=True,text=True,errors='replace',timeout=timeout,check=True).stdout
+          checked(['apksigner','verify',str(a.apk)])
+          assert "package: name='com.devbhoomisafar.app' versionCode='378'" in checked(['aapt','dump','badging',str(a.apk)])
+          # Verify the actual production-mode JS bundle contains the exact source-configured public key without printing it.
+          src=pathlib.Path('src/services/supabase.js').read_text()
+          m=re.search(r"const SUPABASE_PUBLISHABLE_KEY\s*=\s*'([^']+)'",src)
+          assert m and m.group(1).startswith('sb_publishable_')
+          with zipfile.ZipFile(a.apk) as z:
+              names=[n for n in z.namelist() if n.endswith(('.bundle','.hbc'))];assert names
+              bundle=b''.join(z.read(n) for n in names)
+              def contains(value):return value.encode() in bundle or value.encode('utf-16le') in bundle
+              identity={'staging_url_in_bundle':contains('https://skjrjqavyarvvqbuveyn.supabase.co'),'key_in_bundle':contains(m.group(1)),'live_ref_in_bundle':contains('azxlgjqxhncamdykdzjn')}
+          assert identity['staging_url_in_bundle'] and identity['key_in_bundle'] and not identity['live_ref_in_bundle']
+          path=checked(adb+['shell','pm','path',pkg]).strip().splitlines();assert len(path)==1 and path[0].startswith('package:')
+          with tempfile.TemporaryDirectory(prefix='dsafar-identity-') as work:
+              ins=pathlib.Path(work)/'installed.apk';checked(adb+['pull',path[0][8:],str(ins)],120);assert digest(ins)==receipt['sha256']
+          report={'candidate':receipt,'bundle_identity':identity,'acceptance':'NOT_CERTIFIED','events':[]}
+          def save():
+              output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+          def record(row):
+              report['events'].append(row);save();print('ROOT_CAUSE_EVENT '+json.dumps(row,ensure_ascii=False),flush=True)
+          def call(args,timeout=30):
+              try:
+                  r=subprocess.run(adb+args,capture_output=True,text=True,errors='replace',timeout=timeout)
+                  return r.returncode,r.stdout
+              except (subprocess.SubprocessError,OSError):return -1,''
+          def clean(s):
+              # Only app-linked diagnostic lines leave the emulator runner; strip likely credentials/PII.
+              s=re.sub(r'https?://[^\s)\]"]+','[URL]',s)
+              s=re.sub(r'\b(?:sb_secret_|sb_publishable_)[A-Za-z0-9_-]+','[KEY]',s)
+              s=re.sub(r'\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+','[JWT]',s)
+              s=re.sub(r'(?i)(\b(?:authorization|password|passwd|secret|token|api[_ -]?key|otp)\s*[:=]\s*)(?:Bearer\s+)?[^\s,;]+',r'\1[REDACTED]',s)
+              s=re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',s)
+              s=re.sub(r'(?<!\w)(?:\+91[- ]?)?[6-9]\d{9}(?!\w)','[PHONE]',s)
+              s=re.sub(r'\b[A-Za-z0-9_-]{48,}\b','[LONG_TOKEN]',s)
+              return s[:1200]
+          def print_evidence(prefix,lines):
+              for item in lines:print(prefix+' '+item,flush=True)
+          def screen():
+              path='/sdcard/dsafar-root-cause.xml';call(['shell','rm','-f',path],10)
+              try:
+                  rc,_=call(['shell','uiautomator','dump','--compressed',path],25)
+                  if rc!=0:return {'snapshot':False}
+                  rc,raw=call(['exec-out','cat',path],15)
+                  end=raw.rfind('</hierarchy>')
+                  if rc!=0 or end<0:return {'snapshot':False}
+                  nodes=list(ET.fromstring(raw[:end+len('</hierarchy>')].strip()).iter('node'))
+                  texts=[n.get('text','') for n in nodes];desc=[n.get('content-desc','') for n in nodes]
+                  known=['Devbhoomi Safar','DEV BHOOMI SAFAR','English','हिंदी','Choose a Service','सेवाएँ चुनें','Close app','Wait','Open app again','App keeps stopping','App isn’t responding','App is not responding']
+                  dialog=[]
+                  for n in nodes:
+                      t=n.get('text','');rid=n.get('resource-id','');pack=n.get('package','')
+                      # System app-error messages only, never arbitrary app text.
+                      if t and (rid.startswith('android:id/') or pack in ('android','com.android.systemui','com.android.permissioncontroller','com.google.android.permissioncontroller')) and re.search(r'close app|keep[s]? stopping|not responding|isn.t responding|\bwait\b|open app again|send feedback',t,re.I):
+                          dialog.append({'id':rid,'message':clean(t)})
+                  return {'snapshot':True,'home_labels':[v for v in known if v in texts or v in desc],'dialog':dialog,'app_nodes':sum(n.get('package')==pkg for n in nodes)}
+              except ET.ParseError:return {'snapshot':False}
+              finally:call(['shell','rm','-f',path],10)
+          def pids():
+              _,raw=call(['shell','pidof',pkg]);return [int(x) for x in raw.split() if x.isdigit()]
+          def state():
+              _,a=call(['shell','dumpsys','activity','activities'],20);_,w=call(['shell','dumpsys','window'],20)
+              focused=[clean(x.strip()) for x in w.splitlines() if 'mCurrentFocus=' in x or 'mFocusedApp=' in x]
+              resumed=[clean(x.strip()) for x in a.splitlines() if 'topResumedActivity=' in x or 'mResumedActivity:' in x]
+              return {'pids':pids(),'resumed_app':any(pkg in s for s in resumed),'focused_app':any(pkg in s for s in focused),'focus_components':[re.sub(r'[^A-Za-z0-9_./$-]',' ',x).strip()[:200] for x in focused if pkg in x]}
+          save();record({'stage':'APK_IDENTITY','identity':identity,'installed_bytes_match':True})
+          call(['shell','input','keyevent','KEYCODE_WAKEUP']);call(['shell','wm','dismiss-keyguard']);call(['shell','am','force-stop',pkg])
+          rc,clear=call(['shell','pm','clear',pkg]);assert rc==0 and 'Success' in clear
+          rc,res=call(['shell','cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-p',pkg])
+          component=next((l.strip() for l in reversed(res.splitlines()) if re.fullmatch(re.escape(pkg)+r'/[.A-Za-z0-9_.$]+',l.strip())),None)
+          assert rc==0 and component
+          # Collect the complete multi-buffer logcat continuously, not PID-filtered.
+          call(['logcat','-b','all','-c'],20)
+          seen=set();samples=[]
+          with tempfile.TemporaryDirectory(prefix='dsafar-logcat-private-') as tmp:
+              raw_path=pathlib.Path(tmp)/'all-android-logcat.txt'
+              with raw_path.open('wb') as raw:
+                  proc=subprocess.Popen(adb+['logcat','-b','all','-v','threadtime'],stdout=raw,stderr=subprocess.DEVNULL)
+                  try:
+                      time.sleep(1)
+                      rc,started=call(['shell','am','start','-W','-n',component],45)
+                      record({'stage':'DIRECT_START','exit_code':rc,'status_ok':bool(re.search(r'Status:\s*ok',started,re.I)), 'component':component})
+                      for delay in (5,12,15,15):
+                          time.sleep(delay);row=state();seen.update(row['pids']);row.update(screen());row['stage']='DIRECT_SAMPLE';samples.append(row);record(row)
+                          if 'Close app' in row.get('home_labels',[]) and len(samples)>=2:break
+                  finally:
+                      proc.terminate()
+                      try:proc.wait(timeout=10)
+                      except subprocess.TimeoutExpired:proc.kill();proc.wait()
+              # Take a second complete snapshot of buffers, including any lines after the streaming reader.
+              rc,tail=call(['logcat','-b','all','-v','threadtime','-d'],60)
+              raw_text=raw_path.read_text(errors='replace')+'\n'+tail
+              report['full_logcat']={'stream_lines':sum(1 for _ in raw_path.open(errors='replace')),'stream_sha256':digest(raw_path),'buffer_dump_exit_code':rc,'combined_lines':len(raw_text.splitlines()),'raw_exported':False}
+              # App processes may have died before sampling. Bind AndroidRuntime and activity events to exact app package.
+              for match in re.finditer(r'Process:\s*'+re.escape(pkg)+r'(?:[:\w.-]*)?,\s*PID:\s*(\d+)',raw_text):seen.add(int(match.group(1)))
+              for line in raw_text.splitlines():
+                  if pkg in line and ('am_proc_start' in line or 'Start proc ' in line):
+                      mm=re.search(r'Start proc (\d+):'+re.escape(pkg),line)
+                      if mm:seen.add(int(mm.group(1)))
+                      mm=re.search(r'am_proc_start\s*:\s*\[\d+,(\d+),',line)
+                      if mm:seen.add(int(mm.group(1)))
+              parse=re.compile(r'^\d\d-\d\d\s+\d\d:\d\d:\d\d\.\d+\s+(\d+)\s+(\d+)\s+([VDIWEF])\s+(.+?)\s*:\s*(.*)$')
+              parsed=[]
+              for l in raw_text.splitlines():
+                  mm=parse.match(l)
+                  if mm:parsed.append((int(mm.group(1)),mm.group(3),mm.group(4).strip(),mm.group(5),l))
+              native_dumpers={pid for pid,_,tag,msg,_ in parsed if tag in ('DEBUG','crash_dump64','crash_dump32') and pkg in msg}
+              selected=[]
+              for pid,level,tag,msg,line in parsed:
+                  if tag=='AndroidRuntime' and (pid in seen or pkg in msg):selected.append(clean(line))
+                  elif tag in ('ReactNativeJS','ReactNative','SoLoader','libc','AndroidRuntime','Expo','expo','Hermes','Choreographer') and pid in seen and (level in 'WEF' or re.search(r'exception|error|fatal|failed|ANR|timeout',msg,re.I)):selected.append(clean(line))
+                  elif tag in ('DEBUG','crash_dump64','crash_dump32') and pid in native_dumpers:selected.append(clean(line))
+                  elif pkg in msg and (tag in ('ActivityManager','ActivityTaskManager','WindowManager','InputDispatcher','am_anr','am_crash','am_proc_died','am_proc_start','am_kill','am_activity_launch_time','system_server','Watchdog') or re.search(r'ANR|FATAL EXCEPTION|AndroidRuntime|crash|input dispatch',msg,re.I)):selected.append(clean(line))
+              selected=list(dict.fromkeys(selected))[:350]
+              report['app_pids']=sorted(seen);report['app_linked_logcat']=selected
+              print_evidence('APP_LOGCAT',selected)
+              # System diagnostics include reason and status; keep only package-linked headings/ANR reason.
+              rc,exit_info=call(['shell','dumpsys','activity','exit-info',pkg],30)
+              exit_lines=[clean(l.strip()) for l in exit_info.splitlines() if re.search(r'ApplicationExitInfo|reason=|subreason=|status=|description=|process=|pid=|timestamp=|'+re.escape(pkg),l,re.I)][:100]
+              rc,anr_info=call(['shell','dumpsys','activity','lastanr'],30)
+              anr_lines=[]
+              if pkg in anr_info:
+                  anr_lines=[clean(l.strip()) for l in anr_info.splitlines() if pkg in l or re.search(r'^\s*(Reason|Subject|ANR in|Application Not Responding|Input dispatching timed out|PID):?',l,re.I)][:80]
+              report['exit_info']=exit_lines;report['last_anr']=anr_lines;print_evidence('EXIT_INFO',exit_lines);print_evidence('ANR_INFO',anr_lines)
+              # On a disposable Google APIs emulator only, read the app main-thread ANR trace if available.
+              has_anr=any(re.search(r'ANR in|am_anr|input dispatching timed out|not responding',l,re.I) for l in selected+anr_lines) or any(any(re.search(r'not responding|isn.t responding|\bWait\b',d.get('message',''),re.I) for d in s.get('dialog',[])) for s in samples)
+              if has_anr:
+                  rc,root_result=call(['root'],20);call(['wait-for-device'],45)
+                  rc,listing=call(['shell','ls','-t','/data/anr'],20)
+                  trace=[]
+                  if rc==0:
+                      for name in [n.strip() for n in listing.splitlines() if re.fullmatch(r'anr_[A-Za-z0-9_.:-]+',n.strip())][:4]:
+                          rc,content=call(['shell','cat','/data/anr/'+name],30)
+                          if rc!=0:continue
+                          sections=re.split(r'(?=----- pid \d+ at )',content)
+                          for sec in sections:
+                              if re.search(r'^Cmd line:\s*'+re.escape(pkg)+r'\s*$',sec,re.M):
+                                  mm=re.search(r'^"main"[^\n]*\n(?:[^\n]*\n){0,60}',sec,re.M)
+                                  if mm:
+                                      for line in mm.group(0).splitlines():
+                                          if line.startswith('"main"') or re.search(r'^\s+(?:at |native:|\| |#\d+|held mutexes)',line):trace.append(clean(line.strip()))
+                                      break
+                          if trace:break
+                  report['app_anr_main_thread']=trace[:60];print_evidence('ANR_MAIN',trace[:60])
+              save()
+          report['home_visible']=any(('Devbhoomi Safar' in s.get('home_labels',[]) and 'English' in s.get('home_labels',[]) and 'हिंदी' in s.get('home_labels',[]) and not s.get('dialog')) for s in samples)
+          report['finished_utc']=datetime.now(timezone.utc).isoformat();save();print('ROOT_CAUSE_SUMMARY '+json.dumps({'home_visible':report['home_visible'],'full_logcat':report['full_logcat'],'app_linked_lines':len(report['app_linked_logcat']),'bundle_identity':identity},ensure_ascii=False),flush=True)
+          raise SystemExit(0 if report['home_visible'] else 2)
+          PY
+          python3 -m py_compile "$RUNNER_TEMP/dsafar-root-cause.py"
+          cat > "$RUNNER_TEMP/dsafar-root-cause.sh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+          adb wait-for-device
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          mapfile -t devices < <(adb devices | awk '$2 == "device" && $1 ~ /^emulator-/ {print $1}')
+          test "${#devices[@]}" -eq 1
+          device="${devices[0]}"
+          adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
+          python3 "$RUNNER_TEMP/dsafar-root-cause.py" --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device"
+          SH
+          chmod +x "$RUNNER_TEMP/dsafar-root-cause.sh"
+      - name: Original APK direct launch with complete logcat (no Maestro)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash "$RUNNER_TEMP/dsafar-root-cause.sh"
+      - name: Save app-linked redacted root-cause evidence only
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DSafar-Staging-Startup-RootCause
+          path: qa-results/startup-root-cause.json
+          if-no-files-found: warn
+          retention-days: 7

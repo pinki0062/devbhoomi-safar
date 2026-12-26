@@ -35,7 +35,7 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devbhoomisafar.app",
-      "versionCode": 376,
+      "versionCode": 382,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -60,7 +60,22 @@
           "photosPermission": "Devbhoomi Safar parcel proof, receiver signature aur documents chunne ke liye photos access chahta hai.",
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/dsafar_emergency.wav"
+          ]
+        }
+      ],
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true
+        }
+      ],
+      "expo-secure-store"
     ],
     "extra": {
       "eas": {

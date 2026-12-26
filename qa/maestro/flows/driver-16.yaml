@@ -1,0 +1,10 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Publish Sharing Trip"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Publish Sharing Trip"}}
+- {"extendedWaitUntil":{"visible":{"text":"Publish Sharing Trip"},"timeout":30000}}
+- {"scrollUntilVisible":{"element":{"text":"Pickup location"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Pickup location"}}
+- {"scrollUntilVisible":{"element":{"text":"Drop location"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Drop location"}}

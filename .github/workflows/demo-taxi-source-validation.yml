@@ -1,0 +1,79 @@
+name: Devbhoomi Safar Demo Taxi Source Validation
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/sharing-trip-public-live-map
+    paths:
+      - src/screens/DemoMode.js
+      - App.js
+      - app.json
+      - package.json
+      - package-lock.json
+      - .github/workflows/demo-taxi-source-validation.yml
+permissions:
+  contents: read
+concurrency:
+  group: devbhoomi-demo-taxi-source-validation
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact branch source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify Android identity and dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('fs');
+          const app=JSON.parse(fs.readFileSync('app.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          if(app.expo?.android?.package!=='com.devbhoomisafar.app') throw Error('Android package ID mismatch');
+          if(app.expo?.android?.versionCode!==377) throw Error('Expected Android versionCode 377');
+          for(const section of ['dependencies','devDependencies']) {
+            for(const [name,version] of Object.entries(pkg[section]||{})) {
+              if(lock.packages?.['']?.[section]?.[name]!==version) throw Error('Lockfile mismatch: '+section+'.'+name);
+            }
+          }
+          console.log('Android identity and package lock PASS');
+          NODE
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - name: Validate Expo configuration
+        run: npx expo config --type public
+      - name: Parse all changed and connected JavaScript sources
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('fs');
+          const parser=require('@babel/parser');
+          const files=['App.js','src/screens/DemoMode.js','src/services/backend.js'];
+          for(const file of files) {
+            parser.parse(fs.readFileSync(file,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});
+            console.log('JS/JSX syntax PASS: '+file);
+          }
+          NODE
+      - name: Verify Demo Mode stays isolated from live backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -nE 'supabase|backend\.js|createTaxiBooking|bookSharingSeats|fetch\(' src/screens/DemoMode.js; then
+            echo 'Unexpected live backend/network reference found in DemoMode.js'
+            exit 1
+          fi
+          grep -q 'DEMO SOS' src/screens/DemoMode.js
+          grep -q 'Local simulation only' src/screens/DemoMode.js
+          echo 'Demo isolation markers PASS'
+      - name: Report validation scope
+        run: echo 'Source validation only. No APK built, no production Supabase change, and no live SOS/112 call.'

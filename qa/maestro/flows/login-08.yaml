@@ -1,0 +1,8 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/public.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Driver"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Driver"}}
+- {"extendedWaitUntil":{"visible":{"text":"Mobile OTP login required"},"timeout":30000}}
+- {"tapOn":{"text":"OK"}}
+- {"assertNotVisible":{"text":"Driver Panel"}}

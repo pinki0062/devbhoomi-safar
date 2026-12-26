@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {focusedFieldScrollTarget as target} from '../src/services/focusedFieldScroll.mjs';
+const base={viewportY:85,viewportHeight:360,inputHeight:48,scrollY:200,padding:12};
+test('visible field stays exactly where it is',()=>assert.equal(target({...base,inputY:180}),null));
+test('field hidden below keyboard moves only by required distance',()=>assert.equal(target({...base,inputY:420}),235));
+test('field hidden above viewport scrolls back only enough',()=>assert.equal(target({...base,inputY:80}),183));
+test('does not scroll beyond top or repeat subpixel correction',()=>{assert.equal(target({...base,inputY:80,scrollY:0}),null);assert.equal(target({...base,inputY:386,scrollY:200}),null);});
+test('resized keyboard viewport does not move an already visible input',()=>assert.equal(target({...base,viewportHeight:200,inputY:145}),null));
+test('larger multiline field does not oscillate while visible',()=>{assert.equal(target({...base,inputHeight:420,inputY:110}),null);assert.equal(target({...base,inputHeight:420,inputY:450}),553);});
+test('invalid native measurements do not issue a scroll',()=>{assert.equal(target({...base,inputY:NaN}),null);assert.equal(target({...base,viewportHeight:0,inputY:120}),null);});
+import {readFileSync} from 'node:fs';
+test('Driver-only scroll wiring preserves the original non-Driver path',()=>{
+  const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
+  const controller=readFileSync(new URL('../src/services/DriverFocusedInput.js',import.meta.url),'utf8');
+  assert.match(app,/role === 'driver' && Platform\.OS === 'android'/);
+  assert.match(app,/!stableDriverKeyboard && focusedInputTag/);
+  assert.match(app,/scrollsChildToFocus=\{!stableDriverKeyboard\}/);
+  assert.match(app,/keyboardDismissMode=\{stableDriverKeyboard \? 'none' : 'on-drag'\}/);
+  assert.match(app,/DriverFocusContext\.Provider value=\{driverFocus\.context\}/);
+  assert.match(controller,/state\.current\.revision===revision&&state\.current\.input===input/);
+  assert.match(controller,/getInnerViewRef/);
+  assert.doesNotMatch(controller,/onChangeText|scrollToEnd/);
+});
+test('Driver registration never asks for raw IDs or duplicated fuel entry',()=>{
+  const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
+  assert.ok(app.includes("fields = ['vehicle_company', 'vehicle_model', 'registration_number', 'seats', 'facilities'];"));
+  assert.ok(app.includes("fields = role==='driver'?['pickup','drop','date','time']"));
+  assert.ok(app.includes("autoCapitalize={role==='driver' && field==='registration_number'?'characters':undefined}"));
+});

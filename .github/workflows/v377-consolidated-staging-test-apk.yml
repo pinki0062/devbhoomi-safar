@@ -1,0 +1,163 @@
+name: D-SAFAR v377 Consolidated Staging Testing APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/sharing-trip-public-live-map]
+    paths: [.github/workflows/v377-consolidated-staging-test-apk.yml]
+permissions:
+  contents: read
+concurrency:
+  group: dsafar-v377-consolidated-staging-test
+  cancel-in-progress: false
+jobs:
+  verify-sos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: fixture-password-only
+          POSTGRES_DB: dsafar_sos_guard_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d dsafar_sos_guard_test"
+          --health-interval 5s
+          --health-timeout 4s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: fixture-password-only
+      PGDATABASE: dsafar_sos_guard_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run local emergency and existing SOS regression tests
+        run: node --test tests/local-emergency-alarm.test.mjs tests/sos-alarm-core.test.mjs tests/push-registration.test.mjs tests/sos-push-worker.test.mjs
+      - name: Verify driver SOS abuse protections in disposable database
+        env:
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$PGHOST" = "127.0.0.1"
+          test "$PGDATABASE" = "dsafar_sos_guard_test"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/pending/driver_sos_abuse_guard_fixture.sql
+          for lane in a b; do
+            psql -X -q -v ON_ERROR_STOP=1 -Atc "set role authenticated; set request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001'; select public.create_driver_sos_incident('20000000-0000-4000-8000-000000000008',p_idempotency_key=>gen_random_uuid());" > "$RUNNER_TEMP/sos-$lane.txt" &
+            if [ "$lane" = a ]; then first=$!; else second=$!; fi
+          done
+          wait "$first"
+          wait "$second"
+          a=$(tail -n 1 "$RUNNER_TEMP/sos-a.txt")
+          b=$(tail -n 1 "$RUNNER_TEMP/sos-b.txt")
+          [[ "$a" =~ ^[0-9a-f-]{36}$ && "$a" = "$b" ]]
+          test "$(psql -X -v ON_ERROR_STOP=1 -Atc "select count(*) from public.sos_incidents where trip_id='20000000-0000-4000-8000-000000000008'")" = 1
+          test "$(psql -X -v ON_ERROR_STOP=1 -Atc "select count(*) from public.audit_logs where target_id='$a' and action='driver_sos_triggered'")" = 1
+  build:
+    needs: verify-sos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - name: Verify staging target, package and lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('fs'),assert=require('node:assert/strict');
+          const app=require('./app.json').expo,pkg=require('./package.json'),lock=require('./package-lock.json');
+          assert.equal(app.android.package,'com.devbhoomisafar.app');
+          assert.equal(app.android.versionCode,377);
+          const source=fs.readFileSync('src/services/supabase.js','utf8');
+          assert(source.includes("https://skjrjqavyarvvqbuveyn.supabase.co"));
+          assert(!source.includes("https://azxlgjqxhncamdykdzjn.supabase.co"));
+          for(const [name,version] of Object.entries(pkg.dependencies))assert.equal(lock.packages[''].dependencies[name],version);
+          assert(fs.statSync('assets/dsafar_emergency.wav').size>1000);
+          NODE
+      - name: Install locked dependencies and validate sources
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          npx expo config --type public
+          npx expo install --check
+          node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','src/services/backend.js','src/services/EmergencyButton.js','src/services/SosAlarmDuty.js','src/services/localEmergencyAlarm.mjs'])p.parse(fs.readFileSync(f,'utf8'),{sourceType:'module',plugins:['jsx']});console.log('JS/JSX validation passed')"
+      - name: Prebuild Android and validate non-exported media service
+        run: |
+          npx expo prebuild --platform android --no-install --clean
+          grep -F 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' android/app/src/main/AndroidManifest.xml
+          grep -F 'android:name="expo.modules.video.playbackService.ExpoVideoPlaybackService" android:exported="false"' android/app/src/main/AndroidManifest.xml
+      - name: Build one release testing APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          timeout 60m ./gradlew --no-daemon --max-workers=2 --console=plain assembleRelease
+      - name: Verify signed APK, identity and SHA-256
+        run: |
+          set -euo pipefail
+          APK='android/app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          AAPT="$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -type f -name aapt -perm -111 | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.devbhoomisafar.app' versionCode='377'"
+          "$(dirname "$AAPT")/apksigner" verify --verbose "$APK"
+          sha256sum "$APK" > apk-sha256.txt
+          stat -c 'APK size: %s bytes' "$APK"
+      - name: Upload verified staging testing APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEV-BHOOMI-SAFAR-STAGING-TEST-v377
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Enable KVM for emulator (standard public Linux runner)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android startup smoke test (no SOS or real call)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb install -r android/app/build/outputs/apk/release/app-release.apk
+            adb logcat -c
+            adb shell monkey -p com.devbhoomisafar.app -c android.intent.category.LAUNCHER 1
+            sleep 25
+            pid=$(adb shell pidof com.devbhoomisafar.app | tr -d '\r')
+            test -n "$pid"
+            adb logcat -d --pid="$pid" > android-startup-logcat.txt
+            ! grep -E 'FATAL EXCEPTION|Fatal signal' android-startup-logcat.txt
+      - name: Upload startup log if available
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v377-startup-diagnostics
+          path: android-startup-logcat.txt
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,0 +1,10 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../common/personal.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"\\+ Add stop"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"\\+ Add stop"}}
+- {"scrollUntilVisible":{"element":{"text":"\\+ Add stop"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"\\+ Add stop"}}
+- {"scrollUntilVisible":{"element":{"text":"Stop 2: place name or address"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Stop 2: place name or address"}}
+- {"assertNotVisible":{"text":"\\+ Add stop"}}
