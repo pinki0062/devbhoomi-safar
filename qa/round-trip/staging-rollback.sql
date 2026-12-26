@@ -69,7 +69,33 @@ BEGIN
  BEGIN PERFORM public.publish_sharing_round_trip('00000000-0000-4000-8000-000000000302','00000000-0000-4000-8100-000000000302','QA Round A','QA Round B',start_at+interval '1 hour',return_at+interval '1 hour',4,30,31,60,70,29.005,78.005,29.005,78.025,'fixture-a','fixture-b','00000000-0000-4000-8800-000000000301','00000000-0000-4000-8800-000000000302'); RAISE EXCEPTION 'Overlap accepted'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Overlap accepted' THEN RAISE; END IF; END;
  q:=public.quote_personal_round_trip_server('00000000-0000-4000-8000-000000000304','sedan','QA Round A','QA Round B',start_at,return_at,30,31,60,70,29.005,78.005,29.005,78.025);
  IF (q->>'total_fare')::numeric<>(q->'round_trip'->>'outbound_fare')::numeric+(q->'round_trip'->>'return_fare')::numeric THEN RAISE EXCEPTION 'Both-way fare not summed'; END IF;
- b:=public.book_personal_round_trip_server('00000000-0000-4000-8000-000000000304','sedan','QA Round A','QA Round B',start_at,return_at,30,31,60,70,29.005,78.005,29.005,78.025,'fixture-a','fixture-b','openrouteservice_server_verified','[]',(q->>'availability_id')::uuid,(q->>'total_fare')::numeric);
+ -- Exercise the original direct booking in a subtransaction, then retain the two-stop fixture for inspection.
+ DECLARE
+   approved jsonb := '[{"address":"QA Round A, हरिद्वार","latitude":29.006,"longitude":78.006,"place_id":"fixture-1"},
+                       {"address":"QA Round B, हरिद्वार","latitude":29.006,"longitude":78.024,"place_id":"fixture-2"}]';
+   candidate jsonb;
+ BEGIN
+   FOR candidate IN SELECT * FROM unnest(ARRAY[
+     approved || jsonb_build_array(approved->0),
+     jsonb_set(approved,'{1,longitude}','78.015'),
+     '[]'::jsonb
+   ]) LOOP
+     BEGIN
+       b:=public.book_personal_round_trip_server('00000000-0000-4000-8000-000000000304','sedan','QA Round A','QA Round B',start_at,return_at,30,31,60,70,29.005,78.005,29.005,78.025,'fixture-a','fixture-b','openrouteservice_server_verified',candidate,(q->>'availability_id')::uuid,(q->>'total_fare')::numeric);
+       IF candidate<>'[]'::jsonb THEN RAISE EXCEPTION 'Invalid stops accepted'; END IF;
+       IF b->>'bookingId' IS NULL THEN RAISE EXCEPTION 'Direct booking missing'; END IF;
+       RAISE EXCEPTION USING ERRCODE='Z3801', MESSAGE='Rollback direct fixture';
+     EXCEPTION
+       WHEN SQLSTATE 'Z3801' THEN NULL;
+       WHEN raise_exception THEN
+         IF SQLERRM IS DISTINCT FROM (CASE
+           WHEN jsonb_array_length(candidate)=3 THEN 'Maximum two outbound stops'
+           WHEN candidate<>'[]'::jsonb THEN 'A unique configured Pickup Service Area boundary is required'
+         END) THEN RAISE; END IF;
+     END;
+   END LOOP;
+ b:=public.book_personal_round_trip_server('00000000-0000-4000-8000-000000000304','sedan','QA Round A','QA Round B',start_at,return_at,30,31,60,70,29.005,78.005,29.005,78.025,'fixture-a','fixture-b','openrouteservice_server_verified',approved,(q->>'availability_id')::uuid,(q->>'total_fare')::numeric);
+ END;
  IF b->>'bookingId' IS NULL THEN RAISE EXCEPTION 'Personal round booking missing'; END IF;
  PERFORM set_config('dsafar.fixture.personal_booking',b->>'bookingId',true);
  BEGIN PERFORM public.book_personal_round_trip_server('00000000-0000-4000-8000-000000000305','sedan','QA Round A','QA Round B',start_at,return_at,30,31,60,70,29.005,78.005,29.005,78.025,'fixture-a','fixture-b','openrouteservice_server_verified','[]',(q->>'availability_id')::uuid,(q->>'total_fare')::numeric); RAISE EXCEPTION 'Duplicate vehicle reservation succeeded'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Duplicate vehicle reservation succeeded' THEN RAISE; END IF; END;
@@ -109,4 +135,10 @@ DO $$DECLARE start_at timestamptz:=date_trunc('day',now())+interval '2 days 4 ho
  BEGIN PERFORM public.driver_publish_personal_outstation_route('00000000-0000-4000-8100-000000000302','QA Round A','QA Round B','fixture-a','fixture-b',29.005,78.005,29.005,78.025,start_at,30,60); RAISE EXCEPTION 'Personal route overlapped Sharing pair'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Personal route overlapped Sharing pair' THEN RAISE; END IF; END;
 END$$;
 RESET ROLE;
-SELECT 'PASS: service-only ACL, polygon verification, wrong return rejection, two-leg Sharing pair and separate seats, failed return rollback, cross-mode overlap, Personal both-way fare and exclusive vehicle reservation' AS result;
+DO $$BEGIN
+ IF NOT EXISTS (SELECT FROM public.bookings WHERE id=current_setting('dsafar.fixture.personal_booking')::uuid
+   AND jsonb_array_length(route_stops)=2 AND route_stops->0->>'address'='QA Round A, हरिद्वार'
+   AND route_stops->1->>'address'='QA Round B, हरिद्वार')
+ THEN RAISE EXCEPTION 'Ordered approved stops not preserved'; END IF;
+END$$;
+SELECT 'PASS: service-only ACL, polygon verification, wrong return rejection, two-leg Sharing pair and separate seats, failed return rollback, cross-mode overlap, approved two-stop order and invalid stop denial, Personal both-way fare and exclusive vehicle reservation' AS result;
