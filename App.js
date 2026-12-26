@@ -28,12 +28,14 @@ import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import { startMobilePhoneLogin, finishMobilePhoneLogin } from './src/services/mobilePhoneLogin';
 import { DriverFocusedInput as TextInput, DriverFocusContext, useDriverFocusController } from './src/services/DriverFocusedInput';
 import DemoMode from './src/screens/DemoMode';
+import DriverRegistration from './src/screens/DriverRegistration';
+import { driverRegistrationSubmitted } from './src/services/partnerRegistration.mjs';
 import { pushRegistration } from './src/services/pushRegistration';
 import { installNotificationPresentation, isAdminMessageResponse } from './src/services/notificationPresentation.mjs';
 import SosAlarmDuty from './src/services/SosAlarmDuty';
 import EmergencyButton, { useLocalEmergencyAlarm } from './src/services/EmergencyButton';
 import {
-  signOut, upsertMyProfile, publishMyPersonalOutstationRoute,
+  signOut, upsertMyProfile, getMyDriverRegistrationSnapshot, submitMyCompleteDriverRegistration, publishMyPersonalOutstationRoute,
   createTaxiBooking, quotePersonalRoundTrip, bookPersonalRoundTrip, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, listMyParcelHandoverCodes, generateParcelHandoverOtp, verifyMyParcelOtp,
@@ -1752,19 +1754,6 @@ export default function App() {
         guests: Number(form.guests || 1), paymentMethod: form.payment_method || 'pay_at_hotel', items
       });
       setHotelRoomCart([]);
-    } else if (page === 'register' && role === 'driver') {
-      if (!String(form.name || '').trim()) throw new Error('ड्राइवर का नाम जरूरी है।');
-      await upsertMyProfile({ full_name: form.name.trim(), preferred_language: lang });
-      result = await registerMyDriverProfile({ serviceAreas: [] });
-      setDriverProfile(result);
-      setDriverAreaRows([]);
-      const existingAreas = result.service_areas?.length
-        ? result.service_areas
-        : (result.admin_service_areas || []);
-      setSelectedDriverAreaIds(existingAreas);
-      go('addVehicle', {owner_is_self:true});
-      Alert.alert('ड्राइवर प्रोफाइल सेव', 'अब इसी Registration प्रक्रिया में अपनी गाड़ी की जानकारी भरें। इसके बाद जरूरी दस्तावेज़ अपलोड करें और Service Area चुनें। Devbhoomi Safar की मंजूरी के बाद ही आप ऑनलाइन होकर बुकिंग स्वीकार कर पाएँगे।');
-      return result;
     } else if (page === 'addVehicle' && role === 'driver') {
       const category = String(form.vehicle || '').trim().toLowerCase();
       const registrationNumber = String(form.registration_number || '').toUpperCase().replace(/\s+/g, '');
@@ -2555,6 +2544,11 @@ export default function App() {
   const renderForm = () => {
     let fields = [];
     if (page === 'demoMode') return <DemoMode onExit={() => go('home')} />;
+    if (page === 'register' && role === 'driver') return <DriverRegistration
+      lang={lang} load={getMyDriverRegistrationSnapshot}
+      submit={async input=>{if(hotelActionRef.current||busy)throw new Error('Registration is already submitting.');hotelActionRef.current=true;setBusy(true);try{return await submitMyCompleteDriverRegistration(input,extractRcOcrFields);}finally{hotelActionRef.current=false;setBusy(false);}}}
+      pickExpiry={(key,value,onChange)=>openNativeDateTimePicker(key,value,true,onChange)}
+      onComplete={snapshot=>{setDriverProfile(snapshot.driver);setOwnedVehicles(snapshot.vehicles);setDriverDocumentRows(snapshot.documents);setRoleItems(snapshot.documents);go('panel');Alert.alert(lang==='hi'?'पंजीकरण जमा':'Registration submitted',lang==='hi'?'सभी आवश्यक दस्तावेज़ Devbhoomi Safar को जाँच के लिए भेजे गए हैं।':'All required documents were submitted for Devbhoomi Safar review.');}}/>;
     const adminPagePermission = {
       approvalsList:'approvals', driverDocumentReviewList:'driverDocumentReview', driverVehicleReviewList:'driverVehicleReview',
       seatLayoutsList:'seatLayouts', vehicleOwnerReviewList:'vehicleOwnerReview', hotelPhotoReviewList:'hotelPhotoReview',
@@ -5345,10 +5339,6 @@ export default function App() {
             <Text style={styles.cardSub}>Owner की निजी Aadhaar और Live Photo होटल जमा होने के बाद Private Hotel Documents में अपलोड करें। ये Customer को नहीं दिखते। Devbhoomi Safar की मंजूरी के बाद ही होटल ग्राहकों को दिखाई देगा।</Text>
           </View> : null}
           {page === 'register' && role === 'vehicle_owner' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardSub}>{lang === 'hi' ? 'वाहन के पंजीकृत मालिक के रूप में अपना विवरण जमा करें। यदि वाहन आप स्वयं चलाते हैं, तो Driver Registration भी अलग से पूरा करें। यदि ड्राइवर अलग है, तो Devbhoomi Safar वाहन को उस मालिक के खाते से लिंक करेगा।' : 'Register yourself as the vehicle owner. If you also drive, complete Driver Registration separately. If the driver is a different person, Devbhoomi Safar will link the vehicle to your owner account.'}</Text></View> : null}
-          {page === 'register' && role === 'driver' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
-            <Text style={styles.cardSub}>आसान Registration: मोबाइल OTP से आपका नंबर पहले ही सत्यापित है, इसलिए दोबारा मोबाइल नंबर भरने की जरूरत नहीं है। अभी केवल अपना नाम भरें और आगे बढ़ें। अगले चरण में गाड़ी की जानकारी जोड़ें, फिर Licence, RC, Pollution, Insurance और Live Photo अपलोड करें। Service Area बाद में चुन सकते हैं। Devbhoomi Safar की मंजूरी के बाद ही ऑनलाइन होकर बुकिंग स्वीकार कर पाएँगे।</Text>
-            {sessionUser?.phone ? <Text style={styles.cardSub}>OTP से सत्यापित मोबाइल नंबर: {sessionUser.phone}</Text> : null}
-          </View> : null}
           {page === 'addVehicle' && role === 'driver' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Vehicle Category चुनें</Text>
             <Text style={styles.cardSub}>सही प्रकार चुनें। Scooter/Bike केवल Local rides के लिए हैं; Outstation Personal और Sharing में केवल Car/Taxi मान्य हैं। Devbhoomi Safar की जाँच पूरी होने तक वाहन की मंजूरी बाकी रहेगी।</Text>
@@ -5533,7 +5523,7 @@ export default function App() {
             {selectedParcelPhoto ? <View><Image source={{uri:selectedParcelPhoto.uri}} style={{width:'100%',height:150,borderRadius:10}} resizeMode="cover" /><Button title={lang === 'hi' ? 'फोटो हटाएँ' : 'Remove photo'} color="#777" onPress={() => setSelectedParcelPhoto(null)} /></View> : null}
           </View> : null}
           {page === 'fares' && role === 'admin' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}><Text style={styles.cardTitle}>Fare Components (₹)</Text><Text style={styles.cardSub}>Base Fare = शुरुआती किराया · Minimum Fare = न्यूनतम कुल किराया सीमा · Per KM = प्रति किलोमीटर · Waiting = प्रतीक्षा दर · Night = रात्रि शुल्क · Discount % = ग्राहक को मिलने वाली Admin-निर्धारित छूट (0–100%)। ग्राहक को Original Fare, Discount और Final Payable दिखेगा।</Text><TouchableOpacity style={[styles.card, role === 'admin' && { borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]} onPress={() => setForm(old => ({ ...old, active:old.active === false ? true : false }))}><Text style={styles.cardTitle}>Fare Rule स्थिति: {form.active === false ? 'Inactive' : 'Active'}</Text><Text style={styles.cardSub}>Active नियम ही नई Taxi Fare Quote में इस्तेमाल होगा। Active करने पर उसी terrain और vehicle category का पुराना Active Rule अपने-आप inactive होगा।</Text></TouchableOpacity></View> : null}
-          <Button title={role==='driver' && page==='register'?(lang==='hi'?'नाम सेव करें और आगे बढ़ें':'Save name and continue'):role==='driver' && page==='addVehicle'?(lang==='hi'?'वाहन सेव करें और दस्तावेज़ जोड़ें':'Save vehicle and add documents'):t.submit} onPress={submit} />
+          <Button title={role==='driver' && page==='addVehicle'?(lang==='hi'?'वाहन सेव करें और दस्तावेज़ जोड़ें':'Save vehicle and add documents'):t.submit} onPress={submit} />
         </>
       );
     }
@@ -6641,7 +6631,7 @@ export default function App() {
               : role === 'customer'
                 ? menu[role].filter(k => { const enabled = key => platformServices.find(row => row.service_key === key)?.enabled === true; if (k === 'taxi') return enabled('local_taxi') || enabled('outstation_taxi') || enabled('sharing_taxi'); if (k === 'hotelService') return enabled('hotel'); if (k === 'tour' || k === 'tourismExplorer') return enabled('tour_packages'); if (k === 'parcel') return enabled('parcel'); return true; })
                 : role === 'driver'
-                  ? (driverProfile ? menu.driver.filter(k => k!=='register' && (k!=='addVehicle' || !ownedVehicles.length)) : ['register'])
+                  ? (driverProfile && ownedVehicles.length ? menu.driver.filter(k => (k!=='register' || (driverProfile.verification_status==='pending' && !driverRegistrationSubmitted(driverDocumentRows,ownedVehicles))) && k!=='addVehicle') : ['register'])
                   : role === 'hotel'
                     ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
                     : menu[role]).map(k => (

@@ -2216,3 +2216,43 @@ export async function revokeSharingTripPublicLiveMapLink(tripId) {
   if (data?.revoked !== true) throw new Error(data?.error || 'Live Map link बंद नहीं हो पाया।');
   return true;
 }
+
+// Registration uses only existing session-scoped services and private storage.
+// It never marks a driver as approved; a retry resumes a pending partial record.
+export async function getMyDriverRegistrationSnapshot() {
+  const user=await currentUser();
+  const [profile,driver,vehicles,documents]=await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id',user.id).maybeSingle().then(result),
+    supabase.from('driver_profiles').select('*').eq('user_id',user.id).maybeSingle().then(result),
+    supabase.from('vehicles').select('*').eq('driver_id',user.id).order('created_at',{ascending:false}).then(result),
+    supabase.from('driver_documents').select('id,document_type,vehicle_id,storage_path,review_status,expires_at,created_at').eq('driver_id',user.id).order('created_at',{ascending:false}).then(result)
+  ]);
+  return {accountId:user.id,phone:user.phone||'',profile:profile||{},driver,vehicles:vehicles||[],documents:documents||[]};
+}
+export async function submitMyCompleteDriverRegistration(input,extractRcOcrFields) {
+  const {submitDriverRegistrationFlow}=await import('./partnerRegistration.mjs');
+  const original=await currentUser();
+  if(input.accountId!==original.id)throw new Error('Session changed; reopen registration.');
+  const guard=async()=>{if((await currentUser()).id!==original.id)throw new Error('Session changed; reopen registration.');};
+  return submitDriverRegistrationFlow(input,{
+    snapshot:async()=>{const s=await getMyDriverRegistrationSnapshot();if(s.accountId!==original.id)throw new Error('Session changed; reopen registration.');return s;},
+    validateFile:async(type,doc)=>identifyDocument(await readStorageFile(doc.uri,10*1024*1024),{photoOnly:type==='live_photo'}),
+    saveProfile:async profile=>{await guard();return upsertMyProfile(profile);},
+    registerDriver:async()=>{await guard();return registerMyDriverProfile({serviceAreas:[]});},
+    addVehicle:async vehicle=>{await guard();return addMyVehicle(vehicle);},
+    uploadDocument:async(type,doc,vehicleId)=>{
+      let ocrData=null;
+      // Preserve RC OCR suggestions; manual review is still the authority.
+      if(type==='rc'){
+        try{
+          const {default:TextRecognition}=await import('@react-native-ml-kit/text-recognition');
+          const recognized=await TextRecognition.recognize(doc.uri);
+          const rawText=String(recognized?.text||'').slice(0,20000);
+          if(extractRcOcrFields)ocrData={rawText,...extractRcOcrFields(rawText),engine:'google_mlkit_on_device'};
+        }catch(_){ /* Manual approval remains required. */ }
+      }
+      await guard();
+      return uploadMyDriverDocument({uri:doc.uri,fileName:doc.name,documentType:type,vehicleId,expiresAt:doc.expiresAt||null,ocrData});
+    }
+  });
+}

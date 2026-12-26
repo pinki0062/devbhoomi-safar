@@ -4,6 +4,9 @@
 import 'react-native-get-random-values';
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import {createSecureSessionStorage} from './secureSessionStorage.mjs';
+import {makePhotoUploadKey} from './photoBinary.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { fetch as expoFetch } from 'expo/fetch';
 import { isNativeStorageUpload } from './storageBinary.mjs';
@@ -15,8 +18,9 @@ export const isSupabaseConfigured =
   !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
   !SUPABASE_PUBLISHABLE_KEY.includes('YOUR_SUPABASE_PUBLISHABLE_KEY');
 
+const secureAuthStorage=createSecureSessionStorage({secure:SecureStore,legacy:AsyncStorage,randomGeneration:makePhotoUploadKey,options:{keychainAccessible:SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY}});
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  auth: { storage: secureAuthStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
   global: { fetch: (input, init) => {
     const url = typeof input === 'string' ? input : input?.url;
     // Native Expo networking preserves the raw ArrayBuffer and explicit MIME header.
