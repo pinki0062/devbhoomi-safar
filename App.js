@@ -37,7 +37,7 @@ import {
   createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, listMyParcelHandoverCodes, generateParcelHandoverOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
-  cancelHotelBooking, createSharedTaxiTrip, bookSharingSeats,
+  cancelHotelBooking, createSharedTaxiTrip, createSharedTaxiRoundTrip, getAvailableSharingRoundTrips, bookSharingRoundTrip, bookSharingSeats,
   cancelSharingBooking, getMySharingBookings, getMySharingPassengerInsurance, getMySharingTrips, getSharingTripSeatMap, bookSharingSeatNumbers, bookSharingSeatNumbersWithPassengers, updateMySharingTripStatus, markMySharingDriverArrived, cancelMySharingTripEmergency, getMyPartnerFinancialHistory, getAdminPartnerFinancialSummary, getAdminPartnerFinancialLedger, getAdminPaymentGatewaySettings, saveAdminPaymentGatewaySettings, getAdminPaymentTransactions, getAdminSecurityDepositSettings, saveAdminSecurityDepositSettings, applyAdminPartnerPenalty, applyPartnerPenaltyToPayout, registerMyDriverProfile, addMyVehicle, getMyVehicles, getAdminVehiclesForSeatLayout, saveAdminVehicleSeatLayout,
   getMyDriverProfile, setMyDriverOnline, requestVehicleReplacementDriver, approveVehicleReplacementAsOwner, reviewAdminVehicleReplacement, getMyVehicleDriverChanges, searchApprovedReplacementDrivers, getAdminVehicleDriverChangeRequests, updateMyPrebookingPresence, clearMyPrebookingPresence, updateTaxiLiveLocation, getTaxiDriverLiveLocation, createSharingTripPublicLiveMapLink, revokeSharingTripPublicLiveMapLink, stopTaxiLiveLocationSharing, getAdminTaxiFinanceReport, getAdminLocalTaxiDispatchStats, getAdminTaxiDriverLiveLocation, getAdminPendingDriverVehicles, reviewAdminDriverVehicle, verifyAdminVehicleRcCapacity, setAdminVehicleFareClass, getDriverAvailableServiceAreas, setMyDriverServiceAreas, assignAdminDriverServiceAreas, getOpenTaxiBookings, acceptTaxiBooking, passTaxiBooking, getMyLocalTaxiDispatchStats, respondToLocalTaxiFare, getMyActiveTaxiRides, updateTaxiRideStatus, generateTaxiRideStartOtp, verifyTaxiRideStartOtp, getMyDriverDocuments, getMyDriverBookingHistory, getMyDriverEarnings, uploadMyDriverDocument, getAdminPendingDriverDocuments, reviewAdminDriverDocument, getDriverDocumentSignedUrl, getAdminDriverRcDocumentUrl, registerMyHotel, saveMyHotelRoom, archiveMyHotelRoom, getMyHotels, setMyHotelRoomActive, updateMyHotelLocation,
   getMyHotelOwnerBookings, confirmHotelOwnerBooking, generateHotelCheckinOtp, verifyHotelCheckinOtp, rejectHotelOwnerBooking, getOrCreateHotelBookingChat, getHotelBookingChatMessages, sendHotelBookingChatMessage, subscribeToHotelBookingChat,
@@ -465,6 +465,8 @@ export default function App() {
   const [tourismCategory, setTourismCategory] = useState('all');
   const [remoteItems, setRemoteItems] = useState([]);
   const [sharingSeatTrip, setSharingSeatTrip] = useState(null);
+  const [sharingReturnSeatMap,setSharingReturnSeatMap]=useState([]);
+  const [sharingReturnSeatCodes,setSharingReturnSeatCodes]=useState([]);
   const [sharingSeatMap, setSharingSeatMap] = useState([]);
   const [adminSharingPassengerRows, setAdminSharingPassengerRows] = useState([]);
   const [mySharingPassengerInsuranceRows, setMySharingPassengerInsuranceRows] = useState([]);
@@ -1812,7 +1814,7 @@ export default function App() {
       // Verify road distance from Maps; Backend resolves the Admin Hilly/Plain fare rule from the pickup Service Area.
       const verifiedRoute = await getDrivingRoute(form.pickup, form.drop, { pickup_latitude:Number(form.pickup_latitude), pickup_longitude:Number(form.pickup_longitude), drop_latitude:Number(form.drop_latitude), drop_longitude:Number(form.drop_longitude), pickup_place_id:form.pickup_place_id, drop_place_id:form.drop_place_id }, lang, [], { resolvePickupArea: true });
       if (!verifiedRoute.distanceKm || !['google_maps','openrouteservice'].includes(verifiedRoute.provider)) throw new Error('Google Maps से verified route distance नहीं मिली।');
-      result = await createSharedTaxiTrip({
+      const tripInput = {
         vehicleId: form.vehicle_id, pickup: form.pickup, dropLocation: form.drop,
         departureAt: departure.toISOString(), totalSeats: approvedPassengerCapacity,
         distanceKm: Number(verifiedRoute.distanceKm), pickupServiceAreaId: null, pickupArea: verifiedRoute.pickupArea,
@@ -1826,8 +1828,17 @@ export default function App() {
         drop_longitude: form.drop_longitude ? Number(form.drop_longitude) : null,
         pickup_place_id: form.pickup_place_id || null,
         drop_place_id: form.drop_place_id || null
-      });
-      Alert.alert('ट्रिप प्रकाशित', 'Sharing trip request backend में भेज दी गई।');
+      };
+      if (form.trip_type==='round') {
+        const returning = parseLocalTravelDateTime(form.return_date,form.return_time);
+        const outboundMinutes = Math.ceil(Number(verifiedRoute.durationMinutes));
+        if (!returning || !Number.isFinite(outboundMinutes) || outboundMinutes<=0 || returning.getTime() < departure.getTime()+outboundMinutes*60000) throw new Error(lang==='hi'?'वापसी का समय जाने वाली यात्रा पूरी होने के बाद रखें।':'Return departure must be after the outbound journey is complete.');
+        const reverse = await getDrivingRoute(form.drop,form.pickup,{pickup_latitude:Number(form.drop_latitude),pickup_longitude:Number(form.drop_longitude),drop_latitude:Number(form.pickup_latitude),drop_longitude:Number(form.pickup_longitude),pickup_place_id:form.drop_place_id,drop_place_id:form.pickup_place_id},lang,[],{resolvePickupArea:true});
+        const returnMinutes = Math.ceil(Number(reverse.durationMinutes));
+        if (!Number(reverse.distanceKm) || !Number.isFinite(returnMinutes) || returnMinutes<=0 || !['google_maps','openrouteservice'].includes(reverse.provider)) throw new Error('Return route verification failed.');
+        result = await createSharedTaxiRoundTrip({...tripInput,durationMinutes:outboundMinutes},{departureAt:returning.toISOString(),distanceKm:Number(reverse.distanceKm),durationMinutes:returnMinutes,pickupArea:reverse.pickupArea});
+      } else result = await createSharedTaxiTrip(tripInput);
+      Alert.alert('ट्रिप प्रकाशित', form.trip_type==='round'?'जाने और लौटने की दोनों यात्राएँ प्रकाशित हुईं। दोनों की सीटें अलग बुक होंगी।':'Sharing trip request backend में भेज दी गई।');
     } else if (page === 'register' && role === 'vehicle_owner') {
       if (!String(form.name || '').trim()) throw new Error('वाहन मालिक का नाम जरूरी है।');
       result = await registerMyVehicleOwner(form.name);
@@ -2339,29 +2350,30 @@ export default function App() {
     const guidance = getFormGuidance(field,lang,page,role) || {
       label:label(field),placeholder:lang==='hi'?`${label(field)} भरें`:`Enter ${label(field)}`
     };
-    if (field === 'date' || field === 'time' || field === 'start_at' || field === 'end_at') {
-      const isDate = field !== 'time';
+    if (['date','time','start_at','end_at','return_date','return_time'].includes(field)) {
+      const isDate = !['time','return_time'].includes(field);
+      const dateTimeGuidance = field === 'return_date' ? {label:lang==='hi'?'वापसी की तारीख':'Return date',placeholder:lang==='hi'?'वापसी की तारीख चुनें':'Select return date'} : field === 'return_time' ? {label:lang==='hi'?'वापसी का समय':'Return time',placeholder:lang==='hi'?'वापसी का समय चुनें':'Select return time'} : guidance;
       const rawDate = String(form[field] || '');
       const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(rawDate); const isoDate = isoMatch ? isoMatch[1] : '';
       const parsedDate = isoDate ? new Date(`${isoDate}T12:00:00`) : new Date();
       const displayDate = isoDate
         ? `${isoDate.slice(8,10)}/${isoDate.slice(5,7)}/${isoDate.slice(0,4)}`
-        : (rawDate || guidance.placeholder);
+        : (rawDate || dateTimeGuidance.placeholder);
       const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
       const firstWeekday = monthStart.getDay();
       const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth()+1, 0).getDate();
       const calendarCells = [...Array(firstWeekday).fill(null), ...Array.from({length:daysInMonth},(_,i)=>i+1)];
       const monthLabel = calendarMonth.toLocaleDateString(lang === 'hi' ? 'hi-IN' : 'en-IN', {month:'long',year:'numeric'});
-      const timeValue = String(form.time || '');
-      const timeDisplay = /^\d{2}:\d{2}$/.test(timeValue) ? (() => { const [h,m]=timeValue.split(':').map(Number); return `${h%12 || 12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`; })() : (timeValue || guidance.placeholder);
+      const timeValue = String(form[field] || '');
+      const timeDisplay = /^\d{2}:\d{2}$/.test(timeValue) ? (() => { const [h,m]=timeValue.split(':').map(Number); return `${h%12 || 12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`; })() : (timeValue || dateTimeGuidance.placeholder);
       return <View key={field} style={styles.fieldWrap}>
-        <Text style={styles.fieldLabel}>{guidance.label}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={guidance.label} activeOpacity={0.8} style={[styles.input,{minHeight:54,justifyContent:'center'}]} onPress={() => {
+        <Text style={styles.fieldLabel}>{dateTimeGuidance.label}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={dateTimeGuidance.label} activeOpacity={0.8} style={[styles.input,{minHeight:54,justifyContent:'center'}]} onPress={() => {
           if (isDate) {
             const current = String(form[field] || ''); const d = /^\d{4}-\d{2}-\d{2}$/.test(current) ? new Date(`${current}T12:00:00`) : new Date();
             setDateTimePicker(null); openNativeDateTimePicker(field, form[field], true, update);
           } else {
-            const m = /^(\d{2}):(\d{2})$/.exec(form.time || '');
+            const m = /^(\d{2}):(\d{2})$/.exec(form[field] || '');
             const h = m ? Number(m[1]) : 10; setPickerHour(h%12 || 12); setPickerMinute(m ? Number(m[2]) : 0); setPickerPeriod(h>=12?'PM':'AM');
             setDateTimePicker(null); openNativeDateTimePicker(field, form[field], false, update);
           }
@@ -2397,7 +2409,7 @@ export default function App() {
               <View style={{alignItems:'center'}}><TouchableOpacity onPress={()=>setPickerMinute(m=>(m+5)%60)} style={{padding:8}}><Text style={{fontSize:24,color:GREEN}}>＋</Text></TouchableOpacity><Text style={{fontSize:30,fontWeight:'700',color:DARK}}>{String(pickerMinute).padStart(2,'0')}</Text><TouchableOpacity onPress={()=>setPickerMinute(m=>(m+55)%60)} style={{padding:8}}><Text style={{fontSize:24,color:GREEN}}>－</Text></TouchableOpacity></View>
               <View style={{gap:8}}>{['AM','PM'].map(period=><TouchableOpacity key={period} onPress={()=>setPickerPeriod(period)} style={{paddingVertical:9,paddingHorizontal:14,borderRadius:8,backgroundColor:pickerPeriod===period?GREEN:'#E4EDF4'}}><Text style={{fontWeight:'700',color:pickerPeriod===period?'white':DARK}}>{period}</Text></TouchableOpacity>)}</View>
             </View>
-            <TouchableOpacity onPress={()=>{const h=(pickerHour%12)+(pickerPeriod==='PM'?12:0);update('time',`${String(h).padStart(2,'0')}:${String(pickerMinute).padStart(2,'0')}`);setDateTimePicker(null);}} style={{backgroundColor:GREEN,padding:13,borderRadius:10,marginTop:12,alignItems:'center'}}><Text style={{color:'white',fontWeight:'800',fontSize:16}}>{lang==='hi'?'समय सेट करें':'Set time'}</Text></TouchableOpacity>
+            <TouchableOpacity onPress={()=>{const h=(pickerHour%12)+(pickerPeriod==='PM'?12:0);update(field,`${String(h).padStart(2,'0')}:${String(pickerMinute).padStart(2,'0')}`);setDateTimePicker(null);}} style={{backgroundColor:GREEN,padding:13,borderRadius:10,marginTop:12,alignItems:'center'}}><Text style={{color:'white',fontWeight:'800',fontSize:16}}>{lang==='hi'?'समय सेट करें':'Set time'}</Text></TouchableOpacity>
           </>}
         </View> : null}
       </View>;
@@ -2477,24 +2489,29 @@ export default function App() {
     );
   };
 
-  // Presentation only. The backend accepts no return date or round-trip quote.
-  // Do not submit a round trip as a one-way booking.
-  const TripTypePreview = () => (
-    <View style={premiumLayout.formGroup}>
+  // Round-trip sharing is two independently reservable driver-published departures.
+  // Personal is kept on its protected existing one-way path until an exclusive vehicle reservation is implemented.
+  const TripTypePreview = ({allowRound = true}) => {
+    const round = allowRound && form.trip_type === 'round';
+    const select = type => {
+      setForm(old => ({...old, trip_type:type, sharing_searched:false, ...(type==='one_way'?{return_date:'',return_time:''}:{})}));
+      setSharingSeatTrip(null); setSharingSeatMap([]); setSharingSelectedSeatCodes([]); setSharingPassengerDetails({});
+    };
+    return <View style={premiumLayout.formGroup}>
       <View style={premiumLayout.tripTabs}>
-        <View accessible accessibilityRole="tab" accessibilityState={{selected:true}} accessibilityLabel={lang==='hi'?'एक तरफ़ (One Way)':'One Way'} style={[premiumLayout.tripTab,premiumLayout.tripTabSelected]}>
-          <MaterialCommunityIcons name="arrow-right" size={19} color={premium.sky}/>
+        <TouchableOpacity accessibilityRole="tab" accessibilityState={{selected:!round}} onPress={()=>select('one_way')} style={[premiumLayout.tripTab,!round&&premiumLayout.tripTabSelected]}>
+          <MaterialCommunityIcons name="arrow-right" size={19} color={!round?premium.sky:premium.muted}/>
           <Text style={premiumLayout.tripText}>{lang==='hi'?'एक तरफ़':'One Way'}</Text>
-        </View>
-        <View accessible accessibilityRole="tab" accessibilityState={{disabled:true}} accessibilityLabel={lang==='hi'?'आना-जाना, शीघ्र शुरू होगा':'Round Trip, coming soon'} style={premiumLayout.tripTab}>
-          <MaterialCommunityIcons name="swap-horizontal" size={19} color={premium.muted}/>
+        </TouchableOpacity>
+        <TouchableOpacity disabled={!allowRound} accessibilityRole="tab" accessibilityState={{selected:round,disabled:!allowRound}} onPress={()=>select('round')} style={[premiumLayout.tripTab,round&&premiumLayout.tripTabSelected]}>
+          <MaterialCommunityIcons name="swap-horizontal" size={19} color={round?premium.sky:premium.muted}/>
           <Text style={premiumLayout.tripText}>{lang==='hi'?'आना-जाना':'Round Trip'}</Text>
-          <Text style={premiumLayout.tripDisabled}>{lang==='hi'?'शीघ्र शुरू होगा':'Coming soon'}</Text>
-        </View>
+          {!allowRound?<Text style={premiumLayout.tripDisabled}>{lang==='hi'?'शीघ्र शुरू होगा':'Coming soon'}</Text>:null}
+        </TouchableOpacity>
       </View>
-      <Text style={styles.cardSub}>{lang==='hi'?'अभी एक तरफ़ की यात्रा बुक करें।':'One-way bookings are available now.'}</Text>
-    </View>
-  );
+      <Text style={styles.cardSub}>{round?(lang==='hi'?'जाने और लौटने के समय ड्राइवर प्रकाशित करता है। दोनों दिशाओं की सीट अलग बुक होगी।':'The driver publishes both departures. Each direction has separate seat availability and booking.'):(lang==='hi'?'एक तरफ़ की यात्रा बुक करें।':'One-way bookings are available now.')}</Text>
+    </View>;
+  };
 
   // The public route form does not require a session. Fetching actual trips does.
   const confirmSharingSearchService = async () => {
@@ -2514,7 +2531,7 @@ export default function App() {
     setSharingSeatMap([]);
     setSharingSelectedSeatCodes([]);
     setSharingPassengerDetails({});
-    go('sharingSearch');
+    go('sharingSearch', {trip_type:form.trip_type || 'one_way'});
   });
   const searchSharingRoute = () => runBusy(async () => {
     if (!String(form.pickup || '').trim() || !String(form.drop || '').trim() || !form.date) throw friendlyError('sharing_search_required');
@@ -2526,7 +2543,7 @@ export default function App() {
     if (authError) throw authError;
     if (!authSnapshot?.session?.user) throw friendlyError('login');
     // The backend also verifies the current authenticated user before its trip RPC.
-    const rows = await getAvailableSharedTrips();
+    const rows = form.trip_type === 'round' ? await getAvailableSharingRoundTrips() : await getAvailableSharedTrips();
     setRemoteItems(rows || []);
     setForm(old => ({ ...old, sharing_searched: true }));
     setSharingSeatTrip(null);
@@ -4274,9 +4291,9 @@ export default function App() {
       const sharingEnabled = platformServices.find(row => row.service_key === 'sharing_taxi')?.enabled === true;
       return (
         <>
-          {premiumActive && outstationEnabled ? <TripTypePreview /> : null}
-          {outstationEnabled ? <Card title={label('personal')} subtitle={lang === 'hi' ? 'पूरी गाड़ी का फिक्स रूट किराया' : 'Fixed route fare for the whole vehicle'} icon="🚗" onPress={() => go('personal')} /> : null}
-          {sharingEnabled ? <Card title={label('sharing')} subtitle={lang === 'hi' ? 'कुल रूट किराया confirmed सीटों में बाँटा जाएगा' : 'Route total is divided by confirmed seats'} icon="🚐" onPress={() => go('sharing')} /> : null}
+          {premiumActive && (outstationEnabled || sharingEnabled) ? <TripTypePreview allowRound={sharingEnabled} /> : null}
+          {outstationEnabled ? <Card title={label('personal')} subtitle={lang === 'hi' ? 'पूरी गाड़ी का फिक्स रूट किराया' : 'Fixed route fare for the whole vehicle'} icon="🚗" onPress={() => form.trip_type==='round' ? Alert.alert(lang==='hi'?'Personal Round Trip':'Personal Round Trip',lang==='hi'?'Personal की वापसी बुकिंग अभी उपलब्ध नहीं है। Sharing Round Trip चुनें या One Way पर लौटें।':'Personal round-trip booking is not available yet. Choose Sharing Round Trip or switch to One Way.') : go('personal')} /> : null}
+          {sharingEnabled ? <Card title={label('sharing')} subtitle={lang === 'hi' ? 'कुल रूट किराया confirmed सीटों में बाँटा जाएगा' : 'Route total is divided by confirmed seats'} icon="🚐" onPress={() => go('sharing',{trip_type:form.trip_type || 'one_way'})} /> : null}
           {!outstationEnabled && !sharingEnabled ? <Text style={styles.empty}>{lang === 'hi' ? 'आउटस्टेशन और शेयरिंग सेवाएँ Devbhoomi Safar पर शीघ्र शुरू होंगी।' : 'Outstation and Sharing services will be available soon on Devbhoomi Safar.'}</Text> : null}
         </>
       );
@@ -5299,7 +5316,8 @@ export default function App() {
       const groupedFields = formSections.flatMap(section=>section.keys);
       return (
         <>
-          {premiumActive && page === 'personal' ? <TripTypePreview /> : null}
+          {premiumActive && page === 'personal' ? <TripTypePreview allowRound={false} /> : null}
+          {page==='publishTrip' && role==='driver' ? <><TripTypePreview />{form.trip_type==='round'?<View style={premiumLayout.formGroup}><Text style={premiumLayout.groupTitle}>{lang==='hi'?'वापसी की यात्रा (Drop से Pickup)':'Return departure (Drop to Pickup)'}</Text>{renderField('return_date')}{renderField('return_time')}</View>:null}</>:null}
           {routeFields.length ? <View style={premiumLayout.formGroup}><Text style={premiumLayout.groupTitle}>{lang==='hi'?'यात्रा की जानकारी':'Trip details'}</Text>{renderFields(routeFields)}</View> : null}
           {page === 'register' && role === 'hotel' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>होटल की Category चुनें *</Text>
@@ -5723,6 +5741,7 @@ export default function App() {
     }
     if (page === 'sharing') {
       return <>
+        <TripTypePreview />
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Sharing Taxi · उपलब्ध सीटों वाली Outstation गाड़ियाँ</Text>
         <Text style={styles.cardSub}>गाड़ी का पूरा रूट किराया तय रहेगा। निर्धारित प्रस्थान समय तक जितनी सीटें Confirm होंगी, उसी संख्या से किराया बाँटा जाएगा।</Text>
         <Button title={lang === 'hi' ? 'उपलब्ध Sharing Taxi खोजें' : 'Find available Sharing Taxis'} onPress={openSharingSearch} />
@@ -5731,7 +5750,8 @@ export default function App() {
     if (page === 'sharingSearch') {
       const searchPickup = String(form.pickup || '').trim().toLocaleLowerCase();
       const searchDrop = String(form.drop || '').trim().toLocaleLowerCase();
-      const visibleSharingTrips = (remoteItems || []).filter(trip => {
+      const roundSearch = form.trip_type === 'round';
+      const matchingOutbound = trip => {
         const pickupSearchText = [trip.pickup, trip.pickup_district, trip.pickup_locality].filter(Boolean).join(' ').toLocaleLowerCase();
         const pickupMatch = !searchPickup || pickupSearchText.includes(searchPickup);
         const dropMatch = !searchDrop || String(trip.drop_location || '').toLocaleLowerCase().includes(searchDrop);
@@ -5740,8 +5760,12 @@ export default function App() {
         const dateMatch = !form.date || (tripDate && requestedDate && tripDate.toDateString() === requestedDate.toDateString());
         // Passenger chooses only travel date and pickup area. Departure time is set by driver.
         return pickupMatch && dropMatch && dateMatch;
-      });
+      };
+      const localDateKey = x => {const d=new Date(x);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
+      const pairs = roundSearch ? (remoteItems||[]).filter(pair=>pair?.outbound && pair?.return && matchingOutbound(pair.outbound) && (!form.return_date || localDateKey(pair.return.departure_at)===form.return_date)) : [];
+      const visibleSharingTrips = roundSearch ? pairs.map(pair=>({...pair.outbound, round_trip_leg:'outbound',round_trip_other:pair.return})) : (remoteItems||[]).filter(matchingOutbound);
       return <>
+        <TripTypePreview />
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Sharing Outstation · अपनी यात्रा खोजें</Text>
         <Text style={styles.cardSub}>From और To चुनें, यात्रा की तारीख डालें और Search करें। ड्राइवर का Departure Time और उपलब्ध सीटें Search Results में दिखेंगी।</Text>
         <View style={premiumActive ? premiumLayout.formGroup : undefined}>
@@ -5751,7 +5775,9 @@ export default function App() {
         {renderField('drop')}
         <Text style={styles.cardSub}>DEPARTURE DATE · यात्रा की तारीख</Text>
         {renderField('date')}
+        {roundSearch?renderField('return_date'):null}
         </View>
+        {roundSearch?<Text style={styles.cardSub}>{lang==='hi'?'एक ही गाड़ी की आने-जाने की उपलब्ध यात्रा दिखेगी। दोनों तरफ की सीट चुनकर एक साथ अनुरोध भेजें। ड्राइवर की मंजूरी हर दिशा के लिए अलग होगी।':'Both departures use the same vehicle. Select seats in each direction and submit both requests together; driver confirmations are independent.'}</Text>:null}
         <Button title={lang === 'hi' ? 'गाड़ियाँ खोजें' : 'Search available taxis'} onPress={searchSharingRoute} />
         {autoRouteStatus ? <Text style={styles.cardSub}>{autoRouteStatus}</Text> : null}
         {mapRoutePoints.length > 1 && mapRouteCenter ? <View style={{marginTop:10,marginBottom:10,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:'#DCE7EF'}}>
@@ -5776,6 +5802,12 @@ export default function App() {
           {form.pickup_option==='home' ? <><Text style={styles.cardSub}>Home Pickup कम-से-कम 2 घंटे पहले चुनें। ड्राइवर की मंजूरी जरूरी है। ₹100 एडवांस कुल किराये में एडजस्ट होगा। Pickup Point से घर तक की Google Maps सड़क दूरी का आने-जाने का चार्ज ₹12/km प्रति यात्री लगेगा; ड्राइवर Reject करे तो यह चार्ज और एडवांस लागू नहीं होगा।</Text>{renderField('home_pickup_address')}</> : <Text style={styles.cardSub}>खुद Pickup Point पर पहुँचने पर कोई Advance नहीं लगेगा।</Text>}
         </> : null}
         {form.sharing_searched ? visibleSharingTrips.map(trip => <View key={trip.id} style={{marginBottom:10}}>
+          {trip.round_trip_other?<View style={premiumLayout.formGroup}>
+            <Text style={styles.cardTitle}>{lang==='hi'?'आना-जाना · एक ही वाहन':'Round trip · same vehicle'}</Text>
+            <Text style={styles.cardSub}>{trip.pickup} → {trip.drop_location} · {new Date(trip.departure_at).toLocaleString()} · {trip.available_seats} {lang==='hi'?'खाली सीटें':'available seats'}</Text>
+            <Text style={styles.cardSub}>{trip.round_trip_other.pickup} → {trip.round_trip_other.drop_location} · {new Date(trip.round_trip_other.departure_at).toLocaleString()} · {trip.round_trip_other.available_seats} {lang==='hi'?'खाली सीटें':'available seats'}</Text>
+            <Text style={styles.cardSub}>{lang==='hi'?'पूरी गाड़ी का किराया (जाना + लौटना)':'Whole-vehicle route fare (out + return)'}: ₹{Number(trip.total_route_fare||0).toFixed(2)} + ₹{Number(trip.round_trip_other.total_route_fare||0).toFixed(2)} · {lang==='hi'?'प्रति सीट दोनों दिशाओं का अंतिम किराया अलग-अलग confirmed सीटों पर तय होगा।':'Each direction’s final per-seat fare is calculated from confirmed seats.'}</Text>
+          </View>:null}
           <View style={{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#EAF5FF',borderWidth:1.5,borderColor:'#B7DDF7',borderRadius:16,padding:8,marginBottom:6}}>
             <Image source={/tempo|traveller|bus|van/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/tempo_traveller.png') : /bolero|max/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/bolero.png') : /sedan|car/i.test(String(trip.vehicle_type || trip.vehicle_category || trip.vehicle_name || '')) ? require('./assets/vehicle3d/sharing_car.png') : require('./assets/vehicle3d/suv.png')} resizeMode="contain" style={{width:112,height:70}} />
             <View style={{flex:1}}><Text style={{color:DARK,fontSize:15,fontWeight:'900'}}>🚘 {trip.vehicle_name || trip.vehicle_type || trip.vehicle_category || 'उपलब्ध Sharing Taxi'}</Text><Text style={{color:'#526B83',fontSize:12,fontWeight:'700'}}>खाली सीटें: {trip.available_seats} · कुल: {trip.total_seats}</Text></View>
@@ -5784,7 +5816,9 @@ export default function App() {
           <Text style={styles.cardSub}>{trip.pickup_district || ''}{trip.pickup_locality ? ` · ${trip.pickup_locality}` : ''} · {new Date(trip.departure_at).toLocaleString()} · कुल सीट {trip.total_seats} · भरी {Number(trip.booked_seats || 0)} · खाली {trip.available_seats} · पूरी गाड़ी ₹{Number(trip.total_route_fare || 0).toFixed(2)} · प्रति सीट {trip.fare_locked_at ? `₹${trip.fare_per_seat}` : 'कटऑफ पर तय होगा'}</Text>
           {trip.original_route_fare != null ? <Text style={styles.cardSub}>Original Route Fare: ₹{Number(trip.original_route_fare).toFixed(2)} · Discount: {Number(trip.discount_percent || 0)}% (₹{Number(trip.discount_amount || 0).toFixed(2)}) · Final Route Fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text> : null}
           <Button title={sharingSeatTrip?.id === trip.id ? 'सीट मैप खुला है' : 'गाड़ी चुनें · सीटें देखें'} color={sharingSeatTrip?.id === trip.id ? GREEN : ORANGE} onPress={() => runBusy(async () => {
-            const rows = await getSharingTripSeatMap(trip.id);
+            const [rows, returnRows] = await Promise.all([getSharingTripSeatMap(trip.id),trip.round_trip_other?getSharingTripSeatMap(trip.round_trip_other.id):Promise.resolve([])]);
+            if (trip.round_trip_other && (!Array.isArray(returnRows)||!returnRows.length)) throw new Error('Return seat map unavailable.');
+            setSharingReturnSeatMap(returnRows); setSharingReturnSeatCodes([]);
             if (!Array.isArray(rows) || !rows.length) throw new Error('इस वाहन का Devbhoomi Safar से स्वीकृत सीट व्यवस्था अभी उपलब्ध नहीं है। मंजूरी और सीटों की पुष्टि के बाद ही सीट नंबर बुक होंगे।');
             setSharingSeatTrip(trip);
             setSharingSeatMap(rows);
@@ -5809,6 +5843,14 @@ export default function App() {
               })}
             </View>
             <Text style={styles.cardSub}>चुनी सीटें: {sharingSelectedSeatCodes.join(', ') || 'कोई नहीं'} · Seat Extra: ₹{sharingSeatMap.filter(seat => sharingSelectedSeatCodes.includes(String(seat.seat_code || seat.seatCode || ''))).reduce((sum,seat) => sum + Number(seat.surcharge_inr || 0),0).toFixed(0)}</Text>
+            {trip.round_trip_other?<View style={premiumLayout.formGroup}>
+              <Text style={styles.cardTitle}>{lang==='hi'?'वापसी की सीटें':'Return seats'}</Text>
+              <Text style={styles.cardSub}>{lang==='hi'?'जाने और वापसी की सीटों की संख्या समान रखें। सीट चुनने के क्रम से यात्रियों का मिलान होगा। वापसी पर स्वयं Pickup Point पहुँचें।':'Select the same number of return seats. Passengers are mapped in selection order. Return pickup is self pickup.'}</Text>
+              <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+                {sharingReturnSeatMap.map(seat=>{const code=String(seat.seat_code||seat.seatCode||'');const available=String(seat.seat_status||seat.status)==='available';const selected=sharingReturnSeatCodes.includes(code);return <TouchableOpacity key={'return-'+code} disabled={!available} onPress={()=>setSharingReturnSeatCodes(old=>selected?old.filter(x=>x!==code):[...old,code])} style={{minWidth:64,padding:10,borderRadius:10,backgroundColor:selected?ORANGE:available?'#DDF4E7':'#E3E8ED'}}><Text style={{color:DARK,fontWeight:'800'}}>{code}</Text><Text style={styles.cardSub}>{available?(selected?'Selected':'Available'):'Unavailable'}</Text></TouchableOpacity>})}
+              </View>
+              <Text style={styles.cardSub}>{sharingSelectedSeatCodes.map((code,index)=>code+' → '+(sharingReturnSeatCodes[index]||'—')).join(' · ')}</Text>
+            </View>:null}
             {sharingSelectedSeatCodes.map(code => {
               const passenger = sharingPassengerDetails[code] || {full_name:'',age:'',gender:'',phone:'',insurance_consent:false};
               const patchPassenger = patch => setSharingPassengerDetails(current => ({...current,[code]:{...(current[code] || passenger),...patch}}));
@@ -5828,7 +5870,7 @@ export default function App() {
               </View>;
             })}
             <Text style={styles.cardSub}>Insurer की वास्तविक API पुष्टि और Policy Reference मिलने तक किसी यात्री को insured या Policy Issued नहीं दिखाया जाएगा।</Text>
-            <Button title={`यात्री विवरण सहित ${sharingSelectedSeatCodes.length} सीट बुकिंग अनुरोध भेजें`} disabled={!sharingSelectedSeatCodes.length} onPress={() => runBusy(async () => {
+            <Button title={`यात्री विवरण सहित ${sharingSelectedSeatCodes.length} सीट बुकिंग अनुरोध भेजें`} disabled={!sharingSelectedSeatCodes.length || (!!trip.round_trip_other && sharingReturnSeatCodes.length!==sharingSelectedSeatCodes.length)} onPress={() => runBusy(async () => {
               if (new Date(trip.departure_at).getTime() <= Date.now()) throw new Error('इस ट्रिप का बुकिंग समय निकल गया है।');
               if (sharingSelectedSeatCodes.length > Number(trip.available_seats)) throw new Error('चुनी हुई सीटें उपलब्ध संख्या से अधिक हैं। Refresh करें।');
               const passengers = sharingSelectedSeatCodes.map(code => ({seat_code:code,...(sharingPassengerDetails[code] || {})}));
@@ -5840,18 +5882,22 @@ export default function App() {
                 if (passenger.insurance_consent !== true) throw new Error('हर यात्री के Insurance data sharing consent की पुष्टि करें।');
               }
               let bookingId;
+              const requestSeats = (pickupOption, address, distance) => trip.round_trip_other ?
+                bookSharingRoundTrip(trip.id,trip.round_trip_other.id,sharingSelectedSeatCodes,sharingReturnSeatCodes,passengers,pickupOption,address,distance) :
+                bookSharingSeatNumbersWithPassengers(trip.id,sharingSelectedSeatCodes,passengers,pickupOption,address,distance);
               if (form.pickup_option==='home') {
                 if (!String(form.home_pickup_address||'').trim()) throw new Error('Home Pickup का पूरा पता भरें।');
                 const homeRoute = await getDrivingRoute(trip.pickup, String(form.home_pickup_address).trim(), {}, lang);
                 if (!Number(homeRoute.distanceKm) || Number(homeRoute.distanceKm)>100) throw new Error('Home Pickup की Google Maps दूरी सही नहीं मिली।');
-                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, passengers, 'home', form.home_pickup_address, Number(homeRoute.distanceKm));
+                bookingId = await requestSeats('home',form.home_pickup_address,Number(homeRoute.distanceKm));
               } else {
-                bookingId = await bookSharingSeatNumbersWithPassengers(trip.id, sharingSelectedSeatCodes, passengers, 'self', null, null);
+                bookingId = await requestSeats('self',null,null);
               }
-              Alert.alert('रिक्वेस्ट भेज दी गई', `${sharingSelectedSeatCodes.length} चुनी हुई सीटों की रिक्वेस्ट ड्राइवर को भेजी गई है। सीट तभी Confirm होगी जब ड्राइवर स्वीकार करेगा।`);
+              Alert.alert('रिक्वेस्ट भेज दी गई', trip.round_trip_other?'जाने और लौटने की दोनों सीट रिक्वेस्ट एक साथ भेजी गई हैं। ड्राइवर की अलग-अलग मंजूरी के बाद ही सीटें Confirm होंगी।':`${sharingSelectedSeatCodes.length} चुनी हुई सीटों की रिक्वेस्ट ड्राइवर को भेजी गई है। सीट तभी Confirm होगी जब ड्राइवर स्वीकार करेगा।`);
+              setSharingReturnSeatCodes([]);setSharingReturnSeatMap([]);setSharingSeatTrip(null);
               setSharingSelectedSeatCodes([]);
               setSharingPassengerDetails({});
-              const [freshTrips, freshSeats] = await Promise.all([getAvailableSharedTrips(), getSharingTripSeatMap(trip.id)]);
+              const [freshTrips, freshSeats] = await Promise.all([roundSearch?getAvailableSharingRoundTrips():getAvailableSharedTrips(), getSharingTripSeatMap(trip.id)]);
               setRemoteItems(freshTrips || []); setSharingSeatMap(freshSeats || []);
             })} />
             <Text style={styles.cardSub}>Seat status: हरा = उपलब्ध, नारंगी = आपकी चुनी सीट, धूसर = बुक/बंद। वास्तविक reservation server की atomic RPC से ही होगी।</Text>
@@ -6016,6 +6062,7 @@ export default function App() {
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>मेरी Sharing Taxi Trips / My Sharing Trips</Text>
         {sharingDriverTrips.map(trip => <View key={`sharing-${trip.trip_id}`} style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
           <Text style={styles.cardTitle}>{trip.pickup} → {trip.drop_location}</Text>
+          {trip.round_trip_link?<Text style={styles.cardSub}>{trip.round_trip_leg==='outbound'?'Round Trip · Outbound':'Round Trip · Return'} · Return: {new Date(trip.round_trip_link.return_at).toLocaleString()}</Text>:null}
           <Text style={styles.cardSub}>Pickup Area: {trip.pickup_district || '—'} · {trip.pickup_locality || '—'} · Departure: {new Date(trip.departure_at).toLocaleString()} · Status: {trip.trip_status}</Text>
           <Text style={styles.cardSub}>कुल सीट: {trip.total_seats} · भरी: {trip.total_seats - trip.available_seats} · खाली: {trip.available_seats} · Whole route fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text>{trip.original_route_fare != null ? <Text style={styles.cardSub}>Original Route Fare: ₹{Number(trip.original_route_fare).toFixed(2)} · Discount: {Number(trip.discount_percent || 0)}% (₹{Number(trip.discount_amount || 0).toFixed(2)}) · Final Route Fare: ₹{Number(trip.total_route_fare || 0).toFixed(2)}</Text> : null}
           <Text style={styles.cardSub}>Fare cutoff: {trip.fare_cutoff_at ? new Date(trip.fare_cutoff_at).toLocaleString() : '—'} · {trip.fare_locked_at ? `Final: ₹${trip.fare_per_seat}/seat (${trip.fare_locked_seats || 0} seats)` : 'Final per-seat fare will be locked using confirmed seats at cutoff.'}</Text>

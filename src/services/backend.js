@@ -470,8 +470,7 @@ export async function createComplaint({ subject, description, relatedBookingId =
     status: 'pending', assigned_to: null, related_booking_id: relatedBookingId
   }).select().single());
 }
-export async function createSharedTaxiTrip(input) {
-  await currentUser();
+async function resolveSharingPickupArea(input) {
   let pickupServiceAreaId = input.pickupServiceAreaId || null;
   if (!pickupServiceAreaId) {
     const area = input.pickupArea || {};
@@ -489,6 +488,11 @@ export async function createSharedTaxiTrip(input) {
     }
     pickupServiceAreaId = resolvedArea.id;
   }
+  return pickupServiceAreaId;
+}
+export async function createSharedTaxiTrip(input) {
+  await currentUser();
+  const pickupServiceAreaId = await resolveSharingPickupArea(input);
   return result(await supabase.rpc('create_sharing_trip_from_approved_seat_layout', {
     p_vehicle_id: input.vehicleId, p_pickup: input.pickup,
     p_drop_location: input.dropLocation, p_departure_at: input.departureAt,
@@ -497,6 +501,33 @@ export async function createSharedTaxiTrip(input) {
     p_drop_latitude: input.drop_latitude ?? null, p_drop_longitude: input.drop_longitude ?? null,
     p_pickup_place_id: input.pickup_place_id || null, p_drop_place_id: input.drop_place_id || null,
     p_pickup_service_area_id: pickupServiceAreaId
+  }));
+}
+// Both directional departures are published in one database transaction.
+export async function createSharedTaxiRoundTrip(input, returning) {
+  await currentUser();
+  const [outboundArea, returnArea] = await Promise.all([resolveSharingPickupArea(input), resolveSharingPickupArea(returning)]);
+  return result(await supabase.rpc('publish_sharing_round_trip', {
+    p_vehicle_id: input.vehicleId, p_pickup: input.pickup, p_drop: input.dropLocation,
+    p_outbound_at: input.departureAt, p_return_at: returning.departureAt, p_total_seats: input.totalSeats,
+    p_outbound_distance: input.distanceKm, p_return_distance: returning.distanceKm,
+    p_outbound_minutes: input.durationMinutes, p_return_minutes: returning.durationMinutes,
+    p_pickup_lat: input.pickup_latitude, p_pickup_lng: input.pickup_longitude,
+    p_drop_lat: input.drop_latitude, p_drop_lng: input.drop_longitude,
+    p_pickup_place: input.pickup_place_id, p_drop_place: input.drop_place_id,
+    p_outbound_area: outboundArea, p_return_area: returnArea
+  }));
+}
+export async function getAvailableSharingRoundTrips() {
+  await currentUser();
+  return result(await supabase.rpc('list_available_sharing_round_trips'));
+}
+export async function bookSharingRoundTrip(outboundId,returnId,outboundSeats,returnSeats,passengers,pickupOption='self',address=null,distance=null) {
+  await currentUser();
+  if (!Array.isArray(outboundSeats)||!Array.isArray(returnSeats)||!outboundSeats.length||outboundSeats.length!==returnSeats.length) throw new Error('Select equal seat counts in both directions.');
+  return result(await supabase.rpc('book_sharing_round_trip',{
+    p_outbound_id:outboundId,p_return_id:returnId,p_outbound_seats:outboundSeats,p_return_seats:returnSeats,
+    p_passengers:passengers,p_pickup_option:pickupOption,p_home_pickup_address:address,p_home_pickup_distance:distance
   }));
 }
 export async function bookSharingSeats(tripId, seats, pickupOption = 'self', homePickupAddress = null) {
@@ -566,7 +597,14 @@ export async function getMySharingPassengerInsurance() {
 }
 export async function getMySharingTrips() {
   await currentUser();
-  return result(await supabase.rpc('driver_list_my_sharing_trips'));
+  const trips = result(await supabase.rpc('driver_list_my_sharing_trips'));
+  // Keep existing driver list available if the optional round-trip migration is not installed.
+  const {data: links, error} = await supabase.rpc('list_my_sharing_round_trip_links');
+  if (error) return trips;
+  return (trips || []).map(trip => {
+    const link = (links || []).find(x => x.outbound_trip_id === trip.trip_id || x.return_trip_id === trip.trip_id);
+    return link ? {...trip, round_trip_link: link, round_trip_leg: link.outbound_trip_id === trip.trip_id ? 'outbound' : 'return'} : trip;
+  });
 }
 export async function getMyPendingSharingRequests() {
   await currentUser();
