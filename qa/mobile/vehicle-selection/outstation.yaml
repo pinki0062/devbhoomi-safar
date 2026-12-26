@@ -1,0 +1,18 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/personal.yaml"}}
+- {"scrollUntilVisible":{"element":{"id":"vehicle-card-max_bolero"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"vehicle-card-max_bolero"}}
+- {"takeScreenshot":"vehicle-max-bolero"}
+- {"scrollUntilVisible":{"element":{"id":"vehicle-card-sedan"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"vehicle-card-sedan"}}
+- {"takeScreenshot":"vehicle-sedan"}
+- {"scrollUntilVisible":{"element":{"id":"vehicle-card-suv_muv"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"vehicle-card-suv_muv"}}
+- {"takeScreenshot":"vehicle-suv-muv"}
+- {"scrollUntilVisible":{"element":{"id":"vehicle-card-seven_seater"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"vehicle-card-seven_seater"}}
+- {"takeScreenshot":"vehicle-seven-seater"}
+- {"scrollUntilVisible":{"element":{"id":"vehicle-card-tempo_traveller"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"vehicle-card-tempo_traveller"}}
+- {"takeScreenshot":"vehicle-tempo"}

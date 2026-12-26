@@ -22,7 +22,7 @@ import { AdvertisementFrame, AdvertisementImage, AdvertisementVideo, Advertiseme
 import { adPreviewItems } from './src/services/adMediaFit.mjs';
 import ScrollingTicker from './src/ui/ScrollingTicker';
 import {SafeAreaProvider,SafeAreaView,initialWindowMetrics} from 'react-native-safe-area-context';
-import {VehicleSelectionCard,vehicleArt} from './src/ui/VehicleSelectionCard';
+import {VehicleSelectionGrid,vehicleArt} from './src/ui/VehicleSelectionCard';
 import {ResponsiveText as Text,ResponsiveRow} from './src/ui/ResponsivePrimitives';
 import {responsiveColumnWidth,responsiveMapHeight,responsiveChatHeight} from './src/ui/responsiveGeometry.mjs';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
@@ -5315,36 +5315,31 @@ export default function App() {
           {['local','personal'].includes(page) ? <View style={[styles.record, role === 'admin' && premiumLayout.adminRecord]}>
             <Text style={[styles.sectionTitle, role === 'admin' && premiumLayout.adminSectionTitle]}>{page === 'local' ? (lang === 'hi' ? 'Pickup और Drop लोकेशन' : 'Pickup and Drop locations') : (lang === 'hi' ? 'यात्रा की जानकारी' : 'Trip details')}</Text>
             {page === 'local' ? <Text style={styles.cardSub}>{lang === 'hi' ? 'Pickup GPS से अपने-आप भरें या बदलें, Drop का स्थान चुनें और अभी उपलब्ध वाहन बुक करें। Local Taxi तुरंत बुकिंग के लिए है; इसमें तारीख या समय चुनने की जरूरत नहीं है।' : 'Use GPS for pickup, choose a drop location, and book an available vehicle now. Local Taxi is an immediate booking service; no date or time selection is needed.'}</Text> : null}
-            <Text style={[styles.sectionTitle, role === 'admin' && premiumLayout.adminSectionTitle]}>{lang === 'hi' ? 'कौन-सा वाहन चाहिए?' : 'Choose your vehicle'}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
-              {(page === 'local'
-                ? [
-                    ['scooter', 'स्कूटर', 'Scooter', vehicleArt.scooter],
-                    ['bike', 'बाइक', 'Bike', vehicleArt.bike],
-                    ['car', 'कार', 'Car', vehicleArt.car],
-                    ['auto', 'ऑटो', 'Auto', vehicleArt.auto]
-                  ]
-                : [
-                    ['max_bolero', 'मैक्स / बोलेरो', 'Max / Bolero', vehicleArt.max_bolero],
-                    ['sedan', 'सेडान', 'Sedan', vehicleArt.sedan],
-                    ['suv_muv', 'SUV / MUV', 'SUV / MUV', vehicleArt.suv_muv],
-                    ['seven_seater', '7 सीटर', '7 Seater', vehicleArt.seven_seater],
-                    ['tempo_traveller', 'टेम्पो ट्रैवलर', 'Tempo Traveller', vehicleArt.tempo_traveller]
-                  ]
-              ).map(([value, hiTitle, enTitle]) => <VehicleSelectionCard key={value} value={value} lang={lang} title={lang==='hi'?hiTitle:enTitle} selected={form.vehicle===value} onPress={()=>update('vehicle',value)} columnWidth={columnWidth}/>)}
-            </View>
-            {page === 'local' && form.vehicle === 'car' ? <View style={{ marginTop: 12, padding: 12, borderRadius: 18, backgroundColor: '#F4F9FF', borderWidth: 1.5, borderColor: '#A9D7F5' }}>
-              <Text style={[styles.sectionTitle, role === 'admin' && premiumLayout.adminSectionTitle]}>{lang === 'hi' ? 'कौन-सी कार चाहिए?' : 'Choose car category'}</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-                {[
-                  ['sedan', 'सेडान', 'Sedan', vehicleArt.sedan],
-                  ['suv_muv', 'SUV / MUV', 'SUV / MUV', vehicleArt.suv_muv],
-                  ['max_bolero', 'मैक्स / बोलेरो', 'Max / Bolero', vehicleArt.max_bolero],
-                  ['seven_seater', '7 सीटर', '7 Seater', vehicleArt.seven_seater],
-                  ['innova_crysta', 'इनोवा क्रिस्टा', 'Innova Crysta', vehicleArt.suv_muv]
-                ].map(([value, hiTitle,enTitle]) => <VehicleSelectionCard key={value} value={value} lang={lang} title={lang==='hi'?hiTitle:enTitle} selected={form.vehicle===value} onPress={()=>update('vehicle',value)} columnWidth={columnWidth}/>)}
-              </View>
-            </View> : null}
+            <VehicleSelectionGrid gridId={page==='local'?'local-vehicle-grid':'outstation-vehicle-grid'} lang={lang} selected={form.vehicle} onSelect={value=>update('vehicle',value)}
+              heading={lang==='hi'?'टैक्सी के लिए वाहन चुनें':'Choose a vehicle for your taxi'}
+              options={page==='local'?[
+                ['scooter','स्कूटर','Scooter'],
+                ['bike','बाइक','Bike'],
+                ['car','कार','Car'],
+                ['auto','ऑटो','Auto']
+              ]:[
+                ['max_bolero','मैक्स / बोलेरो','Max / Bolero'],
+                ['sedan','सेडान','Sedan'],
+                ['suv_muv','SUV / MUV','SUV / MUV'],
+                ['seven_seater','7 सीटर','7 Seater'],
+                ['tempo_traveller','टेम्पो ट्रैवलर','Tempo Traveller']
+              ]}/>
+            {page==='local' && form.vehicle==='car'?<View style={{marginTop:12}}>
+              <VehicleSelectionGrid gridId="local-car-category-grid" lang={lang} selected={form.vehicle} onSelect={value=>update('vehicle',value)}
+                heading={lang==='hi'?'कौन-सी कार चाहिए?':'Choose car category'}
+                options={[
+                  ['max_bolero','मैक्स / बोलेरो','Max / Bolero'],
+                  ['sedan','सेडान','Sedan'],
+                  ['suv_muv','SUV / MUV','SUV / MUV'],
+                  ['seven_seater','7 सीटर','7 Seater'],
+                  ['innova_crysta','इनोवा क्रिस्टा','Innova Crysta']
+                ]}/>
+            </View>:null}
             <Button title={lang === 'hi' ? 'मेरी वर्तमान Location Pickup में भरें' : 'Use my current location as pickup'} onPress={() => runBusy(async () => {
               const revision=++pickupRequestRevision.current;
               const location = await getCurrentPickupAddress();
@@ -6460,7 +6455,7 @@ export default function App() {
                     <Text style={{ color:'#FFFFFF', fontSize:10, fontWeight:'900' }}>{lang === 'hi' ? 'Pickup और Destination चुनें  →' : 'Choose pickup and destination  →'}</Text>
                   </View>
                 </View>
-                <Image source={vehicleArt.car} style={{width:'34%',height:96}} resizeMode="contain" />
+                <Image source={require('./assets/vehicles-premium/car.webp')} style={{width:'34%',height:96}} resizeMode="contain" />
               </TouchableOpacity>
             )}
         <View style={premiumLayout.partnerAnnouncement}>
