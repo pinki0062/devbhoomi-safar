@@ -2263,8 +2263,10 @@ export default function App() {
     admin: 'admin'
   };
 
-  const Button = ({ title, onPress, color = premiumActive ? premium.action : GREEN, disabled = false, compact = false, selected = false }) => (
+  const Button = ({ title, onPress, color = premiumActive ? premium.action : GREEN, disabled = false, compact = false, selected = false, testID, accessibilityLabel }) => (
     <TouchableOpacity
+      testID={testID}
+      accessibilityLabel={accessibilityLabel}
       style={[styles.button, { backgroundColor: color, opacity: disabled || busy ? 0.55 : 1 }, premiumActive && compact && {width:'auto',flexGrow:1,minWidth:80,marginTop:0,marginBottom:0,paddingVertical:10,backgroundColor:selected?premium.pale:premium.white,borderWidth:1,borderColor:selected?premium.sky:premium.border}]}
       onPress={onPress}
       disabled={disabled || busy}
@@ -2365,7 +2367,7 @@ export default function App() {
       const timeDisplay = /^\d{2}:\d{2}$/.test(timeValue) ? (() => { const [h,m]=timeValue.split(':').map(Number); return `${h%12 || 12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`; })() : (timeValue || dateTimeGuidance.placeholder);
       return <View key={field} style={styles.fieldWrap}>
         <Text style={styles.fieldLabel}>{dateTimeGuidance.label}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={dateTimeGuidance.label} activeOpacity={0.8} style={[styles.input,{minHeight:54,justifyContent:'center'}]} onPress={() => {
+        <TouchableOpacity testID={field==='return_date'?'dsafar-return-date':field==='return_time'?'dsafar-return-time':undefined} accessibilityRole="button" accessibilityLabel={dateTimeGuidance.label} activeOpacity={0.8} style={[styles.input,{minHeight:54,justifyContent:'center'}]} onPress={() => {
           if (isDate) {
             const current = String(form[field] || ''); const d = /^\d{4}-\d{2}-\d{2}$/.test(current) ? new Date(`${current}T12:00:00`) : new Date();
             setDateTimePicker(null); openNativeDateTimePicker(field, form[field], true, update);
@@ -2495,11 +2497,11 @@ export default function App() {
     };
     return <View style={premiumLayout.formGroup}>
       <View style={premiumLayout.tripTabs}>
-        <TouchableOpacity accessibilityRole="tab" accessibilityState={{selected:!round}} onPress={()=>select('one_way')} style={[premiumLayout.tripTab,!round&&premiumLayout.tripTabSelected]}>
+        <TouchableOpacity testID="dsafar-one-way" accessibilityLabel={lang==='hi'?'एक तरफ़':'One Way'} accessibilityRole="tab" accessibilityState={{selected:!round}} onPress={()=>select('one_way')} style={[premiumLayout.tripTab,!round&&premiumLayout.tripTabSelected]}>
           <MaterialCommunityIcons name="arrow-right" size={19} color={!round?premium.sky:premium.muted}/>
           <Text style={premiumLayout.tripText}>{lang==='hi'?'एक तरफ़':'One Way'}</Text>
         </TouchableOpacity>
-        <TouchableOpacity disabled={!allowRound} accessibilityRole="tab" accessibilityState={{selected:round,disabled:!allowRound}} onPress={()=>select('round')} style={[premiumLayout.tripTab,round&&premiumLayout.tripTabSelected]}>
+        <TouchableOpacity testID="dsafar-round-trip" accessibilityLabel={lang==='hi'?'आना-जाना':'Round Trip'} disabled={!allowRound} accessibilityRole="tab" accessibilityState={{selected:round,disabled:!allowRound}} onPress={()=>select('round')} style={[premiumLayout.tripTab,round&&premiumLayout.tripTabSelected]}>
           <MaterialCommunityIcons name="swap-horizontal" size={19} color={round?premium.sky:premium.muted}/>
           <Text style={premiumLayout.tripText}>{lang==='hi'?'आना-जाना':'Round Trip'}</Text>
           {!allowRound?<Text style={premiumLayout.tripDisabled}>{lang==='hi'?'शीघ्र शुरू होगा':'Coming soon'}</Text>:null}
@@ -5318,6 +5320,23 @@ export default function App() {
           {page==='personal'?<><TripTypePreview />{form.trip_type==='round'?<View style={premiumLayout.formGroup}><Text style={premiumLayout.groupTitle}>{lang==='hi'?'वापसी की यात्रा':'Return journey'}</Text>{renderField('return_date')}{renderField('return_time')}</View>:null}</>:null}
           {page==='publishTrip' && role==='driver' ? <><TripTypePreview />{form.trip_type==='round'?<View style={premiumLayout.formGroup}><Text style={premiumLayout.groupTitle}>{lang==='hi'?'वापसी की यात्रा (Drop से Pickup)':'Return departure (Drop to Pickup)'}</Text>{renderField('return_date')}{renderField('return_time')}</View>:null}</>:null}
           {routeFields.length ? <View style={premiumLayout.formGroup}><Text style={premiumLayout.groupTitle}>{lang==='hi'?'यात्रा की जानकारी':'Trip details'}</Text>{renderFields(routeFields)}</View> : null}
+            {page === 'personal' ? <View style={{ marginTop: 10, gap: 8 }}>
+              <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'बीच के Stops' : 'Intermediate stops'}</Text>
+              {(form.stops || []).map((stop, index) => <View key={`stop-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={styles.cardSub}>{index + 1}.</Text>
+                <View style={{ flex: 1 }}>
+                  <TextInput testID={`dsafar-personal-stop-${index+1}`} value={stop.address || ''} placeholder={lang === 'hi' ? `स्टॉप ${index + 1}: जगह का नाम या पता` : `Stop ${index + 1}: place name or address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); }} style={[styles.input, { minHeight: 44 }]} />
+                  {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>{locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}><Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text></TouchableOpacity>)}</View> : null}
+                </View>
+                <View style={{ gap: 3 }}>
+                  <Button title="↑" color="#4267A5" onPress={() => setForm(old => { const items = [...(old.stops || [])]; if (index > 0) [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...old, ...clearTaxiRouteSnapshot, stops: items }; })} />
+                  <Button title="↓" color="#4267A5" onPress={() => setForm(old => { const items = [...(old.stops || [])]; if (index < items.length - 1) [items[index + 1], items[index]] = [items[index], items[index + 1]]; return { ...old, ...clearTaxiRouteSnapshot, stops: items }; })} />
+                  <Button title="×" color="#B3261E" onPress={() => setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: (old.stops || []).filter((_, i) => i !== index) }))} />
+                </View>
+              </View>)}
+              {(form.stops || []).length < 2 ? <Button testID="dsafar-personal-add-stop" accessibilityLabel={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} title={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} color="#4267A5" onPress={() => setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: [...(old.stops || []), { address: '' }] }))} /> : null}
+              <Text style={styles.cardSub}>{lang === 'hi' ? 'Stops का क्रम ऊपर से नीचे रहेगा। जगह बदलते ही Route अपने-आप अपडेट होगा।' : 'Stops are visited in the order shown. The route updates automatically when a place changes.'}</Text>
+            </View> : null}
           {page === 'register' && role === 'hotel' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>होटल की Category चुनें *</Text>
             <View style={{flexDirection:'row', flexWrap:'wrap', gap:8}}>
@@ -5398,23 +5417,6 @@ export default function App() {
               setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
               Alert.alert(lang === 'hi' ? 'GPS Location मिल गई' : 'GPS location found', `${location.address}${location.accuracyMeters ? `\nAccuracy: लगभग ${Math.round(location.accuracyMeters)} मीटर` : ''}`);
             })} />
-            {page === 'personal' ? <View style={{ marginTop: 10, gap: 8 }}>
-              <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'बीच के Stops' : 'Intermediate stops'}</Text>
-              {(form.stops || []).map((stop, index) => <View key={`stop-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Text style={styles.cardSub}>{index + 1}.</Text>
-                <View style={{ flex: 1 }}>
-                  <TextInput value={stop.address || ''} placeholder={lang === 'hi' ? `स्टॉप ${index + 1}: जगह का नाम या पता` : `Stop ${index + 1}: place name or address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); }} style={[styles.input, { minHeight: 44 }]} />
-                  {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>{locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}><Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text></TouchableOpacity>)}</View> : null}
-                </View>
-                <View style={{ gap: 3 }}>
-                  <Button title="↑" color="#4267A5" onPress={() => setForm(old => { const items = [...(old.stops || [])]; if (index > 0) [items[index - 1], items[index]] = [items[index], items[index - 1]]; return { ...old, ...clearTaxiRouteSnapshot, stops: items }; })} />
-                  <Button title="↓" color="#4267A5" onPress={() => setForm(old => { const items = [...(old.stops || [])]; if (index < items.length - 1) [items[index + 1], items[index]] = [items[index], items[index + 1]]; return { ...old, ...clearTaxiRouteSnapshot, stops: items }; })} />
-                  <Button title="×" color="#B3261E" onPress={() => setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: (old.stops || []).filter((_, i) => i !== index) }))} />
-                </View>
-              </View>)}
-              {(form.stops || []).length < 2 ? <Button title={lang === 'hi' ? '+ Stop जोड़ें' : '+ Add stop'} color="#4267A5" onPress={() => setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: [...(old.stops || []), { address: '' }] }))} /> : null}
-              <Text style={styles.cardSub}>{lang === 'hi' ? 'Stops का क्रम ऊपर से नीचे रहेगा। जगह बदलते ही Route अपने-आप अपडेट होगा।' : 'Stops are visited in the order shown. The route updates automatically when a place changes.'}</Text>
-            </View> : null}
             {taxiFarePreview || taxiFarePreviewStatus ? <View style={[styles.record, { marginTop: 10, borderColor: '#B8CBE7' }]}>
               <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'बुकिंग से पहले अनुमानित किराया' : 'Estimated fare before booking'}</Text>
               {taxiFarePreview?.round_trip ? <Text style={styles.cardSub}>{lang==='hi'?'जाने का किराया':'Outbound fare'}: ₹{Number(taxiFarePreview.round_trip.outbound_fare).toFixed(2)} · {lang==='hi'?'वापसी का किराया':'Return fare'}: ₹{Number(taxiFarePreview.round_trip.return_fare).toFixed(2)}</Text>:null}

@@ -1,11 +1,14 @@
 appId: com.devbhoomisafar.app
 ---
 - {"runFlow":{"file":"../common/sharing.yaml"}}
-- {"scrollUntilVisible":{"element":{"text":"Search available taxis"},"direction":"DOWN","timeout":20000}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-round-trip"},"direction":"UP","timeout":45000}}
+- {"tapOn":{"id":"dsafar-round-trip"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-return-date"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"dsafar-return-date"}}
+- {"scrollUntilVisible":{"element":{"text":"Search available taxis"},"direction":"DOWN","timeout":45000}}
 - {"tapOn":{"text":"Search available taxis"}}
 - {"extendedWaitUntil":{"visible":{"text":"Enter pickup, destination and travel date to search for sharing taxis\\."},"timeout":30000}}
 - {"tapOn":{"text":"OK"}}
-- {"scrollUntilVisible":{"element":{"text":"Round Trip"},"direction":"UP","timeout":20000}}
-- {"tapOn":{"text":"Round Trip"}}
-- {"scrollUntilVisible":{"element":{"text":"Return date"},"direction":"DOWN","timeout":20000}}
-- {"assertVisible":{"text":"Return date"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-one-way"},"direction":"UP","timeout":45000}}
+- {"tapOn":{"id":"dsafar-one-way"}}
+- {"assertNotVisible":{"id":"dsafar-return-date"}}

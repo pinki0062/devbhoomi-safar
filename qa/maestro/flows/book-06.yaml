@@ -1,10 +1,13 @@
 appId: com.devbhoomisafar.app
 ---
 - {"runFlow":{"file":"../common/personal.yaml"}}
-- {"scrollUntilVisible":{"element":{"text":"\\+ Add stop"},"direction":"DOWN","timeout":20000}}
-- {"tapOn":{"text":"\\+ Add stop"}}
-- {"scrollUntilVisible":{"element":{"text":"\\+ Add stop"},"direction":"DOWN","timeout":20000}}
-- {"tapOn":{"text":"\\+ Add stop"}}
-- {"scrollUntilVisible":{"element":{"text":"Stop 2: place name or address"},"direction":"DOWN","timeout":20000}}
-- {"assertVisible":{"text":"Stop 2: place name or address"}}
-- {"assertNotVisible":{"text":"\\+ Add stop"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-add-stop"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-personal-add-stop"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-stop-1"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"dsafar-personal-stop-1"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-add-stop"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-personal-add-stop"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-stop-2"},"direction":"DOWN","timeout":45000}}
+- {"assertVisible":{"id":"dsafar-personal-stop-2"}}
+- {"assertNotVisible":{"id":"dsafar-personal-add-stop"}}
+- {"assertNotVisible":{"id":"dsafar-personal-stop-3"}}
