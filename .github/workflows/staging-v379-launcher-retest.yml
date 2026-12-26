@@ -1,4 +1,4 @@
-name: Staging v379 launcher recovery and unchanged public QA
+name: Staging v379 independent Home inspection and unchanged public QA
 on:
   push:
     branches:
@@ -32,7 +32,7 @@ jobs:
           java-version: '17'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools build-tools;36.0.0'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - uses: actions/download-artifact@v4
         with:
           name: DSafar-Staging-v379-Maestro-Candidate
@@ -65,6 +65,124 @@ jobs:
           "$HOME/.maestro/bin/maestro" --version
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           echo "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/36.0.0" >> "$GITHUB_PATH"
+      - name: Build independent Android window probe (CI only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="$RUNNER_TEMP/dsafar-window-probe"
+          mkdir -p "$p/src/com/dsafar/qa/windowprobe" "$p/classes" "$p/dex"
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          jar="$sdk/platforms/android-36/android.jar"
+          bt="$sdk/build-tools/36.0.0"
+          cat > "$p/AndroidManifest.xml" <<'XML'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.dsafar.qa.windowprobe" android:versionCode="1" android:versionName="1">
+            <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+            <application android:label="Disposable QA window probe" android:debuggable="true" android:hasCode="true" android:allowBackup="false"/>
+            <instrumentation android:name=".WindowProbe" android:targetPackage="com.dsafar.qa.windowprobe" android:label="Disposable Android UI probe"/>
+          </manifest>
+          XML
+          cat > "$p/src/com/dsafar/qa/windowprobe/WindowProbe.java" <<'JAVA'
+          package com.dsafar.qa.windowprobe;
+          import android.app.Activity;
+          import android.app.Instrumentation;
+          import android.app.UiAutomation;
+          import android.accessibilityservice.AccessibilityServiceInfo;
+          import android.os.Bundle;
+          import android.os.SystemClock;
+          import android.view.accessibility.AccessibilityNodeInfo;
+          import android.view.accessibility.AccessibilityWindowInfo;
+          import java.util.ArrayDeque;
+          import java.util.Locale;
+          import java.util.regex.Pattern;
+          import org.json.JSONObject;
+
+          public final class WindowProbe extends Instrumentation {
+              private static final String APP="com.devbhoomisafar.app";
+              private static final Pattern ERROR=Pattern.compile("close app|keeps stopping|isn.t responding|not responding",Pattern.CASE_INSENSITIVE);
+              private boolean brand, english, hindi, dialog, incomplete;
+              @Override public void onCreate(Bundle args) {
+                  super.onCreate(args);
+                  start();
+              }
+              private void visit(AccessibilityNodeInfo root, boolean appLabels) {
+                  if (root==null) { incomplete=true; return; }
+                  ArrayDeque<AccessibilityNodeInfo> pending=new ArrayDeque<>();
+                  pending.push(root);
+                  int count=0;
+                  while (!pending.isEmpty()) {
+                      if (++count>10000) { incomplete=true; break; }
+                      AccessibilityNodeInfo n=pending.pop();
+                      try {
+                          String pkg=String.valueOf(n.getPackageName());
+                          boolean visible=n.isVisibleToUser();
+                          String[] fields={String.valueOf(n.getText()),String.valueOf(n.getContentDescription())};
+                          if (visible) for (String value:fields) {
+                              if (ERROR.matcher(value.toLowerCase(Locale.ROOT)).find()) dialog=true;
+                              if (appLabels && APP.equals(pkg)) {
+                                  brand |= "Devbhoomi Safar".equals(value);
+                                  english |= "English".equals(value);
+                                  hindi |= "हिंदी".equals(value) || "हिन्दी".equals(value);
+                              }
+                          }
+                          for (int i=0;i<n.getChildCount();i++) {
+                              AccessibilityNodeInfo child=n.getChild(i);
+                              if(child!=null) pending.push(child);
+                          }
+                      } finally { n.recycle(); }
+                  }
+                  while (!pending.isEmpty()) pending.pop().recycle();
+              }
+              @Override public void onStart() {
+                  Bundle result=new Bundle();
+                  try {
+                      UiAutomation ui=getUiAutomation();
+                      if(ui==null) throw new IllegalStateException("NO_UI_AUTOMATION");
+                      AccessibilityServiceInfo info=ui.getServiceInfo();
+                      info.flags|=AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                      ui.setServiceInfo(info);
+                      SystemClock.sleep(600);
+                      // No waitForIdle: continuously moving content must not prevent an actual tree read.
+                      AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+                      String rootPackage=root==null?"":String.valueOf(root.getPackageName());
+                      boolean activeApp=APP.equals(rootPackage);
+                      visit(root,true);
+                      int windows=0;
+                      for(AccessibilityWindowInfo window:ui.getWindows()) {
+                          windows++;
+                          AccessibilityNodeInfo winRoot=window.getRoot();
+                          if(winRoot!=null) visit(winRoot,false);
+                          else if(window.isActive() || window.isFocused()) incomplete=true;
+                          if(window.getTitle()!=null && ERROR.matcher(window.getTitle()).find()) dialog=true;
+                          window.recycle();
+                      }
+                      JSONObject j=new JSONObject();
+                      j.put("hierarchy_available",activeApp && windows>0 && !incomplete);
+                      j.put("active_app_root",activeApp);
+                      j.put("windows_inspected",windows);
+                      j.put("brand_visible",brand);
+                      j.put("english_visible",english);
+                      j.put("hindi_visible",hindi);
+                      j.put("system_error_dialog",dialog);
+                      result.putString("dsafar_window_probe",j.toString());
+                      finish(Activity.RESULT_OK,result);
+                  } catch(Throwable e) {
+                      result.putString("dsafar_window_probe_error",e.getClass().getSimpleName());
+                      finish(Activity.RESULT_CANCELED,result);
+                  }
+              }
+          }
+          JAVA
+          javac -encoding UTF-8 -source 8 -target 8 -classpath "$jar" -d "$p/classes" "$p/src/com/dsafar/qa/windowprobe/WindowProbe.java"
+          "$bt/d8" --min-api 26 --lib "$jar" --output "$p/dex" "$p/classes/com/dsafar/qa/windowprobe/WindowProbe.class"
+          "$bt/aapt" package -f -M "$p/AndroidManifest.xml" -I "$jar" -F "$p/probe-unsigned.apk"
+          (cd "$p/dex" && zip -q "$p/probe-unsigned.apk" classes.dex)
+          "$bt/zipalign" -f 4 "$p/probe-unsigned.apk" "$p/probe-aligned.apk"
+          pass="$(openssl rand -hex 24)"
+          keytool -genkeypair -alias probe -keyalg RSA -keysize 2048 -validity 2 -dname CN=TemporaryQA -keystore "$p/probe.jks" -storepass "$pass" -keypass "$pass" -storetype JKS >/dev/null 2>&1
+          "$bt/apksigner" sign --ks "$p/probe.jks" --ks-key-alias probe --ks-pass "pass:$pass" --key-pass "pass:$pass" --out "$p/probe.apk" "$p/probe-aligned.apk"
+          unset pass
+          rm -f "$p/probe.jks"
+          "$bt/apksigner" verify "$p/probe.apk"
       - name: Enable KVM for standard hosted Android emulator
         shell: bash
         run: |
@@ -115,6 +233,23 @@ jobs:
                       row.update(hierarchy_available=True,brand_visible='Devbhoomi Safar' in app_text,english_visible='English' in app_text,hindi_visible=bool({'हिंदी','हिन्दी'}&app_text),system_error_dialog=any(re.search(r'close app|keeps stopping|isn.t responding|not responding',v,re.I) for v in all_text))
                   except (ET.ParseError,AssertionError):pass
               call(['shell','rm','-f',path],10)
+              row['hierarchy_method']='uiautomator_dump'
+              # Only the documented idle timeout gets a second, independent Android tree inspection.
+              # Never infer labels, hide errors, or accept a screenshot on its own.
+              if row['uiautomator_idle_error'] and not row['hierarchy_available']:
+                  rc,probe,_=call(['shell','am','instrument','-w','-r','com.dsafar.qa.windowprobe/.WindowProbe'],45)
+                  m=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe=(\{.*\})\s*$',probe,re.M)
+                  if rc==0 and m and 'INSTRUMENTATION_CODE: -1' in probe:
+                      try:
+                          q=json.loads(m.group(1));row['hierarchy_method']='android_uiautomation_no_idle_wait'
+                          for key in ('hierarchy_available','brand_visible','english_visible','hindi_visible','system_error_dialog'):
+                              row[key]=q[key] is True
+                          row['active_app_root']=q['active_app_root'] is True
+                          row['windows_inspected']=int(q['windows_inspected'])
+                          row['hierarchy_available']=row['hierarchy_available'] and row['active_app_root'] and row['windows_inspected']>0
+                      except (ValueError,KeyError,TypeError):row['hierarchy_available']=False
+                  else:
+                      row['independent_probe_failed']=True
               # All screenshots are from the fresh, unauthenticated emulator, before any public test.
               path=out/('startup-'+str(attempt)+'.png');row['screenshot_sha256']=screenshot(path)
               if not row['screenshot_sha256']:row['screenshot_unavailable']=True
@@ -134,7 +269,8 @@ jobs:
               time.sleep(5)
           # Check app-specific fatal/ANR evidence; not an unrelated launcher process.
           rc,raw,_=call(['logcat','-d','-b','all','-v','threadtime'],45);report['app_anr']=bool(re.search(r'ANR in '+re.escape(pkg),raw));report['app_androidruntime_process_record']=bool(re.search(r'Process: '+re.escape(pkg)+r'[^\n]*PID:',raw))
-          if report['app_anr'] or report['app_androidruntime_process_record']:report['direct_home_verified']=False
+          report['logcat_complete']=rc==0;report['logcat_line_count']=len(raw.splitlines())
+          if not report['logcat_complete'] or report['app_anr'] or report['app_androidruntime_process_record']:report['direct_home_verified']=False
           # Print only fixed, safe diagnostic fields. Raw logcat remains in runner memory.
           report['finished_utc']=datetime.now(timezone.utc).isoformat();save()
           print('DIRECT_HOME_GATE '+json.dumps({'direct_home_verified':report['direct_home_verified'],'app_anr':report['app_anr'],'app_androidruntime_process_record':report['app_androidruntime_process_record'],'candidate_sha256':receipt['sha256']},ensure_ascii=False),flush=True)
