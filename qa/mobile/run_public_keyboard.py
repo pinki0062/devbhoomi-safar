@@ -31,7 +31,7 @@ def probe_safe_area(variant):
 def run(variant,names):
  ok=True
  for name in names:
-  flow=root/'qa/mobile/keyboard'/f'{name}.yaml'
+  flow=root/'qa/mobile/keyboard'/('parcel-small.yaml' if variant=='small-large-font' and name=='parcel' else f'{name}.yaml')
   env=dict(os.environ,DSAFAR_DIAG_VARIANT=variant)
   try:
    with tempfile.TemporaryDirectory(prefix='dsafar-keyboard-') as tmp:
@@ -52,6 +52,9 @@ original_nav=nav_current();report['navigation']={'default':original_nav or 'NOT_
 ok=True
 try:
  ok=run('default',['public-login','personal-stops','sharing-search','parcel','hotel-search','admin-login'])
+ # Stop the app and IME before a resolution/overlay change, avoiding stale surfaces.
+ call('shell','am','force-stop','com.devbhoomisafar.app')
+ time.sleep(1)
  # Smaller physical resolution at same emulator density, increased system font.
  call('shell','wm','size','720x1280')
  call('shell','settings','put','system','font_scale','1.3')
@@ -61,7 +64,7 @@ try:
   time.sleep(1)
   report['navigation']['alternate']=alternate if changed.returncode==0 and nav_current()==alternate else 'BLOCKED_OR_UNVERIFIED'
  else:report['navigation']['alternate']='BLOCKED_OR_UNVERIFIED'
- time.sleep(2)
+ time.sleep(4)
  ok=run('small-large-font',['public-login','parcel']) and ok
 finally:
  if original_nav and nav_current()!=original_nav:call('shell','cmd','overlay','enable-exclusive','--category','--user','0',original_nav,check=False)

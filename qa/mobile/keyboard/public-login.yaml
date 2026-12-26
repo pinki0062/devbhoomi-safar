@@ -1,8 +1,9 @@
 appId: com.devbhoomisafar.app
 ---
 - {"runFlow":{"file":"../../maestro/common/public.yaml"}}
-- {"scrollUntilVisible":{"element":{"id":"dsafar-auth-phone"},"direction":"DOWN","timeout":45000}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-auth-phone"},"direction":"DOWN","timeout":45000,"centerElement":true}}
 - {"tapOn":{"id":"dsafar-auth-phone"}}
+- {"assertVisible":{"id":"dsafar-auth-phone","focused":true}}
 - {"inputText":"123"}
 - {"extendedWaitUntil":{"visible":{"text":"123"},"timeout":10000}}
 - {"assertVisible":{"text":"123"}}
