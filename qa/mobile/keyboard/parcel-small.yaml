@@ -3,6 +3,7 @@ appId: com.devbhoomisafar.app
 - {"runFlow":{"file":"../../maestro/common/parcel.yaml"}}
 - {"scrollUntilVisible":{"element":{"id":"dsafar-input-sender_name"},"direction":"DOWN","timeout":45000}}
 - {"tapOn":{"id":"dsafar-input-sender_name"}}
+- {"assertVisible":{"id":"dsafar-input-sender_name","focused":true}}
 - {"inputText":"QA"}
 - {"extendedWaitUntil":{"visible":{"text":"QA"},"timeout":10000}}
 - {"assertVisible":{"text":"QA"}}
@@ -12,7 +13,8 @@ appId: com.devbhoomisafar.app
 - {"assertVisible":{"id":"dsafar-input-sender_name"}}
 - {"repeat":{"times":12,"while":{"notVisible":{"id":"dsafar-input-receiver_name"}},"commands":[{"swipe":{"start":"95%,34%","end":"95%,16%","duration":450}}]}}
 - {"assertVisible":{"id":"dsafar-input-receiver_name"}}
-- {"tapOn":{"id":"dsafar-input-receiver_name"}}
+- {"tapOn":{"id":"dsafar-input-receiver_name","point":"50%,5%"}}
+- {"assertVisible":{"id":"dsafar-input-receiver_name","focused":true}}
 - {"inputText":"QA"}
 - {"extendedWaitUntil":{"visible":{"text":"QA"},"timeout":10000}}
 - {"assertVisible":{"text":"QA"}}
@@ -20,6 +22,7 @@ appId: com.devbhoomisafar.app
 - {"extendedWaitUntil":{"visible":{"text":"QA Receiver"},"timeout":10000}}
 - {"assertVisible":{"text":"QA Receiver"}}
 - {"assertVisible":{"id":"dsafar-input-receiver_name"}}
+- {"assertVisible":{"id":"dsafar-input-receiver_name","focused":true}}
 - "hideKeyboard"
 - {"extendedWaitUntil":{"visible":{"text":"QA Receiver"},"timeout":10000}}
 - {"assertVisible":{"text":"QA Receiver"}}

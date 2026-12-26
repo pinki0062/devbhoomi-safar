@@ -1,4 +1,4 @@
-name: Staging v384 same signed APK independent keyboard QA
+name: Staging v384 same signed APK final focus QA
 on:
   push:
     branches:
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: DSafar-Staging-v384-Maestro-Candidate
-          run-id: 51964843905
+          run-id: 51974490288
           github-token: ${{ github.token }}
           path: staging-candidate
       - name: Verify exact previously signed candidate and unchanged app source
@@ -44,10 +44,10 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git diff --exit-code ae52f5d435b71eb385ebf7896d28bca760c6d02e HEAD -- App.js index.js src assets app.json package.json package-lock.json
+          git diff --exit-code b0db339124c9cf4196645691f7e72c9778d98d2e HEAD -- App.js index.js src assets app.json package.json package-lock.json
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = 'bc06dd5f40ca302893f5c8fe5cee95629777662b'
+          test "$(git rev-parse HEAD:App.js)" = '5cff6f8306c1f19607c4f98c6547411ef6a844be'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           test "$(git rev-parse HEAD:qa/maestro/run.py)" = 'c7d7cf01093f7afc24fbbb0273ffda9bde66f885'
@@ -56,8 +56,8 @@ jobs:
           import json,hashlib,os,pathlib
           r=json.load(open('staging-candidate/build-receipt.json'))
           with pathlib.Path('staging-candidate/devbhoomi-safar-staging.apk').open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
-          assert sha=='4fabac70f036dbd2711e7c17d0292b016bd53dd38f58a4a8db81d9332665376c'
-          assert r==dict(sha256=sha,source_commit='ae52f5d435b71eb385ebf7896d28bca760c6d02e',version_code=384,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
+          assert sha=='2df07b9cd231a1c3f0d6106f6e23d3f487562ee5b39b3dd520b37baff617f856'
+          assert r==dict(sha256=sha,source_commit='b0db339124c9cf4196645691f7e72c9778d98d2e',version_code=384,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
           print('Trusted unchanged v384 signed APK receipt verified')
           PY
       - name: Install official Maestro CLI and check Android tools
@@ -548,13 +548,17 @@ jobs:
               if flow.stem in ('public-login','parcel','parcel-small'):
                   try:
                       import io
-                      from PIL import Image,ImageFilter
                       capture=subprocess.run(adb+['exec-out','screencap','-p'],capture_output=True,timeout=15,check=True)
-                      im=Image.open(io.BytesIO(capture.stdout)).convert('RGB')
-                      # Geometry-only screenshot, all text/ads obscured by downsampling; never upload raw screen.
-                      im=im.resize((24,48),Image.Resampling.BOX).resize(im.size,Image.Resampling.NEAREST).filter(ImageFilter.GaussianBlur(10))
+                      # Geometry-only screenshot; never upload raw screen.
                       dest=qa.parent.parent/'qa-results'/('failure-'+os.environ.get('DSAFAR_DIAG_VARIANT','default')+'-'+flow.stem+'.png')
-                      dest.parent.mkdir(exist_ok=True);im.save(dest)
+                      dest.parent.mkdir(exist_ok=True)
+                      try:
+                          from PIL import Image,ImageFilter
+                          im=Image.open(io.BytesIO(capture.stdout)).convert('RGB')
+                          im=im.resize((24,48),Image.Resampling.BOX).resize(im.size,Image.Resampling.NEAREST).filter(ImageFilter.GaussianBlur(10))
+                          im.save(dest)
+                      except ImportError:
+                          subprocess.run(['convert','png:-','-resize','24x48!','-scale','480x960!','-blur','0x8',str(dest)],input=capture.stdout,check=True,capture_output=True,timeout=15)
                       snapshot['redacted_failure_screenshot']=dest.name
                   except Exception:snapshot['redacted_failure_screenshot']='NOT_AVAILABLE'
               rc,rawlog=call(['logcat','-d','-b','all','-v','threadtime'],45)
@@ -569,6 +573,9 @@ jobs:
           PY
           chmod +x "$RUNNER_TEMP/dsafar-maestro-diag/maestro"
           export PATH="$RUNNER_TEMP/dsafar-maestro-diag:$PATH"
+          # Prove both previously failed keyboard cases first on this exact APK.
+          python3 qa/mobile/run_public_keyboard.py --targeted --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --confirm-disposable-staging --report qa-results/targeted-mobile-results.json
+          # Both targeted checks passed; run every original and new UI assertion.
           set +e
           python3 qa/maestro/run.py --run --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --profile public --confirm-disposable-staging --report qa-results/public-results.json
           public_rc=$?
@@ -592,7 +599,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: DSafar-Staging-v384-Reused-APK-QA-Report
+          name: DSafar-Staging-v384-Final-Reused-APK-QA-Report
           path: |
             qa-results/launcher-preflight.json
             qa-results/inspector-smoke.json
@@ -600,6 +607,7 @@ jobs:
             qa-results/startup-*.png
             qa-results/public-results.json
             qa-results/mobile-ui-results.json
+            qa-results/targeted-mobile-results.json
             qa-results/diagnostics-*.json
             qa-results/failure-*.png
           if-no-files-found: warn

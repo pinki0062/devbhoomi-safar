@@ -30,6 +30,8 @@ test('small Parcel uses actual in-content keyboard gesture and preserves every d
  assert.deepEqual(textChecks(small),textChecks(base));
  assert.ok(small.some(c=>c?.repeat?.times===12&&c.repeat.while?.notVisible?.id==='dsafar-input-receiver_name'));
  assert.ok(small.some(c=>c?.assertVisible?.id==='dsafar-input-receiver_name'));
+ assert.ok(small.some(c=>c?.tapOn?.id==='dsafar-input-receiver_name'&&c.tapOn.point==='50%,5%'));
+ assert.ok(small.some(c=>c?.assertVisible?.id==='dsafar-input-receiver_name'&&c.assertVisible.focused===true));
  const runner=readFileSync(new URL('../qa/mobile/run_public_keyboard.py',import.meta.url),'utf8');
  assert.match(runner,/--targeted/);
  assert.match(runner,/\['public-login'\] if a.targeted/);
