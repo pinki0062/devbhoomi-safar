@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       const data = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, apiKey, undefined, "id,displayName,formattedAddress,location");
       return json({ place_id: data.id || placeId, name: data.displayName?.text || "", address: data.formattedAddress || "", latitude: data.location?.latitude ?? null, longitude: data.location?.longitude ?? null });
     }
-    if (action !== "route" && action !== "create_taxi_booking") return json({ error: "Unsupported action" }, 400);
+    if (!["route", "create_taxi_booking", "publish_sharing_round_trip", "quote_personal_round_trip", "book_personal_round_trip"].includes(action)) return json({ error: "Unsupported action" }, 400);
     const pickup = String(body.pickup || "").trim();
     const drop = String(body.drop || "").trim();
     if (!pickup || !drop || pickup.length > 300 || drop.length > 300) return json({ error: "Valid pickup and drop are required" }, 400);
@@ -86,7 +86,8 @@ Deno.serve(async (req: Request) => {
     if (stops.length > 2) return json({ error: "अधिकतम 2 बीच के Stops जोड़ सकते हैं।" }, 400);
     const cleanStops = stops.map((s: any) => ({ address: String(s?.address || "").trim(), place_id: String(s?.place_id || "").trim(), latitude: s?.latitude ?? null, longitude: s?.longitude ?? null }));
     if (cleanStops.some((s: any) => !s.address || s.address.length > 300 || ((s.latitude === null) !== (s.longitude === null)) || (s.latitude !== null && !validPoint(s.latitude, s.longitude)))) return json({ error: "किसी Stop की लोकेशन सही नहीं है।" }, 400);
-    if (action === "create_taxi_booking" && String(body.booking_type || "") !== "outstation_personal" && cleanStops.length) return json({ error: "बीच के Stops केवल Outstation Personal में जोड़ें।" }, 400);
+    if ((action === "publish_sharing_round_trip" || (action === "create_taxi_booking" && String(body.booking_type || "") !== "outstation_personal")) && cleanStops.length) return json({ error: "बीच के Stops केवल Outstation Personal में जोड़ें।" }, 400);
+    async function routeFor(body: any, pickup: string, drop: string, cleanStops: any[]) {
     let route: any = null;
     let routeGeometry: any = null;
     let meters = 0;
@@ -161,12 +162,51 @@ Deno.serve(async (req: Request) => {
 
     const distanceKm = Number((meters / 1000).toFixed(2));
     const durationText = `${Math.round(seconds / 60)} min`;
+    return { distanceKm, durationText, durationMinutes: Math.max(1, Math.ceil(seconds / 60)), meters, provider, routeGeometry, originPoint, destinationPoint, resolvedStops };
+    }
+    const outbound = await routeFor(body,pickup,drop,cleanStops);
+    if (outbound instanceof Response) return outbound;
+    const { distanceKm, durationText, durationMinutes, meters, provider, routeGeometry, originPoint, destinationPoint, resolvedStops } = outbound;
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const adminClient = serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+    async function verifiedArea(point: any) {
+      if (!adminClient || !validPoint(point?.latitude,point?.longitude)) return null;
+      const {data,error}=await adminClient.rpc("resolve_round_trip_service_area",{p_lat:point.latitude,p_lng:point.longitude});
+      if (error || !data?.id || !data?.district || !data?.locality || !["plain","hilly"].includes(data.area_type)) return null;
+      return data;
+    }
     if (action === "route") {
-      if (body.resolve_pickup_area === true) {
-        return json({ error: "Pickup का Admin Service Area अभी सत्यापित नहीं हो सका।", code: "PICKUP_AREA_VERIFICATION_UNAVAILABLE" }, 503);
+      const pickupArea = body.resolve_pickup_area === true ? await verifiedArea(originPoint) : null;
+      if (body.resolve_pickup_area === true && !pickupArea) return json({ error: "Pickup का Devbhoomi Safar Service Area अभी सत्यापित नहीं हो सका।", code: "PICKUP_AREA_VERIFICATION_UNAVAILABLE" }, 503);
+      return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, durationMinutes, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops, ...(pickupArea ? { pickupArea } : {}) });
+    }
+
+    if (["publish_sharing_round_trip", "quote_personal_round_trip", "book_personal_round_trip"].includes(action)) {
+      if (!adminClient) return json({error:"Server booking credentials are not configured"},503);
+      const outAt=Date.parse(String(body.scheduled_at||"")), returnAt=Date.parse(String(body.return_at||""));
+      if (!Number.isFinite(outAt)||!Number.isFinite(returnAt)||outAt<Date.now()||returnAt<outAt+durationMinutes*60000) return json({error:"Return departure must be after the outbound journey"},400);
+      const outArea=await verifiedArea(originPoint), returnArea=await verifiedArea(destinationPoint);
+      if (!outArea||!returnArea) return json({error:"Both pickup and return service areas must be verified",code:"PICKUP_AREA_VERIFICATION_UNAVAILABLE"},503);
+      for (const s of resolvedStops) if (!await verifiedArea(s)) return json({error:"Every intermediate stop requires a verified service area"},422);
+      const reverseBody={...body,pickup_latitude:destinationPoint.latitude,pickup_longitude:destinationPoint.longitude,drop_latitude:originPoint.latitude,drop_longitude:originPoint.longitude,pickup_place_id:body.drop_place_id,drop_place_id:body.pickup_place_id,stops:[]};
+      const reverse=await routeFor(reverseBody,drop,pickup,[]);
+      if (reverse instanceof Response) return reverse;
+      if (distanceKm>2000||reverse.distanceKm>2000||durationMinutes>2880||reverse.durationMinutes>2880||returnAt<outAt+durationMinutes*60000) return json({error:"Invalid round-trip distance or time"},400);
+      const p_pickup_place=String(body.pickup_place_id||`ors:${originPoint.latitude},${originPoint.longitude}`);
+      const p_drop_place=String(body.drop_place_id||`ors:${destinationPoint.latitude},${destinationPoint.longitude}`);
+      const p_pickup_lat=originPoint.latitude,p_pickup_lng=originPoint.longitude,p_drop_lat=destinationPoint.latitude,p_drop_lng=destinationPoint.longitude;
+      const p_return_at=new Date(returnAt).toISOString();
+      if (action==="publish_sharing_round_trip") {
+        const {data,error}=await adminClient.rpc("publish_sharing_round_trip",{p_driver_id:userData.user.id,p_vehicle_id:body.vehicle_id,p_pickup:pickup,p_drop:drop,p_outbound_at:new Date(outAt).toISOString(),p_return_at,p_total_seats:Number(body.total_seats),p_outbound_distance:distanceKm,p_return_distance:reverse.distanceKm,p_outbound_minutes:durationMinutes,p_return_minutes:reverse.durationMinutes,p_pickup_lat,p_pickup_lng,p_drop_lat,p_drop_lng,p_pickup_place,p_drop_place,p_outbound_area:outArea.id,p_return_area:returnArea.id});
+        if(error||!data?.outbound_trip_id||!data?.return_trip_id) return json({error:error?.message||"Round trip could not be published"},400);
+        return json(data);
       }
-      const pickupArea = null;
-      return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops, ...(pickupArea ? { pickupArea } : {}) });
+      const vehicleCategory=String(body.vehicle_category||"").trim();
+      if(!vehicleCategory||vehicleCategory.length>40||["auto","bike","scooter"].includes(vehicleCategory.toLowerCase())) return json({error:"Valid Personal Taxi category required"},400);
+      const args={p_customer_id:userData.user.id,p_vehicle_category:vehicleCategory,p_pickup:pickup,p_drop:drop,p_departure:new Date(outAt).toISOString(),p_return_at,p_out_distance:distanceKm,p_return_distance:reverse.distanceKm,p_out_minutes:durationMinutes,p_return_minutes:reverse.durationMinutes,p_pickup_lat,p_pickup_lng,p_drop_lat,p_drop_lng};
+      const {data,error}= action==="quote_personal_round_trip" ? await adminClient.rpc("quote_personal_round_trip_server",args) : await adminClient.rpc("book_personal_round_trip_server",{...args,p_pickup_place,p_drop_place,p_distance_source:provider === "google_maps" ? "google_maps_server_verified" : "openrouteservice_server_verified",p_stops:resolvedStops.map(s=>({...s,place_id:s.place_id||`ors:${s.latitude},${s.longitude}`})),p_expected_availability:body.expected_availability,p_expected_total:body.expected_total});
+      if(error||!data) return json({error:error?.message||"Personal round trip unavailable"},400);
+      return json(data);
     }
 
     const bookingType = String(body.booking_type || "");
@@ -174,9 +214,7 @@ Deno.serve(async (req: Request) => {
     const scheduledAt = String(body.scheduled_at || "");
     const scheduledMs = Date.parse(scheduledAt);
     if (!["local", "outstation_personal"].includes(bookingType) || !vehicleCategory || vehicleCategory.length > 40 || !Number.isFinite(scheduledMs) || scheduledMs < Date.now() - 5 * 60 * 1000 || distanceKm > 2000) return json({ error: "Invalid taxi booking details or route distance" }, 400);
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!serviceRoleKey) return json({ error: "Server booking credentials are not configured" }, 503);
-    const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (!adminClient) return json({ error: "Server booking credentials are not configured" }, 503);
     const { data: bookingId, error: bookingError } = await adminClient.rpc("create_taxi_booking_with_quote_server_multistop", {
       p_customer_id: userData.user.id, p_booking_type: bookingType, p_vehicle_category: vehicleCategory,
       p_pickup: pickup, p_drop_location: drop, p_scheduled_at: new Date(scheduledMs).toISOString(),

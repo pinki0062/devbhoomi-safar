@@ -5,3 +5,11 @@ appId: com.devbhoomisafar.app
 - {"assertVisible":{"text":"Personal Taxi"}}
 - {"scrollUntilVisible":{"element":{"text":"Sharing Taxi"},"direction":"DOWN","timeout":20000}}
 - {"assertVisible":{"text":"Sharing Taxi"}}
+- {"scrollUntilVisible":{"element":{"text":"Personal Taxi"},"direction":"UP","timeout":20000}}
+- {"tapOn":{"text":"Personal Taxi"}}
+- {"scrollUntilVisible":{"element":{"text":"Round Trip"},"direction":"DOWN","timeout":20000}}
+- {"tapOn":{"text":"Round Trip"}}
+- {"scrollUntilVisible":{"element":{"text":"Return date"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Return date"}}
+- {"scrollUntilVisible":{"element":{"text":"Return time"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Return time"}}

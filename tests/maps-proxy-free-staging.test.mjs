@@ -7,12 +7,12 @@ const require=createRequire(import.meta.url);
 const {transformSync}=require('@babel/core');
 const source=readFileSync(new URL('../supabase/functions/google-maps-proxy/index.ts',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
 const code=transformSync(source,{filename:'index.ts',configFile:false,babelrc:false,plugins:['@babel/plugin-transform-typescript']}).code;
-function fixture({signedIn=true,ors=true}={}){
+function fixture({signedIn=true,ors=true,verifiedAreas=false}={}){
   let handler, booked;
   const calls=[];
   const env={SUPABASE_URL:'https://skjrjqavyarvvqbuveyn.supabase.co',SUPABASE_ANON_KEY:'anon-fixture',SUPABASE_SERVICE_ROLE_KEY:'service-fixture',GOOGLE_MAPS_API_KEY:'must-not-be-used',...(ors?{ORS_API_KEY:'ors-fixture'}:{})};
   const context={Deno:{env:{get:key=>env[key]},serve:fn=>handler=fn},console:{warn:()=>{}},Request,Response,URL,
-    createClient:(_url,key)=>key==='service-fixture'?{rpc:async(name,args)=>{booked={name,args};return {data:'fixture-booking-id'}}}:{auth:{getUser:async()=>({data:{user:signedIn?{id:'fixture-user'}:null}})}},
+    createClient:(_url,key)=>key==='service-fixture'?{rpc:async(name,args)=>{if(name==='resolve_round_trip_service_area')return verifiedAreas?{data:{id:args.p_lat===30?'area-a':'area-b',district:'fixture district',locality:'fixture locality',area_type:'plain'}}:{error:{message:'Area missing'}};booked={name,args};if(name==='publish_sharing_round_trip')return {data:{outbound_trip_id:'fixture-outbound',return_trip_id:'fixture-return'}};if(name==='quote_personal_round_trip_server')return {data:{availability_id:'fixture-availability',total_fare:500,round_trip:{outbound_fare:250,return_fare:250}}};return {data:'fixture-booking-id'}}}:{auth:{getUser:async()=>({data:{user:signedIn?{id:'fixture-user'}:null}})}},
     fetch:async(url,opts)=>{calls.push(String(url));assert.match(String(url),/^https:\/\/api\.openrouteservice\.org\//);
       assert.equal(opts.headers.Authorization,'ors-fixture');
       return Response.json({features:[{properties:{summary:{distance:123000,duration:3600}},geometry:{coordinates:[[78,30],[79,31]]}}]});
@@ -41,3 +41,6 @@ test('booking recomputes distance with ORS and uses authenticated identity and s
 test('no booking or bypass when pickup service area verification is unavailable',async()=>{
   const f=fixture();const r=await f.request({action:'route',resolve_pickup_area:true});assert.equal(r.status,503);assert.equal(f.booked(),undefined);
 });
+
+test('sharing pair route recomputed in both directions; untrusted client distance and identity ignored',async()=>{const f=fixture({verifiedAreas:true});const out=Date.now()+3*3600000;const r=await f.request({action:'publish_sharing_round_trip',vehicle_id:'fixture-vehicle',scheduled_at:new Date(out).toISOString(),return_at:new Date(out+3*3600000).toISOString(),total_seats:4,distance_km:1,driver_id:'forged'});assert.equal(r.status,200);const {name,args}=f.booked();assert.equal(name,'publish_sharing_round_trip');assert.equal(args.p_driver_id,'fixture-user');assert.equal(args.p_outbound_distance,123);assert.equal(args.p_return_distance,123);assert.equal(args.p_outbound_area,'area-a');assert.equal(args.p_return_area,'area-b');assert.equal(f.calls.length,2);});
+test('personal quote uses verified both-way routes and fails closed without areas',async()=>{const out=Date.now()+3*3600000;const body={action:'quote_personal_round_trip',vehicle_category:'sedan',scheduled_at:new Date(out).toISOString(),return_at:new Date(out+3*3600000).toISOString()};const missing=fixture();assert.equal((await missing.request(body)).status,503);assert.equal(missing.booked(),undefined);const f=fixture({verifiedAreas:true});assert.equal((await f.request(body)).status,200);assert.equal(f.booked().name,'quote_personal_round_trip_server');assert.equal(f.booked().args.p_return_distance,123);assert.equal(f.calls.length,2);});

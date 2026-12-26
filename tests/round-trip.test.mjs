@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {personalRoundTripInput,roundTripQuoteKey,roundTripQuoteMatches} from '../src/services/roundTrip.mjs';
+const form={vehicle:'sedan',pickup:'A',drop:'B',pickup_latitude:'29.5',pickup_longitude:'78',drop_latitude:'30',drop_longitude:'78.5',stops:[{address:'Stop A'}]};
+const out=new Date('2099-03-10T08:00:00+05:30'), ret=new Date('2099-03-10T15:00:00+05:30');
+test('return date and time are required; impossible return is rejected before network',()=>{assert.throws(()=>personalRoundTripInput(form,out,null,'en'),/return date/);assert.throws(()=>personalRoundTripInput(form,out,out,'en'),/return date/);});
+test('personal both-way input preserves verified endpoint coordinates, stops and explicit ISO return time',()=>{const input=personalRoundTripInput(form,out,ret);assert.equal(input.return_at,ret.toISOString());assert.equal(input.pickup_latitude,29.5);assert.equal(input.stops[0].address,'Stop A');assert.equal(input.drop_longitude,78.5);});
+test('a changed departure, return, location or vehicle requires a new quote',()=>{const input=personalRoundTripInput(form,out,ret);const q={round_trip:{outbound_fare:100,return_fare:100},availability_id:'fixture',total_fare:200,requestKey:roundTripQuoteKey(input)};assert.ok(roundTripQuoteMatches(q,input));assert.equal(roundTripQuoteMatches(q,{...input,return_at:out.toISOString()}),false);assert.equal(roundTripQuoteMatches(q,{...input,drop:'C'}),false);assert.equal(roundTripQuoteMatches(q,{...input,vehicle_category:'suv_muv'}),false);assert.equal(roundTripQuoteMatches({...q,round_trip:null},input),false);});

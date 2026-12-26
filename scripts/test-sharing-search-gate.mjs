@@ -19,8 +19,9 @@ function scenario(options = {}) {
     friendlyError:code=>Object.assign(new Error(code),{publicCode:code}),
     supabase:{auth:{getSession:async()=>{state.calls.push('auth');return {data:{session:options.user?{user:{id:'mock-customer'}}:null},error:options.authError||null};}}},
     getAvailableSharedTrips:async()=>{state.calls.push('authenticated-trip-read');return [{id:'mock-trip'}];},
+    getAvailableSharingRoundTrips:async()=>{state.calls.push('authenticated-round-read');return [{outbound:{id:'mock-out'},return:{id:'mock-return'}}];},
     setRemoteItems:rows=>{state.remote=rows;},
-    setSharingSeatTrip:()=>{},setSharingSeatMap:()=>{},setSharingSelectedSeatCodes:()=>{},setSharingPassengerDetails:()=>{},
+    setSharingSeatTrip:()=>{},setSharingSeatMap:()=>{},setSharingReturnSeatMap:()=>{},setSharingReturnSeatCodes:()=>{},setSharingSelectedSeatCodes:()=>{},setSharingPassengerDetails:()=>{},
     go:next=>{state.page=next;},
     setForm:update=>{state.form=update(state.form);}
   };
@@ -53,3 +54,5 @@ test('authenticated customer may search; backend read precedes display',async()=
 test('noncustomer cannot open or read Sharing search',async()=>{
   const a=scenario({role:'driver',user:true});await assert.rejects(a.openSharingSearch,{publicCode:'denied'});await assert.rejects(a.searchSharingRoute,{publicCode:'denied'});assert.deepEqual(a.state.calls,[]);
 });
+
+test('round trip requires a valid return date then reads paired trips only after login',async()=>{const a=scenario({user:true,form:{trip_type:'round',return_date:'2098-12-31'}});await assert.rejects(a.searchSharingRoute,/return date/);assert.deepEqual(a.state.calls,[]);const b=scenario({user:true,form:{trip_type:'round',return_date:'2099-01-02'}});await b.searchSharingRoute();assert.deepEqual(b.state.calls,['service','auth','authenticated-round-read']);assert.equal(b.state.remote[0].return.id,'mock-return');});

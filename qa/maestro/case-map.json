@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source_matrix": "../DEV_BHOOMI_SAFAR_100_RELEASE_TEST_CASES.md",
-  "reviewed_app_source_blob": "10eeb2d1c2ee9926fac40da5febdc4a4ed6e6a23",
+  "reviewed_app_source_blob": "7268e0a9a6d924874d7b8a69b8e5a4b2db98077d",
   "staging_project_ref": "skjrjqavyarvvqbuveyn",
   "cases": [
     {
@@ -177,7 +177,7 @@
       "status": "NOT_RUN",
       "profile": "public",
       "flow": "flows/book-02.yaml",
-      "ui_assertion": "Outstation menu exposes Personal and Sharing modes.",
+      "ui_assertion": "Outstation menu exposes Personal and Sharing modes; Personal Round Trip exposes return date/time.",
       "requires": [],
       "coverage": "UI_PROBE_ONLY",
       "remaining_evidence": "Complete every remaining action/assertion in the acceptance row (M); actual fixtures and independent evidence required. A screen-only check never satisfies the row."
@@ -275,7 +275,7 @@
       "status": "NOT_RUN",
       "profile": "public",
       "flow": "flows/book-09.yaml",
-      "ui_assertion": "Sharing search cannot proceed without required route and date.",
+      "ui_assertion": "Sharing search cannot proceed without required route/date; Round Trip exposes return date.",
       "requires": [],
       "coverage": "UI_PROBE_ONLY",
       "remaining_evidence": "Complete every remaining action/assertion in the acceptance row (M+A); actual fixtures and independent evidence required. A screen-only check never satisfies the row."

@@ -5,3 +5,7 @@ appId: com.devbhoomisafar.app
 - {"tapOn":{"text":"Search available taxis"}}
 - {"extendedWaitUntil":{"visible":{"text":"Enter pickup, destination and travel date to search for sharing taxis\\."},"timeout":30000}}
 - {"tapOn":{"text":"OK"}}
+- {"scrollUntilVisible":{"element":{"text":"Round Trip"},"direction":"UP","timeout":20000}}
+- {"tapOn":{"text":"Round Trip"}}
+- {"scrollUntilVisible":{"element":{"text":"Return date"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Return date"}}

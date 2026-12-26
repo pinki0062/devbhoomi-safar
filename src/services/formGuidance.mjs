@@ -11,6 +11,8 @@ const fields = {
   pickup:['पिकअप स्थान','Pickup location','जैसे: देहरादून ISBT','E.g. Dehradun ISBT'],
   drop:['ड्रॉप स्थान','Drop location','जैसे: उत्तरकाशी बस स्टैंड','E.g. Uttarkashi bus stand'],
   home_pickup_address:['घर का पूरा पिकअप पता','Full home pickup address','जैसे: मकान 12, मंदिर के पास, देहरादून','E.g. House 12, near temple, Dehradun',null,true],
+  return_date:['वापसी की तारीख','Return date','जैसे: 16/05/2027','E.g. 16/05/2027'],
+  return_time:['वापसी का समय','Return time','जैसे: 02:30 PM','E.g. 02:30 PM'],
   date:['यात्रा की तारीख','Travel date','जैसे: 15/05/2027','E.g. 15/05/2027'],
   time:['यात्रा का समय','Travel time','जैसे: 07:30 AM','E.g. 07:30 AM'],
   check_in:['चेक-इन तारीख','Check-in date','YYYY-MM-DD (जैसे: 2027-05-15)','YYYY-MM-DD (e.g. 2027-05-15)'],

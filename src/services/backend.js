@@ -506,17 +506,26 @@ export async function createSharedTaxiTrip(input) {
 // Both directional departures are published in one database transaction.
 export async function createSharedTaxiRoundTrip(input, returning) {
   await currentUser();
-  const [outboundArea, returnArea] = await Promise.all([resolveSharingPickupArea(input), resolveSharingPickupArea(returning)]);
-  return result(await supabase.rpc('publish_sharing_round_trip', {
-    p_vehicle_id: input.vehicleId, p_pickup: input.pickup, p_drop: input.dropLocation,
-    p_outbound_at: input.departureAt, p_return_at: returning.departureAt, p_total_seats: input.totalSeats,
-    p_outbound_distance: input.distanceKm, p_return_distance: returning.distanceKm,
-    p_outbound_minutes: input.durationMinutes, p_return_minutes: returning.durationMinutes,
-    p_pickup_lat: input.pickup_latitude, p_pickup_lng: input.pickup_longitude,
-    p_drop_lat: input.drop_latitude, p_drop_lng: input.drop_longitude,
-    p_pickup_place: input.pickup_place_id, p_drop_place: input.drop_place_id,
-    p_outbound_area: outboundArea, p_return_area: returnArea
-  }));
+  const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{
+    action:'publish_sharing_round_trip',vehicle_id:input.vehicleId,pickup:input.pickup,drop:input.dropLocation,
+    scheduled_at:input.departureAt,return_at:returning.departureAt,total_seats:input.totalSeats,
+    pickup_latitude:input.pickup_latitude,pickup_longitude:input.pickup_longitude,drop_latitude:input.drop_latitude,drop_longitude:input.drop_longitude,
+    pickup_place_id:input.pickup_place_id,drop_place_id:input.drop_place_id,language:input.language||'hi'
+  }});
+  if(error||data?.error||!data?.outbound_trip_id||!data?.return_trip_id) throw new Error(data?.error||error?.message||'Round-trip publication failed.');
+  return data;
+}
+export async function quotePersonalRoundTrip(input) {
+  await currentUser();
+  const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{...input,action:'quote_personal_round_trip'}});
+  if(error||data?.error||!data?.round_trip||!data?.availability_id) throw new Error(data?.error||error?.message||'Round-trip fare unavailable.');
+  return data;
+}
+export async function bookPersonalRoundTrip(input,quote) {
+  await currentUser();
+  const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{...input,action:'book_personal_round_trip',expected_availability:quote.availability_id,expected_total:Number(quote.total_fare)}});
+  if(error||data?.error||!data?.bookingId||!data?.fareQuote?.round_trip) throw new Error(data?.error||error?.message||'Round-trip booking failed.');
+  return data;
 }
 export async function getAvailableSharingRoundTrips() {
   await currentUser();
