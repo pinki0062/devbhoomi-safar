@@ -1,0 +1,21 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/parcel.yaml"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-sender_name"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-sender_name"}}
+- {"inputText":"QA"}
+- {"assertVisible":{"text":"QA"}}
+- {"inputText":" Sender"}
+- {"assertVisible":{"text":"QA Sender"}}
+- {"assertVisible":{"id":"dsafar-input-sender_name"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-receiver_name"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-receiver_name"}}
+- {"inputText":"QA"}
+- {"assertVisible":{"text":"QA"}}
+- {"inputText":" Receiver"}
+- {"assertVisible":{"text":"QA Receiver"}}
+- {"assertVisible":{"id":"dsafar-input-receiver_name"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA Receiver"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-sender_name"},"direction":"UP","timeout":45000}}
+- {"assertVisible":{"text":"QA Sender"}}

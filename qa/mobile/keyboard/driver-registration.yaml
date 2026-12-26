@@ -1,0 +1,25 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/driver.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Registration"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"text":"Registration"}}
+- {"scrollUntilVisible":{"element":{"id":"driver-reg-name"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"driver-reg-name"}}
+- {"eraseText":50}
+- {"inputText":"QA"}
+- {"assertVisible":{"text":"QA"}}
+- {"inputText":" Driver"}
+- {"assertVisible":{"text":"QA Driver"}}
+- {"assertVisible":{"id":"driver-reg-name"}}
+- {"scrollUntilVisible":{"element":{"id":"driver-reg-vehicle_company"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"driver-reg-vehicle_company"}}
+- {"eraseText":50}
+- {"inputText":"QA"}
+- {"assertVisible":{"text":"QA"}}
+- {"inputText":" Motor"}
+- {"assertVisible":{"text":"QA Motor"}}
+- {"assertVisible":{"id":"driver-reg-vehicle_company"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA Motor"}}
+- {"scrollUntilVisible":{"element":{"id":"driver-reg-name"},"direction":"UP","timeout":45000}}
+- {"assertVisible":{"text":"QA Driver"}}

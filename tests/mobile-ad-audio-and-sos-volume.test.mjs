@@ -36,7 +36,7 @@ test('SOS local WAV is existing waveform at increased level without clipping or 
 test('SOS playback stays at maximum player volume with priority, ad mute isolated and accepted declaration can be read without reaccepting',()=>{
   const sos=readFileSync(new URL('../src/services/EmergencyButton.js',import.meta.url),'utf8'),app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
   assert.match(sos,/dsafar_emergency_local_loud\.wav/);assert.match(sos,/player\.volume = 1/);assert.match(sos,/audioMixingMode = 'duckOthers'/);
-  assert.match(app,/muted=\{adMuted \|\| Boolean\(localEmergency\.active\)\}/);assert.match(app,/advertisement-audio-toggle/);
+  assert.match(app,/muted=\{adMuted \|\| Boolean\(localEmergency\.active\)\}/);const media=readFileSync(new URL('../src/services/AdvertisementMedia.js',import.meta.url),'utf8');assert.match(media,/advertisement-audio-toggle/);assert.match(media,/player\.muted=muted/);assert.match(media,/disabled=\{emergencyActive\}/);
   assert.match(app,/Read declaration again/);assert.match(app,/setDeclarationReadOnly\(accepted && viewAccepted\)/);assert.match(app,/if \(declarationReadOnly\) return;/);
 });
 test('driver expiry date regex accepts an actual YYYY-MM-DD input, not a literal slash',()=>{

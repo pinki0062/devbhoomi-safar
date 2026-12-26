@@ -1,0 +1,15 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/hotel-search.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"${MAESTRO_QA_HOTEL_ROOM_LABEL}"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"text":"${MAESTRO_QA_HOTEL_ROOM_LABEL}"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-guests"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-guests"}}
+- {"eraseText":50}
+- {"inputText":"1"}
+- {"assertVisible":{"text":"1"}}
+- {"inputText":"0"}
+- {"assertVisible":{"text":"10"}}
+- {"assertVisible":{"id":"dsafar-input-guests"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"10"}}

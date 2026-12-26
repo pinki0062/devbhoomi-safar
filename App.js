@@ -17,7 +17,9 @@ import { createAdAudioPreference } from './src/services/adAudioPreference.mjs';
 import { adAssetKind, mergeAdPickerSelection } from './src/services/adPosterSelection.mjs';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { VideoView, useVideoPlayer, createVideoPlayer } from 'expo-video';
+import { createVideoPlayer } from 'expo-video';
+import { AdvertisementFrame, AdvertisementImage, AdvertisementVideo, AdvertisementPreview } from './src/services/AdvertisementMedia';
+import { adPreviewItems } from './src/services/adMediaFit.mjs';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
 import { getCurrentPickupAddress, getDrivingRoute, searchGooglePlaces, getGooglePlaceDetails } from './src/services/maps';
@@ -385,36 +387,6 @@ const icons = { adminMessages: '📩', notifications: '🔔', auditLogs: '🧾',
   paymentGateway: '💳', subscription: '🪪', subscriptionPayments: '💳', settings: '⚙️', serviceControls: '🔌', personal: '🚗', sharing: '🚐', serviceAreasDriver: '📍', supportChat: '💬', supportInbox: '🛟', adminUsers: '🧑‍💼', serviceAreas: '📍', tourPackages: '🏔️', tourismDestinations: '🗺️', parcelBookings: '📦'
 };
 
-function AdvertisementVideo({ uri, muted, onToggleMute, emergencyActive, lang }) {
-  const player = useVideoPlayer(uri, instance => {
-    instance.muted = muted;
-    instance.loop = false;
-    instance.play();
-  });
-  useEffect(() => { player.muted = muted; }, [player, muted]);
-  return (
-    <View>
-      <VideoView
-        player={player}
-        style={{ width:'100%', height:190, backgroundColor:'#123B59' }}
-        contentFit="contain"
-        nativeControls
-        allowsFullscreen
-        allowsPictureInPicture={false}
-      />
-      <View style={{ flexDirection:'row', justifyContent:'flex-end', backgroundColor:'#123B59', paddingHorizontal:8 }}>
-        <TouchableOpacity testID="advertisement-audio-toggle" accessibilityRole="button"
-          accessibilityLabel={muted ? (lang==='hi'?'विज्ञापन की आवाज चालू करें':'Unmute advertisement') : (lang==='hi'?'विज्ञापन की आवाज बंद करें':'Mute advertisement')}
-          accessibilityState={{ selected: !muted, disabled: emergencyActive }}
-          disabled={emergencyActive} onPress={onToggleMute}
-          style={{ width:48, height:48, alignItems:'center', justifyContent:'center', opacity:emergencyActive?0.5:1 }}>
-          <MaterialCommunityIcons name={muted?'volume-off':'volume-high'} size={25} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-}
-
 export default function App() {
   const [lang, setLang] = useState('hi');
   const [page, setPage] = useState('home');
@@ -434,7 +406,20 @@ export default function App() {
   const [locationSuggestions, setLocationSuggestions] = useState([]);
   const locationSearchTimer = useRef(null);
   const locationSearchSequence = useRef(0);
+  const pickupRequestRevision = useRef(0);
   const [activeLocationField, setActiveLocationField] = useState(null);
+  useEffect(()=>{
+    pickupRequestRevision.current++;
+    locationSearchSequence.current++;
+    if(locationSearchTimer.current) clearTimeout(locationSearchTimer.current);
+    setLocationSuggestions([]);
+    setActiveLocationField(null);
+    return ()=>{
+      pickupRequestRevision.current++;
+      locationSearchSequence.current++;
+      if(locationSearchTimer.current) clearTimeout(locationSearchTimer.current);
+    };
+  },[page,role]);
   const [taxiFarePreview, setTaxiFarePreview] = useState(null);
   const [taxiFarePreviewStatus, setTaxiFarePreviewStatus] = useState('');
   const farePreviewTimer = useRef(null);
@@ -445,8 +430,8 @@ export default function App() {
     const frame = requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y:0, animated:false }));
     return () => cancelAnimationFrame(frame);
   }, [page]);
-  const stableDriverKeyboard = role === 'driver' && Platform.OS === 'android';
-  const driverFocus = useDriverFocusController(mainScrollRef, stableDriverKeyboard, page);
+  const stableAndroidKeyboard = Platform.OS === 'android';
+  const inputFocus = useDriverFocusController(mainScrollRef, stableAndroidKeyboard, `${role}:${page}`);
   const [records, setRecords] = useState([]);
   const [sessionUser, setSessionUser] = useState(null);
   const [launchCommerceSettings,setLaunchCommerceSettings]=useState(null);
@@ -524,10 +509,19 @@ export default function App() {
   useEffect(() => {
     let active = true;
     if (!['local', 'personal', 'sharingSearch', 'publishTrip', 'publishPersonalRoute'].includes(page) || String(form.pickup || '').trim()) return () => { active = false; };
-    getCurrentPickupAddress().then(location => {
-      if (!active) return;
-      setForm(old => ({ ...old, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
-    }).catch(error => { if (active) setAutoRouteStatus(error?.message || 'GPS location उपलब्ध नहीं है। Pickup manually भरें।'); });
+    const revision=++pickupRequestRevision.current;
+    // Automatic GPS is only silent with previously granted permission. The
+    // explicit current-location button still requests permission on demand.
+    Location.getForegroundPermissionsAsync().then(permission=>{
+      if(!active||revision!==pickupRequestRevision.current||!permission.granted)return null;
+      return getCurrentPickupAddress();
+    }).then(location => {
+      if (!active || !location || revision!==pickupRequestRevision.current) return;
+      setForm(old => {
+        if (revision!==pickupRequestRevision.current || String(old.pickup||'').trim()) return old;
+        return { ...old, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude), pickup_place_id:'' };
+      });
+    }).catch(error => { if (active&&revision===pickupRequestRevision.current) setAutoRouteStatus(error?.message || 'GPS location उपलब्ध नहीं है। Pickup manually भरें।'); });
     return () => { active = false; };
   }, [page]);
 
@@ -1444,6 +1438,7 @@ export default function App() {
 
   const go = (next, initialForm = {}) => {
     if (hotelActionRef.current) return;
+    pickupRequestRevision.current++;
     setForm(initialForm);
     setPage(next);
   };
@@ -2269,7 +2264,15 @@ export default function App() {
     route_origin_point: null, route_destination_point: null, route_stop_points: [], route_updated_at: null
   };
   const locationFields = ['pickup','drop','address'];
+  const focusLocationField = field => {
+    if (activeLocationField===field) return;
+    if(locationSearchTimer.current) clearTimeout(locationSearchTimer.current);
+    locationSearchSequence.current++;
+    setLocationSuggestions([]);
+    setActiveLocationField(field);
+  };
   const onLocationTextChange = (field, value) => {
+    if(field==='pickup')pickupRequestRevision.current++;
     // Typing after selecting a Place invalidates its old coordinates/Place ID.
     setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, [field]: value,
       [`${field}_latitude`]: '', [`${field}_longitude`]: '', [`${field}_place_id`]: '' }));
@@ -2289,7 +2292,11 @@ export default function App() {
     }, 350);
   };
   const chooseGooglePlace = async (field, item) => {
+    if(field==='pickup')pickupRequestRevision.current++;
+    if(locationSearchTimer.current)clearTimeout(locationSearchTimer.current);
+    const revision=++locationSearchSequence.current;
     const details = await getGooglePlaceDetails(item.placeId);
+    if(revision!==locationSearchSequence.current)return;
     setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, [field]:details.address || item.description || item.mainText || '', [`${field}_latitude`]:String(details.latitude ?? ''), [`${field}_longitude`]:String(details.longitude ?? ''), [`${field}_place_id`]:details.place_id }));
     setLocationSuggestions([]); setActiveLocationField(null);
   };
@@ -2311,7 +2318,10 @@ export default function App() {
     }, 350);
   };
   const chooseStopPlace = async (index, item) => {
+    if(locationSearchTimer.current)clearTimeout(locationSearchTimer.current);
+    const revision=++locationSearchSequence.current;
     const details = await getGooglePlaceDetails(item.placeId);
+    if(revision!==locationSearchSequence.current)return;
     setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, stops: (old.stops || []).map((stop, i) => i === index ? { ...stop, address: details.address || item.description || item.mainText || '', place_id: details.place_id || item.placeId, latitude: details.latitude ?? null, longitude: details.longitude ?? null } : stop) }));
     setLocationSuggestions([]); setActiveLocationField(null);
   };
@@ -2405,28 +2415,13 @@ export default function App() {
     return (
       <View key={field} style={styles.fieldWrap}>
         <Text style={styles.fieldLabel}>{guidance.label}</Text>
-        <TextInput style={[styles.input,guidance.multiline?{minHeight:100,textAlignVertical:'top'}:null]} multiline={!!guidance.multiline} accessibilityLabel={guidance.label} placeholder={guidance.placeholder} placeholderTextColor={FORM_HINT_COLOR} value={String(form[field] ?? '')} keyboardType={role==='driver' && field==='seats'?'number-pad':guidance.keyboardType || keyboardType}
+        <TextInput testID={`dsafar-input-${field}`} style={[styles.input,guidance.multiline?{minHeight:100,textAlignVertical:'top'}:null]} multiline={!!guidance.multiline} accessibilityLabel={guidance.label} placeholder={guidance.placeholder} placeholderTextColor={FORM_HINT_COLOR} value={String(form[field] ?? '')} keyboardType={role==='driver' && field==='seats'?'number-pad':guidance.keyboardType || keyboardType}
           autoCapitalize={role==='driver' && field==='registration_number'?'characters':undefined}
           autoCorrect={role==='driver' && field==='registration_number'?false:undefined}
           maxLength={role==='driver' && field==='seats'?2:undefined}
           onChangeText={(v) => locationFields.includes(field) ? onLocationTextChange(field,v) : update(field,v)}
-          onFocus={(event) => {
-            // Scroll only enough to reveal the focused input above Android's keyboard.
-            // Never jump the entire form to its end.
-            const focusedInputTag = event?.nativeEvent?.target;
-            if (Platform.OS === 'android' && !stableDriverKeyboard && focusedInputTag) {
-              setTimeout(() => {
-                const responder = mainScrollRef.current?.getScrollResponder?.();
-                responder?.scrollResponderScrollNativeHandleToKeyboard?.(focusedInputTag, 112, true);
-              }, 80);
-            }
-            if (locationFields.includes(field)) setActiveLocationField(field);
-            if (page === 'local' && field === 'pickup' && !String(form.pickup || '').trim()) {
-              runBusy(async () => {
-                const location = await getCurrentPickupAddress();
-                setForm(old => ({ ...old, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
-              });
-            }
+          onFocus={() => {
+            if (locationFields.includes(field)) focusLocationField(field);
           }} />
         {!!guidance.helper && <Text style={styles.fieldHint}>{guidance.helper}</Text>}
         {locationFields.includes(field) && activeLocationField === field && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>
@@ -3048,7 +3043,7 @@ export default function App() {
         </View>
         <View style={{ backgroundColor:'#FFFFFF', borderRadius:16, borderWidth:1, borderColor:'#DCE7EF', padding:13, marginBottom:12 }}>
           <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>रिकॉर्ड खोजें</Text>
-          <TextInput value={adminAuditSearch} onChangeText={setAdminAuditSearch} placeholder={lang==='hi'?"कार्रवाई, व्यक्ति, ID या विवरण खोजें":"Search action, person, ID or details"} placeholderTextColor={FORM_HINT_COLOR} autoCapitalize="none" style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#CBDCE8', borderRadius:10, paddingHorizontal:12, paddingVertical:11, color:'#102B43', fontSize:14 }} />
+          <TextInput testID="dsafar-admin-audit-search" value={adminAuditSearch} onChangeText={setAdminAuditSearch} placeholder={lang==='hi'?"कार्रवाई, व्यक्ति, ID या विवरण खोजें":"Search action, person, ID or details"} placeholderTextColor={FORM_HINT_COLOR} autoCapitalize="none" style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#CBDCE8', borderRadius:10, paddingHorizontal:12, paddingVertical:11, color:'#102B43', fontSize:14 }} />
           <Text style={{ color:ADMIN_DEEP, fontWeight:'800', fontSize:12, marginTop:13, marginBottom:7 }}>गतिविधि का प्रकार</Text>
           <View style={{ flexDirection:'row', flexWrap:'wrap' }}>
             {auditChip('सभी','all',adminAuditCategory,setAdminAuditCategory)}
@@ -3323,7 +3318,7 @@ export default function App() {
           <Text style={styles.cardTitle}>{ad.title || 'Untitled ad'}</Text>
           <Text style={styles.cardSub}>{lang === 'hi' ? 'विज्ञापनदाता' : 'Advertiser'}: {ad.advertiser_type || '—'} · {lang === 'hi' ? 'स्थान' : 'Placement'}: {({ poster: lang === 'hi' ? 'पोस्टर' : 'Poster', devbhoomi_ticker: lang === 'hi' ? 'पहली नीली पट्टी · अपने ऑफर' : 'First blue ticker · Own offers', partner_ticker: lang === 'hi' ? 'दूसरी नीली पट्टी · पार्टनर विज्ञापन' : 'Second blue ticker · Partner ads' })[String(ad.placement || 'poster').toLowerCase()] || ad.placement || 'Poster'} · {lang === 'hi' ? 'स्थिति' : 'Status'}: {ad.approval_status === 'approved' ? (lang === 'hi' ? 'स्वीकृत' : 'Approved') : ad.approval_status === 'pending' ? (lang === 'hi' ? 'लंबित' : 'Pending') : ad.approval_status === 'rejected' ? (lang === 'hi' ? 'अस्वीकृत' : 'Rejected') : (ad.approval_status || '—')} · {ad.active ? (lang === 'hi' ? 'चालू' : 'Active') : (lang === 'hi' ? 'बंद' : 'Inactive')}</Text>
           <Text style={styles.cardSub}>{ad.message || ''}</Text>
-          {ad.image_url ? <Image source={{ uri: ad.image_url }} style={{ width:'100%', height:110, borderRadius:8, marginVertical:6 }} resizeMode="cover" /> : null}
+          {adPreviewItems(ad.media||[],ad.image_url).length ? <AdvertisementPreview items={adPreviewItems(ad.media||[],ad.image_url)} caption={ad.message||''} lang={lang} emergencyActive={Boolean(localEmergency.active)} collapsed={adPreviewItems(ad.media||[],ad.image_url).some(item=>item.kind==='video')}/> : null}
           <Text style={styles.cardSub}>{ad.start_at ? new Date(ad.start_at).toLocaleString() : 'तारीख नहीं'} → {ad.end_at ? new Date(ad.end_at).toLocaleString() : 'तारीख नहीं'}</Text>
           {ad.image_path ? <Text style={styles.cardSub}>Image path: {ad.image_path}</Text> : null}
           <Button title="विज्ञापन Edit करें" color="#4267A5" onPress={() => { setForm({ id:ad.id, title:ad.title || '', advertiser_type:(/hotel/i.test(String(ad.advertiser_type||''))?'hotel':/taxi|cab|driver/i.test(String(ad.advertiser_type||''))?'taxi':'platform'), placement:ad.placement || (/hotel|taxi|cab|driver/i.test(String(ad.advertiser_type||''))?'partner_ticker':'devbhoomi_ticker'), image_path:ad.image_path || '', message:ad.message || '', start_at:ad.start_at || '', end_at:ad.end_at || '' }); go('ads'); }} />
@@ -3525,7 +3520,7 @@ export default function App() {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Vehicle / Scooter / Bike Management</Text>
         <Text style={styles.cardSub}>सभी registered vehicles का inventory, Driver, RC passenger capacity, verification और active status। Pending RC approval के लिए अलग सुरक्षित verification workflow लागू रहेगा।</Text>
-        <TextInput style={[styles.input,{marginTop:12,marginBottom:10}]} value={adminVehicleSearch} onChangeText={setAdminVehicleSearch} placeholder={lang==='hi'?"वाहन नंबर, मॉडल या ड्राइवर खोजें":"Search vehicle number, model or driver"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search vehicles by registration, model, driver or mobile" />
+        <TextInput testID="dsafar-admin-vehicle-search" style={[styles.input,{marginTop:12,marginBottom:10}]} value={adminVehicleSearch} onChangeText={setAdminVehicleSearch} placeholder={lang==='hi'?"वाहन नंबर, मॉडल या ड्राइवर खोजें":"Search vehicle number, model or driver"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search vehicles by registration, model, driver or mobile" />
         <Text style={styles.fieldLabel}>Vehicle Category / वाहन श्रेणी</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
           {filters.map(filter => filterButton(filter.label,filter.id,adminVehicleCategoryFilter,setAdminVehicleCategoryFilter))}
@@ -3588,7 +3583,7 @@ export default function App() {
         </View>
         <View style={{ backgroundColor:'#FFFFFF', borderWidth:1, borderColor:'#DCE7EF', borderRadius:17, padding:13, marginBottom:13 }}>
           <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>🔎 Driver खोजें</Text>
-          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:12}]} value={adminDriverSearch} onChangeText={setAdminDriverSearch} placeholder={lang==='hi'?"नाम, मोबाइल या जिला खोजें":"Search name, mobile or district"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search drivers by name, mobile, user ID or district" />
+          <TextInput testID="dsafar-admin-driver-search" style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:12}]} value={adminDriverSearch} onChangeText={setAdminDriverSearch} placeholder={lang==='hi'?"नाम, मोबाइल या जिला खोजें":"Search name, mobile or district"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search drivers by name, mobile, user ID or district" />
           <Text style={styles.fieldLabel}>Verification Status / स्थिति</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
             {filterButton('सभी','all',adminDriverStatusFilter,setAdminDriverStatusFilter)}
@@ -3665,7 +3660,7 @@ export default function App() {
         </View>
         <View style={{backgroundColor:'#FFFFFF',borderWidth:1,borderColor:'#DCE7EF',borderRadius:17,padding:13,marginBottom:13}}>
           <Text style={{color:ADMIN_DEEP,fontSize:15,fontWeight:'900',marginBottom:8}}>🔎 Hotel / Homestay खोजें</Text>
-          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:12}]} value={adminHotelSearch} onChangeText={setAdminHotelSearch} placeholder={lang==='hi'?"होटल, पता, मालिक या मोबाइल खोजें":"Search hotel, address, owner or mobile"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search hotels by name, address, owner, mobile or registration" />
+          <TextInput testID="dsafar-admin-hotel-search" style={[styles.input,{backgroundColor:'#F9FCFE',marginBottom:12}]} value={adminHotelSearch} onChangeText={setAdminHotelSearch} placeholder={lang==='hi'?"होटल, पता, मालिक या मोबाइल खोजें":"Search hotel, address, owner or mobile"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search hotels by name, address, owner, mobile or registration" />
           <Text style={styles.fieldLabel}>Approval Status / मंजूरी स्थिति</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
             {hotelFilterButton('सभी','all',adminHotelStatusFilter,setAdminHotelStatusFilter)}
@@ -4056,7 +4051,7 @@ export default function App() {
         <View style={{ backgroundColor:'#F1F8FC', borderRadius:12, padding:11, marginBottom:10 }}>
           <Text style={{ color:ADMIN_DEEP, fontSize:12, fontWeight:'700' }}>Booking records: {roleItems.length} · नीचे प्रत्येक booking की पूरी जानकारी और उपलब्ध live monitoring देखें।</Text>
           <Text style={{ color:ADMIN_DEEP, fontSize:15, fontWeight:'900', marginBottom:8 }}>🔎 Booking खोजें और Filter करें</Text>
-          <TextInput style={[styles.input,{backgroundColor:'#F9FCFE'}]} value={adminBookingSearch} onChangeText={setAdminBookingSearch} placeholder={lang==='hi'?"बुकिंग ID, नाम, मोबाइल या रूट खोजें":"Search booking ID, name, mobile or route"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search bookings by ID, customer, driver, phone or route" />
+          <TextInput testID="dsafar-admin-booking-search" style={[styles.input,{backgroundColor:'#F9FCFE'}]} value={adminBookingSearch} onChangeText={setAdminBookingSearch} placeholder={lang==='hi'?"बुकिंग ID, नाम, मोबाइल या रूट खोजें":"Search booking ID, name, mobile or route"} placeholderTextColor={FORM_HINT_COLOR} accessibilityLabel="Search bookings by ID, customer, driver, phone or route" />
           <Text style={[styles.fieldLabel,{marginTop:8}]}>Booking Status / स्थिति</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:6}}>
             {['all','pending','requested','accepted','driver_arriving','ongoing','completed','cancelled'].map(status => <TouchableOpacity key={status} accessibilityRole="button" onPress={() => setAdminBookingStatusFilter(status)} style={{paddingHorizontal:10,paddingVertical:8,borderRadius:18,borderWidth:1,borderColor:adminBookingStatusFilter===status?ADMIN_SKY:'#CBDCE8',backgroundColor:adminBookingStatusFilter===status?'#EAF5FB':'#FFFFFF',marginRight:6,marginBottom:7}}><Text style={{fontSize:11,fontWeight:'800',color:adminBookingStatusFilter===status?ADMIN_DEEP:'#475569'}}>{adminBookingStatusFilter===status?'✓ ':''}{status==='all'?'सभी':status.replace(/_/g,' ')}</Text></TouchableOpacity>)}
@@ -4673,7 +4668,7 @@ export default function App() {
             <Button title="AI से टेक्स्ट बनाओ" color="#4267A5" onPress={generateAdCopy} />
             <Button title="AI से बैनर बनाओ" color="#4267A5" onPress={generateAdImage} />
           </View>
-          {selectedAdImage?.uri ? <Image source={{uri:selectedAdImage.uri}} style={{width:'100%',height:150,borderRadius:8,marginTop:8}} resizeMode="cover" /> : null}
+          {selectedAdImage?.uri && !selectedAdMedia.some(item=>item.uri===selectedAdImage.uri) ? <AdvertisementPreview items={adPreviewItems([selectedAdImage],selectedAdImage.uri)} lang={lang} emergencyActive={Boolean(localEmergency.active)}/> : null}
           <Text style={styles.cardSub}>AI सुविधा चलने के लिए Supabase में OPENAI_API_KEY Secret और तीनों Edge Functions active होना जरूरी है।</Text>
         </View>
         <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
@@ -4683,6 +4678,7 @@ export default function App() {
           <Text style={styles.cardSub}>चुनी गई फाइलें: {selectedAdMedia.length}/4</Text>
           {selectedAdMedia.map((item,index)=><View key={item.uri || index} style={{ flexDirection:'row', alignItems:'center', gap:8 }}><Text style={[styles.cardSub,{ flex:1 }]}>{index+1}. {item.name || 'Poster media'} · {adAssetKind(item)==='video' ? 'वीडियो (ऑडियो सहित)' : 'फोटो'}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={`फाइल ${index+1} हटाएँ`} onPress={()=>{ const remaining=selectedAdMedia.filter(asset=>asset.uri!==item.uri); setSelectedAdMedia(remaining); setSelectedAdImage(remaining.find(asset=>adAssetKind(asset)==='image') || null); }} style={{ padding:12 }}><Text style={{color:'#B3261E',fontWeight:'700'}}>हटाएँ</Text></TouchableOpacity></View>)}
           {selectedAdMedia.length>0 && <Text style={styles.cardSub}>सेव करते समय वीडियो की 20 सेकंड की सीमा जाँची जाएगी।</Text>}
+          <AdvertisementPreview items={adPreviewItems(selectedAdMedia)} caption={form.poster_caption||''} lang={lang} emergencyActive={Boolean(localEmergency.active)}/>
           <Text style={styles.fieldLabel}>चारों Poster के नीचे दिखने वाली एक लाइन</Text>
           <TextInput style={styles.input} value={form.poster_caption || ''} onChangeText={v=>update('poster_caption',v)} placeholder={lang==='hi'?"जैसे: उत्तराखंड की यात्रा अब आसान":"E.g. Explore Uttarakhand with ease"} placeholderTextColor={FORM_HINT_COLOR} />
           <Button title="4 Poster सेव करें" onPress={()=>{ if(selectedAdMedia.length<1 || selectedAdMedia.length>4){Alert.alert('फोटो / वीडियो चुनें','कम से कम 1 और अधिकतम 4 फोटो / वीडियो चुनें।');return;} submit({ad_mode:'poster',placement:'poster',advertiser_type:'platform',title:'Devbhoomi Safar Poster',message:String(form.poster_caption||'')}); }} />
@@ -5338,7 +5334,7 @@ export default function App() {
               {(form.stops || []).map((stop, index) => <View key={`stop-${index}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={styles.cardSub}>{index + 1}.</Text>
                 <View style={{ flex: 1 }}>
-                  <TextInput testID={`dsafar-personal-stop-${index+1}`} value={stop.address || ''} placeholder={lang === 'hi' ? `स्टॉप ${index + 1}: जगह का नाम या पता` : `Stop ${index + 1}: place name or address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => { setActiveLocationField(`stop-${index}`); }} style={[styles.input, { minHeight: 44 }]} />
+                  <TextInput testID={`dsafar-personal-stop-${index+1}`} value={stop.address || ''} placeholder={lang === 'hi' ? `स्टॉप ${index + 1}: जगह का नाम या पता` : `Stop ${index + 1}: place name or address`} onChangeText={value => onStopTextChange(index, value)} onFocus={() => focusLocationField(`stop-${index}`)} style={[styles.input, { minHeight: 44 }]} />
                   {activeLocationField === `stop-${index}` && locationSuggestions.length > 0 ? <View style={styles.locationSuggestions}>{locationSuggestions.map(item => <TouchableOpacity key={item.placeId} style={styles.locationSuggestion} onPress={() => runBusy(() => chooseStopPlace(index, item))}><Text style={styles.cardTitle}>{item.mainText}</Text><Text style={styles.cardSub}>{item.secondaryText || item.description}</Text></TouchableOpacity>)}</View> : null}
                 </View>
                 <View style={{ gap: 3 }}>
@@ -5422,8 +5418,10 @@ export default function App() {
               </View>
             </View> : null}
             <Button title={lang === 'hi' ? 'मेरी वर्तमान Location Pickup में भरें' : 'Use my current location as pickup'} onPress={() => runBusy(async () => {
+              const revision=++pickupRequestRevision.current;
               const location = await getCurrentPickupAddress();
-              setForm(old => ({ ...old, ...clearTaxiRouteSnapshot, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude) }));
+              if(revision!==pickupRequestRevision.current)return;
+              setForm(old => revision!==pickupRequestRevision.current?old:({ ...old, ...clearTaxiRouteSnapshot, pickup: location.address, pickup_latitude: String(location.latitude), pickup_longitude: String(location.longitude), pickup_place_id:'' }));
               Alert.alert(lang === 'hi' ? 'GPS Location मिल गई' : 'GPS location found', `${location.address}${location.accuracyMeters ? `\nAccuracy: लगभग ${Math.round(location.accuracyMeters)} मीटर` : ''}`);
             })} />
             {taxiFarePreview || taxiFarePreviewStatus ? <View style={[styles.record, { marginTop: 10, borderColor: '#B8CBE7' }]}>
@@ -5484,7 +5482,7 @@ export default function App() {
           {page === 'ads' && role === 'admin' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Text style={styles.cardTitle}>विज्ञापन फोटो (10:3 बैनर)</Text>
             <Button title={selectedAdImage ? 'दूसरी फोटो चुनें' : 'Gallery से बैनर फोटो चुनें'} onPress={chooseAdminAdImage} color="#4267A5" />
-            {selectedAdImage ? <Image source={{ uri: selectedAdImage.uri }} style={{ width:'100%', height:110, borderRadius:8 }} resizeMode="cover" /> : (form.image_path ? <Text style={styles.cardSub}>मौजूदा Image Path: {form.image_path}</Text> : <Text style={styles.cardSub}>JPG / PNG / WEBP / GIF · Video अधिकतम 20 सेकंड · PDF / DOC / TXT / Audio</Text>)}
+            {adPreviewItems(selectedAdMedia,selectedAdImage?.uri).length ? <AdvertisementPreview items={adPreviewItems(selectedAdMedia,selectedAdImage?.uri)} caption={form.message||''} lang={lang} emergencyActive={Boolean(localEmergency.active)}/> : (form.image_path ? <Text style={styles.cardSub}>मौजूदा Image Path: {form.image_path}</Text> : <Text style={styles.cardSub}>JPG / PNG / WEBP / GIF · Video अधिकतम 20 सेकंड · PDF / DOC / TXT / Audio</Text>)}
             <Text style={styles.cardSub}>चुनी गई media files: {selectedAdMedia.length} · Video सीमा: 20 सेकंड</Text>
           </View> : null}
           {page === 'fares' && role === 'admin' ? <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
@@ -6458,7 +6456,7 @@ export default function App() {
   const isPanel = page === 'panel';
 
   return (
-    <DriverFocusContext.Provider value={driverFocus.context}>
+    <DriverFocusContext.Provider value={inputFocus.context}>
     <SafeAreaView style={styles.safe}>
       <StatusBar backgroundColor={premiumActive ? premium.white : (role === 'admin' ? ADMIN_DEEP : DARK)} barStyle={premiumActive ? 'dark-content' : 'light-content'} translucent={false} />
       <KeyboardAvoidingView style={styles.keyboardAvoiding} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}>
@@ -6482,7 +6480,7 @@ export default function App() {
         }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} style={styles.brandLockup}><Image source={require('./assets/logo.png')} style={styles.brandLogo} resizeMode="contain" /><Text style={styles.brandSmall}>Devbhoomi Safar</Text></TouchableOpacity>
       </View>
 
-      <ScrollView key={page === 'declaration' ? `partner-declaration-${declarationRole}-${declarationDoc?.version}-${lang}` : 'main-scroll'} ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={stableDriverKeyboard ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} scrollsChildToFocus={!stableDriverKeyboard} onLayout={stableDriverKeyboard ? driverFocus.onLayout : undefined} onScrollBeginDrag={stableDriverKeyboard ? driverFocus.onScrollBeginDrag : undefined}>
+      <ScrollView key={page === 'declaration' ? `partner-declaration-${declarationRole}-${declarationDoc?.version}-${lang}` : 'main-scroll'} ref={mainScrollRef} contentContainerStyle={[styles.scroll, { flexGrow: 1 }, isHome && { backgroundColor:'#F4F9FD' }, role === 'admin' && { backgroundColor:'#F7FBFE' }]} keyboardShouldPersistTaps="handled" keyboardDismissMode={stableAndroidKeyboard ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} scrollsChildToFocus={!stableAndroidKeyboard} onLayout={stableAndroidKeyboard ? inputFocus.onLayout : undefined} onScroll={stableAndroidKeyboard ? inputFocus.onScroll : undefined} scrollEventThrottle={stableAndroidKeyboard ? 16 : undefined} onContentSizeChange={stableAndroidKeyboard ? inputFocus.onContentSizeChange : undefined} onScrollBeginDrag={stableAndroidKeyboard ? inputFocus.onScrollBeginDrag : undefined}>
         {role === 'admin' && sessionUser?.id && adminAccess?.active===true && adminMenuAllowed('safety') ? <SosAlarmDuty key={sessionUser.id} userId={sessionUser.id} isSafetyPage={page==='safetyList'} hintId={notificationRows.find(row=>row.entity_type==='sos_incident')?.id} refreshKey={sosMonitorRefreshKey} onOpenSafety={()=>loadAdminSection('safety')} /> : null}
         {localEmergency.active && !(role === 'customer' && page === 'panel' && localEmergency.active === 'customer') && !(role === 'driver' && page === 'rides' && sharingDriverTrips.some(trip => trip.trip_status === 'started' && localEmergency.active === `driver:${trip.trip_id}`)) ? <EmergencyButton lang={lang} active onPress={localEmergency.stop} /> : null}
         {localEmergency.active && localEmergency.soundError ? <Text accessibilityLiveRegion="polite" style={{color:'#B3261E',textAlign:'center',marginBottom:8}}>{lang === 'hi' ? 'Emergency आवाज नहीं बज सकी। फोन की Sound settings जाँचें। 112 सहायता उपलब्ध है।' : 'Emergency sound could not play. Check phone sound settings. 112 assistance remains available.'}</Text> : null}
@@ -6500,12 +6498,13 @@ export default function App() {
               const posterUrl = posterUrlCandidates.find(url => !posterImageFailures.includes(url)) || null;
               const posterText = ad?.message || ad?.title || (lang === 'hi' ? 'उत्तराखंड की यात्रा, अब आसान' : 'Uttarakhand travel, made easy');
               return (
-                <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
-                  {displayImage && (displayImage.media_type === 'video' || String(displayImage.mime_type || '').toLowerCase().startsWith('video/')) && displayImage.media_url ? <AdvertisementVideo key={`${ad?.id || 'poster'}:${displayImage.id || displayImage.media_url}`} uri={displayImage.media_url} muted={adMuted || Boolean(localEmergency.active)} onToggleMute={() => adAudioPreference.current?.toggle()} emergencyActive={Boolean(localEmergency.active)} lang={lang} /> : posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <ImageBackground source={premiumHeroImage} resizeMode="cover" accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:12, paddingVertical:10 }}><View style={premiumLayout.heroShade} /><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:24, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:15, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:9 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></ImageBackground>}
+                <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
+                  <Text style={{color:'#FFFFFF',fontSize:10,fontWeight:'900',paddingHorizontal:12,paddingVertical:3}}>{lang==='hi'?'प्रायोजित विज्ञापन':'SPONSORED'}</Text>
+                  {displayImage && (displayImage.media_type === 'video' || String(displayImage.mime_type || '').toLowerCase().startsWith('video/')) && displayImage.media_url ? <AdvertisementVideo key={`${ad?.id || 'poster'}:${displayImage.id || displayImage.media_url}`} uri={displayImage.media_url} muted={adMuted || Boolean(localEmergency.active)} onToggleMute={() => adAudioPreference.current?.toggle()} emergencyActive={Boolean(localEmergency.active)} lang={lang} /> : posterUrl ? <AdvertisementImage key={`${ad?.id || 'poster'}:${posterUrl}`} uri={posterUrl} onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <AdvertisementFrame><ImageBackground source={premiumHeroImage} resizeMode="cover" accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:'100%', alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:12, paddingVertical:10 }}><View style={premiumLayout.heroShade} /><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:24, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:15, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:9 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></ImageBackground></AdvertisementFrame>}
                   <View accessible accessibilityRole="text" accessibilityLabel={posterText} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ minHeight:34, height:reduceMotion?undefined:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
                     {reduceMotion ? <Text importantForAccessibility="no" style={{color:'#FFFFFF',fontSize:14,fontWeight:'900',paddingVertical:5}}>{posterText}</Text> : <Animated.Text importantForAccessibility="no" accessibilityElementsHidden numberOfLines={1} ellipsizeMode="clip" onTextLayout={event => { const lines = event.nativeEvent.lines || []; const width = lines.reduce((max, line) => Math.max(max, Number(line.width) || 0), 0); if (width > 0 && Math.abs(width + 24 - adTickerContentWidth) > 1) setAdTickerContentWidth(width + 24); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', flexShrink:0, includeFontPadding:false, transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>}
                   </View>
-                  <Text style={{ position:'absolute', top:9, left:12, color:'#FFFFFF', fontSize:10, fontWeight:'900', textShadowColor:'#000000', textShadowRadius:4 }}>{lang === 'hi' ? 'प्रायोजित विज्ञापन' : 'SPONSORED'}</Text>
+
                 </View>
               );
             })()}
@@ -6542,7 +6541,7 @@ export default function App() {
           </View>
         </View>
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'सेवाएँ चुनें' : 'Choose a Service'}</Text>
-            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:12,rowGap:10,columnGap:8}}> 
+            <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',alignItems:'stretch',marginBottom:12,rowGap:10,columnGap:8}}>
               {[{key:'local',icon:'🚕',hi:'लोकल टैक्सी',en:'Local Taxi',subHi:'शहर और आसपास की यात्रा',subEn:'City and nearby rides'},{key:'outstation',icon:'🚙',hi:'आउटस्टेशन टैक्सी',en:'Outstation Taxi',subHi:'पर्सनल या शेयरिंग',subEn:'Personal or Sharing'},{key:'hotelService',icon:'🏨',hi:'होटल / होमस्टे',en:'Hotel / Homestay',subHi:'होटल खोजें और कमरे बुक करें',subEn:'Find and book rooms'},{key:'parcel',icon:'📦',hi:'पार्सल बुकिंग',en:'Parcel Booking',subHi:'सामान भेजें और ट्रैक करें',subEn:'Send and track parcels'}].map(item=>{ const itemEnabled = item.key==='local' ? platformServices.some(row=>row.service_key==='local_taxi'&&row.enabled===true) : item.key==='outstation' ? platformServices.some(row=>(row.service_key==='outstation_taxi'||row.service_key==='sharing_taxi')&&row.enabled===true) : item.key==='hotelService' ? platformServices.some(row=>row.service_key==='hotel'&&row.enabled===true) : platformServices.some(row=>row.service_key==='parcel'&&row.enabled===true); return (
                 <TouchableOpacity key={item.key} activeOpacity={0.88} onPress={async()=>{try{const rows=await getPlatformServiceSettings();if(!Array.isArray(rows)||!rows.length)throw new Error('सेवा की स्थिति उपलब्ध नहीं है।');setPlatformServices(rows);const enabled=key=>rows.some(row=>row.service_key===key&&row.enabled===true);const allowed=item.key==='local'?enabled('local_taxi'):item.key==='outstation'?(enabled('outstation_taxi')||enabled('sharing_taxi')):item.key==='hotelService'?enabled('hotel'):item.key==='parcel'?enabled('parcel'):false;if(!allowed){Alert.alert(lang==='hi'?'सेवा शीघ्र शुरू होगी':'Coming soon',lang==='hi'?'यह सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।':'This service will be available soon on Devbhoomi Safar.');return;}}catch(e){Alert.alert(lang==='hi'?'सेवा की स्थिति उपलब्ध नहीं':'Service status unavailable',userErrorMessage(e,lang));return;}setRole('customer');setForm({});if(item.key==='hotelService'){try{const rows=await getAvailableHotels();setRemoteItems(rows||[]);}catch(e){setRemoteItems([]);}}go(item.key);}} style={[premiumLayout.homeService,item.key==='hotelService' && {borderColor:'#F4D8B5'}]}>
                    <View style={[premiumLayout.serviceIcon,item.key==='hotelService' && {backgroundColor:premium.accentPale}]}><MaterialCommunityIcons name={premiumIconNames[item.key]} size={28} color={item.key==='hotelService'?premium.action:premium.sky}/></View><View style={{width:'100%'}}><Text style={premiumLayout.homeServiceTitle}>{lang==='hi'?item.hi:item.en}</Text><Text style={premiumLayout.homeServiceSub}>{lang==='hi'?item.subHi:item.subEn}</Text></View><View style={{alignSelf:'flex-end',paddingVertical:4,marginTop:5}}><Text style={premiumLayout.homeServiceAction}>{lang==='hi'?'अभी देखें →':'Explore →'}</Text></View>
@@ -6565,7 +6564,7 @@ export default function App() {
                   <View style={{ paddingHorizontal:14, paddingVertical:13, borderRightWidth:1, borderRightColor:'#D6DEE8', backgroundColor:'#F3F6FA', borderTopLeftRadius:10, borderBottomLeftRadius:10 }}>
                     <Text style={{ color:'#172B4D', fontSize:16, fontWeight:'800' }}>🇮🇳 +91</Text>
                   </View>
-                  <TextInput style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder={lang==='hi'?"जैसे: 98•••••••• (10 अंक)":"E.g. 98•••••••• (10 digits)"} keyboardType="number-pad" maxLength={10} value={authPhone} editable={!busy} onChangeText={changeLoginPhone} />
+                  <TextInput testID="dsafar-auth-phone" style={[styles.input, { flex:1, marginBottom:0, borderWidth:0, backgroundColor:'transparent' }]} placeholder={lang==='hi'?"जैसे: 98•••••••• (10 अंक)":"E.g. 98•••••••• (10 digits)"} keyboardType="number-pad" maxLength={10} value={authPhone} editable={!busy} onChangeText={changeLoginPhone} />
                 </View>
                 {otpSent && loginChallenge?.method==='missed_call' && <>
                   <Text style={styles.cardTitle}>{lang==='hi'?'पहली बार मोबाइल सत्यापन':'First-time mobile verification'}</Text>
@@ -6576,7 +6575,7 @@ export default function App() {
                 {otpSent && loginChallenge?.method==='app_generated' && <>
                   <Text style={styles.cardSub}>{lang==='hi'?'आपके सत्यापित फोन के लिए नया OTP:':'New OTP for your verified device:'}</Text>
                   <Text selectable style={{fontSize:24,fontWeight:'800',color:DARK,textAlign:'center',letterSpacing:4,marginVertical:8}}>{loginChallenge.code}</Text>
-                  <TextInput fieldTitle={lang==='hi'?'ऊपर दिखा OTP लिखें':'Enter OTP shown above'} style={styles.input} placeholder="••••••" keyboardType="number-pad" maxLength={6} value={authCode} onChangeText={v=>setAuthCode(String(v).replace(/\D/g,'').slice(0,6))} />
+                  <TextInput testID="dsafar-auth-otp" fieldTitle={lang==='hi'?'ऊपर दिखा OTP लिखें':'Enter OTP shown above'} style={styles.input} placeholder="••••••" keyboardType="number-pad" maxLength={6} value={authCode} onChangeText={v=>setAuthCode(String(v).replace(/\D/g,'').slice(0,6))} />
                 </>}
                 <Button title={otpSent ? (loginChallenge?.method==='missed_call'?(lang==='hi'?'मिस्ड कॉल सत्यापित करें':'Check missed call'):(lang==='hi'?'OTP सत्यापित करें':'Verify OTP')) : (lang==='hi'?'मोबाइल सत्यापित करें':'Verify mobile number')} onPress={otpSent ? confirmLoginOtp : ()=>sendLoginOtp()} disabled={busy} />
                 {otpSent && <><Button title={lang==='hi'?'मोबाइल नंबर बदलें':'Change mobile number'} onPress={() => changeLoginPhone(authPhone)} disabled={busy} color="#777" />
@@ -6595,9 +6594,9 @@ export default function App() {
           <View style={[styles.record, role === 'admin' && { borderWidth:1, borderColor:'#DCE7EF', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:16, elevation:2, shadowColor:ADMIN_DEEP, shadowOpacity:0.06, shadowRadius:4, shadowOffset:{width:0,height:2} }]}>
             <Header title={lang === 'hi' ? 'सुरक्षित Admin प्रवेश' : 'Secure Admin Access'} />
             <Text style={styles.cardSub}>{lang === 'hi' ? 'अधिकृत Admin ईमेल और पासवर्ड से लॉगिन करें। इसके बाद Secret Code और Server Admin अनुमति जाँची जाएगी।' : 'Sign in with an authorized Admin email and password. The secret code and server-side Admin authorization will then be checked.'}</Text>
-            <TextInput fieldTitle={lang==='hi'?"Admin ईमेल":"Admin email"} value={adminTestEmail} onChangeText={setAdminTestEmail} autoCapitalize="none" keyboardType="email-address" placeholder={lang==='hi'?"जैसे: admin@example.com":"E.g. admin@example.com"} placeholderTextColor={FORM_HINT_COLOR} style={[styles.input, { marginTop:14, marginBottom:10 }]} />
-            <TextInput fieldTitle={lang==='hi'?"Admin पासवर्ड":"Admin password"} value={adminTestPassword} onChangeText={setAdminTestPassword} secureTextEntry autoCapitalize="none" placeholder={lang==='hi'?"अपना Admin पासवर्ड भरें":"Enter your Admin password"} placeholderTextColor={FORM_HINT_COLOR} style={[styles.input, { marginBottom:10 }]} />
-            <TextInput fieldTitle={lang==='hi'?"Admin Secret Code":"Admin secret code"} value={adminSecretCode} onChangeText={setAdminSecretCode} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang==='hi'?"आपको दिया गया Secret Code":"Enter your assigned secret code"} placeholderTextColor={FORM_HINT_COLOR} style={[styles.input, { marginBottom:14 }]} />
+            <TextInput testID="dsafar-admin-email" fieldTitle={lang==='hi'?"Admin ईमेल":"Admin email"} value={adminTestEmail} onChangeText={setAdminTestEmail} autoCapitalize="none" keyboardType="email-address" placeholder={lang==='hi'?"जैसे: admin@example.com":"E.g. admin@example.com"} placeholderTextColor={FORM_HINT_COLOR} style={[styles.input, { marginTop:14, marginBottom:10 }]} />
+            <TextInput testID="dsafar-admin-password" fieldTitle={lang==='hi'?"Admin पासवर्ड":"Admin password"} value={adminTestPassword} onChangeText={setAdminTestPassword} secureTextEntry autoCapitalize="none" placeholder={lang==='hi'?"अपना Admin पासवर्ड भरें":"Enter your Admin password"} placeholderTextColor={FORM_HINT_COLOR} style={[styles.input, { marginBottom:10 }]} />
+            <TextInput testID="dsafar-admin-code" fieldTitle={lang==='hi'?"Admin Secret Code":"Admin secret code"} value={adminSecretCode} onChangeText={setAdminSecretCode} secureTextEntry autoCapitalize="none" maxLength={32} placeholder={lang==='hi'?"आपको दिया गया Secret Code":"Enter your assigned secret code"} placeholderTextColor={FORM_HINT_COLOR} style={[styles.input, { marginBottom:14 }]} />
             <Button title={lang === 'hi' ? 'Admin Login और सत्यापन' : 'Admin Login & Verify'} disabled={!adminTestEmail.trim() || !adminTestPassword || !adminSecretCode.trim() || busy} onPress={() => runBusy(async () => {
               const previousUserId = sessionUser?.id;
               if (previousUserId) await pushRegistration.revoke(previousUserId, { suspend:true, preservePreference:true });

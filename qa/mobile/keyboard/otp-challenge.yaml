@@ -1,0 +1,12 @@
+appId: com.devbhoomisafar.app
+---
+- {"scrollUntilVisible":{"element":{"id":"dsafar-auth-otp"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-auth-otp"}}
+- {"eraseText":50}
+- {"inputText":"12"}
+- {"assertVisible":{"text":"12"}}
+- {"inputText":"34"}
+- {"assertVisible":{"text":"1234"}}
+- {"assertVisible":{"id":"dsafar-auth-otp"}}
+- "hideKeyboard"
+- {"assertVisible":{"id":"dsafar-auth-otp"}}

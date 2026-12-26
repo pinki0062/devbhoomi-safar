@@ -1,0 +1,26 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/public.yaml"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"tapOn":{"text":"Devbhoomi Safar"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-admin-email"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-admin-email"}}
+- {"inputText":"qa"}
+- {"assertVisible":{"text":"qa"}}
+- {"inputText":"@example.invalid"}
+- {"assertVisible":{"text":"qa@example.invalid"}}
+- {"assertVisible":{"id":"dsafar-admin-email"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-admin-password"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-admin-password"}}
+- {"inputText":"qa-test"}
+- {"assertVisible":{"id":"dsafar-admin-password"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-admin-code"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-admin-code"}}
+- {"inputText":"qa-test"}
+- {"assertVisible":{"id":"dsafar-admin-code"}}
+- "hideKeyboard"
+- {"scrollUntilVisible":{"element":{"id":"dsafar-admin-email"},"direction":"UP","timeout":45000}}
+- {"assertVisible":{"text":"qa@example.invalid"}}

@@ -1,0 +1,12 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/hotel-search.yaml"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-address"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-address"}}
+- {"inputText":"Q"}
+- {"assertVisible":{"text":"Q"}}
+- {"inputText":"A"}
+- {"assertVisible":{"text":"QA"}}
+- {"assertVisible":{"id":"dsafar-input-address"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA"}}

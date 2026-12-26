@@ -1,0 +1,14 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/admin.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Hotel / Homestay Management"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"text":"Hotel / Homestay Management"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-admin-hotel-search"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-admin-hotel-search"}}
+- {"inputText":"Qa"}
+- {"assertVisible":{"text":"Qa"}}
+- {"inputText":"Hotel"}
+- {"assertVisible":{"text":"QaHotel"}}
+- {"assertVisible":{"id":"dsafar-admin-hotel-search"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QaHotel"}}

@@ -1,0 +1,25 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/personal.yaml"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-add-stop"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-personal-add-stop"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-add-stop"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-personal-add-stop"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-stop-1"},"direction":"UP","timeout":45000}}
+- {"tapOn":{"id":"dsafar-personal-stop-1"}}
+- {"inputText":"Q"}
+- {"assertVisible":{"text":"Q"}}
+- {"inputText":"A"}
+- {"assertVisible":{"text":"QA"}}
+- {"assertVisible":{"id":"dsafar-personal-stop-1"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-stop-2"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-personal-stop-2"}}
+- {"inputText":"Q"}
+- {"assertVisible":{"text":"Q"}}
+- {"inputText":"B"}
+- {"assertVisible":{"text":"QB"}}
+- {"assertVisible":{"id":"dsafar-personal-stop-2"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QB"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-personal-stop-1"},"direction":"UP","timeout":45000}}
+- {"assertVisible":{"text":"QA"}}

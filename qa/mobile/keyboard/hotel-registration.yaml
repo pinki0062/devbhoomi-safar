@@ -1,0 +1,25 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/hotel.yaml"}}
+- {"scrollUntilVisible":{"element":{"text":"Hotel / Homestay Registration"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"text":"Hotel / Homestay Registration"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-name"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-name"}}
+- {"eraseText":50}
+- {"inputText":"QA"}
+- {"assertVisible":{"text":"QA"}}
+- {"inputText":" Hotel"}
+- {"assertVisible":{"text":"QA Hotel"}}
+- {"assertVisible":{"id":"dsafar-input-name"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-owner_name"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-owner_name"}}
+- {"eraseText":50}
+- {"inputText":"QA"}
+- {"assertVisible":{"text":"QA"}}
+- {"inputText":" Owner"}
+- {"assertVisible":{"text":"QA Owner"}}
+- {"assertVisible":{"id":"dsafar-input-owner_name"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA Owner"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-name"},"direction":"UP","timeout":45000}}
+- {"assertVisible":{"text":"QA Hotel"}}

@@ -10,17 +10,23 @@ test('resized keyboard viewport does not move an already visible input',()=>asse
 test('larger multiline field does not oscillate while visible',()=>{assert.equal(target({...base,inputHeight:420,inputY:110}),null);assert.equal(target({...base,inputHeight:420,inputY:450}),553);});
 test('invalid native measurements do not issue a scroll',()=>{assert.equal(target({...base,inputY:NaN}),null);assert.equal(target({...base,viewportHeight:0,inputY:120}),null);});
 import {readFileSync} from 'node:fs';
-test('Driver-only scroll wiring preserves the original non-Driver path',()=>{
+test('All Android roles use one stable focus controller, not native plus delayed scroll',()=>{
   const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');
-  const controller=readFileSync(new URL('../src/services/DriverFocusedInput.js',import.meta.url),'utf8');
-  assert.match(app,/role === 'driver' && Platform\.OS === 'android'/);
-  assert.match(app,/!stableDriverKeyboard && focusedInputTag/);
-  assert.match(app,/scrollsChildToFocus=\{!stableDriverKeyboard\}/);
-  assert.match(app,/keyboardDismissMode=\{stableDriverKeyboard \? 'none' : 'on-drag'\}/);
-  assert.match(app,/DriverFocusContext\.Provider value=\{driverFocus\.context\}/);
-  assert.match(controller,/state\.current\.revision===revision&&state\.current\.input===input/);
-  assert.match(controller,/getInnerViewRef/);
-  assert.doesNotMatch(controller,/onChangeText|scrollToEnd/);
+  const wrapper=readFileSync(new URL('../src/services/DriverFocusedInput.js',import.meta.url),'utf8');
+  const controller=readFileSync(new URL('../src/services/focusedInputController.mjs',import.meta.url),'utf8');
+  assert.match(app,/const stableAndroidKeyboard = Platform\.OS === 'android'/);
+  assert.doesNotMatch(app,/scrollResponderScrollNativeHandleToKeyboard|stableDriverKeyboard/);
+  assert.match(app,/scrollsChildToFocus=\{!stableAndroidKeyboard\}/);
+  assert.match(app,/keyboardDismissMode=\{stableAndroidKeyboard \? 'none' : 'on-drag'\}/);
+  assert.match(app,/DriverFocusContext\.Provider value=\{inputFocus\.context\}/);
+  assert.match(app,/onScroll=\{stableAndroidKeyboard \? inputFocus\.onScroll/);
+  assert.match(app,/onContentSizeChange=\{stableAndroidKeyboard \? inputFocus\.onContentSizeChange/);
+  assert.match(wrapper,/createFocusedInputController/);
+  assert.match(controller,/s\.revision===revision&&s\.input===input/);
+  assert.match(controller,/getNativeScrollRef/);
+  assert.doesNotMatch(controller,/onChangeText|scrollToEnd|setTimeout/);
+  assert.match(app,/if \(revision!==pickupRequestRevision\.current \|\| String\(old\.pickup\|\|''\)\.trim\(\)\) return old/);
+  assert.match(app,/if\(field==='pickup'\)pickupRequestRevision\.current\+\+/);
 });
 test('Driver registration never asks for raw IDs or duplicated fuel entry',()=>{
   const app=readFileSync(new URL('../App.js',import.meta.url),'utf8');

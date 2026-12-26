@@ -1,0 +1,24 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../../maestro/common/sharing.yaml"}}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-pickup"},"direction":"UP","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-pickup"}}
+- {"eraseText":50}
+- {"inputText":"Q"}
+- {"assertVisible":{"text":"Q"}}
+- {"inputText":"A"}
+- {"assertVisible":{"text":"QA"}}
+- {"assertVisible":{"id":"dsafar-input-pickup"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QA"}}
+- {"tapOn":{"id":"dsafar-input-pickup"}}
+- {"eraseText":50}
+- {"scrollUntilVisible":{"element":{"id":"dsafar-input-drop"},"direction":"DOWN","timeout":45000}}
+- {"tapOn":{"id":"dsafar-input-drop"}}
+- {"inputText":"Q"}
+- {"assertVisible":{"text":"Q"}}
+- {"inputText":"B"}
+- {"assertVisible":{"text":"QB"}}
+- {"assertVisible":{"id":"dsafar-input-drop"}}
+- "hideKeyboard"
+- {"assertVisible":{"text":"QB"}}
