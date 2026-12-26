@@ -20,7 +20,7 @@ import tourismMasterDataV129 from './src/data/tourismMasterDataV129.json';
 import { getCurrentPickupAddress, getDrivingRoute, searchGooglePlaces, getGooglePlaceDetails } from './src/services/maps';
 import {
   View, Text, ScrollView, TouchableOpacity, Image, Animated, Dimensions,
-  StyleSheet, SafeAreaView, StatusBar, Alert, Linking, Share, KeyboardAvoidingView, Platform, AppState, ActivityIndicator, BackHandler
+  StyleSheet, SafeAreaView, StatusBar, Alert, Linking, Share, KeyboardAvoidingView, Platform, AppState, ActivityIndicator, BackHandler, AccessibilityInfo
 } from 'react-native';
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import { startMobilePhoneLogin, finishMobilePhoneLogin } from './src/services/mobilePhoneLogin';
@@ -428,6 +428,12 @@ export default function App() {
   const [taxiFarePreviewStatus, setTaxiFarePreviewStatus] = useState('');
   const farePreviewTimer = useRef(null);
   const mainScrollRef = useRef(null);
+  // Reset old Home scroll position on public booking navigation, never during input editing.
+  useEffect(() => {
+    if (!['outstation','personal','sharing','parcel'].includes(page)) return undefined;
+    const frame = requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y:0, animated:false }));
+    return () => cancelAnimationFrame(frame);
+  }, [page]);
   const stableDriverKeyboard = role === 'driver' && Platform.OS === 'android';
   const driverFocus = useDriverFocusController(mainScrollRef, stableDriverKeyboard, page);
   const [records, setRecords] = useState([]);
@@ -572,7 +578,7 @@ export default function App() {
       refreshInFlight = true;
       try {
         const rows = await getPlatformServiceSettings();
-        if (active && Array.isArray(rows)) setPlatformServices(rows);
+        if (active && Array.isArray(rows)) setPlatformServices(previous => JSON.stringify(previous) === JSON.stringify(rows) ? previous : rows);
       } catch (error) {
         console.warn('Could not refresh customer service availability; hiding services until verified:', error?.message || error); if (active) setPlatformServices([]);
       } finally {
@@ -663,6 +669,13 @@ export default function App() {
   const [adTickerViewportWidth, setAdTickerViewportWidth] = useState(Dimensions.get('window').width - 90);
   const [adTickerContentWidth, setAdTickerContentWidth] = useState(0);
   const adTickerAnim = useRef(new Animated.Value(0)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (active) setReduceMotion(Boolean(value)); }).catch(() => {});
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { if (active) setReduceMotion(Boolean(value)); });
+    return () => { active = false; listener.remove(); };
+  }, []);
   const [bottomTickerViewportWidth, setBottomTickerViewportWidth] = useState(0);
   const [bottomTickerContentWidth, setBottomTickerContentWidth] = useState(0);
   const bottomTickerAnim = useRef(new Animated.Value(0)).current;
@@ -836,38 +849,38 @@ export default function App() {
   }, [page, partnerAds.length]);
 
   useEffect(() => {
-    if (page !== 'home' || adTickerContentWidth <= 0 || adTickerViewportWidth <= 0) return undefined;
+    if (page !== 'home' || reduceMotion || adTickerContentWidth <= 0 || adTickerViewportWidth <= 0) return undefined;
     adTickerAnim.setValue(0);
     const travelWidth = adTickerViewportWidth + adTickerContentWidth;
     const duration = Math.max(18000, Math.round((travelWidth / 42) * 1000));
     const animation = Animated.loop(Animated.timing(adTickerAnim, {
-      toValue: 1, duration, useNativeDriver: true,
+      toValue: 1, duration, useNativeDriver: true, isInteraction: false,
     }));
     animation.start();
     return () => animation.stop();
-  }, [page, platformAds.length, adTickerContentWidth, adTickerViewportWidth]);
+  }, [page, reduceMotion, platformAds.length, adTickerContentWidth, adTickerViewportWidth]);
 
   useEffect(() => {
-    if (page !== 'home' || middleTickerContentWidth <= 0 || middleTickerViewportWidth <= 0) return undefined;
+    if (page !== 'home' || reduceMotion || middleTickerContentWidth <= 0 || middleTickerViewportWidth <= 0) return undefined;
     middleTickerAnim.setValue(0);
     const travelWidth = middleTickerViewportWidth + middleTickerContentWidth;
     const duration = Math.max(18000, Math.round((travelWidth / 42) * 1000));
-    const animation = Animated.loop(Animated.timing(middleTickerAnim, { toValue:1, duration, useNativeDriver:true }));
+    const animation = Animated.loop(Animated.timing(middleTickerAnim, { toValue:1, duration, useNativeDriver:true, isInteraction:false }));
     animation.start();
     return () => animation.stop();
-  }, [page, middleTickerContentWidth, middleTickerViewportWidth]);
+  }, [page, reduceMotion, middleTickerContentWidth, middleTickerViewportWidth]);
 
   useEffect(() => {
-    if (page !== 'home' || bottomTickerContentWidth <= 0 || bottomTickerViewportWidth <= 0) return undefined;
+    if (page !== 'home' || reduceMotion || bottomTickerContentWidth <= 0 || bottomTickerViewportWidth <= 0) return undefined;
     bottomTickerAnim.setValue(0);
     const travelWidth = bottomTickerViewportWidth + bottomTickerContentWidth;
     const duration = Math.max(18000, Math.round((travelWidth / 42) * 1000));
     const animation = Animated.loop(Animated.timing(bottomTickerAnim, {
-      toValue: 1, duration, useNativeDriver: true,
+      toValue: 1, duration, useNativeDriver: true, isInteraction: false,
     }));
     animation.start();
     return () => animation.stop();
-  }, [page, bottomTickerContentWidth, bottomTickerViewportWidth]);
+  }, [page, reduceMotion, bottomTickerContentWidth, bottomTickerViewportWidth]);
 
   useEffect(() => {
     if (!trackingBookingId || page !== 'history') return undefined;
@@ -5654,7 +5667,7 @@ export default function App() {
         <Text style={styles.cardSub}>DEPARTURE DATE · यात्रा की तारीख</Text>
         {renderField('date')}
         <Button title={lang === 'hi' ? 'गाड़ियाँ खोजें' : 'Search available taxis'} onPress={() => runBusy(async () => {
-          if (!String(form.pickup || '').trim() || !String(form.drop || '').trim() || !form.date) throw new Error('Sharing Taxi खोजने के लिए From, To और यात्रा की तारीख भरें।');
+          if (!String(form.pickup || '').trim() || !String(form.drop || '').trim() || !form.date) throw friendlyError('sharing_search_required');
           const requestedDate = new Date(`${form.date}T00:00:00`);
           if (Number.isNaN(requestedDate.getTime()) || requestedDate < new Date(new Date().setHours(0,0,0,0))) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
           const rows = await getAvailableSharedTrips();
@@ -6350,8 +6363,8 @@ export default function App() {
               return (
                 <View accessibilityLabel={lang === 'hi' ? 'विज्ञापन पोस्टर' : 'Advertisement poster'} style={{ marginBottom:12, borderRadius:18, overflow:'hidden', backgroundColor:'#0B3550', minHeight:224, borderWidth:1, borderColor:'#2C6687', elevation:4 }}>
                   {displayImage && (displayImage.media_type === 'video' || String(displayImage.mime_type || '').toLowerCase().startsWith('video/')) && displayImage.media_url ? <AdvertisementVideo key={`${ad?.id || 'poster'}:${displayImage.id || displayImage.media_url}`} uri={displayImage.media_url} muted={adMuted || Boolean(localEmergency.active)} onToggleMute={() => adAudioPreference.current?.toggle()} emergencyActive={Boolean(localEmergency.active)} lang={lang} /> : posterUrl ? <Image key={`${ad?.id || 'poster'}:${posterUrl}`} source={{ uri:posterUrl }} style={{ width:'100%', height:190, backgroundColor:'#16466A' }} resizeMode="cover" onError={() => { console.warn('Advertisement poster image failed; trying next image source:', ad?.id || ad?.title || 'unknown ad', posterUrl); setPosterImageFailures(current => current.includes(posterUrl) ? current : [...current, posterUrl]); }} /> : <View accessibilityLabel={lang === 'hi' ? 'देवभूमि सफर का प्रचार पोस्टर' : 'Devbhoomi Safar promotional poster'} style={{ width:'100%', height:190, alignItems:'center', justifyContent:'center', backgroundColor:'#123B59', paddingHorizontal:18, paddingVertical:12 }}><Text style={{ color:'#8ED8FF', fontSize:13, fontWeight:'900', letterSpacing:2 }}>UTTARAKHAND • DEV BHOOMI SAFAR</Text><Text style={{ color:'#FFFFFF', fontSize:27, fontWeight:'900', textAlign:'center', marginTop:8 }}>{ad?.title || (lang === 'hi' ? 'देवभूमि सफर' : 'Devbhoomi Safar')}</Text><Text style={{ color:'#FFFFFF', fontSize:17, fontWeight:'800', marginTop:7, textAlign:'center' }}>{lang === 'hi' ? 'आपका अपना उत्तराखंड ट्रैवल प्लेटफॉर्म' : 'Your own Uttarakhand travel platform'}</Text><View style={{ flexDirection:'row', flexWrap:'wrap', justifyContent:'center', marginTop:14 }}><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'लोकल टैक्सी' : 'LOCAL TAXI'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'आउटस्टेशन' : 'OUTSTATION'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#F36B12', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'होटल' : 'HOTEL'}</Text><Text style={{ color:'#FFFFFF', backgroundColor:'#1D4698', overflow:'hidden', paddingHorizontal:10, paddingVertical:6, borderRadius:16, fontSize:12, fontWeight:'900', margin:3 }}>{lang === 'hi' ? 'पार्सल' : 'PARCEL'}</Text></View></View>}
-                  <View onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ height:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
-                    <Animated.Text numberOfLines={1} ellipsizeMode="clip" onTextLayout={event => { const lines = event.nativeEvent.lines || []; const width = lines.reduce((max, line) => Math.max(max, Number(line.width) || 0), 0); if (width > 0 && Math.abs(width + 24 - adTickerContentWidth) > 1) setAdTickerContentWidth(width + 24); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', flexShrink:0, includeFontPadding:false, transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>
+                  <View accessible accessibilityRole="text" accessibilityLabel={posterText} onLayout={event => { const width = event.nativeEvent.layout.width; if (width > 0 && Math.abs(width - adTickerViewportWidth) > 1) setAdTickerViewportWidth(width); }} style={{ minHeight:34, height:reduceMotion?undefined:34, overflow:'hidden', justifyContent:'center', paddingHorizontal:12, backgroundColor:'#F36B12' }}>
+                    {reduceMotion ? <Text importantForAccessibility="no" style={{color:'#FFFFFF',fontSize:14,fontWeight:'900',paddingVertical:5}}>{posterText}</Text> : <Animated.Text importantForAccessibility="no" accessibilityElementsHidden numberOfLines={1} ellipsizeMode="clip" onTextLayout={event => { const lines = event.nativeEvent.lines || []; const width = lines.reduce((max, line) => Math.max(max, Number(line.width) || 0), 0); if (width > 0 && Math.abs(width + 24 - adTickerContentWidth) > 1) setAdTickerContentWidth(width + 24); }} style={{ color:'#FFFFFF', fontSize:14, fontWeight:'900', maxWidth:10000, alignSelf:'flex-start', flexShrink:0, includeFontPadding:false, transform:[{ translateX:adTickerAnim.interpolate({ inputRange:[0,1], outputRange:[adTickerViewportWidth, -Math.max(adTickerContentWidth, 160)] }) }] }}>{`${posterText}     `}</Animated.Text>}
                   </View>
                   <Text style={{ position:'absolute', top:9, left:12, color:'#FFFFFF', fontSize:10, fontWeight:'900', textShadowColor:'#000000', textShadowRadius:4 }}>{lang === 'hi' ? 'प्रायोजित विज्ञापन' : 'SPONSORED'}</Text>
                 </View>
@@ -6394,7 +6407,7 @@ export default function App() {
             <Text style={[styles.sectionTitle,{marginTop:2}]}>{lang==='hi'?'उत्तराखंड खोजें':'Explore Uttarakhand'}</Text>
             <View style={{flexDirection:'row',gap:9,marginBottom:14}}>
               <TouchableOpacity activeOpacity={0.88} onPress={async()=>{try{const rows=await getPlatformServiceSettings();setPlatformServices(rows||[]);if(!rows?.some(row=>row.service_key==='tour_packages'&&row.enabled===true)){Alert.alert(lang==='hi'?'पर्यटन सेवा शीघ्र शुरू होगी':'Travel service coming soon',lang==='hi'?'Tour और Destination सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।':'Tours and destinations will be available soon on Devbhoomi Safar.');return;}setRole('customer');loadTours();}catch(e){Alert.alert(lang==='hi'?'सेवा उपलब्ध नहीं':'Service unavailable',e?.message||'Could not load tour packages.');}}} style={{flex:1,backgroundColor:'#FFFFFF',borderRadius:16,padding:13,borderWidth:1,borderColor:'#DCE8F0',elevation:2}}><Text style={{fontSize:26}}>🏔️</Text><Text style={{color:DARK,fontSize:13,fontWeight:'900',marginTop:7}}>{lang==='hi'?'टूर पैकेज':'Tour Packages'}</Text><Text style={{color:'#61748A',fontSize:10,marginTop:3}}>{lang==='hi'?'चारधाम और उत्तराखंड यात्राएँ':'Char Dham and Uttarakhand trips'}</Text></TouchableOpacity>
-              <TouchableOpacity activeOpacity={0.88} onPress={async()=>{try{const rows=await getPlatformServiceSettings();setPlatformServices(rows||[]);if(!rows?.some(row=>row.service_key==='tour_packages'&&row.enabled===true)){Alert.alert(lang==='hi'?'पर्यटन सेवा शीघ्र शुरू होगी':'Travel service coming soon',lang==='hi'?'पर्यटन स्थल Devbhoomi Safar पर शीघ्र शुरू होंगे।':'Destinations will be available soon on Devbhoomi Safar.');return;}setRole('customer');loadTourismDestinations();}catch(e){Alert.alert(lang==='hi'?'सेवा उपलब्ध नहीं':'Service unavailable',e?.message||'Could not load destinations.');}}} style={{flex:1,backgroundColor:'#FFFFFF',borderRadius:16,padding:13,borderWidth:1,borderColor:'#DCE8F0',elevation:2}}><Text style={{fontSize:26}}>📍</Text><Text style={{color:DARK,fontSize:13,fontWeight:'900',marginTop:7}}>{lang==='hi'?'पर्यटन स्थल':'Destinations'}</Text><Text style={{color:'#61748A',fontSize:10,marginTop:3}}>{lang==='hi'?'गढ़वाल और कुमाऊँ खोजें':'Explore Garhwal and Kumaon'}</Text></TouchableOpacity>
+              <TouchableOpacity activeOpacity={0.88} onPress={async()=>{try{const rows=await getPlatformServiceSettings();setPlatformServices(rows||[]);if(!rows?.some(row=>row.service_key==='tour_packages'&&row.enabled===true)){Alert.alert(lang==='hi'?'पर्यटन सेवा शीघ्र शुरू होगी':'Travel service coming soon',lang==='hi'?'पर्यटन स्थल Devbhoomi Safar पर शीघ्र शुरू होंगे।':'Destinations will be available soon on Devbhoomi Safar.');return;}setRole('customer');loadTourismDestinations();}catch(e){Alert.alert(lang==='hi'?'सेवा उपलब्ध नहीं':'Service unavailable',e?.message||'Could not load destinations.');}}} style={{flex:1,backgroundColor:'#FFFFFF',borderRadius:16,padding:13,borderWidth:1,borderColor:'#DCE8F0',elevation:2}}><Text style={{fontSize:26}}>📍</Text><Text style={{color:DARK,fontSize:13,fontWeight:'900',marginTop:7}}>{lang==='hi'?'पर्यटन स्थल':'Explore Destinations'}</Text><Text style={{color:'#61748A',fontSize:10,marginTop:3}}>{lang==='hi'?'गढ़वाल और कुमाऊँ खोजें':'Explore Garhwal and Kumaon'}</Text></TouchableOpacity>
             </View>
             <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>{lang === 'hi' ? 'लॉगिन और अपने पैनल में जाएँ' : 'Login and choose your panel'}</Text>
             <View style={[styles.infoBox,{borderWidth:1,borderColor:'#DCE8F0',borderRadius:18,marginTop:4,elevation:2}]}>

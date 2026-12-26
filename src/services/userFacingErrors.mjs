@@ -6,6 +6,7 @@ const messages = {
   denied: ['इस काम की अनुमति आपके खाते में नहीं है।','Your account does not have permission for this action.'],
   duplicate: ['यह जानकारी पहले से सेव है। सूची ताज़ा करके देखें।','This information is already saved. Refresh the list to check.'],
   invalid: ['भरी हुई जानकारी या चुने हुए विकल्प जाँचें।','Check the information and selected options.'],
+  sharing_search_required: ['Sharing Taxi खोजने के लिए From, To और यात्रा की तारीख भरें।','Enter pickup, destination and travel date to search for sharing taxis.'],
   photo_format: ['JPG, JPEG, PNG या WEBP की सही फोटो चुनें।','Choose a valid JPG, JPEG, PNG or WEBP photo.'],
   photo_large: ['फोटो बहुत बड़ी है। छोटी फोटो चुनें।','The photo is too large. Choose a smaller photo.'],
   photo_read: ['फोटो नहीं पढ़ी जा सकी। दूसरी फोटो चुनें।','Unable to read the photo. Choose another photo.'],
