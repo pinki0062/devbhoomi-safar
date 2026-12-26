@@ -1,4 +1,4 @@
-name: Staging v379 stable boot and independent Home inspection
+name: Staging v379 verified inspector installation and unchanged public QA
 on:
   push:
     branches:
@@ -158,6 +158,8 @@ jobs:
                       JSONObject j=new JSONObject();
                       j.put("hierarchy_available",activeApp && windows>0 && !incomplete);
                       j.put("active_app_root",activeApp);
+                      j.put("active_root_available",root!=null);
+                      j.put("tree_complete",!incomplete);
                       j.put("windows_inspected",windows);
                       j.put("brand_visible",brand);
                       j.put("english_visible",english);
@@ -237,7 +239,14 @@ jobs:
               # Only the documented idle timeout gets a second, independent Android tree inspection.
               # Never infer labels, hide errors, or accept a screenshot on its own.
               if row['uiautomator_idle_error'] and not row['hierarchy_available']:
-                  rc,probe,_=call(['shell','am','instrument','-w','-r','com.dsafar.qa.windowprobe/.WindowProbe'],45)
+                  rc,probe,probe_stderr=call(['shell','am','instrument','-w','-r','com.dsafar.qa.windowprobe/.WindowProbe'],45)
+                  row['independent_probe_exit_code']=rc
+                  error_class=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe_error=([A-Za-z][A-Za-z0-9_]{0,80})\s*$',probe,re.M)
+                  code=re.search(r'^INSTRUMENTATION_CODE:\s*(-?\d+)\s*$',probe,re.M)
+                  row['independent_probe_instrumentation_code']=int(code.group(1)) if code else None
+                  if error_class:row['independent_probe_error_class']=error_class.group(1)
+                  if re.search(r'unable to find instrumentation|instrumentation.*not found',probe+'\n'+probe_stderr,re.I):row['independent_probe_not_registered']=True
+                  if 'TIMEOUT_OR_TOOL_ERROR' in probe_stderr:row['independent_probe_timeout_or_tool_error']=True
                   m=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe=(\{.*\})\s*$',probe,re.M)
                   if rc==0 and m and 'INSTRUMENTATION_CODE: -1' in probe:
                       try:
@@ -351,8 +360,42 @@ jobs:
               time.sleep(10)
           assert report['ready'],'Emulator launcher still unhealthy; app testing must not start'
           PY
+          # The previous run built the helper but did not install it. Verify the real installation
+          # and instrumentation execution on the disposable launcher before testing the candidate.
+          adb -s "$device" install --no-streaming "$RUNNER_TEMP/dsafar-window-probe/probe.apk"
+          adb -s "$device" shell pm path com.dsafar.qa.windowprobe | grep -q '^package:'
+          adb -s "$device" shell pm list instrumentation | grep -F 'com.dsafar.qa.windowprobe/.WindowProbe'
+          trap 'adb -s "$device" uninstall com.dsafar.qa.windowprobe >/dev/null 2>&1 || true' EXIT
+          python3 - "$device" <<'PY'
+          import json,pathlib,re,subprocess,sys
+          a=['adb','-s',sys.argv[1],'shell','am','instrument','-w','-r','com.dsafar.qa.windowprobe/.WindowProbe']
+          report={'installed':True,'registered':True,'smoke_verified':False}
+          try:
+              p=subprocess.run(a,capture_output=True,text=True,timeout=60)
+              report['exit_code']=p.returncode
+              code=re.search(r'^INSTRUMENTATION_CODE:\s*(-?\d+)\s*$',p.stdout,re.M)
+              report['instrumentation_code']=int(code.group(1)) if code else None
+              result=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe=(\{.*\})\s*$',p.stdout,re.M)
+              error=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe_error=([A-Za-z][A-Za-z0-9_]{0,80})\s*$',p.stdout,re.M)
+              if error:report['error_class']=error.group(1)
+              if result:
+                  q=json.loads(result.group(1))
+                  report['active_root_available']=q.get('active_root_available') is True
+                  report['windows_inspected']=int(q.get('windows_inspected',0))
+                  report['system_error_dialog']=q.get('system_error_dialog') is True
+                  report['smoke_verified']=p.returncode==0 and report['instrumentation_code']==-1 and report['active_root_available'] and report['windows_inspected']>0 and not report['system_error_dialog']
+              if not result:report['result_missing']=True
+          except subprocess.TimeoutExpired:report['timeout']=True
+          except (ValueError,TypeError,KeyError):report['invalid_result']=True
+          finally:
+              pathlib.Path('qa-results/inspector-smoke.json').write_text(json.dumps(report,indent=2)+'\n')
+              print('INSPECTOR_SMOKE '+json.dumps(report),flush=True)
+          assert report['smoke_verified'],'Inspector cannot inspect a real Android window; candidate testing must not start'
+          PY
           adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
           python3 "$RUNNER_TEMP/dsafar-direct-home.py" --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device"
+          adb -s "$device" uninstall com.dsafar.qa.windowprobe
+          trap - EXIT
           python3 qa/maestro/run.py --run --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --profile public --confirm-disposable-staging --report qa-results/public-results.json
           SH
           chmod +x "$RUNNER_TEMP/dsafar-public-test.sh"
@@ -370,9 +413,10 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: DSafar-Staging-v379-Launcher-Retest-Report
+          name: DSafar-Staging-v379-Verified-Inspector-Report
           path: |
             qa-results/launcher-preflight.json
+            qa-results/inspector-smoke.json
             qa-results/startup-gate.json
             qa-results/startup-*.png
             qa-results/public-results.json
