@@ -5,9 +5,11 @@ appId: com.devbhoomisafar.app
 - {"tapOn":{"text":"Registration"}}
 - {"scrollUntilVisible":{"element":{"text":"Full name"},"direction":"DOWN","timeout":20000}}
 - {"assertVisible":{"text":"Full name"}}
-- {"scrollUntilVisible":{"element":{"text":"Vehicle registration number"},"direction":"DOWN","timeout":20000}}
-- {"assertVisible":{"text":"Vehicle registration number"}}
+- {"scrollUntilVisible":{"element":{"text":"Registration number"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Registration number"}}
+- {"assertVisible":{"id":"driver-reg-registration_number"}}
 - {"scrollUntilVisible":{"element":{"text":".*(Taxi / Commercial Permit|Commercial Permit).*"},"direction":"DOWN","timeout":20000}}
 - {"assertVisible":{"text":".*(Taxi / Commercial Permit|Commercial Permit).*"}}
 - {"scrollUntilVisible":{"element":{"text":".*(Submit Registration|Save All).*"},"direction":"DOWN","timeout":20000}}
 - {"assertVisible":{"text":".*(Submit Registration|Save All).*"}}
+- {"assertVisible":{"id":"driver-reg-submit-all"}}

@@ -3,7 +3,12 @@ appId: com.devbhoomisafar.app
 - {"runFlow":{"file":"../common/hotel.yaml"}}
 - {"scrollUntilVisible":{"element":{"text":"Hotel / Homestay Registration"},"direction":"DOWN","timeout":20000}}
 - {"tapOn":{"text":"Hotel / Homestay Registration"}}
+- {"scrollUntilVisible":{"element":{"text":"Verified mobile: (?:\\+?91)?[0-9]{10}"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Verified mobile: (?:\\+?91)?[0-9]{10}"}}
 - {"scrollUntilVisible":{"element":{"text":"Owner’s full name"},"direction":"DOWN","timeout":20000}}
 - {"assertVisible":{"text":"Owner’s full name"}}
-- {"scrollUntilVisible":{"element":{"text":"Owner’s mobile number"},"direction":"DOWN","timeout":20000}}
-- {"assertVisible":{"text":"Owner’s mobile number"}}
+- {"assertNotVisible":{"text":"Owner’s mobile number"}}
+- {"scrollUntilVisible":{"element":{"text":"Masked Aadhaar"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Masked Aadhaar"}}
+- {"scrollUntilVisible":{"element":{"text":"Live Photo"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Live Photo"}}

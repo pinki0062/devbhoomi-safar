@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "source_matrix": "../DEV_BHOOMI_SAFAR_100_RELEASE_TEST_CASES.md",
-  "reviewed_app_source_blob": "8a771da6ecb7f0a3080bc6a7468e35f61bcb1718",
+  "reviewed_app_source_blob": "d659a47d02bc7249117b97b0ec0f67d77dba931c",
   "staging_project_ref": "skjrjqavyarvvqbuveyn",
   "cases": [
     {
@@ -671,7 +671,7 @@
       "status": "NOT_RUN",
       "profile": "driver-registration",
       "flow": "flows/driver-02.yaml",
-      "ui_assertion": "Regression gate: personal name, vehicle registration and required documents must be in one registration flow; current source appears fragmented so this should fail if unchanged.",
+      "ui_assertion": "Regression gate: personal name, vehicle registration field, commercial permit and single submit control visible on one registration flow.",
       "requires": [],
       "coverage": "UI_PROBE_ONLY",
       "remaining_evidence": "Complete every remaining action/assertion in the acceptance row (M+A); actual fixtures and independent evidence required. A screen-only check never satisfies the row."
@@ -959,7 +959,7 @@
       "status": "NOT_RUN",
       "profile": "hotel-registration",
       "flow": "flows/hotel-02.yaml",
-      "ui_assertion": "Hotel owner registration entry includes owner identity fields.",
+      "ui_assertion": "Hotel owner registration shows verified read-only mobile, owner name, Masked Aadhaar and Live Photo; no repeated mobile input.",
       "requires": [],
       "coverage": "UI_PROBE_ONLY",
       "remaining_evidence": "Complete every remaining action/assertion in the acceptance row (M+A+D); actual fixtures and independent evidence required. A screen-only check never satisfies the row."
@@ -973,7 +973,7 @@
       "status": "NOT_RUN",
       "profile": "hotel-registration",
       "flow": "flows/hotel-03.yaml",
-      "ui_assertion": "Hotel registration has category selection and address.",
+      "ui_assertion": "Hotel registration category dropdown opens, permits draft Homestay selection, and full address is visible; no submission.",
       "requires": [],
       "coverage": "UI_PROBE_ONLY",
       "remaining_evidence": "Complete every remaining action/assertion in the acceptance row (M+A+E); actual fixtures and independent evidence required. A screen-only check never satisfies the row."

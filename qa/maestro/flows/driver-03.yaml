@@ -3,8 +3,8 @@ appId: com.devbhoomisafar.app
 - {"runFlow":{"file":"../common/driver.yaml"}}
 - {"scrollUntilVisible":{"element":{"text":"Registration"},"direction":"DOWN","timeout":20000}}
 - {"tapOn":{"text":"Registration"}}
-- {"scrollUntilVisible":{"element":{"text":"OTP से सत्यापित मोबाइल नंबर: .*"},"direction":"DOWN","timeout":20000}}
-- {"assertVisible":{"text":"OTP से सत्यापित मोबाइल नंबर: .*"}}
+- {"scrollUntilVisible":{"element":{"text":"Verified mobile number: (?:\\+?91)?[0-9]{10}"},"direction":"DOWN","timeout":20000}}
+- {"assertVisible":{"text":"Verified mobile number: (?:\\+?91)?[0-9]{10}"}}
 - {"scrollUntilVisible":{"element":{"text":"Full name"},"direction":"DOWN","timeout":20000}}
 - {"assertVisible":{"text":"Full name"}}
 - {"assertNotVisible":{"text":"Mobile number"}}

@@ -40,7 +40,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:App.js)" = '8a771da6ecb7f0a3080bc6a7468e35f61bcb1718'
+          test "$(git rev-parse HEAD:App.js)" = 'd659a47d02bc7249117b97b0ec0f67d77dba931c'
+          test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '3628537ab05cc4f000444090cff0363995578616'
+          test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '2f67ab7b81880d29af9b9d256f1cb008cb687238'
           git merge-base --is-ancestor dba2b776687aa735f2511939464edb4a29ae9e1a HEAD
           node <<'NODE'
           const fs=require('fs');
@@ -71,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 --console=plain assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+          ./gradlew --no-daemon --max-workers=2 --console=plain assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 -Pandroid.enableMinifyInReleaseBuilds=true -Pandroid.enableShrinkResourcesInReleaseBuilds=true
       - name: Verify signed APK and create build receipt
         shell: bash
         run: |
@@ -84,6 +86,15 @@ jobs:
           grep -F "package: name='com.devbhoomisafar.app' versionCode='383'" "$RUNNER_TEMP/dsafar-badging.txt"
           mkdir -p staging-candidate
           cp "$apk" staging-candidate/devbhoomi-safar-staging.apk
+          "$sdk/apksigner" verify --print-certs "$apk" > staging-candidate/signature-verification.txt
+          python3 - <<'PY'
+          import json,pathlib
+          original=82415142
+          candidate=pathlib.Path('staging-candidate/devbhoomi-safar-staging.apk').stat().st_size
+          report={'baseline_commit':'a8ff2a789bc9fa193293179fa12b674ee5e8f5d2','baseline_apk_bytes':original,'candidate_apk_bytes':candidate,'difference_bytes':candidate-original,'reduction_percent':round((original-candidate)*100/original,2),'android_release_minify':True,'android_release_shrink_resources':True,'acceptance':'NOT_CERTIFIED'}
+          pathlib.Path('staging-candidate/apk-size-comparison.json').write_text(json.dumps(report,indent=2)+'\n')
+          print(report)
+          PY
           python3 - <<'PY'
           import hashlib,json,os,pathlib,zipfile
           apk=pathlib.Path('staging-candidate/devbhoomi-safar-staging.apk')
@@ -137,7 +148,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:App.js)" = '8a771da6ecb7f0a3080bc6a7468e35f61bcb1718'
+          test "$(git rev-parse HEAD:App.js)" = 'd659a47d02bc7249117b97b0ec0f67d77dba931c'
+          test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '3628537ab05cc4f000444090cff0363995578616'
+          test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '2f67ab7b81880d29af9b9d256f1cb008cb687238'
           test "$(git rev-parse HEAD:qa/maestro/run.py)" = 'c7d7cf01093f7afc24fbbb0273ffda9bde66f885'
           python3 qa/maestro/run.py --check
           python3 - <<'PY'
