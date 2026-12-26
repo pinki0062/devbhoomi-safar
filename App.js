@@ -1,6 +1,7 @@
 import { personalRoundTripInput, roundTripQuoteKey, roundTripQuoteMatches } from './src/services/roundTrip.mjs';
 import { friendlyError, userErrorMessage } from './src/services/userFacingErrors.mjs';
 import { makePhotoUploadKey } from './src/services/photoBinary.mjs';
+import { uuidFromHex } from './src/services/hotelRegistration.mjs';
 import { hotelStatus, hotelName, hotelSubtitle, hotelImageType, displayLocation } from './src/services/hotelPresentation.mjs';
 import { getFormGuidance, formHint, FORM_HINT_COLOR } from './src/services/formGuidance.mjs';
 import { getDriverDocumentChecklist, documentApprovalBlock, DRIVER_DOCUMENT_LABELS, indiaDate } from './src/services/driverDocumentRequirements.mjs';
@@ -29,15 +30,16 @@ import { startMobilePhoneLogin, finishMobilePhoneLogin } from './src/services/mo
 import { DriverFocusedInput as TextInput, DriverFocusContext, useDriverFocusController } from './src/services/DriverFocusedInput';
 import DemoMode from './src/screens/DemoMode';
 import DriverRegistration from './src/screens/DriverRegistration';
+import HotelRegistration from './src/screens/HotelRegistration';
 import { driverRegistrationSubmitted } from './src/services/partnerRegistration.mjs';
 import { pushRegistration } from './src/services/pushRegistration';
 import { installNotificationPresentation, isAdminMessageResponse } from './src/services/notificationPresentation.mjs';
 import SosAlarmDuty from './src/services/SosAlarmDuty';
 import EmergencyButton, { useLocalEmergencyAlarm } from './src/services/EmergencyButton';
 import {
-  signOut, upsertMyProfile, getMyDriverRegistrationSnapshot, submitMyCompleteDriverRegistration, publishMyPersonalOutstationRoute,
+  signOut, upsertMyProfile, getMyDriverRegistrationSnapshot, submitMyCompleteDriverRegistration, getMyHotelRegistrationSnapshot, submitMyCompleteHotelRegistration, publishMyPersonalOutstationRoute,
   createTaxiBooking, quotePersonalRoundTrip, bookPersonalRoundTrip, quoteTaxiFare, quoteTaxiRouteFare, quoteNearestDriverTaxiFare, quoteLocalTaxiFareEstimate, getAdminTaxiRouteFares, saveAdminTaxiRouteFare, getAdminPublishedDriverRoutes, listApprovedTourPackages, createTourBooking,
-  createParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, confirmSharingHomePickupAdvance,
+  createParcelBooking, cancelPendingParcelBooking, createComplaint, getMyTaxiBookings, cancelMyTaxiBooking, getMyPendingSharingRequests, reviewMySharingBooking, getMySharingHomePickupAdvances, getMyPendingHomePickupRequests, decideMySharingHomePickup, confirmSharingHomePickupAdvance,
   getMyHotelBookings, getMyTourBookings, getMyParcelBookings, getMyTripParcels, setMyParcelInTransit, listMyParcelHandoverCodes, generateParcelHandoverOtp, verifyMyParcelOtp,
   getAvailableHotels, getAvailableSharedTrips, createHotelBooking,
   cancelHotelBooking, createSharedTaxiTrip, createSharedTaxiRoundTrip, getAvailableSharingRoundTrips, bookSharingRoundTrip, bookSharingSeats,
@@ -1682,10 +1684,12 @@ export default function App() {
       if (!form.parcel_description || !String(form.parcel_description).trim()) throw new Error('पार्सल का विवरण भरें।');
       if (String(form.parcel_description).trim().length > 1000) throw new Error('पार्सल का विवरण 1000 अक्षरों से कम रखें।');
       if (!form.parcel_weight || !Number.isFinite(Number(form.parcel_weight)) || Number(form.parcel_weight) <= 0 || Number(form.parcel_weight) > 500) throw new Error('पार्सल का वजन 0 से अधिक और 500 KG तक भरें।');
-      if (form.parcel_size && String(form.parcel_size).trim().length > 120) throw new Error('पार्सल का आकार 120 अक्षरों से कम रखें।');
+      if (form.parcel_size && String(form.parcel_size).trim().length > 120) throw new Error('पैकिंग का विवरण 120 अक्षरों से कम रखें।');
       if (form.date && !/^\d{4}-\d{2}-\d{2}$/.test(form.date)) throw new Error('Pickup तारीख YYYY-MM-DD में भरें।');
+      const bookingId=form.parcel_booking_id||uuidFromHex(makePhotoUploadKey());
+      if(!form.parcel_booking_id)setForm(old=>({...old,parcel_booking_id:bookingId}));
       result = await createParcelBooking({
-        pickup: form.pickup, drop_location: form.drop,
+        bookingId, pickup: form.pickup, drop_location: form.drop,
         parcel_details: { description: form.parcel_description, sender_name: form.sender_name, sender_phone: form.sender_mobile, receiver_name: form.receiver_name, receiver_phone: form.receiver_mobile, weight_kg: Number(form.parcel_weight), size: form.parcel_size || '', pickup_date: form.date || null, contact_name: form.sender_name, contact_phone: form.sender_mobile },
         parcel_photo_uri: selectedParcelPhoto?.uri || null, parcel_photo_name: selectedParcelPhoto?.fileName || selectedParcelPhoto?.uri?.split('/').pop() || null,
         pickup_latitude: form.pickup_latitude ? Number(form.pickup_latitude) : null, pickup_longitude: form.pickup_longitude ? Number(form.pickup_longitude) : null,
@@ -1827,20 +1831,6 @@ export default function App() {
       if (!String(form.name || '').trim()) throw new Error('वाहन मालिक का नाम जरूरी है।');
       result = await registerMyVehicleOwner(form.name);
       Alert.alert(lang === 'hi' ? 'वाहन मालिक पंजीकरण जमा' : 'Vehicle owner registration submitted', lang === 'hi' ? 'आपका आवेदन Devbhoomi Safar को जाँच के लिए भेज दिया गया है।' : 'Your application has been sent to Devbhoomi Safar for verification.');
-    } else if (page === 'register' && role === 'hotel') {
-      if (!String(form.name || '').trim() || !String(form.address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
-      if (!form.hotel_category) throw new Error('होटल की Category चुनें।');
-      if (!String(form.owner_name || '').trim()) throw new Error('होटल मालिक का पूरा नाम जरूरी है।');
-      if (!/^\d{10}$/.test(String(form.owner_phone || '').replace(/\D/g, ''))) throw new Error('होटल मालिक का 10 अंकों का मोबाइल नंबर भरें।');
-      const hasLatitude = form.address_latitude !== undefined && String(form.address_latitude).trim() !== '';
-      const hasLongitude = form.address_longitude !== undefined && String(form.address_longitude).trim() !== '';
-      if (hasLatitude !== hasLongitude) throw new Error('Map Location के Latitude और Longitude दोनों चुनें।');
-      if (hasLatitude && (!Number.isFinite(Number(form.address_latitude)) || !Number.isFinite(Number(form.address_longitude)) || Number(form.address_latitude) < -90 || Number(form.address_latitude) > 90 || Number(form.address_longitude) < -180 || Number(form.address_longitude) > 180)) throw new Error('होटल की Map Location सही नहीं है।');
-      result = await registerMyHotel({ name: form.name, category: form.hotel_category, owner_name: form.owner_name, owner_phone: form.owner_phone, registration_number: form.hotel_registration_number, facilities: form.hotel_facilities, address: form.address, description: form.message, latitude: hasLatitude ? Number(form.address_latitude) : null, longitude: hasLongitude ? Number(form.address_longitude) : null, place_id: form.address_place_id || null });
-      Alert.alert('होटल आवेदन जमा', 'होटल pending approval में भेजा गया है।');
-      setOwnedHotels(old => [result, ...old]);
-      setHotelPhotoRows([]); go('rooms', roomDraft(result.id));
-      return result;
     } else if (page === 'hotelLocation' && role === 'hotel') {
       if (!form.hotel_id || !form.address) throw new Error('होटल और पूरा पता चुनें।');
       result = await updateMyHotelLocation({ hotelId: form.hotel_id, address: form.address, latitude: form.address_latitude ? Number(form.address_latitude) : null, longitude: form.address_longitude ? Number(form.address_longitude) : null, placeId: form.address_place_id || null });
@@ -2549,6 +2539,10 @@ export default function App() {
       submit={async input=>{if(hotelActionRef.current||busy)throw new Error('Registration is already submitting.');hotelActionRef.current=true;setBusy(true);try{return await submitMyCompleteDriverRegistration(input,extractRcOcrFields);}finally{hotelActionRef.current=false;setBusy(false);}}}
       pickExpiry={(key,value,onChange)=>openNativeDateTimePicker(key,value,true,onChange)}
       onComplete={snapshot=>{setDriverProfile(snapshot.driver);setOwnedVehicles(snapshot.vehicles);setDriverDocumentRows(snapshot.documents);setRoleItems(snapshot.documents);go('panel');Alert.alert(lang==='hi'?'पंजीकरण जमा':'Registration submitted',lang==='hi'?'सभी आवश्यक दस्तावेज़ Devbhoomi Safar को जाँच के लिए भेजे गए हैं।':'All required documents were submitted for Devbhoomi Safar review.');}}/>;
+    if(page==='register' && role==='hotel') return <HotelRegistration lang={lang} form={form} setForm={setForm} renderField={renderField}
+      load={()=>getMyHotelRegistrationSnapshot({previews:true})}
+      submit={async input=>{if(hotelActionRef.current||busy)throw new Error('Registration is already submitting.');hotelActionRef.current=true;setBusy(true);try{return await submitMyCompleteHotelRegistration(input);}finally{hotelActionRef.current=false;setBusy(false);}}}
+      onComplete={snapshot=>{setOwnedHotels(snapshot.hotels);setHotelDocumentRows(snapshot.documents);setHotelPhotoRows(snapshot.images);go('panel');Alert.alert(lang==='hi'?'होटल पंजीकरण जमा':'Hotel registration submitted',lang==='hi'?'होटल, कमरे, फोटो और आवश्यक दस्तावेज़ Devbhoomi Safar को जाँच के लिए भेजे गए हैं।':'Property, rooms, photos and required documents were submitted for Devbhoomi Safar review.');}}/>;
     const adminPagePermission = {
       approvalsList:'approvals', driverDocumentReviewList:'driverDocumentReview', driverVehicleReviewList:'driverVehicleReview',
       seatLayoutsList:'seatLayouts', vehicleOwnerReviewList:'vehicleOwnerReview', hotelPhotoReviewList:'hotelPhotoReview',
@@ -5631,6 +5625,7 @@ export default function App() {
                 })} /> : null}
               </> : null}
               {r._kind==='Parcel'?<>
+                {r.status==='pending'&&!r.assigned_driver_id?<Button title={lang==='hi'?'पार्सल बुकिंग रद्द करें':'Cancel parcel booking'} color="#B42318" onPress={()=>Alert.alert(lang==='hi'?'पार्सल बुकिंग रद्द करें?':'Cancel parcel booking?',lang==='hi'?'Driver आवंटित होने से पहले ही रद्द कर सकते हैं।':'You can cancel before driver assignment.',[{text:lang==='hi'?'नहीं':'Keep booking',style:'cancel'},{text:lang==='hi'?'हाँ, रद्द करें':'Yes, cancel',style:'destructive',onPress:()=>runBusy(async()=>{await cancelPendingParcelBooking(r.id);await refreshCustomerHistory();})}])}/>:null}
                 <Text style={styles.cardSub}>{lang==='hi'?'भेजने वाला':'Sender'}: {r.parcel_details?.sender_name||'—'} · {lang==='hi'?'प्राप्तकर्ता':'Receiver'}: {r.parcel_details?.receiver_name||'—'}</Text>
                 <Button title={lang==='hi'?'पार्सल OTP की जानकारी भेजें':'Share parcel OTP instructions'} onPress={()=>Share.share({message:lang==='hi'?'Devbhoomi Safar ऐप में पार्सल के लिए दर्ज अपने मोबाइल नंबर से लॉगिन करें। ग्राहक पैनल में “पार्सल देने / लेने का OTP” खोलें और केवल पार्सल लेते या देते समय ड्राइवर को OTP बताएँ।':'Sign in to Devbhoomi Safar using the sender or receiver number recorded for the parcel. Open Customer Panel → Parcel handover OTP. Share the OTP with the assigned driver only at handover.'})}/>
                 <Button title={lang==='hi'?'पार्सल OTP खोलें':'Open parcel handover OTP'} onPress={()=>runBusy(async()=>{setParcelHandoverCodes({});setParcelHandoverRows(await listMyParcelHandoverCodes()||[]);go('parcelHandover');})}/>
@@ -6633,7 +6628,7 @@ export default function App() {
                 : role === 'driver'
                   ? (driverProfile && ownedVehicles.length ? menu.driver.filter(k => (k!=='register' || (driverProfile.verification_status==='pending' && !driverRegistrationSubmitted(driverDocumentRows,ownedVehicles))) && k!=='addVehicle') : ['register'])
                   : role === 'hotel'
-                    ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register') : ['register'])
+                    ? (ownedHotels.length ? menu.hotel.filter(k => k !== 'register' || ownedHotels.some(h=>h.approval_status==='pending')) : ['register'])
                     : menu[role]).map(k => (
               <React.Fragment key={k}>
               {role === 'admin' && ADMIN_MENU_GROUPS.find(group => group.keys.filter(adminMenuAllowed)[0] === k) ? (

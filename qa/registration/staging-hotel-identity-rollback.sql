@@ -57,3 +57,23 @@ DO $$BEGIN
 END$$;
 RESET ROLE;
 SELECT 'PASS: mandatory owner documents, pending photo denial, unrelated customer RLS and original room/photo approval checks' AS registration_qa;
+-- Exercise actual customer booking, capacity hold, unauthorized cancellation,
+-- pending cancellation and fresh inventory. No payment movement/provider call.
+SET LOCAL ROLE authenticated;
+DO $$DECLARE g uuid; day date:=(now() AT TIME ZONE 'Asia/Kolkata')::date+1;hid uuid:='00000000-0000-4000-8901-000000000602';rid uuid:='00000000-0000-4000-8902-000000000602';BEGIN
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000603',true);
+ g:=public.create_hotel_booking(hid,day,day+1,2,'pay_at_hotel',jsonb_build_array(jsonb_build_object('room_id',rid,'quantity',1,'guests',2)));
+ PERFORM set_config('dsafar.fixture.hotel_cancel_group',g::text,true);
+ BEGIN PERFORM public.create_hotel_booking(hid,day,day+1,2,'pay_at_hotel',jsonb_build_array(jsonb_build_object('room_id',rid,'quantity',1,'guests',2)));RAISE EXCEPTION 'duplicate inventory allowed';EXCEPTION WHEN raise_exception THEN IF SQLERRM='duplicate inventory allowed' THEN RAISE;END IF;END;
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000602',true);
+ BEGIN PERFORM public.cancel_hotel_booking(g);RAISE EXCEPTION 'unrelated user cancelled hotel';EXCEPTION WHEN raise_exception THEN IF SQLERRM='unrelated user cancelled hotel' THEN RAISE;END IF;END;
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000603',true);
+ IF NOT public.cancel_hotel_booking(g) THEN RAISE EXCEPTION 'customer cancellation failed';END IF;
+ BEGIN PERFORM public.cancel_hotel_booking(g);RAISE EXCEPTION 'cancellation replay accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM='cancellation replay accepted' THEN RAISE;END IF;END;
+END$$;
+RESET ROLE;
+DO $$DECLARE day date:=(now() AT TIME ZONE 'Asia/Kolkata')::date+1;BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.hotel_booking_groups WHERE id=current_setting('dsafar.fixture.hotel_cancel_group')::uuid AND booking_status='cancelled') THEN RAISE EXCEPTION 'cancelled status not saved';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.room_inventory WHERE room_id='00000000-0000-4000-8902-000000000602' AND stay_date=day AND available_count=1) THEN RAISE EXCEPTION 'availability was not restored';END IF;
+END$$;
+SELECT 'PASS: owner identity approval + customer hotel capacity, ownership, cancellation, replay and inventory restoration' AS registration_hotel_qa;

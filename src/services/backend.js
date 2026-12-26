@@ -434,31 +434,36 @@ export async function cancelHotelBooking(groupId) {
   await currentUser();
   return result(await supabase.rpc('cancel_hotel_booking', { p_group_id: groupId }));
 }
-export async function createParcelBooking({ pickup, drop_location, parcel_details, parcel_photo_uri, parcel_photo_name, pickup_latitude, pickup_longitude, drop_latitude, drop_longitude, pickup_place_id, drop_place_id, shared_trip_id }) {
+export async function createParcelBooking({ bookingId, pickup, drop_location, parcel_details, parcel_photo_uri, shared_trip_id }) {
   const user = await currentUser();
+  if(!bookingId||!shared_trip_id)throw new Error('Selected trip and unique parcel request required.');
   let photoPath = null;
   if (parcel_photo_uri) {
     const body=await readStorageFile(parcel_photo_uri,5 * 1024 * 1024);
     const {extension,contentType}=identifyPhoto(body);
-    const path=`${user.id}/${makePhotoUploadKey()}.${extension}`;
-    const uploaded = await supabase.storage.from('parcel-private').upload(path, body, { contentType, upsert:false });
-    if (uploaded.error) throw uploaded.error;
-    photoPath = path;
+    // Staging private-bucket RLS accepts a numeric prefix for customer photos.
+    // Immutable booking-specific key lets an interrupted request resume without duplicates.
+    const path=`${user.id}/0-${bookingId.replace(/-/g,'')}.${extension}`;
+    const bucket=supabase.storage.from('parcel-private');
+    const uploaded=await bucket.upload(path,body,{contentType,upsert:false});
+    if(uploaded.error){
+      const duplicate=String(uploaded.error.statusCode)==='409'||Number(uploaded.error.status)===409||/already exists|duplicate/i.test(String(uploaded.error.message));
+      if(!duplicate)throw uploaded.error;
+      const existing=await bucket.createSignedUrl(path,60);
+      if(existing.error||!existing.data?.signedUrl)throw uploaded.error;
+    }
+    photoPath=path;
   }
-  const details = { ...(parcel_details || {}), ...(photoPath ? { photo_path: photoPath } : {}) };
-  const saved = await supabase.from('parcel_bookings').insert({
-    customer_id: user.id, pickup, drop_location, parcel_details: details, status: 'pending',
-    pickup_latitude: pickup_latitude ?? null, pickup_longitude: pickup_longitude ?? null,
-    drop_latitude: drop_latitude ?? null, drop_longitude: drop_longitude ?? null,
-    pickup_place_id: pickup_place_id || null, drop_place_id: drop_place_id || null,
-    shared_trip_id: shared_trip_id || null
-  }).select().single();
-  if (saved.error) {
-    if (photoPath) await supabase.storage.from('parcel-private').remove([photoPath]);
-    throw saved.error;
-  }
-  return saved.data;
+  return result(await supabase.rpc('create_customer_parcel_booking',{
+    p_booking_id:bookingId,p_trip_id:shared_trip_id,p_pickup:pickup,p_drop:drop_location,p_details:parcel_details,p_photo_path:photoPath
+  }));
 }
+export async function cancelPendingParcelBooking(bookingId) {
+  await currentUser();
+  if(!bookingId)throw new Error('Parcel booking required.');
+  return result(await supabase.rpc('customer_cancel_pending_parcel',{p_booking_id:bookingId}));
+}
+
 export async function createComplaint({ subject, description, relatedBookingId = null }) {
   const user = await currentUser();
   const cleanSubject = String(subject || '').trim();
@@ -1117,7 +1122,7 @@ export async function getAdminTaxiDriverLiveLocation(bookingId) {
 const HOTEL_NON_CONTACT_COLUMNS = 'id,owner_id,name,address,description,amenities,approval_status,created_at,latitude,longitude,place_id,category,owner_name,registration_number,facilities';
 
 // HOTEL OWNER: submit a hotel and room records; public listing still requires admin approval.
-export async function registerMyHotel({ name, category, owner_name, owner_phone, registration_number, facilities = [], address, description = '', latitude = null, longitude = null, place_id = null }) {
+export async function registerMyHotel({ registrationId = null, name, category, owner_name, owner_phone, registration_number, facilities = [], address, description = '', latitude = null, longitude = null, place_id = null }) {
   const user = await currentUser();
   const allowedCategories = ['Hotel','Homestay','Lodge','Guest House','Resort','Tent / Camp','Bed & Breakfast (B&B)'];
   if (!String(name || '').trim() || !String(address || '').trim()) throw new Error('होटल का नाम और पूरा पता जरूरी है।');
@@ -1126,7 +1131,7 @@ export async function registerMyHotel({ name, category, owner_name, owner_phone,
   if (!/^\d{10}$/.test(String(owner_phone || '').replace(/\D/g,''))) throw new Error('मालिक का 10 अंकों का मोबाइल नंबर भरें।');
   const cleanFacilities = Array.isArray(facilities) ? facilities.map(x => String(x).trim()).filter(Boolean) : String(facilities || '').split(',').map(x => x.trim()).filter(Boolean);
   return result(await supabase.from('hotels').insert({
-    owner_id: user.id, name: name.trim(), category, owner_name: owner_name.trim(),
+    ...(registrationId?{id:registrationId}:{}), owner_id: user.id, name: name.trim(), category, owner_name: owner_name.trim(),
     owner_phone: String(owner_phone).replace(/\D/g,''), registration_number: String(registration_number || '').trim() || null,
     facilities: cleanFacilities, amenities: cleanFacilities, address: address.trim(), description,
     latitude, longitude, place_id, approval_status: 'pending'
@@ -1165,7 +1170,7 @@ export async function saveMyHotelRoom(form) {
     const {hotel_id, ...changes} = values;
     return result(await supabase.from('hotel_rooms').update(changes).eq('id',form.room_id).eq('hotel_id',hotel_id).is('archived_at',null).select().single());
   }
-  return result(await supabase.from('hotel_rooms').insert({...values,active:false}).select().single());
+  return result(await supabase.from('hotel_rooms').insert({...values,...(form.registration_room_id?{id:form.registration_room_id}:{}),active:false}).select().single());
 }
 export async function archiveMyHotelRoom(hotelId, roomId) {
   await currentUser();
@@ -2254,5 +2259,50 @@ export async function submitMyCompleteDriverRegistration(input,extractRcOcrField
       await guard();
       return uploadMyDriverDocument({uri:doc.uri,fileName:doc.name,documentType:type,vehicleId,expiresAt:doc.expiresAt||null,ocrData});
     }
+  });
+}
+
+export async function getMyHotelRegistrationSnapshot({previews=false}={}) {
+  const user=await currentUser();
+  const [profile,hotels,documents,images]=await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id',user.id).maybeSingle().then(result),
+    getMyHotels(),getMyHotelDocuments(),
+    previews?getMyHotelImages():supabase.from('hotel_images').select('id,hotel_id,room_id,storage_path,image_type,approval_status').eq('owner_id',user.id).then(result)
+  ]);
+  return {accountId:user.id,phone:user.phone||'',profile:profile||{},hotels:hotels||[],documents:documents||[],images:images||[]};
+}
+export async function submitMyCompleteHotelRegistration(input) {
+  const {submitHotelRegistrationFlow}=await import('./hotelRegistration.mjs');
+  const original=await currentUser();
+  if(original.id!==input.accountId)throw new Error('Session changed; reopen registration.');
+  const guard=async()=>{if((await currentUser()).id!==original.id)throw new Error('Session changed; reopen registration.');};
+  const snapshot=async()=>{const s=await getMyHotelRegistrationSnapshot();if(s.accountId!==original.id)throw new Error('Session changed; reopen registration.');return s;};
+  return submitHotelRegistrationFlow(input,{
+    snapshot,
+    validateDocument:async(type,doc)=>identifyDocument(await readStorageFile(doc.uri,10*1024*1024),{photoOnly:type==='live_photo'}),
+    validatePhoto:async file=>{if(!file?.uri||!/^[a-f0-9]{32}$/.test(file.uploadKey||''))throw friendlyError('photo_select');await prepareHotelPhoto(file);},
+    saveHotel:async(id,property,existing)=>{
+      await guard();
+      if(!existing){
+        try{return await registerMyHotel({...property,registrationId:id});}
+        catch(error){const s=await snapshot();const row=s.hotels.find(h=>h.id===id&&h.approval_status==='pending');if(row)return row;throw error;}
+      }
+      // Only pending/rejected registrations can be edited, never an approved hotel.
+      const {owner_phone,...changes}=property;
+      const cleanFacilities=Array.isArray(changes.facilities)?changes.facilities:String(changes.facilities||'').split(',').map(x=>x.trim()).filter(Boolean);
+      return result(await supabase.from('hotels').update({...changes,facilities:cleanFacilities,amenities:cleanFacilities,approval_status:'pending'}).eq('id',id).eq('owner_id',original.id).eq('approval_status',existing.approval_status).select(HOTEL_NON_CONTACT_COLUMNS+',hotel_rooms(*)').single());
+    },
+    saveRoom:async(hotelId,room,existing)=>{
+      await guard();
+      if(existing){
+        const values=validateRoomDraft({...room,hotel_id:hotelId});
+        if(Object.entries(values).every(([k,v])=>JSON.stringify(existing[k])===JSON.stringify(v)))return existing;
+        if(existing.active)throw new Error('Use the hotel panel to edit an active room.');
+      }
+      try{return await saveMyHotelRoom({...room,hotel_id:hotelId,room_id:existing?.id||null});}
+      catch(error){const s=await snapshot();const r=s.hotels.find(h=>h.id===hotelId)?.hotel_rooms?.find(r=>r.id===room.registration_room_id);if(!existing&&r)return r;throw error;}
+    },
+    uploadDocument:async(hotelId,type,doc)=>{await guard();return uploadMyHotelDocument({hotelId,uri:doc.uri,fileName:doc.name,documentType:type});},
+    uploadPhoto:async(hotelId,roomId,file)=>{await guard();return uploadMyHotelImage({...file,hotelId,roomId,imageType:roomId?'room':'exterior',isCover:!roomId});}
   });
 }
