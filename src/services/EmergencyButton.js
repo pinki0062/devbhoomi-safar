@@ -29,7 +29,7 @@ export function createSound(onError) {
     };
   } catch (error) { ramp.stop();try { listener?.remove(); } finally { player.release(); } throw error; }
 }
-export function useLocalEmergencyAlarm({ role, userId, demo, lang }) {
+export function useLocalEmergencyAlarm({ role, userId, lang }) {
   const [active, setActive] = useState(null);
   const [soundError, setSoundError] = useState(false);
   const controller = useRef(null);
@@ -38,7 +38,7 @@ export function useLocalEmergencyAlarm({ role, userId, demo, lang }) {
     onChange: key => { setActive(key); setSoundError(false); if (!key) Vibration.cancel(); },
     onError: () => { setSoundError(true); try { Vibration.vibrate([0, 350, 350, 350], true); } catch (_) {} }
   });
-  useEffect(() => () => { controller.current.stop(); Vibration.cancel(); }, [userId, demo]);
+  useEffect(() => () => { controller.current.stop(); Vibration.cancel(); }, [userId]);
   return { active, soundError, press: (key, activate) => controller.current.press(key, activate), stop: () => controller.current.stop() };
 }
 export default function EmergencyButton({ active, disabled = false, onPress, lang = 'hi' }) {

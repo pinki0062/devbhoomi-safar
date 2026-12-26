@@ -1,0 +1,7 @@
+appId: com.devbhoomisafar.app
+---
+- {"runFlow":{"file":"../maestro/common/public.yaml"}}
+- {"assertNotVisible":{"text":".*Demo.*"}}
+- {"tapOn":{"text":"हिंदी"}}
+- {"assertNotVisible":{"text":".*Demo.*"}}
+- {"assertNotVisible":{"text":".*डेमो.*"}}

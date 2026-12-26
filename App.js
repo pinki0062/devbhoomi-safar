@@ -35,7 +35,6 @@ import {
 import { supabase, isSupabaseConfigured } from './src/services/supabase';
 import { startMobilePhoneLogin, finishMobilePhoneLogin } from './src/services/mobilePhoneLogin';
 import { DriverFocusedInput as TextInput, DriverFocusContext, useDriverFocusController } from './src/services/DriverFocusedInput';
-import DemoMode from './src/screens/DemoMode';
 import DriverRegistration from './src/screens/DriverRegistration';
 import HotelRegistration from './src/screens/HotelRegistration';
 import { driverRegistrationSubmitted } from './src/services/partnerRegistration.mjs';
@@ -455,7 +454,7 @@ export default function App() {
     return()=>{live=false;};
   },[page,sessionUser?.id]);
 
-  const localEmergency = useLocalEmergencyAlarm({ role, userId:sessionUser?.id, demo:page==='demoMode', lang });
+  const localEmergency = useLocalEmergencyAlarm({ role, userId:sessionUser?.id, lang });
   useEffect(()=>{setEmergencyFeedback('');},[role,sessionUser?.id]);
   const emergencyRequests = useRef(new Set());
   const emergencyIdentity = useRef(null);
@@ -1065,10 +1064,9 @@ export default function App() {
 
 
   // Offer device notifications once per signed-in account; OS permission and manual opt-out are respected.
-  // Refresh only for the authenticated account; Demo Mode never starts registration.
-  const isDemoPage = page === 'demoMode';
+  // Refresh only for the authenticated account.
   useEffect(() => {
-    const userId = !isDemoPage ? sessionUser?.id : null;
+    const userId = sessionUser?.id;
     pushRegistration.setActiveUser(userId);
     if (!userId) return undefined;
     let active = true;
@@ -1084,13 +1082,13 @@ export default function App() {
       subscription.remove();
       pushRegistration.setActiveUser(null);
     };
-  }, [sessionUser?.id, isDemoPage, role]);
+  }, [sessionUser?.id, role]);
 
   // A notification tap opens only the authenticated account's inbox.
   // No account identifier or private message comes from the push payload.
   useEffect(() => {
     const userId = sessionUser?.id;
-    if (!userId || isDemoPage || !['android','ios'].includes(Platform.OS)) return undefined;
+    if (!userId || !['android','ios'].includes(Platform.OS)) return undefined;
     let active = true, subscription, lastHandled;
     const open = async (response, n) => {
       if (!active || !isAdminMessageResponse(response)) return;
@@ -1117,7 +1115,7 @@ export default function App() {
       if (active) await open(response,n);
     }).catch(() => {});
     return () => { active=false; subscription?.remove(); };
-  }, [sessionUser?.id, isDemoPage]);
+  }, [sessionUser?.id]);
 
   useEffect(() => {
     // Also clear the old account's inbox on a direct account switch.
@@ -2486,7 +2484,6 @@ export default function App() {
 
   const renderForm = () => {
     let fields = [];
-    if (page === 'demoMode') return <DemoMode onExit={() => go('home')} />;
     if (page === 'register' && role === 'driver') return <DriverRegistration
       lang={lang} load={getMyDriverRegistrationSnapshot}
       submit={async input=>{if(hotelActionRef.current||busy)throw new Error('Registration is already submitting.');hotelActionRef.current=true;setBusy(true);try{return await submitMyCompleteDriverRegistration(input,extractRcOcrFields);}finally{hotelActionRef.current=false;setBusy(false);}}}
@@ -6411,7 +6408,7 @@ export default function App() {
         {(localEmergency.active||emergencyFeedback) && role!=='admin' ? <View style={styles.infoBox}><Text accessibilityLiveRegion="polite" style={styles.cardSub}>{emergencyFeedback|| (lang==='hi'?'केवल वास्तविक आपातकाल में SOS इस्तेमाल करें।':'Use SOS only in a real emergency.')}</Text><Button title={lang==='hi'?'112 पर सहायता लें':'Contact 112'} color="#B3261E" onPress={openEmergencyDialer}/></View>:null}
         {localEmergency.active && localEmergency.soundError ? <Text accessibilityLiveRegion="polite" style={{color:'#B3261E',textAlign:'center',marginBottom:8}}>{lang === 'hi' ? 'Emergency आवाज नहीं बज सकी। फोन की Sound settings जाँचें। 112 सहायता उपलब्ध है।' : 'Emergency sound could not play. Check phone sound settings. 112 assistance remains available.'}</Text> : null}
         <View style={styles.languageRow}>
-          {isHome ? <ResponsiveRow mode="wrap" style={{flexDirection:'row',gap:8,alignItems:'center'}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?premium.action:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?premium.action:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity><TouchableOpacity style={{backgroundColor:'#103B5C',paddingHorizontal:12,paddingVertical:9,borderRadius:20}} onPress={()=>go('demoMode')}><Text style={{color:'#FFFFFF',fontWeight:'900'}}>🧪 Demo</Text></TouchableOpacity></ResponsiveRow> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
+          {isHome ? <ResponsiveRow mode="wrap" style={{flexDirection:'row',gap:8,alignItems:'center'}}><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='hi'?premium.action:'#E8F4FA'}]} onPress={()=>setLang('hi')}><Text style={[styles.langText,{color:lang==='hi'?'#FFFFFF':DARK}]}>हिंदी</Text></TouchableOpacity><TouchableOpacity style={[styles.langButton,{backgroundColor:lang==='en'?premium.action:'#E8F4FA'}]} onPress={()=>setLang('en')}><Text style={[styles.langText,{color:lang==='en'?'#FFFFFF':DARK}]}>English</Text></TouchableOpacity></ResponsiveRow> : <TouchableOpacity style={styles.langButton} onPress={() => setLang(lang === 'hi' ? 'en' : 'hi')} accessibilityRole="button"><Text style={styles.langText}>{t.language}</Text></TouchableOpacity>}
         </View>
         {isHome ? (
           <>
