@@ -47,14 +47,15 @@ INSERT INTO public.driver_subscriptions(driver_id,exempt_by_admin) VALUES('00000
 INSERT INTO public.vehicle_seat_layouts(vehicle_id,seat_code,seat_zone,row_number,position_label,is_admin_approved)
 SELECT '00000000-0000-4000-8100-000000000302','F'||n,CASE WHEN n=1 THEN 'front' ELSE 'rear' END,CASE WHEN n=1 THEN 1 ELSE 2 END,'Fixture seat '||n,true FROM generate_series(1,4) n;
 DO $$BEGIN
+ IF has_function_privilege('authenticated','public.driver_publish_personal_outstation_route(uuid,text,text,text,text,double precision,double precision,double precision,double precision,timestamptz,numeric,integer)','EXECUTE') OR has_function_privilege('authenticated','public.publish_verified_personal_route(uuid,uuid,text,text,text,text,double precision,double precision,double precision,double precision,timestamptz,numeric,integer,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Client may forge Personal publication route metrics'; END IF;
  IF has_function_privilege('authenticated','public.publish_sharing_round_trip(uuid,uuid,text,text,timestamptz,timestamptz,integer,numeric,numeric,integer,integer,double precision,double precision,double precision,double precision,text,text,uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Client may forge verified route'; END IF;
  IF has_function_privilege('anon','public.book_sharing_round_trip(uuid,uuid,text[],text[],jsonb,text,text,numeric)','EXECUTE') THEN RAISE EXCEPTION 'Anonymous two-leg seat booking allowed'; END IF;
  IF has_function_privilege('authenticated','public.book_personal_round_trip_server(uuid,text,text,text,timestamptz,timestamptz,numeric,numeric,integer,integer,double precision,double precision,double precision,double precision,text,text,text,jsonb,uuid,numeric)','EXECUTE') THEN RAISE EXCEPTION 'Client may forge personal route'; END IF;
 END$$;
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claims','{"role":"authenticated"}',true),set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000303',true);
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
 -- Personal driver advertises a one-way departure; a customer's round reservation will bind both legs to this vehicle.
-SELECT public.driver_publish_personal_outstation_route('00000000-0000-4000-8100-000000000303','QA Round A','QA Round B','fixture-a','fixture-b',29.005,78.005,29.005,78.025,date_trunc('day',now())+interval '2 days 3 hours',30,60);
+SELECT public.publish_verified_personal_route('00000000-0000-4000-8000-000000000303','00000000-0000-4000-8100-000000000303','QA Round A','QA Round B','fixture-a','fixture-b',29.005,78.005,29.005,78.025,date_trunc('day',now())+interval '2 days 3 hours',30,60,'00000000-0000-4000-8800-000000000301');
 RESET ROLE;
 SET LOCAL ROLE service_role;
 SELECT set_config('request.jwt.claims','{"role":"service_role"}',true),set_config('request.jwt.claim.sub','',true);
@@ -129,10 +130,10 @@ DO $$BEGIN
  IF (SELECT count(*) FROM public.shared_taxi_bookings WHERE trip_id=current_setting('dsafar.fixture.outbound')::uuid)<>1 THEN RAISE EXCEPTION 'Failed return seat did not roll back outbound request'; END IF;
  IF (SELECT count(*) FROM public.shared_taxi_bookings WHERE trip_id=current_setting('dsafar.fixture.return')::uuid)<>2 THEN RAISE EXCEPTION 'Independent return seats not preserved'; END IF;
 END$$;
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000302',true);
+SET LOCAL ROLE service_role;
+SELECT set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
 DO $$DECLARE start_at timestamptz:=date_trunc('day',now())+interval '2 days 4 hours';BEGIN
- BEGIN PERFORM public.driver_publish_personal_outstation_route('00000000-0000-4000-8100-000000000302','QA Round A','QA Round B','fixture-a','fixture-b',29.005,78.005,29.005,78.025,start_at,30,60); RAISE EXCEPTION 'Personal route overlapped Sharing pair'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Personal route overlapped Sharing pair' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.publish_verified_personal_route('00000000-0000-4000-8000-000000000302','00000000-0000-4000-8100-000000000302','QA Round A','QA Round B','fixture-a','fixture-b',29.005,78.005,29.005,78.025,start_at,30,60,'00000000-0000-4000-8800-000000000301'); RAISE EXCEPTION 'Personal route overlapped Sharing pair'; EXCEPTION WHEN raise_exception THEN IF SQLERRM='Personal route overlapped Sharing pair' THEN RAISE; END IF; END;
 END$$;
 RESET ROLE;
 DO $$BEGIN

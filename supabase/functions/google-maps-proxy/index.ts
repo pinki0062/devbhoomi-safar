@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       const data = await googleFetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, apiKey, undefined, "id,displayName,formattedAddress,location");
       return json({ place_id: data.id || placeId, name: data.displayName?.text || "", address: data.formattedAddress || "", latitude: data.location?.latitude ?? null, longitude: data.location?.longitude ?? null });
     }
-    if (!["route", "create_taxi_booking", "publish_sharing_round_trip", "quote_personal_round_trip", "book_personal_round_trip"].includes(action)) return json({ error: "Unsupported action" }, 400);
+    if (!["route", "create_taxi_booking", "publish_verified_personal_route", "publish_verified_sharing_one_way", "publish_sharing_round_trip", "quote_personal_round_trip", "book_personal_round_trip"].includes(action)) return json({ error: "Unsupported action" }, 400);
     const pickup = String(body.pickup || "").trim();
     const drop = String(body.drop || "").trim();
     if (!pickup || !drop || pickup.length > 300 || drop.length > 300) return json({ error: "Valid pickup and drop are required" }, 400);
@@ -86,7 +86,7 @@ Deno.serve(async (req: Request) => {
     if (stops.length > 2) return json({ error: "अधिकतम 2 बीच के Stops जोड़ सकते हैं।" }, 400);
     const cleanStops = stops.map((s: any) => ({ address: String(s?.address || "").trim(), place_id: String(s?.place_id || "").trim(), latitude: s?.latitude ?? null, longitude: s?.longitude ?? null }));
     if (cleanStops.some((s: any) => !s.address || s.address.length > 300 || ((s.latitude === null) !== (s.longitude === null)) || (s.latitude !== null && !validPoint(s.latitude, s.longitude)))) return json({ error: "किसी Stop की लोकेशन सही नहीं है।" }, 400);
-    if ((action === "publish_sharing_round_trip" || (action === "create_taxi_booking" && String(body.booking_type || "") !== "outstation_personal")) && cleanStops.length) return json({ error: "बीच के Stops केवल Outstation Personal में जोड़ें।" }, 400);
+    if ((["publish_sharing_round_trip","publish_verified_sharing_one_way","publish_verified_personal_route"].includes(action) || (action === "create_taxi_booking" && String(body.booking_type || "") !== "outstation_personal")) && cleanStops.length) return json({ error: "बीच के Stops केवल Outstation Personal में जोड़ें।" }, 400);
     async function routeFor(body: any, pickup: string, drop: string, cleanStops: any[]) {
     let route: any = null;
     let routeGeometry: any = null;
@@ -179,6 +179,39 @@ Deno.serve(async (req: Request) => {
       const pickupArea = body.resolve_pickup_area === true ? await verifiedArea(originPoint) : null;
       if (body.resolve_pickup_area === true && !pickupArea) return json({ error: "Pickup का Devbhoomi Safar Service Area अभी सत्यापित नहीं हो सका।", code: "PICKUP_AREA_VERIFICATION_UNAVAILABLE" }, 503);
       return json({ distanceKm, distanceText: `${(meters / 1000).toFixed(1)} km`, durationText, durationMinutes, provider, routeGeometry, originPoint, destinationPoint, stops: resolvedStops, ...(pickupArea ? { pickupArea } : {}) });
+    }
+
+    if(action==='publish_verified_personal_route'){
+      if(!adminClient)return json({error:'Server booking credentials are not configured'},503);
+      const departure=Date.parse(String(body.scheduled_at||''));
+      if(!Number.isFinite(departure)||departure<Date.now()+15*60*1000||distanceKm<=0||distanceKm>2000||durationMinutes>2880)return json({error:'Valid future departure and server route required'},400);
+      const area=await verifiedArea(originPoint);
+      if(!area)return json({error:'Pickup का Devbhoomi Safar Service Area अभी सत्यापित नहीं हो सका।',code:'PICKUP_AREA_VERIFICATION_UNAVAILABLE'},503);
+      const {data,error}=await adminClient.rpc('publish_verified_personal_route',{
+        p_driver_id:userData.user.id,p_vehicle_id:body.vehicle_id,p_pickup:pickup,p_drop:drop,
+        p_pickup_place:String(body.pickup_place_id||`ors:${originPoint.latitude},${originPoint.longitude}`),p_drop_place:String(body.drop_place_id||`ors:${destinationPoint.latitude},${destinationPoint.longitude}`),
+        p_pickup_lat:originPoint.latitude,p_pickup_lng:originPoint.longitude,p_drop_lat:destinationPoint.latitude,p_drop_lng:destinationPoint.longitude,
+        p_departure:new Date(departure).toISOString(),p_distance:distanceKm,p_minutes:durationMinutes,p_pickup_area:area.id
+      });
+      if(error||!data)return json({error:error?.message||'Personal route could not be published'},400);
+      return json({route_id:data,distanceKm,durationMinutes,provider});
+    }
+
+    if (action === 'publish_verified_sharing_one_way') {
+      if (!adminClient) return json({error:'Server booking credentials are not configured'},503);
+      const departure=Date.parse(String(body.scheduled_at||''));
+      if(!Number.isFinite(departure)||departure<Date.now()+2*60*60*1000||distanceKm<=0||distanceKm>2000||durationMinutes>2880) return json({error:'Valid future departure and server route required'},400);
+      const area=await verifiedArea(originPoint);
+      if(!area) return json({error:'Pickup का Devbhoomi Safar Service Area अभी सत्यापित नहीं हो सका।',code:'PICKUP_AREA_VERIFICATION_UNAVAILABLE'},503);
+      const {data,error}=await adminClient.rpc('publish_verified_sharing_one_way',{
+        p_driver_id:userData.user.id,p_vehicle_id:body.vehicle_id,p_pickup:pickup,p_drop:drop,p_departure:new Date(departure).toISOString(),
+        p_total_seats:Number(body.total_seats),p_distance:distanceKm,p_duration_minutes:durationMinutes,
+        p_pickup_lat:originPoint.latitude,p_pickup_lng:originPoint.longitude,p_drop_lat:destinationPoint.latitude,p_drop_lng:destinationPoint.longitude,
+        p_pickup_place:String(body.pickup_place_id||`ors:${originPoint.latitude},${originPoint.longitude}`),
+        p_drop_place:String(body.drop_place_id||`ors:${destinationPoint.latitude},${destinationPoint.longitude}`),p_pickup_area:area.id
+      });
+      if(error||!data)return json({error:error?.message||'Sharing departure could not be published'},400);
+      return json({trip_id:data,distanceKm,durationMinutes,provider});
     }
 
     if (["publish_sharing_round_trip", "quote_personal_round_trip", "book_personal_round_trip"].includes(action)) {

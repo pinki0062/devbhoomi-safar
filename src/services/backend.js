@@ -187,14 +187,13 @@ export async function quoteTaxiRouteFare(pickup, dropLocation, vehicleCategory) 
 // Outstation Personal: server selects the nearest fresh, approved online driver and quotes that vehicle's terrain rate.
 export async function publishMyPersonalOutstationRoute(input) {
   await currentUser();
-  return result(await supabase.rpc('driver_publish_personal_outstation_route', {
-    p_vehicle_id: input.vehicleId, p_pickup: input.pickup, p_drop_location: input.drop,
-    p_pickup_place_id: input.pickupPlaceId, p_drop_place_id: input.dropPlaceId,
-    p_pickup_latitude: Number(input.pickupLatitude), p_pickup_longitude: Number(input.pickupLongitude),
-    p_drop_latitude: Number(input.dropLatitude), p_drop_longitude: Number(input.dropLongitude),
-    p_departure_at: input.departureAt, p_distance_km: Number(input.distanceKm),
-    p_route_duration_minutes: Number(input.routeDurationMinutes)
-  }));
+  const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{
+    action:'publish_verified_personal_route',vehicle_id:input.vehicleId,pickup:input.pickup,drop:input.drop,
+    pickup_place_id:input.pickupPlaceId,drop_place_id:input.dropPlaceId,pickup_latitude:input.pickupLatitude,pickup_longitude:input.pickupLongitude,
+    drop_latitude:input.dropLatitude,drop_longitude:input.dropLongitude,scheduled_at:input.departureAt,language:input.language||'hi'
+  }});
+  if(error||data?.error||!data?.route_id)throw new Error(error?.message||data?.error||'Personal route could not be published');
+  return data.route_id;
 }
 export async function getMyPersonalOutstationRoutes() {
   await currentUser();
@@ -484,38 +483,15 @@ export async function createComplaint({ subject, description, relatedBookingId =
     status: 'pending', assigned_to: null, related_booking_id: relatedBookingId
   }).select().single());
 }
-async function resolveSharingPickupArea(input) {
-  let pickupServiceAreaId = input.pickupServiceAreaId || null;
-  if (!pickupServiceAreaId) {
-    const area = input.pickupArea || {};
-    if (!area.locality || !area.district) {
-      throw new Error('Map से Pickup का Admin Service Area verify नहीं हुआ। कृपया Pickup location दोबारा चुनें।');
-    }
-    const resolvedArea = result(await supabase.from('service_areas')
-      .select('id,area_type')
-      .eq('active', true)
-      .eq('district', area.district)
-      .eq('locality', area.locality)
-      .maybeSingle());
-    if (!resolvedArea?.id || !['hilly','plain'].includes(String(resolvedArea.area_type || '').toLowerCase())) {
-      throw new Error('इस Pickup Locality का Hilly/Plain Service Area Admin सूची में नहीं मिला।');
-    }
-    pickupServiceAreaId = resolvedArea.id;
-  }
-  return pickupServiceAreaId;
-}
 export async function createSharedTaxiTrip(input) {
   await currentUser();
-  const pickupServiceAreaId = await resolveSharingPickupArea(input);
-  return result(await supabase.rpc('create_sharing_trip_from_approved_seat_layout', {
-    p_vehicle_id: input.vehicleId, p_pickup: input.pickup,
-    p_drop_location: input.dropLocation, p_departure_at: input.departureAt,
-    p_total_seats: input.totalSeats, p_distance_km: input.distanceKm,
-    p_pickup_latitude: input.pickup_latitude ?? null, p_pickup_longitude: input.pickup_longitude ?? null,
-    p_drop_latitude: input.drop_latitude ?? null, p_drop_longitude: input.drop_longitude ?? null,
-    p_pickup_place_id: input.pickup_place_id || null, p_drop_place_id: input.drop_place_id || null,
-    p_pickup_service_area_id: pickupServiceAreaId
-  }));
+  const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{
+    action:'publish_verified_sharing_one_way',vehicle_id:input.vehicleId,pickup:input.pickup,drop:input.dropLocation,
+    scheduled_at:input.departureAt,total_seats:input.totalSeats,pickup_latitude:input.pickup_latitude,pickup_longitude:input.pickup_longitude,
+    drop_latitude:input.drop_latitude,drop_longitude:input.drop_longitude,pickup_place_id:input.pickup_place_id,drop_place_id:input.drop_place_id,language:input.language||'hi'
+  }});
+  if(error||data?.error||!data?.trip_id)throw new Error(error?.message||data?.error||'Sharing departure could not be published');
+  return data.trip_id;
 }
 // Both directional departures are published in one database transaction.
 export async function createSharedTaxiRoundTrip(input, returning) {
@@ -1385,55 +1361,69 @@ export async function rejectHotelOwnerBooking(groupId) {
   return result(await supabase.rpc('hotel_owner_reject_booking', { p_group_id: groupId }));
 }
 
-// Hotel booking in-app voice call signaling. Media transport (WebRTC) is a separate native layer.
-export async function startHotelBookingCall(groupId, otherParticipantId) {
-  const user = await currentUser();
-  if (!groupId || !otherParticipantId || otherParticipantId === user.id) throw new Error('कॉल के लिए सही बुकिंग और दूसरा प्रतिभागी चुनें।');
-  return result(await supabase.from('hotel_booking_calls').insert({
-    booking_group_id: groupId, caller_id: user.id, callee_id: otherParticipantId, status: 'ringing'
-  }).select().single());
+// Hotel booking signaling only; native audio transport and real-device validation are still required.
+// The server derives both booking participants; client-supplied recipient IDs cannot authorize access.
+export async function startHotelBookingCall(groupId, _otherParticipantId) {
+  await currentUser();
+  if (!groupId) throw new Error('कॉल के लिए सही बुकिंग चुनें।');
+  return result(await supabase.rpc('start_hotel_voice_call', { p_group: groupId }));
 }
 
 export async function getIncomingHotelBookingCalls() {
-  const user = await currentUser();
-  return result(await supabase.from('hotel_booking_calls').select('*').eq('callee_id', user.id)
-    .eq('status', 'ringing').order('created_at', { ascending: false }));
+  await currentUser();
+  return result(await supabase.rpc('list_incoming_hotel_voice_calls'));
 }
 
 export async function updateHotelBookingCallStatus(callId, status) {
   await currentUser();
   if (!['accepted','rejected','ended','missed','failed'].includes(status)) throw new Error('कॉल स्थिति सही नहीं है।');
-  const patch = { status };
-  if (status === 'accepted') patch.answered_at = new Date().toISOString();
-  if (['rejected','ended','missed','failed'].includes(status)) patch.ended_at = new Date().toISOString();
-  return result(await supabase.from('hotel_booking_calls').update(patch).eq('id', callId).select().single());
+  return result(await supabase.rpc('update_hotel_voice_call', { p_call: callId, p_status: status }));
 }
 
-export async function sendHotelBookingCallSignal(callId, recipientId, signalType, payload = {}) {
-  const user = await currentUser();
+export async function sendHotelBookingCallSignal(callId, _recipientId, signalType, payload = {}) {
+  await currentUser();
   if (!['offer','answer','ice_candidate','hangup'].includes(signalType)) throw new Error('कॉल सिग्नल सही नहीं है।');
-  return result(await supabase.from('hotel_booking_call_signals').insert({
-    call_id: callId, sender_id: user.id, recipient_id: recipientId, signal_type: signalType, payload
-  }).select().single());
+  return result(await supabase.rpc('send_hotel_voice_signal', { p_call: callId, p_type: signalType, p_payload: payload }));
 }
 
-export async function subscribeToHotelBookingCall(callId, onSignal, onCallChange) {
-  const user = await currentUser();
-  const channel = supabase.channel(`hotel-call-${callId}-${user.id}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'hotel_booking_call_signals', filter: `call_id=eq.${callId}` }, event => {
-      if (event.new?.recipient_id === user.id) onSignal?.(event.new);
-    })
-    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'hotel_booking_calls', filter: `id=eq.${callId}` }, event => onCallChange?.(event.new))
-    .subscribe();
-  return () => supabase.removeChannel(channel);
+// Poll only while an explicitly mounted call screen owns this subscription.
+// Avoid direct table grants and fail closed on expired sessions or inaccessible bookings.
+function pollHotelVoice(read, intervalMs, onError) {
+  let stopped = false, timer;
+  async function tick() {
+    if (stopped) return;
+    try { if (await read(() => stopped) === false) { stopped = true; return; } }
+    catch (error) { stopped = true; onError?.(error); return; }
+    if (!stopped) timer = setTimeout(tick, intervalMs);
+  }
+  void tick();
+  return () => { stopped = true; clearTimeout(timer); };
 }
 
-export async function subscribeToIncomingHotelBookingCalls(onIncoming) {
-  const user = await currentUser();
-  const channel = supabase.channel(`hotel-incoming-calls-${user.id}`)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'hotel_booking_calls', filter: `callee_id=eq.${user.id}` }, event => onIncoming?.(event.new))
-    .subscribe();
-  return () => supabase.removeChannel(channel);
+export async function subscribeToHotelBookingCall(callId, onSignal, onCallChange, onError) {
+  await currentUser();
+  let cursor = 0, lastStatus;
+  return pollHotelVoice(async (stopped) => {
+    const call = result(await supabase.rpc('read_hotel_voice_call', { p_call: callId }));
+    if (stopped()) return false;
+    if (call.status !== lastStatus) { lastStatus = call.status; onCallChange?.(call); }
+    if (!['accepted','ringing'].includes(call.status)) return false;
+    const signals = result(await supabase.rpc('read_hotel_voice_signals', { p_call: callId, p_after: cursor })) || [];
+    for (const signal of signals) { if (stopped()) return false; onSignal?.(signal); cursor = signal.id; }
+    return true;
+  }, 3000, onError);
+}
+
+export async function subscribeToIncomingHotelBookingCalls(onIncoming, onError) {
+  await currentUser();
+  let seen = new Set();
+  return pollHotelVoice(async (stopped) => {
+    const calls = result(await supabase.rpc('list_incoming_hotel_voice_calls')) || [];
+    if (stopped()) return false;
+    for (const call of calls) if (!seen.has(call.id)) onIncoming?.(call);
+    seen = new Set(calls.map(call => call.id));
+    return true;
+  }, 5000, onError);
 }
 
 // ADMIN: existing secured RPCs perform approval changes.
@@ -1613,7 +1603,8 @@ export async function updateMyRoomInventory({ roomId, stayDate, availableCount, 
 }
 export async function createAdminFareRule(input) {
   await currentUser();
-  return result(await supabase.rpc('admin_save_fare_rule_v3', {
+  const mode=typeof input.vehicle_category==='string'&&/^(sharing|personal)_/.test(input.vehicle_category);
+  return result(await supabase.rpc(mode?'admin_save_mode_fare_rule_v4':'admin_save_fare_rule_v3', {
     p_rule_id: input.id || null,
     p_area_type: input.area_type,
     p_vehicle_category: input.vehicle_category,
@@ -1627,7 +1618,8 @@ export async function createAdminFareRule(input) {
     p_included_fare: Number(input.included_fare || 0),
     p_discount_percent: Number(input.discount_percent || 0),
     p_active_from: input.active_from ? new Date(input.active_from).toISOString() : new Date().toISOString(),
-    p_active: input.active !== false
+    p_active: input.active !== false,
+    ...(mode?{p_personal_booking_charge:Number(input.vehicle_category.startsWith('personal_')?input.personal_booking_charge||0:0)}:{})
   }));
 }
 

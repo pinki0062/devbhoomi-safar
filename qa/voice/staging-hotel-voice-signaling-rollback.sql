@@ -1,0 +1,30 @@
+-- Append to staging-hotel-identity-rollback.sql in the same transaction. Signaling only.
+SET LOCAL ROLE authenticated;
+DO $$DECLARE g uuid;c public.hotel_booking_calls%ROWTYPE;s public.hotel_booking_call_signals%ROWTYPE; day date:=(now() AT TIME ZONE 'Asia/Kolkata')::date+1;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000603',true);
+ g:=public.create_hotel_booking('00000000-0000-4000-8901-000000000602',day,day+1,2,'pay_at_hotel','[{"room_id":"00000000-0000-4000-8902-000000000602","quantity":1,"guests":2}]');
+ c:=public.start_hotel_voice_call(g);
+ IF c.caller_id<>'00000000-0000-4000-8900-000000000603' OR c.callee_id<>'00000000-0000-4000-8900-000000000602' OR c.status<>'ringing' THEN RAISE EXCEPTION 'Call participants not server derived';END IF;
+ IF (public.start_hotel_voice_call(g)).id<>c.id THEN RAISE EXCEPTION 'duplicate active call';END IF;
+ BEGIN PERFORM public.update_hotel_voice_call(c.id,'accepted');RAISE EXCEPTION 'caller answered its own call';EXCEPTION WHEN raise_exception THEN IF SQLERRM='caller answered its own call' THEN RAISE;END IF;END;
+ s:=public.send_hotel_voice_signal(c.id,'offer','{"sdp":"synthetic-only"}');
+ IF s.recipient_id<>c.callee_id THEN RAISE EXCEPTION 'wrong signaling recipient';END IF;
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000601',true);
+ BEGIN PERFORM public.start_hotel_voice_call(g);RAISE EXCEPTION 'unrelated admin joined call';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.read_hotel_voice_signals(c.id,0);RAISE EXCEPTION 'unrelated signaling read';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000602',true);
+ IF NOT EXISTS(SELECT 1 FROM public.list_incoming_hotel_voice_calls() q WHERE q.id=c.id) THEN RAISE EXCEPTION 'callee incoming call not visible';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.read_hotel_voice_signals(c.id,0) q WHERE q.id=s.id AND q.recipient_id=c.callee_id) THEN RAISE EXCEPTION 'offer not available to intended callee';END IF;
+ IF (public.update_hotel_voice_call(c.id,'accepted')).status<>'accepted' THEN RAISE EXCEPTION 'callee answer failed';END IF;
+ s:=public.send_hotel_voice_signal(c.id,'answer','{"sdp":"fixture-answer"}');
+ IF s.recipient_id<>c.caller_id THEN RAISE EXCEPTION 'answer wrong recipient';END IF;
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8900-000000000603',true);
+ IF NOT EXISTS(SELECT 1 FROM public.read_hotel_voice_signals(c.id,0) q WHERE q.id=s.id AND q.recipient_id=c.caller_id) THEN RAISE EXCEPTION 'answer missing';END IF;
+ IF (public.update_hotel_voice_call(c.id,'ended')).status<>'ended' THEN RAISE EXCEPTION 'end call failed';END IF;
+ BEGIN PERFORM public.send_hotel_voice_signal(c.id,'offer','{}');RAISE EXCEPTION 'ended call signaling accepted';EXCEPTION WHEN raise_exception THEN IF SQLERRM='ended call signaling accepted' THEN RAISE;END IF;END;
+ IF NOT public.cancel_hotel_booking(g) THEN RAISE EXCEPTION 'fixture cancellation failed';END IF;
+ BEGIN PERFORM public.read_hotel_voice_call(c.id);RAISE EXCEPTION 'cancelled booking still readable';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END$$;
+RESET ROLE;
+SELECT 'PASS: private booking-scoped signaling, caller/callee ownership, dedupe, offer/answer, terminal and cancelled gates; no voice media or numbers exchanged' AS voice_qa;
