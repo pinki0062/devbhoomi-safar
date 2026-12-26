@@ -1,5 +1,5 @@
 import React, {createContext,forwardRef,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
-import {Keyboard,Text,View,TextInput as NativeTextInput} from 'react-native';
+import {Keyboard,StatusBar,Text,View,TextInput as NativeTextInput} from 'react-native';
 import {FORM_HINT_COLOR} from './formGuidance.mjs';
 import {createFocusedInputController} from './focusedInputController.mjs';
 
@@ -31,18 +31,20 @@ export const DriverFocusedInput=forwardRef(function DriverFocusedInput({onFocus,
 // applies to every Android input, including custom registration and login.
 export function useDriverFocusController(scrollRef,enabled,scope){
   const [keyboardOpen,setKeyboardOpen]=useState(false);
+  const [keyboardOverlayInset,setKeyboardOverlayInset]=useState(0);
   const controller=useMemo(()=>createFocusedInputController({
     getScroll:()=>scrollRef.current,
     requestFrame:callback=>requestAnimationFrame(callback),
     cancelFrame:id=>cancelAnimationFrame(id),
     isKeyboardVisible:()=>Keyboard.isVisible?.()===true,
+    onOverlayInset:setKeyboardOverlayInset,
   }),[scrollRef]);
   useEffect(()=>{
     controller.reset();
     setKeyboardOpen(enabled && Keyboard.isVisible?.()===true);
     if(!enabled)return undefined;
     const show=Keyboard.addListener('keyboardDidShow',event=>{
-      controller.keyboardDidShow(event.endCoordinates?.height);
+      controller.keyboardDidShow(event.endCoordinates?.height,event.endCoordinates?.screenY,StatusBar.currentHeight||0);
       setKeyboardOpen(true);
     });
     const hide=Keyboard.addListener('keyboardDidHide',()=>{
@@ -55,5 +57,5 @@ export function useDriverFocusController(scrollRef,enabled,scope){
   const onLayout=useCallback(event=>controller.onLayout(event.nativeEvent.layout.height),[controller]);
   const onScroll=useCallback(event=>controller.onScroll(event.nativeEvent.contentOffset.y,event.nativeEvent.contentSize?.height),[controller]);
   const onContentSizeChange=useCallback((_width,height)=>controller.onContentSizeChange(height),[controller]);
-  return {context,keyboardOpen,onLayout,onScroll,onContentSizeChange,onScrollBeginDrag:controller.onScrollBeginDrag};
+  return {context,keyboardOpen,keyboardOverlayInset,onLayout,onScroll,onContentSizeChange,onScrollBeginDrag:controller.onScrollBeginDrag};
 }

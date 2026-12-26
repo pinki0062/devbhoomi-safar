@@ -42,7 +42,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = 'bc06dd5f40ca302893f5c8fe5cee95629777662b'
+          test "$(git rev-parse HEAD:App.js)" = '5cff6f8306c1f19607c4f98c6547411ef6a844be'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           git merge-base --is-ancestor dba2b776687aa735f2511939464edb4a29ae9e1a HEAD
@@ -64,7 +64,7 @@ jobs:
           test "$(git rev-parse HEAD:src/ui/ScrollingTicker.js)" = 'a180b19586c8d491871a46f4b1de4cb335342438'
           test "$(git rev-parse HEAD:src/ui/VehicleSelectionCard.js)" = '354cd74d7a8f7eee201bf045175048633c57c25c'
           test "$(git rev-parse HEAD:src/services/AdvertisementMedia.js)" = 'e4f78f58535250c1511fcf0a40cd914f080299d3'
-          test "$(git rev-parse HEAD:src/services/DriverFocusedInput.js)" = 'd9b8e6d7e986bb0fc3e4184b1619a6c4e7aa9ab8'
+          test "$(git rev-parse HEAD:src/services/DriverFocusedInput.js)" = '1b05273d9ba43bb726c1f196a22dd37d2d825f9f'
           test "$(git rev-parse HEAD:src/services/SosAlarmDuty.js)" = 'dfaaa1fac3a5624d592bd5e98c2cd7dff92e7fa5'
           test "$(git rev-parse HEAD:src/services/EmergencyButton.js)" = 'a387c3d8cdc65bf777ee8d115c3f98b277c0175e'
           test "$(git rev-parse HEAD:assets/dsafar_siren_notification.wav)" = '398f22c938c968bbc25ce0089b34891d7f355760'
@@ -190,7 +190,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = 'bc06dd5f40ca302893f5c8fe5cee95629777662b'
+          test "$(git rev-parse HEAD:App.js)" = '5cff6f8306c1f19607c4f98c6547411ef6a844be'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           test "$(git rev-parse HEAD:qa/maestro/run.py)" = 'c7d7cf01093f7afc24fbbb0273ffda9bde66f885'
@@ -251,6 +251,7 @@ jobs:
               private Rect headerBounds,footerBounds,tabsBounds;
               private JSONObject draftInputs=new JSONObject();
               private boolean imeVisible=false;
+              private Rect imeBounds;
               private int statusBottom=-1,navTop=-1;
               private final java.util.TreeSet<String> visibleControls=new java.util.TreeSet<>();
               private static final java.util.Set<String> SAFE_IDS=new java.util.HashSet<>(java.util.Arrays.asList(
@@ -273,21 +274,21 @@ jobs:
                       try {
                           String pkg=String.valueOf(n.getPackageName());
                           boolean visible=n.isVisibleToUser();
-                          if (visible && appLabels && APP.equals(pkg)) {
+                          if (appLabels && APP.equals(pkg)) {
                               String id=String.valueOf(n.getViewIdResourceName());
                               int slash=id.lastIndexOf('/');
                               if (slash>=0) id=id.substring(slash+1);
-                              if (SAFE_IDS.contains(id)) visibleControls.add(id);
+                              if (visible && SAFE_IDS.contains(id)) visibleControls.add(id);
                               Rect bounds=new Rect();n.getBoundsInScreen(bounds);
-                              if("dsafar-header".equals(id))headerBounds=bounds;
-                              if("dsafar-footer".equals(id))footerBounds=bounds;
-                              if("dsafar-bottom-tabs".equals(id))tabsBounds=bounds;
+                              if(visible&&"dsafar-header".equals(id))headerBounds=bounds;
+                              if(visible&&"dsafar-footer".equals(id))footerBounds=bounds;
+                              if(visible&&"dsafar-bottom-tabs".equals(id))tabsBounds=bounds;
                               if("dsafar-auth-phone".equals(id)||"dsafar-input-sender_name".equals(id)||"dsafar-input-receiver_name".equals(id)){
                                   try {
                                       // Only booleans for known dummy drafts, never raw input/phone values.
                                       String value=String.valueOf(n.getText());
                                       JSONObject state=new JSONObject();
-                                      state.put("focused",n.isFocused());
+                                      state.put("focused",n.isFocused());state.put("visible",visible);
                                       state.put("nonempty",n.getText()!=null&&!value.isEmpty());
                                       state.put("dummy_partial_matches",("dsafar-auth-phone".equals(id)?"123":"QA").equals(value));
                                       state.put("dummy_complete_matches",("dsafar-auth-phone".equals(id)?"12345":"dsafar-input-sender_name".equals(id)?"QA Sender":"QA Receiver").equals(value));
@@ -330,7 +331,7 @@ jobs:
                       int windows=0;
                       for(AccessibilityWindowInfo window:ui.getWindows()) {
                           windows++;
-                          if(window.getType()==AccessibilityWindowInfo.TYPE_INPUT_METHOD)imeVisible=true;
+                          if(window.getType()==AccessibilityWindowInfo.TYPE_INPUT_METHOD){imeVisible=true;imeBounds=new Rect();window.getBoundsInScreen(imeBounds);}
                           String title=String.valueOf(window.getTitle()).toLowerCase(Locale.ROOT).replace(" ","");
                           Rect winBounds=new Rect();window.getBoundsInScreen(winBounds);
                           if(title.contains("statusbar"))statusBottom=Math.max(statusBottom,winBounds.bottom);
@@ -353,6 +354,7 @@ jobs:
                       j.put("system_error_dialog",dialog);
                       j.put("visible_booking_controls",new org.json.JSONArray(visibleControls));
                       j.put("draft_input_states",draftInputs);j.put("ime_visible",imeVisible);
+                      if(imeBounds!=null)j.put("ime_bounds",new org.json.JSONArray(java.util.Arrays.asList(imeBounds.left,imeBounds.top,imeBounds.right,imeBounds.bottom)));
                       boolean safeObserved=headerBounds!=null&&footerBounds!=null&&tabsBounds!=null&&statusBottom>=0&&navTop>=0;
                       j.put("safe_area_observed",safeObserved);
                       boolean overlap=(headerBounds!=null&&statusBottom>=0&&headerBounds.top<statusBottom-1)||(footerBounds!=null&&navTop>=0&&footerBounds.bottom>navTop+1)||(tabsBounds!=null&&footerBounds!=null&&tabsBounds.bottom>footerBounds.top+1);
@@ -604,7 +606,7 @@ jobs:
           args=sys.argv[1:]
           if 'test' not in args: os.execv(real,[real]+args)
           flow=pathlib.Path(args[args.index('test')+1]).resolve()
-          allowed={'login-01','login-02','login-08','book-01','book-02','book-06','book-09','book-20','parcel-01','parcel-05','hotel-09','public-login','personal-stops','sharing-search','parcel','hotel-search','admin-login'}
+          allowed={'login-01','login-02','login-08','book-01','book-02','book-06','book-09','book-20','parcel-01','parcel-05','hotel-09','public-login','personal-stops','sharing-search','parcel','parcel-small','hotel-search','admin-login'}
           if flow.stem not in allowed: raise SystemExit('Unexpected diagnostic flow')
           qa=flow.parent.parent
           labels=set();control_ids=set()
@@ -678,12 +680,29 @@ jobs:
                       snapshot['system_error_dialog']=tree.get('system_error_dialog') is True
                       snapshot['draft_input_states']={k:v for k,v in tree.get('draft_input_states',{}).items() if k in control_ids}
                       snapshot['ime_visible']=tree.get('ime_visible') is True
+                      snapshot['ime_bounds']=tree.get('ime_bounds')
                   except (TypeError,ValueError):pass
               rc,window=call(['shell','dumpsys','window'])
               focus=[v for v in window.splitlines() if 'mCurrentFocus=' in v]
               snapshot['app_focused']=any('com.devbhoomisafar.app' in v for v in focus)
               snapshot['android_photo_picker_focused']=any('photopicker' in v.lower() or 'documentsui' in v.lower() for v in focus)
               snapshot['android_permission_dialog_focused']=any('permissioncontroller' in v.lower() for v in focus)
+              if flow.stem in ('public-login','parcel','parcel-small'):
+                  try:
+                      import io
+                      capture=subprocess.run(adb+['exec-out','screencap','-p'],capture_output=True,timeout=15,check=True)
+                      # Geometry-only screenshot; never upload raw screen.
+                      dest=qa.parent.parent/'qa-results'/('failure-'+os.environ.get('DSAFAR_DIAG_VARIANT','default')+'-'+flow.stem+'.png')
+                      dest.parent.mkdir(exist_ok=True)
+                      try:
+                          from PIL import Image,ImageFilter
+                          im=Image.open(io.BytesIO(capture.stdout)).convert('RGB')
+                          im=im.resize((24,48),Image.Resampling.BOX).resize(im.size,Image.Resampling.NEAREST).filter(ImageFilter.GaussianBlur(10))
+                          im.save(dest)
+                      except ImportError:
+                          subprocess.run(['convert','png:-','-resize','24x48!','-scale','480x960!','-blur','0x8',str(dest)],input=capture.stdout,check=True,capture_output=True,timeout=15)
+                      snapshot['redacted_failure_screenshot']=dest.name
+                  except Exception:snapshot['redacted_failure_screenshot']='NOT_AVAILABLE'
               rc,rawlog=call(['logcat','-d','-b','all','-v','threadtime'],45)
               snapshot['logcat_complete']=rc==0
               snapshot['app_anr']=bool(re.search(r'ANR in com\.devbhoomisafar\.app',rawlog))
@@ -696,8 +715,16 @@ jobs:
           PY
           chmod +x "$RUNNER_TEMP/dsafar-maestro-diag/maestro"
           export PATH="$RUNNER_TEMP/dsafar-maestro-diag:$PATH"
+          # Prove both previously failed keyboard cases first on this exact APK.
+          python3 qa/mobile/run_public_keyboard.py --targeted --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --confirm-disposable-staging --report qa-results/targeted-mobile-results.json
+          # Both targeted checks passed; run every original and new UI assertion.
+          set +e
           python3 qa/maestro/run.py --run --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --profile public --confirm-disposable-staging --report qa-results/public-results.json
+          public_rc=$?
           python3 qa/mobile/run_public_keyboard.py --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --confirm-disposable-staging --report qa-results/mobile-ui-results.json
+          mobile_rc=$?
+          set -e
+          test "$public_rc" -eq 0 && test "$mobile_rc" -eq 0
           SH
           chmod +x "$RUNNER_TEMP/dsafar-public-test.sh"
       - name: Run preserved 11 public probes plus mobile keyboard and responsive QA
@@ -722,6 +749,8 @@ jobs:
             qa-results/startup-*.png
             qa-results/public-results.json
             qa-results/mobile-ui-results.json
+            qa-results/targeted-mobile-results.json
             qa-results/diagnostics-*.json
+            qa-results/failure-*.png
           if-no-files-found: warn
           retention-days: 7

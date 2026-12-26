@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createFocusedInputController} from '../src/services/focusedInputController.mjs';
 
 function harness({height=700,offset=0,content=1600}={}) {
- let next=0,queue=new Map(),calls=[],delayed=[],delay=false,visible=false;
+ let next=0,queue=new Map(),calls=[],insets=[],delayed=[],delay=false,visible=false;
  const frame=fn=>{queue.set(++next,fn);return next;};
  const measured=fn=>delay?delayed.push(fn):fn();
  const flush=()=>{const items=[...queue.values()];queue.clear();items.forEach(fn=>fn());};
@@ -12,11 +12,11 @@ function harness({height=700,offset=0,content=1600}={}) {
   getNativeScrollRef:()=>({measureInWindow:cb=>measured(()=>cb(0,80,400,height))}),
   scrollTo:({y,animated})=>{calls.push({y,animated});offset=y;c.onScroll(offset,content);},
  };
- const c=createFocusedInputController({getScroll:()=>scroll,requestFrame:frame,cancelFrame:id=>queue.delete(id),isKeyboardVisible:()=>visible});
+ const c=createFocusedInputController({getScroll:()=>scroll,requestFrame:frame,cancelFrame:id=>queue.delete(id),isKeyboardVisible:()=>visible,onOverlayInset:value=>insets.push(value)});
  c.onLayout(height);c.onScroll(offset,content);
  const input=(contentY,h=48)=>({isFocused:()=>true,measureInWindow:cb=>measured(()=>cb(0,80+contentY-offset,300,h))});
- return {c,input,flush,flushMeasurements,calls,setDelay:v=>delay=v,
-  resize:v=>{height=v;c.onLayout(v);},show:(h=300)=>{visible=true;c.keyboardDidShow(h);},
+ return {c,input,flush,flushMeasurements,calls,insets,setDelay:v=>delay=v,
+  resize:v=>{height=v;c.onLayout(v);},show:(h=300,y,inset=0)=>{visible=true;c.keyboardDidShow(h,y,inset);},
   hide:()=>{visible=false;c.keyboardDidHide();},setOffset:v=>{offset=v;c.onScroll(v,content);}};
 }
 test('soft keyboard resize reveals only the hidden part for every input, never scrolls a visible field',()=>{
@@ -62,4 +62,26 @@ test('keyboard-open chrome removal remeasures the new visible viewport, not an I
  h.resize(250);h.show(300);h.resize(360);h.flush();
  assert.deepEqual(h.calls,[{y:260,animated:false}]);
  h.resize(700);h.hide();h.flush();assert.equal(h.calls.length,1);
+});
+
+test('authoritative IME top reserves only overlay scroll space, reveals bottom login and clears padding on hide',()=>{
+ const h=harness({height:700,offset:300,content:1000});h.c.focus(h.input(890));h.flush();
+ // Visually available field before opening IME, but original max offset is 300.
+ assert.deepEqual(h.calls,[]);
+ h.show(300,500,20);h.flush();
+ assert.deepEqual(h.insets,[300]);
+ // 80px viewport origin + 400px visible height, 12px safe gap.
+ // Must not clamp to the original content-height minus native-height (300).
+ assert.deepEqual(h.calls,[{y:550,animated:false}]);
+ h.c.onContentSizeChange(1300);h.flush();assert.equal(h.calls.length,1);
+ h.hide();h.flush();assert.deepEqual(h.insets,[300,0]);assert.equal(h.calls.length,1);
+});
+test('keyboard-open chrome removal to original full height does not masquerade as keyboard close',()=>{
+ const h=harness({height:700,offset:300,content:1500});h.c.focus(h.input(880));h.flush();
+ h.resize(360);h.show(300,480);h.resize(700);h.flush();
+ assert.deepEqual(h.insets,[300]);assert.deepEqual(h.calls,[{y:540,animated:false}]);
+});
+test('actual adjustResize already above IME needs no extra keyboard inset',()=>{
+ const h=harness();h.resize(400);h.show(300,500,20);h.c.focus(h.input(290));h.flush();
+ assert.deepEqual(h.insets,[]);assert.deepEqual(h.calls,[]);
 });

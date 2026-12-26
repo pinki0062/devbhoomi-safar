@@ -3,7 +3,7 @@
 import argparse,importlib.util,json,os,pathlib,re,subprocess,tempfile,time
 from datetime import datetime,timezone
 root=pathlib.Path(__file__).resolve().parents[2]
-p=argparse.ArgumentParser();p.add_argument('--apk',type=pathlib.Path,required=True);p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--device',required=True);p.add_argument('--report',type=pathlib.Path,required=True);p.add_argument('--confirm-disposable-staging',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--apk',type=pathlib.Path,required=True);p.add_argument('--receipt',type=pathlib.Path,required=True);p.add_argument('--device',required=True);p.add_argument('--report',type=pathlib.Path,required=True);p.add_argument('--confirm-disposable-staging',action='store_true');p.add_argument('--targeted',action='store_true');a=p.parse_args()
 assert a.confirm_disposable_staging and not a.report.exists()
 spec=importlib.util.spec_from_file_location('maestro_runner',root/'qa/maestro/run.py');r=importlib.util.module_from_spec(spec);spec.loader.exec_module(r)
 receipt,device=r.verify_candidate(a,r.check())
@@ -11,7 +11,7 @@ assert receipt['version_code']==384
 adb=['adb','-s',a.device]
 def call(*args,check=True,timeout=40):
  return subprocess.run(adb+list(args),capture_output=True,text=True,check=check,timeout=timeout)
-report={'candidate':receipt,'device':device,'acceptance':'NOT_CERTIFIED','cases':[],'safe_area':[],'external_blocked':['Local Taxi OFF','authenticated Driver/Hotel/Admin/OTP and Hotel booking fixture','physical Hindi IME and hardware siren/ads','gesture/three-button actual-device acceptance']}
+report={'candidate':receipt,'device':device,'acceptance':'NOT_CERTIFIED','scope':'targeted-two' if a.targeted else 'all-eight','cases':[],'safe_area':[],'external_blocked':['Local Taxi OFF','authenticated Driver/Hotel/Admin/OTP and Hotel booking fixture','physical Hindi IME and hardware siren/ads','gesture/three-button actual-device acceptance']}
 def save():
  a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(report,indent=2)+'\n');os.chmod(a.report,0o600)
 def probe_safe_area(variant):
@@ -32,7 +32,7 @@ def run(variant,names):
  ok=True
  for name in names:
   flow=root/'qa/mobile/keyboard'/('parcel-small.yaml' if variant=='small-large-font' and name=='parcel' else f'{name}.yaml')
-  env=dict(os.environ,DSAFAR_DIAG_VARIANT=variant)
+  env=dict(os.environ,DSAFAR_DIAG_VARIANT=('targeted-'+variant if a.targeted else variant))
   try:
    with tempfile.TemporaryDirectory(prefix='dsafar-keyboard-') as tmp:
     result=subprocess.run(['maestro','--device',a.device,'test',str(flow)],cwd=tmp,env=env,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=600)
@@ -51,7 +51,7 @@ def nav_current():
 original_nav=nav_current();report['navigation']={'default':original_nav or 'NOT_OBSERVED','alternate':'NOT_RUN'}
 ok=True
 try:
- ok=run('default',['public-login','personal-stops','sharing-search','parcel','hotel-search','admin-login'])
+ ok=run('default',['public-login'] if a.targeted else ['public-login','personal-stops','sharing-search','parcel','hotel-search','admin-login'])
  # Stop the app and IME before a resolution/overlay change, avoiding stale surfaces.
  call('shell','am','force-stop','com.devbhoomisafar.app')
  time.sleep(1)
@@ -65,7 +65,7 @@ try:
   report['navigation']['alternate']=alternate if changed.returncode==0 and nav_current()==alternate else 'BLOCKED_OR_UNVERIFIED'
  else:report['navigation']['alternate']='BLOCKED_OR_UNVERIFIED'
  time.sleep(4)
- ok=run('small-large-font',['public-login','parcel']) and ok
+ ok=run('small-large-font',['parcel'] if a.targeted else ['public-login','parcel']) and ok
 finally:
  if original_nav and nav_current()!=original_nav:call('shell','cmd','overlay','enable-exclusive','--category','--user','0',original_nav,check=False)
  call('shell','wm','size','reset',check=False)
