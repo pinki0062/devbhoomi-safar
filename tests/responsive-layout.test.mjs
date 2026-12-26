@@ -58,3 +58,12 @@ test('premium white/navy/sky/orange, Dashboard menu and role permission logic st
  assert.doesNotMatch(vehicle,/8.?10|seats|seat count/);
  assert.match(vehicle,/vehicleArt\[value\]/);assert.doesNotMatch(app,/assets\/vehicle3d\//);
 });
+test('Android IME temporarily frees fixed bottom chrome while keeping the same main ScrollView and safe area',()=>{
+ const app=read('App.js'),focus=read('src/services/DriverFocusedInput.js');
+ assert.match(app,/isHome && !inputFocus\.keyboardOpen && \(/);
+ assert.match(app,/!inputFocus\.keyboardOpen && <View testID="dsafar-footer"/);
+ assert.match(focus,/setKeyboardOpen\(true\)/);
+ assert.match(focus,/setKeyboardOpen\(false\)/);
+ assert.match(app,/key=\{page === 'declaration' \?/);
+ assert.match(app,/edges=\{\['top','bottom','left','right'\]\}/);
+});

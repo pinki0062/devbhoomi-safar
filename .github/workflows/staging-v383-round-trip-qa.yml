@@ -42,7 +42,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = '11ff8fd0c43d0d464fc5020f635ecbebdff1b1f5'
+          test "$(git rev-parse HEAD:App.js)" = 'bc06dd5f40ca302893f5c8fe5cee95629777662b'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           git merge-base --is-ancestor dba2b776687aa735f2511939464edb4a29ae9e1a HEAD
@@ -64,7 +64,7 @@ jobs:
           test "$(git rev-parse HEAD:src/ui/ScrollingTicker.js)" = 'a180b19586c8d491871a46f4b1de4cb335342438'
           test "$(git rev-parse HEAD:src/ui/VehicleSelectionCard.js)" = '354cd74d7a8f7eee201bf045175048633c57c25c'
           test "$(git rev-parse HEAD:src/services/AdvertisementMedia.js)" = 'e4f78f58535250c1511fcf0a40cd914f080299d3'
-          test "$(git rev-parse HEAD:src/services/DriverFocusedInput.js)" = '360d6f8b2422a4583306650f68cba4671df66a7d'
+          test "$(git rev-parse HEAD:src/services/DriverFocusedInput.js)" = 'd9b8e6d7e986bb0fc3e4184b1619a6c4e7aa9ab8'
           test "$(git rev-parse HEAD:src/services/SosAlarmDuty.js)" = 'dfaaa1fac3a5624d592bd5e98c2cd7dff92e7fa5'
           test "$(git rev-parse HEAD:src/services/EmergencyButton.js)" = 'a387c3d8cdc65bf777ee8d115c3f98b277c0175e'
           test "$(git rev-parse HEAD:assets/dsafar_siren_notification.wav)" = '398f22c938c968bbc25ce0089b34891d7f355760'
@@ -190,7 +190,7 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = '11ff8fd0c43d0d464fc5020f635ecbebdff1b1f5'
+          test "$(git rev-parse HEAD:App.js)" = 'bc06dd5f40ca302893f5c8fe5cee95629777662b'
           test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
           test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           test "$(git rev-parse HEAD:qa/maestro/run.py)" = 'c7d7cf01093f7afc24fbbb0273ffda9bde66f885'
@@ -249,12 +249,15 @@ jobs:
               private static final Pattern ERROR=Pattern.compile("close app|keeps stopping|isn.t responding|not responding",Pattern.CASE_INSENSITIVE);
               private boolean brand, english, hindi, dialog, incomplete;
               private Rect headerBounds,footerBounds,tabsBounds;
+              private JSONObject draftInputs=new JSONObject();
+              private boolean imeVisible=false;
               private int statusBottom=-1,navTop=-1;
               private final java.util.TreeSet<String> visibleControls=new java.util.TreeSet<>();
               private static final java.util.Set<String> SAFE_IDS=new java.util.HashSet<>(java.util.Arrays.asList(
                   "dsafar-one-way","dsafar-round-trip","dsafar-return-date","dsafar-return-time",
                   "dsafar-personal-add-stop","dsafar-personal-stop-1","dsafar-personal-stop-2","dsafar-personal-stop-3",
-                  "dsafar-header","dsafar-footer","dsafar-bottom-tabs"));
+                  "dsafar-header","dsafar-footer","dsafar-bottom-tabs",
+                  "dsafar-auth-phone","dsafar-input-sender_name","dsafar-input-receiver_name"));
               @Override public void onCreate(Bundle args) {
                   super.onCreate(args);
                   start();
@@ -279,6 +282,19 @@ jobs:
                               if("dsafar-header".equals(id))headerBounds=bounds;
                               if("dsafar-footer".equals(id))footerBounds=bounds;
                               if("dsafar-bottom-tabs".equals(id))tabsBounds=bounds;
+                              if("dsafar-auth-phone".equals(id)||"dsafar-input-sender_name".equals(id)||"dsafar-input-receiver_name".equals(id)){
+                                  try {
+                                      // Only booleans for known dummy drafts, never raw input/phone values.
+                                      String value=String.valueOf(n.getText());
+                                      JSONObject state=new JSONObject();
+                                      state.put("focused",n.isFocused());
+                                      state.put("nonempty",n.getText()!=null&&!value.isEmpty());
+                                      state.put("dummy_partial_matches",("dsafar-auth-phone".equals(id)?"123":"QA").equals(value));
+                                      state.put("dummy_complete_matches",("dsafar-auth-phone".equals(id)?"12345":"dsafar-input-sender_name".equals(id)?"QA Sender":"QA Receiver").equals(value));
+                                      state.put("bounds",new org.json.JSONArray(java.util.Arrays.asList(bounds.left,bounds.top,bounds.right,bounds.bottom)));
+                                      draftInputs.put(id,state);
+                                  }catch(org.json.JSONException ignored){}
+                              }
                           }
                           String[] fields={String.valueOf(n.getText()),String.valueOf(n.getContentDescription())};
                           if (visible) for (String value:fields) {
@@ -314,6 +330,7 @@ jobs:
                       int windows=0;
                       for(AccessibilityWindowInfo window:ui.getWindows()) {
                           windows++;
+                          if(window.getType()==AccessibilityWindowInfo.TYPE_INPUT_METHOD)imeVisible=true;
                           String title=String.valueOf(window.getTitle()).toLowerCase(Locale.ROOT).replace(" ","");
                           Rect winBounds=new Rect();window.getBoundsInScreen(winBounds);
                           if(title.contains("statusbar"))statusBottom=Math.max(statusBottom,winBounds.bottom);
@@ -335,6 +352,7 @@ jobs:
                       j.put("hindi_visible",hindi);
                       j.put("system_error_dialog",dialog);
                       j.put("visible_booking_controls",new org.json.JSONArray(visibleControls));
+                      j.put("draft_input_states",draftInputs);j.put("ime_visible",imeVisible);
                       boolean safeObserved=headerBounds!=null&&footerBounds!=null&&tabsBounds!=null&&statusBottom>=0&&navTop>=0;
                       j.put("safe_area_observed",safeObserved);
                       boolean overlap=(headerBounds!=null&&statusBottom>=0&&headerBounds.top<statusBottom-1)||(footerBounds!=null&&navTop>=0&&footerBounds.bottom>navTop+1)||(tabsBounds!=null&&footerBounds!=null&&tabsBounds.bottom>footerBounds.top+1);
@@ -601,7 +619,7 @@ jobs:
                   def collect(v):
                       if isinstance(v,dict):
                           if 'text' in v and isinstance(v['text'],str):labels.add(v['text'])
-                          if 'id' in v and isinstance(v['id'],str) and re.fullmatch(r'dsafar-[a-z0-9-]+',v['id']):control_ids.add(v['id'])
+                          if 'id' in v and isinstance(v['id'],str) and re.fullmatch(r'dsafar-[a-z0-9_-]+',v['id']):control_ids.add(v['id'])
                           for sub in v.values():collect(sub)
                       elif isinstance(v,list):
                           for sub in v:collect(sub)
@@ -649,16 +667,18 @@ jobs:
                       snapshot['available']=True;snapshot['known_labels']=sorted(k for k,v in needles.items() if v in values or k in values)
                   except ET.ParseError:pass
               call(['shell','rm','-f',path])
-              if not snapshot['available']:
-                  rc,probe=call(['shell','am','instrument','-w','-r','com.dsafar.qa.windowprobe/.WindowProbe'],45)
-                  result=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe=(\{.*\})\s*$',probe,re.M)
-                  if rc==0 and result:
-                      try:
-                          tree=json.loads(result.group(1))
-                          snapshot['independent_tree_available']=tree.get('hierarchy_available') is True
-                          snapshot['visible_booking_controls']=sorted(set(tree.get('visible_booking_controls',[])) & control_ids)
-                          snapshot['system_error_dialog']=tree.get('system_error_dialog') is True
-                      except (TypeError,ValueError):pass
+              # Independent input-focus and IME evidence on every failed probe.
+              rc,probe=call(['shell','am','instrument','-w','-r','com.dsafar.qa.windowprobe/.WindowProbe'],45)
+              result=re.search(r'^INSTRUMENTATION_RESULT: dsafar_window_probe=(\{.*\})\s*$',probe,re.M)
+              if rc==0 and result:
+                  try:
+                      tree=json.loads(result.group(1))
+                      snapshot['independent_tree_available']=tree.get('hierarchy_available') is True
+                      snapshot['visible_booking_controls']=sorted(set(tree.get('visible_booking_controls',[])) & control_ids)
+                      snapshot['system_error_dialog']=tree.get('system_error_dialog') is True
+                      snapshot['draft_input_states']={k:v for k,v in tree.get('draft_input_states',{}).items() if k in control_ids}
+                      snapshot['ime_visible']=tree.get('ime_visible') is True
+                  except (TypeError,ValueError):pass
               rc,window=call(['shell','dumpsys','window'])
               focus=[v for v in window.splitlines() if 'mCurrentFocus=' in v]
               snapshot['app_focused']=any('com.devbhoomisafar.app' in v for v in focus)

@@ -6715,7 +6715,7 @@ export default function App() {
         )}
       </ScrollView>
 
-      {isHome && (
+      {isHome && !inputFocus.keyboardOpen && (
         <View testID="dsafar-bottom-tabs" style={premiumLayout.bottomNav}>
           {[
             { key:'customer', icon:'👤', hi:'ग्राहक', en:'Customer' },
@@ -6733,9 +6733,11 @@ export default function App() {
           ))}
         </View>
       )}
-      <View testID="dsafar-footer" style={styles.footer}>
+      {/* Keep the full content viewport available while typing, especially on
+          small Android screens. Header, safe-area and form stay mounted. */}
+      {!inputFocus.keyboardOpen && <View testID="dsafar-footer" style={styles.footer}>
         <Text style={styles.footerText}>DEVBHOOMI SAFAR · Uttarakhand</Text>
-      </View>
+      </View>}
       </KeyboardAvoidingView>
     </SafeAreaView>
     </DriverFocusContext.Provider>

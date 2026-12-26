@@ -4,9 +4,12 @@ appId: com.devbhoomisafar.app
 - {"scrollUntilVisible":{"element":{"id":"dsafar-auth-phone"},"direction":"DOWN","timeout":45000}}
 - {"tapOn":{"id":"dsafar-auth-phone"}}
 - {"inputText":"123"}
+- {"extendedWaitUntil":{"visible":{"text":"123"},"timeout":10000}}
 - {"assertVisible":{"text":"123"}}
 - {"inputText":"45"}
+- {"extendedWaitUntil":{"visible":{"text":"12345"},"timeout":10000}}
 - {"assertVisible":{"text":"12345"}}
 - {"assertVisible":{"id":"dsafar-auth-phone"}}
 - "hideKeyboard"
+- {"extendedWaitUntil":{"visible":{"text":"12345"},"timeout":10000}}
 - {"assertVisible":{"text":"12345"}}

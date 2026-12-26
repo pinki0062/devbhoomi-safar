@@ -1,4 +1,4 @@
-import React, {createContext,forwardRef,useCallback,useContext,useEffect,useMemo,useRef} from 'react';
+import React, {createContext,forwardRef,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Keyboard,Text,View,TextInput as NativeTextInput} from 'react-native';
 import {FORM_HINT_COLOR} from './formGuidance.mjs';
 import {createFocusedInputController} from './focusedInputController.mjs';
@@ -30,6 +30,7 @@ export const DriverFocusedInput=forwardRef(function DriverFocusedInput({onFocus,
 // Historic export name is retained for existing imports; the controller now
 // applies to every Android input, including custom registration and login.
 export function useDriverFocusController(scrollRef,enabled,scope){
+  const [keyboardOpen,setKeyboardOpen]=useState(false);
   const controller=useMemo(()=>createFocusedInputController({
     getScroll:()=>scrollRef.current,
     requestFrame:callback=>requestAnimationFrame(callback),
@@ -38,14 +39,21 @@ export function useDriverFocusController(scrollRef,enabled,scope){
   }),[scrollRef]);
   useEffect(()=>{
     controller.reset();
+    setKeyboardOpen(enabled && Keyboard.isVisible?.()===true);
     if(!enabled)return undefined;
-    const show=Keyboard.addListener('keyboardDidShow',event=>controller.keyboardDidShow(event.endCoordinates?.height));
-    const hide=Keyboard.addListener('keyboardDidHide',controller.keyboardDidHide);
+    const show=Keyboard.addListener('keyboardDidShow',event=>{
+      controller.keyboardDidShow(event.endCoordinates?.height);
+      setKeyboardOpen(true);
+    });
+    const hide=Keyboard.addListener('keyboardDidHide',()=>{
+      controller.keyboardDidHide();
+      setKeyboardOpen(false);
+    });
     return ()=>{controller.reset();show.remove();hide.remove();};
   },[controller,enabled,scope]);
   const context=useMemo(()=>enabled?{focus:controller.focus,blur:controller.blur}:null,[enabled,controller]);
   const onLayout=useCallback(event=>controller.onLayout(event.nativeEvent.layout.height),[controller]);
   const onScroll=useCallback(event=>controller.onScroll(event.nativeEvent.contentOffset.y,event.nativeEvent.contentSize?.height),[controller]);
   const onContentSizeChange=useCallback((_width,height)=>controller.onContentSizeChange(height),[controller]);
-  return {context,onLayout,onScroll,onContentSizeChange,onScrollBeginDrag:controller.onScrollBeginDrag};
+  return {context,keyboardOpen,onLayout,onScroll,onContentSizeChange,onScrollBeginDrag:controller.onScrollBeginDrag};
 }

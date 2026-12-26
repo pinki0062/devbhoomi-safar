@@ -66,6 +66,11 @@ export function createFocusedInputController({getScroll,requestFrame,cancelFrame
         // old offset or issue a scroll; let native clamp only if necessary.
         invalidate();
         if(height>=s.fullHeight-1){s.resized=false;s.fullHeight=height;s.closing=true;}
+        else if(s.keyboard && s.input && !s.manual){
+          // Bottom chrome can be removed after keyboardDidShow; this grows the
+          // still-resized viewport without closing the IME. Re-measure once.
+          s.closing=false;reveal();
+        }
       }
     },
     onScroll(y,contentHeight){

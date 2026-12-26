@@ -57,3 +57,9 @@ test('Android IME without keyboard event is handled by actual viewport shrink',(
  const h=harness();h.c.focus(h.input(570));h.flush();h.resize(400);h.flush();
  assert.deepEqual(h.calls,[{y:230,animated:false}]);
 });
+test('keyboard-open chrome removal remeasures the new visible viewport, not an IME close',()=>{
+ const h=harness();h.c.focus(h.input(560));h.flush();
+ h.resize(250);h.show(300);h.resize(360);h.flush();
+ assert.deepEqual(h.calls,[{y:260,animated:false}]);
+ h.resize(700);h.hide();h.flush();assert.equal(h.calls.length,1);
+});
