@@ -38,15 +38,24 @@ export async function setAdminPlatformService(serviceKey, enabled, customerMessa
 }
 
 
+export async function getLaunchCommerceSettings() {
+  await currentUser(); return result(await supabase.rpc('get_launch_commerce_settings'));
+}
+export async function updatePassengerInsuranceTarget(value) {
+  await currentUser(); const amount=Number(value); if(!Number.isInteger(amount)||amount<1||amount>100000000)throw new Error('Valid proposed cover required');
+  return result(await supabase.rpc('set_passenger_insurance_target',{p_target_inr:amount}));
+}
 export async function getDriverSubscriptionOverview() {
   const user = await currentUser();
+  const commerce=await getLaunchCommerceSettings().catch(()=>null);
+  const enabled=commerce?.subscriptions_enabled===true;
   const [plans, subscription, payments] = await Promise.all([
-    supabase.from('subscription_plans').select('id,name,duration_days,price_inr').eq('active', true).order('duration_days'),
+    enabled?supabase.from('subscription_plans').select('id,name,duration_days,price_inr').eq('active', true).order('duration_days'):Promise.resolve({data:[],error:null}),
     supabase.from('driver_subscriptions').select('*').eq('driver_id', user.id).maybeSingle(),
     supabase.from('subscription_payments').select('id,plan_id,amount_inr,status,created_at,paid_at').eq('driver_id', user.id).order('created_at', { ascending: false }).limit(20)
   ]);
   if (plans.error) throw plans.error; if (subscription.error) throw subscription.error; if (payments.error) throw payments.error;
-  return { plans: plans.data || [], subscription: subscription.data || null, payments: payments.data || [] };
+  return { enabled, plans: plans.data || [], subscription: subscription.data || null, payments: payments.data || [] };
 }
 export async function requestDriverSubscription(planId) {
   await currentUser();
