@@ -433,7 +433,7 @@ export default function App() {
   const mainScrollRef = useRef(null);
   // Reset old Home scroll position on public booking navigation, never during input editing.
   useEffect(() => {
-    if (!['outstation','personal','sharing','parcel'].includes(page)) return undefined;
+    if (!['outstation','personal','sharing','sharingSearch','parcel'].includes(page)) return undefined;
     const frame = requestAnimationFrame(() => mainScrollRef.current?.scrollTo({ y:0, animated:false }));
     return () => cancelAnimationFrame(frame);
   }, [page]);
@@ -2495,6 +2495,44 @@ export default function App() {
       <Text style={styles.cardSub}>{lang==='hi'?'अभी एक तरफ़ की यात्रा बुक करें।':'One-way bookings are available now.'}</Text>
     </View>
   );
+
+  // The public route form does not require a session. Fetching actual trips does.
+  const confirmSharingSearchService = async () => {
+    const rows = await getPlatformServiceSettings();
+    if (Array.isArray(rows) && rows.length) setPlatformServices(rows);
+    if (!Array.isArray(rows) || !rows.some(row => row.service_key === 'sharing_taxi' && row.enabled === true)) {
+      Alert.alert(lang === 'hi' ? 'सेवा शीघ्र शुरू होगी' : 'Coming soon', lang === 'hi' ? 'शेयरिंग टैक्सी सेवा Devbhoomi Safar पर शीघ्र शुरू होगी।' : 'Sharing taxi service will be available soon on Devbhoomi Safar.');
+      return false;
+    }
+    return true;
+  };
+  const openSharingSearch = () => runBusy(async () => {
+    if (role !== 'customer') throw friendlyError('denied');
+    if (!(await confirmSharingSearchService())) return;
+    setRemoteItems([]);
+    setSharingSeatTrip(null);
+    setSharingSeatMap([]);
+    setSharingSelectedSeatCodes([]);
+    setSharingPassengerDetails({});
+    go('sharingSearch');
+  });
+  const searchSharingRoute = () => runBusy(async () => {
+    if (!String(form.pickup || '').trim() || !String(form.drop || '').trim() || !form.date) throw friendlyError('sharing_search_required');
+    const requestedDate = new Date(`${form.date}T00:00:00`);
+    if (Number.isNaN(requestedDate.getTime()) || requestedDate < new Date(new Date().setHours(0,0,0,0))) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
+    if (role !== 'customer') throw friendlyError('denied');
+    if (!(await confirmSharingSearchService())) return;
+    const { data: authSnapshot, error: authError } = await supabase.auth.getSession();
+    if (authError) throw authError;
+    if (!authSnapshot?.session?.user) throw friendlyError('login');
+    // The backend also verifies the current authenticated user before its trip RPC.
+    const rows = await getAvailableSharedTrips();
+    setRemoteItems(rows || []);
+    setForm(old => ({ ...old, sharing_searched: true }));
+    setSharingSeatTrip(null);
+    setSharingSeatMap([]);
+    setSharingSelectedSeatCodes([]);
+  });
 
   const renderForm = () => {
     let fields = [];
@@ -5687,7 +5725,7 @@ export default function App() {
       return <>
         <Text style={[styles.sectionTitle, role === 'admin' && { backgroundColor:'#EAF5FB', borderLeftWidth:4, borderLeftColor:ADMIN_ORANGE, borderRadius:10, paddingHorizontal:12, paddingVertical:8, overflow:'hidden' }]}>Sharing Taxi · उपलब्ध सीटों वाली Outstation गाड़ियाँ</Text>
         <Text style={styles.cardSub}>गाड़ी का पूरा रूट किराया तय रहेगा। निर्धारित प्रस्थान समय तक जितनी सीटें Confirm होंगी, उसी संख्या से किराया बाँटा जाएगा।</Text>
-        <Button title={lang === 'hi' ? 'उपलब्ध Sharing Taxi खोजें' : 'Find available Sharing Taxis'} onPress={submit} />
+        <Button title={lang === 'hi' ? 'उपलब्ध Sharing Taxi खोजें' : 'Find available Sharing Taxis'} onPress={openSharingSearch} />
       </>;
     }
     if (page === 'sharingSearch') {
@@ -5714,17 +5752,7 @@ export default function App() {
         <Text style={styles.cardSub}>DEPARTURE DATE · यात्रा की तारीख</Text>
         {renderField('date')}
         </View>
-        <Button title={lang === 'hi' ? 'गाड़ियाँ खोजें' : 'Search available taxis'} onPress={() => runBusy(async () => {
-          if (!String(form.pickup || '').trim() || !String(form.drop || '').trim() || !form.date) throw friendlyError('sharing_search_required');
-          const requestedDate = new Date(`${form.date}T00:00:00`);
-          if (Number.isNaN(requestedDate.getTime()) || requestedDate < new Date(new Date().setHours(0,0,0,0))) throw new Error('यात्रा की तारीख आज या भविष्य की रखें।');
-          const rows = await getAvailableSharedTrips();
-          setRemoteItems(rows || []);
-          setForm(old => ({ ...old, sharing_searched: true }));
-          setSharingSeatTrip(null);
-          setSharingSeatMap([]);
-          setSharingSelectedSeatCodes([]);
-        })} />
+        <Button title={lang === 'hi' ? 'गाड़ियाँ खोजें' : 'Search available taxis'} onPress={searchSharingRoute} />
         {autoRouteStatus ? <Text style={styles.cardSub}>{autoRouteStatus}</Text> : null}
         {mapRoutePoints.length > 1 && mapRouteCenter ? <View style={{marginTop:10,marginBottom:10,borderRadius:14,overflow:'hidden',borderWidth:1,borderColor:'#DCE7EF'}}>
           <Text style={[styles.sectionTitle,{paddingHorizontal:10,paddingTop:8}]}>{lang==='hi'?'Sharing का सड़क Route':'Sharing road route'}</Text>
