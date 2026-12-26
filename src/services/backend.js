@@ -3,6 +3,7 @@ import { makePhotoUploadKey, identifyPhoto } from './photoBinary.mjs';
 import { identifyDocument, matchesFileSignature, decodeGeneratedPng } from './storageBinary.mjs';
 import { readStorageFile } from './storageFile';
 import { friendlyError } from './userFacingErrors.mjs';
+import {routeResponseError} from './routeResponseError.mjs';
 import { validateRoomDraft } from './hotelRoomDetails.mjs';
 // Devbhoomi Safar backend service layer.
 // Configure src/services/supabase.js before using these methods.
@@ -155,8 +156,7 @@ export async function createTaxiBooking(input) {
       language: input.language || 'hi'
     }
   });
-  if (error) throw new Error(error.message || 'Server-side Google Maps route verification failed.');
-  if (data?.error) throw new Error(data.error);
+  if (error||data?.error) throw await routeResponseError(error,data,input.language||'hi');
   if (!data?.bookingId) throw new Error('Server ने Taxi Booking ID नहीं लौटाई।');
   return data;
 }
@@ -192,7 +192,7 @@ export async function publishMyPersonalOutstationRoute(input) {
     pickup_place_id:input.pickupPlaceId,drop_place_id:input.dropPlaceId,pickup_latitude:input.pickupLatitude,pickup_longitude:input.pickupLongitude,
     drop_latitude:input.dropLatitude,drop_longitude:input.dropLongitude,scheduled_at:input.departureAt,language:input.language||'hi'
   }});
-  if(error||data?.error||!data?.route_id)throw new Error(error?.message||data?.error||'Personal route could not be published');
+  if(error||data?.error||!data?.route_id)throw await routeResponseError(error,data,input.language||'hi');
   return data.route_id;
 }
 export async function getMyPersonalOutstationRoutes() {
@@ -490,7 +490,7 @@ export async function createSharedTaxiTrip(input) {
     scheduled_at:input.departureAt,total_seats:input.totalSeats,pickup_latitude:input.pickup_latitude,pickup_longitude:input.pickup_longitude,
     drop_latitude:input.drop_latitude,drop_longitude:input.drop_longitude,pickup_place_id:input.pickup_place_id,drop_place_id:input.drop_place_id,language:input.language||'hi'
   }});
-  if(error||data?.error||!data?.trip_id)throw new Error(error?.message||data?.error||'Sharing departure could not be published');
+  if(error||data?.error||!data?.trip_id)throw await routeResponseError(error,data,input.language||'hi');
   return data.trip_id;
 }
 // Both directional departures are published in one database transaction.
@@ -502,19 +502,19 @@ export async function createSharedTaxiRoundTrip(input, returning) {
     pickup_latitude:input.pickup_latitude,pickup_longitude:input.pickup_longitude,drop_latitude:input.drop_latitude,drop_longitude:input.drop_longitude,
     pickup_place_id:input.pickup_place_id,drop_place_id:input.drop_place_id,language:input.language||'hi'
   }});
-  if(error||data?.error||!data?.outbound_trip_id||!data?.return_trip_id) throw new Error(data?.error||error?.message||'Round-trip publication failed.');
+  if(error||data?.error||!data?.outbound_trip_id||!data?.return_trip_id) throw await routeResponseError(error,data,input.language||'hi');
   return data;
 }
 export async function quotePersonalRoundTrip(input) {
   await currentUser();
   const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{...input,action:'quote_personal_round_trip'}});
-  if(error||data?.error||!data?.round_trip||!data?.availability_id) throw new Error(data?.error||error?.message||'Round-trip fare unavailable.');
+  if(error||data?.error||!data?.round_trip||!data?.availability_id) throw await routeResponseError(error,data,input.language||'hi');
   return data;
 }
 export async function bookPersonalRoundTrip(input,quote) {
   await currentUser();
   const {data,error}=await supabase.functions.invoke('google-maps-proxy',{body:{...input,action:'book_personal_round_trip',expected_availability:quote.availability_id,expected_total:Number(quote.total_fare)}});
-  if(error||data?.error||!data?.bookingId||!data?.fareQuote?.round_trip) throw new Error(data?.error||error?.message||'Round-trip booking failed.');
+  if(error||data?.error||!data?.bookingId||!data?.fareQuote?.round_trip) throw await routeResponseError(error,data,input.language||'hi');
   return data;
 }
 export async function getAvailableSharingRoundTrips() {

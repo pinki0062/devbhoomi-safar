@@ -1,4 +1,5 @@
 import {createSosAlarmMonitor} from './sosAlarmCore.mjs';
+import {createSirenRamp} from './sirenRamp.mjs';
 const $=id=>document.getElementById(id);
 const demo=new URL(location.href).searchParams.get('demo')==='1';
 const config=globalThis.DSAFAR_SOS_CONFIG;
@@ -6,10 +7,13 @@ const stageURL='https://skjrjqavyarvvqbuveyn.supabase.co';
 const key=config?.publishableKey;
 const validConfig=config?.url===stageURL&&typeof key==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)&&globalThis.supabase?.createClient;
 const client=!demo&&validConfig?globalThis.supabase.createClient(stageURL,key,{auth:{persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}}):null;
-const audio=new Audio('./dsafar_emergency.wav');audio.preload='auto';
+const audio=new Audio('./dsafar_siren_steady.wav');audio.preload='auto';
+const ramp=createSirenRamp({setGain:gain=>{audio.volume=gain;}});
+let continuous=false;
 let confirmedUser=null,monitor=null,channel=null,failed=false,demoOpen=0,loginEpoch=0,incidentsEpoch=0;
-function clearSound(){audio.pause();audio.currentTime=0;}
-async function ring(){audio.currentTime=0;await audio.play();}
+function clearSound(){continuous=false;ramp.stop();audio.pause();audio.currentTime=0;}
+async function ring(){if(continuous&&!audio.paused)return;clearSound();continuous=true;audio.loop=true;ramp.begin();try{await audio.play();}catch(error){clearSound();throw error;}}
+async function soundTest(){clearSound();audio.loop=false;audio.volume=.38;await audio.play();}
 function display(s){
   $('alarmPanel').classList.toggle('urgent',s.open>0);
   $('alarmPanel').classList.toggle('stale',s.status==='stale'||s.status==='denied');
@@ -19,6 +23,8 @@ function display(s){
   $('lastSync').textContent=s.lastSuccess?'Last verified: '+new Date(s.lastSuccess).toLocaleTimeString():'Server से जाँच बाकी है।';
   $('warning').textContent=s.soundError?'Emergency audio नहीं चला। Sound Test और Backup Monitor जाँचें।':s.status==='stale'?'Server स्थिति पुरानी है। इस स्क्रीन को all clear न मानें।':s.status==='denied'?'Safety permission उपलब्ध नहीं है। दोबारा लॉगिन करें।':'';
   $('stopDuty').hidden=!s.running;
+  $('silenceLocal').hidden=!(s.open>0);$('silenceLocal').disabled=Boolean(s.silenced);
+  if(s.silenced)$('soundMessage').textContent='इस console की आवाज बंद है; SOS incident खुला है।';
   if(s.status==='denied'){failed=true;$('heard').hidden=true;void logout(true);}
 }
 async function rpc(name,args={},signal){
@@ -30,6 +36,7 @@ async function rpc(name,args={},signal){
 function startDuty(){
   if(!confirmedUser&&!demo||failed)return;
   if(monitor)return;
+  clearSound();
   monitor=createSosAlarmMonitor({fetchSummary:({signal})=>rpc('admin_get_sos_incident_summary',{},signal),ring,clearAlarm:clearSound,report:display});
   monitor.start();$('heard').hidden=true;$('soundMessage').textContent='Duty शुरू। Server की पुष्टि होने तक SOS Pending रहेगा।';
   if(client&&confirmedUser){channel=client.channel('desktop-sos-'+confirmedUser).on('postgres_changes',{event:'INSERT',schema:'public',table:'notifications',filter:'user_id=eq.'+confirmedUser},p=>{if(p?.new?.entity_type==='sos_incident'){void monitor?.refresh({hint:true});void loadIncidents();}}).subscribe();}
@@ -86,16 +93,17 @@ async function loadIncidents(){
 $('loginForm').addEventListener('submit',login);
 $('soundTest').addEventListener('click',async()=>{
   $('heard').hidden=true;
-  try{await ring();$('soundMessage').textContent='क्या Emergency बीप सुनाई दी? सुनने पर ही Duty शुरू करें।';$('heard').hidden=false;}
+  try{await soundTest();$('soundMessage').textContent='क्या Emergency बीप सुनाई दी? सुनने पर ही Duty शुरू करें।';$('heard').hidden=false;}
   catch{$('soundMessage').textContent='आवाज नहीं चली। Browser और speaker permission जाँचें।';}
 });
 $('heard').addEventListener('click',startDuty);
+$('silenceLocal').addEventListener('click',()=>monitor?.silenceLocal());
 $('stopDuty').addEventListener('click',()=>{if(confirm('क्या दूसरा अधिकृत monitoring device तैयार है?')){stopDuty();$('soundMessage').textContent='Duty बंद है।';}});
 $('logout').addEventListener('click',()=>void logout());
 $('refresh').addEventListener('click',()=>{void monitor?.refresh({hint:true});void loadIncidents();});
 $('simulate').addEventListener('click',()=>{if(demo){demoOpen++;void monitor?.refresh();}});
 $('demoAck').addEventListener('click',()=>{if(demo){demoOpen=Math.max(0,demoOpen-1);void monitor?.refresh();}});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&monitor)void monitor.refresh({hint:true});});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&monitor){ramp.refresh();void monitor.refresh({hint:true});}});
 if(demo){$('mode').textContent='DEMO · NO LIVE DATA';$('loginCard').hidden=true;$('monitor').hidden=false;$('demoControls').hidden=false;$('logout').hidden=true;void loadIncidents();}
 else if(!client){$('loginBtn').disabled=true;$('loginMessage').textContent='Staging build configuration उपलब्ध नहीं है।';}
 else client.auth.onAuthStateChange((event,session)=>{if(confirmedUser&&(!session?.user||session.user.id!==confirmedUser||event==='SIGNED_OUT')){setTimeout(()=>void logout(true),0);}});

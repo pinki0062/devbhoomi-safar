@@ -1,5 +1,7 @@
+import {ResponsiveText as Text} from '../ui/ResponsivePrimitives';
+import {registrationBase,premium} from '../ui/premiumTravelTheme';
 import React,{useEffect,useRef,useState} from 'react';
-import {View,Text,Image,TouchableOpacity,StyleSheet,ActivityIndicator} from 'react-native';
+import {View,Image,TouchableOpacity,StyleSheet,ActivityIndicator} from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import {DriverFocusedInput as Input} from '../services/DriverFocusedInput';
@@ -110,4 +112,4 @@ export default function HotelRegistration({lang,form,setForm,renderField,load,su
  <Text style={s.note}>{L('जाँच पूरी होने पर ही होटल और कमरे ग्राहक को दिखेंगे।','Hotel and rooms are visible to customers only after verification.')}</Text>
  </View>;
 }
-const s=StyleSheet.create({card:{borderWidth:1,borderColor:'#DCE7EF',borderRadius:16,padding:14,backgroundColor:'#fff',gap:8},title:{fontSize:21,fontWeight:'900',color:'#103B5C'},heading:{fontSize:15,fontWeight:'800',color:'#103B5C',marginTop:5},note:{fontSize:13,color:'#52697B'},input:{borderWidth:1,borderColor:'#B8CCE0',borderRadius:10,minHeight:46,padding:10,color:'#17212B',backgroundColor:'#fff'},row:{flexDirection:'row',flexWrap:'wrap',gap:6},action:{padding:10,borderRadius:10,backgroundColor:'#126A9A',alignItems:'center'},selected:{backgroundColor:'#FFE8D0',borderWidth:1,borderColor:'#C57628'},actionText:{fontWeight:'700',color:'#fff'},slot:{padding:10,borderWidth:1,borderColor:'#DCE7EF',borderRadius:12,gap:8},option:{padding:8,borderWidth:1,borderColor:'#DCE7EF',borderRadius:8},thumb:{width:108,gap:3},image:{width:108,height:85,backgroundColor:'#F2F7FB',borderRadius:8},error:{color:'#B3261E',fontWeight:'700'}});
+const s=StyleSheet.create({...registrationBase,option:{padding:8,borderWidth:1,borderColor:premium.border,borderRadius:8},thumb:{width:108,gap:3},image:{width:108,height:85,backgroundColor:"#FFFFFF",borderRadius:8}});

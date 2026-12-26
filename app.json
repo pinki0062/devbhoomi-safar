@@ -35,7 +35,7 @@
         "FOREGROUND_SERVICE_LOCATION"
       ],
       "package": "com.devbhoomisafar.app",
-      "versionCode": 383,
+      "versionCode": 384,
       "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
@@ -65,7 +65,8 @@
         "expo-notifications",
         {
           "sounds": [
-            "./assets/dsafar_emergency.wav"
+            "./assets/dsafar_emergency.wav",
+            "./assets/dsafar_siren_notification.wav"
           ]
         }
       ],

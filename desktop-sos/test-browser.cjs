@@ -21,10 +21,24 @@ const {chromium}=require(process.env.PLAYWRIGHT_CORE_PATH||'playwright');
  assert.equal(await page.locator('#alarmPanel').evaluate(e=>e.classList.contains('urgent')),true);
  await page.waitForFunction(()=>window.testPlayCount>=2);
  if(process.env.DESKTOP_SCREENSHOT)await page.screenshot({path:process.env.DESKTOP_SCREENSHOT});
+ await page.getByRole('button',{name:'केवल इस console की आवाज बंद करें'}).click();
+ assert.equal(await page.locator('#openCount').textContent(),'1');
+ assert.equal(await page.locator('#silenceLocal').isDisabled(),true);
+ await page.getByRole('button',{name:'Demo SOS बनाएँ'}).click();
+ await page.waitForFunction(()=>document.getElementById('openCount').textContent==='2'&&!document.getElementById('silenceLocal').disabled);
+ await page.getByRole('button',{name:'Demo SOS स्वीकार करें'}).click();
  await page.getByRole('button',{name:'Demo SOS स्वीकार करें'}).click();
  await page.waitForFunction(()=>document.getElementById('openCount').textContent==='0');
  assert.equal(await page.locator('#alarmPanel').evaluate(e=>e.classList.contains('urgent')),false);
- await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ for(const width of [320,360,390,768,1024,1440]){
+   await page.setViewportSize({width,height:844});
+   for(const size of [16,24,32]){
+     await page.evaluate(n=>document.documentElement.style.fontSize=n+'px',size);
+     await page.evaluate(()=>{document.getElementById('soundMessage').textContent='लंबा हिंदी विवरण — long English emergency warning and identifier TEST-ABCDEFGHIJKLMN0123456789'.repeat(3);});
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'No overflow at '+width+'px '+size+'px');
+     assert.equal(await page.evaluate(()=>Array.from(document.querySelectorAll('button:not([hidden]),input:not([hidden])')).filter(e=>e.getClientRects().length).every(e=>{const r=e.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1;})),true);
+   }
+ }
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
  console.log('PASS: desktop simulated sound test, duty, red alarm, acknowledgement, responsive layout, zero hosted network requests');
  }finally{await browser.close()}

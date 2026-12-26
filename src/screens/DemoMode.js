@@ -1,5 +1,7 @@
+import {ResponsiveText as Text} from '../ui/ResponsivePrimitives';
+import {responsiveColumnWidth} from '../ui/responsiveGeometry.mjs';
 import React, { useMemo, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, StyleSheet, Alert } from 'react-native';
+import { View, TouchableOpacity, ScrollView, StyleSheet, Alert, useWindowDimensions } from 'react-native';
 
 // Local-only fixtures. This screen intentionally makes no Supabase/Auth/Storage/network calls.
 const vehicles = [
@@ -20,6 +22,7 @@ const hotels = [
 const money = n => '₹' + Math.round(n).toLocaleString('en-IN');
 
 export default function DemoMode({ onExit }) {
+  const {width,fontScale}=useWindowDimensions();const statWidth=responsiveColumnWidth(width,fontScale,2);
   const [tab,setTab]=useState('customer');
   const [mode,setMode]=useState('Sharing');
   const [terrain,setTerrain]=useState('plain');
@@ -92,7 +95,7 @@ export default function DemoMode({ onExit }) {
     </>}
     {tab==='hotel'&&<><Text style={s.heading}>Demo Hotel Owner Panel</Text>{hotels.map(h=><Card key={h.id}><Text style={s.name}>{h.name}</Text><Text style={s.meta}>{h.place} · {h.rooms} rooms</Text><Text style={s.fare}>{money(h.rate)} / night</Text><Text style={s.meta}>Owner verification and room inventory are sample-only.</Text></Card>)}</>}
     {tab==='admin'&&<>
-      <Text style={s.heading}>Demo Admin Overview</Text><View style={s.stats}><View style={s.stat}><Text style={s.count}>{vehicles.length}</Text><Text style={s.meta}>Demo Vehicles</Text></View><View style={s.stat}><Text style={s.count}>{demoDrivers.length}</Text><Text style={s.meta}>Demo Drivers</Text></View><View style={s.stat}><Text style={s.count}>{summary.bookings}</Text><Text style={s.meta}>Taxi Bookings</Text></View><View style={s.stat}><Text style={s.count}>{summary.reservations}</Text><Text style={s.meta}>Hotel Reservations</Text></View><View style={s.stat}><Text style={s.count}>{summary.sos}</Text><Text style={s.meta}>Demo SOS Logs</Text></View></View>
+      <Text style={s.heading}>Demo Admin Overview</Text><View style={s.stats}><View style={[s.stat,{width:statWidth}]}><Text style={s.count}>{vehicles.length}</Text><Text style={s.meta}>Demo Vehicles</Text></View><View style={[s.stat,{width:statWidth}]}><Text style={s.count}>{demoDrivers.length}</Text><Text style={s.meta}>Demo Drivers</Text></View><View style={[s.stat,{width:statWidth}]}><Text style={s.count}>{summary.bookings}</Text><Text style={s.meta}>Taxi Bookings</Text></View><View style={[s.stat,{width:statWidth}]}><Text style={s.count}>{summary.reservations}</Text><Text style={s.meta}>Hotel Reservations</Text></View><View style={[s.stat,{width:statWidth}]}><Text style={s.count}>{summary.sos}</Text><Text style={s.meta}>Demo SOS Logs</Text></View></View>
       <Text style={s.heading}>Taxi Booking Records</Text>{bookings.length?bookings.map(b=><Card key={b.id}><Text style={s.name}>{b.id} · {b.status}</Text><Text style={s.meta}>{b.from} → {b.to} · {b.mode}</Text><Text style={s.meta}>{b.vehicle} · {b.distance} km · {money(b.fare)}</Text></Card>):<Text style={s.meta}>अभी कोई Demo booking नहीं।</Text>}
       <Text style={s.heading}>SOS Safety Log</Text>{sos.length?sos.map(x=><Card key={x.id}><Text style={s.name}>{x.id}</Text><Text style={s.meta}>{x.time} · {x.status}</Text></Card>):<Text style={s.meta}>अभी कोई Demo SOS नहीं।</Text>}
       <Text style={s.heading}>Admin controls — Demo only</Text><Card><Text style={s.meta}>Driver approval, fare master, live dispatch, real-time GPS, insurer confirmation और push delivery यहाँ live नहीं हैं। इन्हें वास्तविक backend से जोड़ने का कोई प्रयास इस Demo में नहीं किया जाता।</Text></Card>

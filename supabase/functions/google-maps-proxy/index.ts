@@ -87,6 +87,19 @@ Deno.serve(async (req: Request) => {
     const cleanStops = stops.map((s: any) => ({ address: String(s?.address || "").trim(), place_id: String(s?.place_id || "").trim(), latitude: s?.latitude ?? null, longitude: s?.longitude ?? null }));
     if (cleanStops.some((s: any) => !s.address || s.address.length > 300 || ((s.latitude === null) !== (s.longitude === null)) || (s.latitude !== null && !validPoint(s.latitude, s.longitude)))) return json({ error: "किसी Stop की लोकेशन सही नहीं है।" }, 400);
     if ((["publish_sharing_round_trip","publish_verified_sharing_one_way","publish_verified_personal_route"].includes(action) || (action === "create_taxi_booking" && String(body.booking_type || "") !== "outstation_personal")) && cleanStops.length) return json({ error: "बीच के Stops केवल Outstation Personal में जोड़ें।" }, 400);
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const adminClient = serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+    // No provider request is useful when this operation requires certified
+    // geographic boundaries and none exist. This preflight never replaces the
+    // exact point-in-polygon checks below, and does not expose area records.
+    const needsVerifiedArea = ['publish_sharing_round_trip','quote_personal_round_trip','book_personal_round_trip','publish_verified_sharing_one_way','publish_verified_personal_route'].includes(action) ||
+      (action==='route' && body.resolve_pickup_area===true);
+    if (needsVerifiedArea) {
+      if(!adminClient)return json({error:'Service area verification unavailable',code:'ROUTE_AREA_READINESS_UNAVAILABLE'},503);
+      const {count,error}=await adminClient.from('service_areas').select('id',{count:'exact',head:true}).eq('active',true).not('boundary_geojson','is',null);
+      if(error||count===null)return json({error:'Service area verification unavailable',code:'ROUTE_AREA_READINESS_UNAVAILABLE'},503);
+      if(count===0)return json({error:'Service area boundaries are not verified',code:'PICKUP_AREA_VERIFICATION_UNAVAILABLE'},503);
+    }
     async function routeFor(body: any, pickup: string, drop: string, cleanStops: any[]) {
     let route: any = null;
     let routeGeometry: any = null;
@@ -167,8 +180,7 @@ Deno.serve(async (req: Request) => {
     const outbound = await routeFor(body,pickup,drop,cleanStops);
     if (outbound instanceof Response) return outbound;
     const { distanceKm, durationText, durationMinutes, meters, provider, routeGeometry, originPoint, destinationPoint, resolvedStops } = outbound;
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const adminClient = serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
+
     async function verifiedArea(point: any) {
       if (!adminClient || !validPoint(point?.latitude,point?.longitude)) return null;
       const {data,error}=await adminClient.rpc("resolve_round_trip_service_area",{p_lat:point.latitude,p_lng:point.longitude});
@@ -217,10 +229,10 @@ Deno.serve(async (req: Request) => {
     if (["publish_sharing_round_trip", "quote_personal_round_trip", "book_personal_round_trip"].includes(action)) {
       if (!adminClient) return json({error:"Server booking credentials are not configured"},503);
       const outAt=Date.parse(String(body.scheduled_at||"")), returnAt=Date.parse(String(body.return_at||""));
-      if (!Number.isFinite(outAt)||!Number.isFinite(returnAt)||outAt<Date.now()||returnAt<outAt+durationMinutes*60000) return json({error:"Return departure must be after the outbound journey"},400);
+      if (!Number.isFinite(outAt)||!Number.isFinite(returnAt)||outAt<Date.now()||returnAt<outAt+durationMinutes*60000) return json({error:"Return departure must be after the outbound journey",code:"ROUTE_RETURN_TIME_INVALID"},400);
       const outArea=await verifiedArea(originPoint), returnArea=await verifiedArea(destinationPoint);
       if (!outArea||!returnArea) return json({error:"Both pickup and return service areas must be verified",code:"PICKUP_AREA_VERIFICATION_UNAVAILABLE"},503);
-      for (const s of resolvedStops) if (!await verifiedArea(s)) return json({error:"Every intermediate stop requires a verified service area"},422);
+      for (const s of resolvedStops) if (!await verifiedArea(s)) return json({error:"Every intermediate stop requires a verified service area",code:"ROUTE_STOP_UNVERIFIED"},422);
       const reverseBody={...body,pickup_latitude:destinationPoint.latitude,pickup_longitude:destinationPoint.longitude,drop_latitude:originPoint.latitude,drop_longitude:originPoint.longitude,pickup_place_id:body.drop_place_id,drop_place_id:body.pickup_place_id,stops:[]};
       const reverse=await routeFor(reverseBody,drop,pickup,[]);
       if (reverse instanceof Response) return reverse;

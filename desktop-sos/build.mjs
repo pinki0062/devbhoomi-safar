@@ -21,7 +21,8 @@ if(mode==='staging'){
 fs.mkdirSync(path.join(target,'vendor'),{recursive:true});
 for(const f of files)fs.copyFileSync(path.join(root,'desktop-sos',f),path.join(target,f));
 fs.copyFileSync(path.join(root,'src/services/sosAlarmCore.mjs'),path.join(target,'sosAlarmCore.mjs'));
-fs.copyFileSync(path.join(root,'assets/dsafar_emergency.wav'),path.join(target,'dsafar_emergency.wav'));
+fs.copyFileSync(path.join(root,'src/services/sirenRamp.mjs'),path.join(target,'sirenRamp.mjs'));
+fs.copyFileSync(path.join(root,'assets/dsafar_siren_steady.wav'),path.join(target,'dsafar_siren_steady.wav'));
 if(mode==='staging')fs.copyFileSync(vendor,path.join(target,'vendor/supabase.js'));
 else fs.writeFileSync(path.join(target,'vendor/supabase.js'),'// Demo: no network SDK.\n');
 fs.writeFileSync(path.join(target,'config.js'),'globalThis.DSAFAR_SOS_CONFIG='+JSON.stringify(config)+';\n');

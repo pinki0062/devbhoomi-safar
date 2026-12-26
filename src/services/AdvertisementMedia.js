@@ -4,6 +4,7 @@ import {Image as ExpoImage} from 'expo-image';
 import {VideoView,useVideoPlayer} from 'expo-video';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {AD_FRAME_ASPECT_RATIO,adMediaFit} from './adMediaFit.mjs';
+import ScrollingTicker from '../ui/ScrollingTicker';
 
 const fill=StyleSheet.absoluteFillObject;
 const thumbnailCache=new Map();
@@ -90,7 +91,7 @@ export function AdvertisementVideo({uri,muted,onToggleMute,emergencyActive,lang,
 }
 
 // Admin selects a draft slide without changing the persisted files or rotation.
-export function AdvertisementPreview({items,caption='',lang='hi',emergencyActive=false,collapsed=false}){
+export function AdvertisementPreview({items,caption='',lang='hi',emergencyActive=false,collapsed=false,reduceMotion=false}){
  const [open,setOpen]=useState(!collapsed),[selected,setSelected]=useState(null),[muted,setMuted]=useState(true);
  if(!items?.length)return null;
  const item=items.find(entry=>entry.uri===selected)||items[0];
@@ -103,7 +104,7 @@ export function AdvertisementPreview({items,caption='',lang='hi',emergencyActive
   {open?<>
    <Text style={s.previewTitle}>{lang==='hi'?'Customer preview · 810 × 450':'Customer preview · 810 × 450'}</Text>
    {item.kind==='video'?<AdvertisementVideo key={item.uri} uri={item.uri} muted={muted||emergencyActive} emergencyActive={emergencyActive} onToggleMute={()=>setMuted(v=>!v)} lang={lang} autoPlay={!collapsed}/>:<AdvertisementImage key={item.uri} uri={item.uri}/>}
-   {caption?<View style={s.caption}><Text style={s.captionText} numberOfLines={1}>{caption}</Text></View>:null}
+   {caption?<View style={s.caption}><ScrollingTicker testID="admin-poster-ticker-preview" messages={[caption]} textStyle={s.captionText} reduceMotion={reduceMotion} draft/></View>:null}
    {items.length>1?<View style={s.navigation}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Previous advertisement preview" onPress={()=>step(-1)} style={s.previewButton}><Text style={s.previewLabel}>‹</Text></TouchableOpacity><Text>{index+1}/{items.length}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel="Next advertisement preview" onPress={()=>step(1)} style={s.previewButton}><Text style={s.previewLabel}>›</Text></TouchableOpacity></View>:null}
   </>:null}
  </View>;

@@ -28,12 +28,12 @@ test('no playback completion times out safely and releases',async()=>{
 test('synchronous player errors release resources',async()=>{
  const f=fixture({throwOnPlay:true});await assert.rejects(f.output.ring(),/speaker failed/);assert.equal(f.counts().releases,1);
 });
-test('foreground alarm is local boosted audio; background remains a separate one-shot notification',()=>{
+test('foreground alarm is continuous with local sound ramp; background remains a separate one-shot notification',()=>{
  const s=readFileSync(new URL('../src/services/SosAlarmDuty.js',import.meta.url),'utf8');
- assert.match(s,/createVideoPlayer\(require\('\.\.\/\.\.\/assets\/dsafar_emergency_local_loud\.wav'\)\)/);
+ assert.match(s,/createSound\(/);assert.match(s,/if\(continuous\)return/);assert.match(s,/dsafar_siren_notification\.wav/);
  assert.match(s,/player\.volume=1;player\.muted=false;player\.loop=false/);
- assert.match(s,/await output\.current\.ring\(\)/);
- assert.match(s,/seconds:15,repeats:false,channelId:SOS_ALARM_CHANNEL/);
+ assert.match(s,/await output\.current\.testRing\(\)/);
+ assert.match(s,/seconds:15,repeats:false,channelId:ESCALATING_TEST_CHANNEL/);
  assert.match(s,/केवल schedule होना आवाज आने की पुष्टि नहीं है/);
  assert.match(s,/हाँ, ड्यूटी शुरू करें/);
  assert.equal((s.match(/scheduleNotificationAsync\(/g)||[]).length,1);

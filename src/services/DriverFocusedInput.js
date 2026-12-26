@@ -18,7 +18,7 @@ export const DriverFocusedInput=forwardRef(function DriverFocusedInput({onFocus,
   const input=<NativeTextInput {...props} ref={attach}
     placeholderTextColor={placeholderTextColor || FORM_HINT_COLOR}
     accessibilityLabel={accessibilityLabel || fieldTitle || props.placeholder}
-    style={[props.style,props.multiline?{textAlignVertical:'top'}:null]}
+    style={[{minWidth:0,maxWidth:'100%',flexShrink:1},props.style,props.multiline?{textAlignVertical:'top'}:null]}
     onFocus={controller ? event=>{controller.focus(inputRef.current);onFocus?.(event);} : onFocus}
     onBlur={controller ? event=>{controller.blur(inputRef.current);onBlur?.(event);} : onBlur}/>;
   return fieldTitle ? <View style={{marginBottom:8}}>

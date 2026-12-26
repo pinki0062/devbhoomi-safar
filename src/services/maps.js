@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import { supabase } from './supabase';
+import {routeResponseError} from './routeResponseError.mjs';
 
 function formatAddress(parts = []) { return parts.filter(Boolean).join(', '); }
 
@@ -66,8 +67,7 @@ export async function getCurrentPickupAddress() {
 }
 async function callGoogleMapsProxy(payload) {
   const { data, error } = await supabase.functions.invoke('google-maps-proxy', { body: payload });
-  if (error) throw new Error(error.message || 'Google Maps request failed');
-  if (data?.error) throw new Error(data.error);
+  if(error||data?.error)throw await routeResponseError(error,data,payload.language||'hi');
   return data;
 }
 export async function getDrivingRoute(pickup, drop, coordinates = {}, language = 'hi', stops = [], options = {}) {

@@ -1,4 +1,4 @@
-name: Staging v383 round trip candidate and protected regression QA
+name: Staging v384 consolidated premium mobile fixes and regression QA
 on:
   push:
     branches:
@@ -42,19 +42,44 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = 'd659a47d02bc7249117b97b0ec0f67d77dba931c'
-          test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '3628537ab05cc4f000444090cff0363995578616'
-          test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '2f67ab7b81880d29af9b9d256f1cb008cb687238'
+          test "$(git rev-parse HEAD:App.js)" = '11ff8fd0c43d0d464fc5020f635ecbebdff1b1f5'
+          test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
+          test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           git merge-base --is-ancestor dba2b776687aa735f2511939464edb4a29ae9e1a HEAD
           node <<'NODE'
           const fs=require('fs');
           const app=require('./app.json').expo;
           const code=fs.readFileSync('src/services/supabase.js','utf8');
-          if(app.android.package!=='com.devbhoomisafar.app' || app.android.versionCode!==383) throw Error('Unexpected app identity');
+          if(app.android.package!=='com.devbhoomisafar.app' || app.android.versionCode!==384) throw Error('Unexpected app identity');
           if(!code.includes("https://skjrjqavyarvvqbuveyn.supabase.co") || code.includes('azxlgjqxhncamdykdzjn')) throw Error('Not staging-only source');
           if(!fs.existsSync('package-lock.json')) throw Error('Lockfile missing');
           NODE
-          git diff --exit-code f32219b4172388314ad251f76e0c530da30e9621 HEAD -- src/data src/ui assets package.json package-lock.json
+          # Original commercial/data/art assets stay unchanged. New approved artwork and sirens are pinned.
+          git diff --exit-code f32219b4172388314ad251f76e0c530da30e9621 HEAD -- src/data assets ':(exclude)assets/vehicles-premium/**' ':(exclude)assets/dsafar_siren_notification.wav' ':(exclude)assets/dsafar_siren_steady.wav'
+          test "$(git rev-parse HEAD:package.json)" = '31c0b9c7510ee080b9535f612ea4d2be80ffc700'
+          test "$(git rev-parse HEAD:package-lock.json)" = 'fb2e6f421501054b5dcaa27a63c287edcd2f0f9c'
+          test "$(git rev-parse HEAD:app.json)" = 'e60d26546c63ce3b900b6949a79833115f85b91c'
+          test "$(git rev-parse HEAD:src/ui/premiumTravelTheme.js)" = 'f2c19eb35c1c0989c1763a3783293932c31106ef'
+          test "$(git rev-parse HEAD:src/ui/ResponsivePrimitives.js)" = 'c46f7ecf97d13482bdc7cb9132cc20f66d5d5e7e'
+          test "$(git rev-parse HEAD:src/ui/ScrollingTicker.js)" = 'a180b19586c8d491871a46f4b1de4cb335342438'
+          test "$(git rev-parse HEAD:src/ui/VehicleSelectionCard.js)" = '354cd74d7a8f7eee201bf045175048633c57c25c'
+          test "$(git rev-parse HEAD:src/services/AdvertisementMedia.js)" = 'e4f78f58535250c1511fcf0a40cd914f080299d3'
+          test "$(git rev-parse HEAD:src/services/DriverFocusedInput.js)" = '360d6f8b2422a4583306650f68cba4671df66a7d'
+          test "$(git rev-parse HEAD:src/services/SosAlarmDuty.js)" = 'dfaaa1fac3a5624d592bd5e98c2cd7dff92e7fa5'
+          test "$(git rev-parse HEAD:src/services/EmergencyButton.js)" = 'a387c3d8cdc65bf777ee8d115c3f98b277c0175e'
+          test "$(git rev-parse HEAD:assets/dsafar_siren_notification.wav)" = '398f22c938c968bbc25ce0089b34891d7f355760'
+          test "$(git rev-parse HEAD:assets/dsafar_siren_steady.wav)" = 'e0dc231e953d23dfb65b5e4ae36148d02e70459d'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/auto.webp)" = 'e1f15e6b4a0a0513da4e4094267b82a7935301a0'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/bike.webp)" = '718784ac9325be5e6ece29879a8eb59b5c8dfada'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/bolero.webp)" = '35e824652787eded3beffce1003bdcda1557c227'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/car.webp)" = '77fd5f78e57c7a9276a4d14b67237218bd85b430'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/ertiga.webp)" = 'ff57e104692be33739b9715ac7ff6e38922ca640'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/scooter.webp)" = 'c232cff81d6b8bc601d93886b879d232ef40036b'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/sedan.webp)" = 'db49a9b7d4f4fe55a9f4404c83577746c7fa4da0'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/sharing_car.webp)" = 'b42c4c17a26952f7e900a6fe417faa0dba1762db'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/suv.webp)" = '008e83a47862e1d300a96439f44915373f2532d3'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/tempo_traveller.webp)" = '018e2f5bf1878dd0ac0f3810d3a1d7918602c53d'
+          test "$(git rev-parse HEAD:assets/vehicles-premium/van.webp)" = 'cc30fecf59d269d5fd6a9f22295ae6a17aac3b8c'
           git merge-base --is-ancestor f32219b4172388314ad251f76e0c530da30e9621 HEAD
           python3 qa/maestro/run.py --check
       - name: Install locked dependencies
@@ -67,6 +92,19 @@ jobs:
           node -e "const fs=require('fs'),p=require('@babel/parser');for(const f of ['App.js','index.js','src/services/backend.js','src/services/supabase.js','src/ui/premiumTravelTheme.js']){p.parse(fs.readFileSync(f,'utf8'),{sourceType:'unambiguous',plugins:['jsx','typescript']});console.log(f+' syntax OK')}"
       - name: Run source and regression gates
         run: node --test tests/*.test.mjs scripts/test-sharing-search-gate.mjs
+      - name: Desktop responsive SOS demo smoke (mock audio, no external traffic)
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="$(command -v google-chrome || command -v chromium || true)"
+          if test -z "$chrome"; then echo 'BLOCKED: desktop browser unavailable'; exit 0; fi
+          npm install --prefix "$RUNNER_TEMP/dsafar-pw" playwright-core --no-audit --no-fund
+          node desktop-sos/build.mjs --demo
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory desktop-sos-dist > "$RUNNER_TEMP/desktop-demo-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8766/ >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_CORE_PATH="$RUNNER_TEMP/dsafar-pw/node_modules/playwright-core" CHROME_BIN="$chrome" node desktop-sos/test-browser.cjs
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install --clean
       - name: Build a single signed Staging test APK
@@ -85,15 +123,15 @@ jobs:
           test -s "$apk"
           "$sdk/apksigner" verify "$apk"
           "$sdk/aapt" dump badging "$apk" > "$RUNNER_TEMP/dsafar-badging.txt"
-          grep -F "package: name='com.devbhoomisafar.app' versionCode='383'" "$RUNNER_TEMP/dsafar-badging.txt"
+          grep -F "package: name='com.devbhoomisafar.app' versionCode='384'" "$RUNNER_TEMP/dsafar-badging.txt"
           mkdir -p staging-candidate
           cp "$apk" staging-candidate/devbhoomi-safar-staging.apk
           "$sdk/apksigner" verify --print-certs "$apk" > staging-candidate/signature-verification.txt
           python3 - <<'PY'
           import json,pathlib
-          original=82415142
+          original=74809588
           candidate=pathlib.Path('staging-candidate/devbhoomi-safar-staging.apk').stat().st_size
-          report={'baseline_commit':'a8ff2a789bc9fa193293179fa12b674ee5e8f5d2','baseline_apk_bytes':original,'candidate_apk_bytes':candidate,'difference_bytes':candidate-original,'reduction_percent':round((original-candidate)*100/original,2),'android_release_minify':True,'android_release_shrink_resources':True,'acceptance':'NOT_CERTIFIED'}
+          report={'baseline_commit':'9b69190c9d4e9e52f8997e8cbfdca474f8266fd6','baseline_apk_bytes':original,'candidate_apk_bytes':candidate,'difference_bytes':candidate-original,'reduction_percent':round((original-candidate)*100/original,2),'android_release_minify':True,'android_release_shrink_resources':True,'acceptance':'NOT_CERTIFIED'}
           pathlib.Path('staging-candidate/apk-size-comparison.json').write_text(json.dumps(report,indent=2)+'\n')
           print(report)
           PY
@@ -113,14 +151,14 @@ jobs:
               assert any(n.startswith('lib/x86_64/') and n.endswith('.so') for n in entries), 'Emulator ABI missing'
               assert any(n.startswith('lib/arm64-v8a/') and n.endswith('.so') for n in entries), 'ARM64 ABI missing'
           with apk.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
-          receipt=dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=383,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
+          receipt=dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=384,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
           pathlib.Path('staging-candidate/build-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
           print('Verified staging candidate SHA-256:',sha)
           PY
       - name: Save the verified test candidate
         uses: actions/upload-artifact@v6
         with:
-          name: DSafar-Staging-v383-Maestro-Candidate
+          name: DSafar-Staging-v384-Maestro-Candidate
           path: staging-candidate/
           if-no-files-found: error
           retention-days: 7
@@ -143,7 +181,7 @@ jobs:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
       - uses: actions/download-artifact@v7
         with:
-          name: DSafar-Staging-v383-Maestro-Candidate
+          name: DSafar-Staging-v384-Maestro-Candidate
           path: staging-candidate
       - name: Verify same-run candidate and preserved QA scope
         shell: bash
@@ -152,17 +190,17 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           # This consolidated testing candidate must include the verified Steps 6–12 checkpoint.
           git merge-base --is-ancestor 096db8a8c27bf60603b21ce137aa62c344b18654 HEAD
-          test "$(git rev-parse HEAD:App.js)" = 'd659a47d02bc7249117b97b0ec0f67d77dba931c'
-          test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '3628537ab05cc4f000444090cff0363995578616'
-          test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '2f67ab7b81880d29af9b9d256f1cb008cb687238'
+          test "$(git rev-parse HEAD:App.js)" = '11ff8fd0c43d0d464fc5020f635ecbebdff1b1f5'
+          test "$(git rev-parse HEAD:src/screens/DriverRegistration.js)" = '5a6ec6ffb92e64ca15d6f2d02190684967e87116'
+          test "$(git rev-parse HEAD:src/screens/HotelRegistration.js)" = '8b69dade8b6399c0c049ad14954a6eb53846a057'
           test "$(git rev-parse HEAD:qa/maestro/run.py)" = 'c7d7cf01093f7afc24fbbb0273ffda9bde66f885'
           python3 qa/maestro/run.py --check
           python3 - <<'PY'
           import json,hashlib,os,pathlib
           r=json.load(open('staging-candidate/build-receipt.json'))
           with pathlib.Path('staging-candidate/devbhoomi-safar-staging.apk').open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
-          assert r==dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=383,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
-          print('Trusted same-run v383 candidate receipt verified')
+          assert r==dict(sha256=sha,source_commit=os.environ['GITHUB_SHA'],version_code=384,package='com.devbhoomisafar.app',staging_project_ref='skjrjqavyarvvqbuveyn')
+          print('Trusted same-run v384 candidate receipt verified')
           PY
       - name: Install official Maestro CLI and check Android tools
         shell: bash
@@ -197,6 +235,7 @@ jobs:
           import android.app.UiAutomation;
           import android.accessibilityservice.AccessibilityServiceInfo;
           import android.os.Bundle;
+          import android.graphics.Rect;
           import android.os.SystemClock;
           import android.view.accessibility.AccessibilityNodeInfo;
           import android.view.accessibility.AccessibilityWindowInfo;
@@ -209,10 +248,13 @@ jobs:
               private static final String APP="com.devbhoomisafar.app";
               private static final Pattern ERROR=Pattern.compile("close app|keeps stopping|isn.t responding|not responding",Pattern.CASE_INSENSITIVE);
               private boolean brand, english, hindi, dialog, incomplete;
+              private Rect headerBounds,footerBounds,tabsBounds;
+              private int statusBottom=-1,navTop=-1;
               private final java.util.TreeSet<String> visibleControls=new java.util.TreeSet<>();
               private static final java.util.Set<String> SAFE_IDS=new java.util.HashSet<>(java.util.Arrays.asList(
                   "dsafar-one-way","dsafar-round-trip","dsafar-return-date","dsafar-return-time",
-                  "dsafar-personal-add-stop","dsafar-personal-stop-1","dsafar-personal-stop-2","dsafar-personal-stop-3"));
+                  "dsafar-personal-add-stop","dsafar-personal-stop-1","dsafar-personal-stop-2","dsafar-personal-stop-3",
+                  "dsafar-header","dsafar-footer","dsafar-bottom-tabs"));
               @Override public void onCreate(Bundle args) {
                   super.onCreate(args);
                   start();
@@ -233,6 +275,10 @@ jobs:
                               int slash=id.lastIndexOf('/');
                               if (slash>=0) id=id.substring(slash+1);
                               if (SAFE_IDS.contains(id)) visibleControls.add(id);
+                              Rect bounds=new Rect();n.getBoundsInScreen(bounds);
+                              if("dsafar-header".equals(id))headerBounds=bounds;
+                              if("dsafar-footer".equals(id))footerBounds=bounds;
+                              if("dsafar-bottom-tabs".equals(id))tabsBounds=bounds;
                           }
                           String[] fields={String.valueOf(n.getText()),String.valueOf(n.getContentDescription())};
                           if (visible) for (String value:fields) {
@@ -268,6 +314,10 @@ jobs:
                       int windows=0;
                       for(AccessibilityWindowInfo window:ui.getWindows()) {
                           windows++;
+                          String title=String.valueOf(window.getTitle()).toLowerCase(Locale.ROOT).replace(" ","");
+                          Rect winBounds=new Rect();window.getBoundsInScreen(winBounds);
+                          if(title.contains("statusbar"))statusBottom=Math.max(statusBottom,winBounds.bottom);
+                          if(title.contains("navigationbar"))navTop=navTop<0?winBounds.top:Math.min(navTop,winBounds.top);
                           AccessibilityNodeInfo winRoot=window.getRoot();
                           if(winRoot!=null) visit(winRoot,false);
                           else if(window.isActive() || window.isFocused()) incomplete=true;
@@ -285,6 +335,16 @@ jobs:
                       j.put("hindi_visible",hindi);
                       j.put("system_error_dialog",dialog);
                       j.put("visible_booking_controls",new org.json.JSONArray(visibleControls));
+                      boolean safeObserved=headerBounds!=null&&footerBounds!=null&&tabsBounds!=null&&statusBottom>=0&&navTop>=0;
+                      j.put("safe_area_observed",safeObserved);
+                      boolean overlap=(headerBounds!=null&&statusBottom>=0&&headerBounds.top<statusBottom-1)||(footerBounds!=null&&navTop>=0&&footerBounds.bottom>navTop+1)||(tabsBounds!=null&&footerBounds!=null&&tabsBounds.bottom>footerBounds.top+1);
+                      j.put("safe_area_overlap",overlap);
+                      JSONObject bounds=new JSONObject();
+                      if(headerBounds!=null)bounds.put("header_top",headerBounds.top);
+                      if(footerBounds!=null){bounds.put("footer_top",footerBounds.top);bounds.put("footer_bottom",footerBounds.bottom);}
+                      if(tabsBounds!=null)bounds.put("tabs_bottom",tabsBounds.bottom);
+                      bounds.put("status_bottom",statusBottom);bounds.put("nav_top",navTop);
+                      j.put("safe_bounds",bounds);
                       result.putString("dsafar_window_probe",j.toString());
                       finish(Activity.RESULT_OK,result);
                   } catch(Throwable e) {
@@ -324,7 +384,7 @@ jobs:
           p=argparse.ArgumentParser();p.add_argument('--device',required=True);p.add_argument('--apk',type=pathlib.Path,required=True);p.add_argument('--receipt',type=pathlib.Path,required=True)
           a=p.parse_args();pkg='com.devbhoomisafar.app';adb=['adb','-s',a.device];root=pathlib.Path.cwd();out=root/'qa-results';out.mkdir(exist_ok=True)
           spec=importlib.util.spec_from_file_location('runner',root/'qa/maestro/run.py');runner=importlib.util.module_from_spec(spec);spec.loader.exec_module(runner)
-          data=runner.check();receipt,device=runner.verify_candidate(a,data);assert receipt['version_code']==383
+          data=runner.check();receipt,device=runner.verify_candidate(a,data);assert receipt['version_code']==384
           report={'candidate':receipt,'device':device,'android_api':35,'acceptance':'NOT_CERTIFIED','direct_home_verified':False,'samples':[]}
           def save():
               (out/'startup-gate.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
@@ -526,7 +586,7 @@ jobs:
           args=sys.argv[1:]
           if 'test' not in args: os.execv(real,[real]+args)
           flow=pathlib.Path(args[args.index('test')+1]).resolve()
-          allowed={'login-01','login-02','login-08','book-01','book-02','book-06','book-09','book-20','parcel-01','parcel-05','hotel-09'}
+          allowed={'login-01','login-02','login-08','book-01','book-02','book-06','book-09','book-20','parcel-01','parcel-05','hotel-09','public-login','personal-stops','sharing-search','parcel','hotel-search','admin-login'}
           if flow.stem not in allowed: raise SystemExit('Unexpected diagnostic flow')
           qa=flow.parent.parent
           labels=set();control_ids=set()
@@ -609,7 +669,7 @@ jobs:
               snapshot['app_anr']=bool(re.search(r'ANR in com\.devbhoomisafar\.app',rawlog))
               snapshot['app_androidruntime_process_record']=bool(re.search(r'Process: com\.devbhoomisafar\.app[^\n]*PID:',rawlog))
           report=dict(flow=flow.stem,exit_code=p.returncode,elapsed_seconds=round(time.monotonic()-started,2),events=events[-40:],snapshot=snapshot)
-          loc=qa.parent.parent/'qa-results'/('diagnostics-'+flow.stem+'.json')
+          loc=qa.parent.parent/'qa-results'/('diagnostics-'+(os.environ.get('DSAFAR_DIAG_VARIANT')+'-' if os.environ.get('DSAFAR_DIAG_VARIANT') else '')+flow.stem+'.json')
           loc.parent.mkdir(exist_ok=True)
           loc.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
           raise SystemExit(p.returncode)
@@ -617,9 +677,10 @@ jobs:
           chmod +x "$RUNNER_TEMP/dsafar-maestro-diag/maestro"
           export PATH="$RUNNER_TEMP/dsafar-maestro-diag:$PATH"
           python3 qa/maestro/run.py --run --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --profile public --confirm-disposable-staging --report qa-results/public-results.json
+          python3 qa/mobile/run_public_keyboard.py --apk staging-candidate/devbhoomi-safar-staging.apk --receipt staging-candidate/build-receipt.json --device "$device" --confirm-disposable-staging --report qa-results/mobile-ui-results.json
           SH
           chmod +x "$RUNNER_TEMP/dsafar-public-test.sh"
-      - name: Run 11 public UI probes on the exact rebuilt Staging APK
+      - name: Run preserved 11 public probes plus mobile keyboard and responsive QA
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -633,13 +694,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: DSafar-Staging-v383-Consolidated-Report
+          name: DSafar-Staging-v384-Consolidated-Report
           path: |
             qa-results/launcher-preflight.json
             qa-results/inspector-smoke.json
             qa-results/startup-gate.json
             qa-results/startup-*.png
             qa-results/public-results.json
+            qa-results/mobile-ui-results.json
             qa-results/diagnostics-*.json
           if-no-files-found: warn
           retention-days: 7

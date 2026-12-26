@@ -3,17 +3,18 @@ import { Animated, Platform, StyleSheet, TouchableOpacity, View, Vibration } fro
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { createVideoPlayer } from 'expo-video';
 import { createLocalEmergencyAlarm } from './localEmergencyAlarm.mjs';
+import {createSirenRamp} from './sirenRamp.mjs';
 
-// Use a peak-normalized copy of the existing bundled emergency WAV. This player never sends a push,
+// Use the bundled distinct peak-limited warning tone and 15 s gain ramp. This player never sends a push,
 // calls a backend API, or changes the Owner/Operator alarm lifecycle.
-function createSound(onError) {
+export function createSound(onError) {
   if (!['android', 'ios'].includes(Platform.OS)) throw Error('Mobile audio unavailable');
-  const player = createVideoPlayer(require('../../assets/dsafar_emergency_local_loud.wav'));
-  let listener;
+  const player = createVideoPlayer(require('../../assets/dsafar_siren_steady.wav'));
+  let listener;const ramp=createSirenRamp({setGain:gain=>{player.volume=gain;}});
   try {
     player.loop = true;
     player.muted = false;
-    player.volume = 1;
+    player.volume = 0.22;
     // Give the emergency sound priority over ordinary audio, without changing device volume.
     player.audioMixingMode = 'duckOthers';
     player.staysActiveInBackground = true;
@@ -22,11 +23,11 @@ function createSound(onError) {
       if (event.status === 'error') onError(Error('Emergency sound playback error'));
     });
     return {
-      play: () => player.play(),
-      stop: () => player.pause(),
-      release: () => { try { listener?.remove(); } finally { player.release(); } }
+      play: () => {ramp.begin();return player.play();},
+      stop: () => {ramp.stop();player.pause();},
+      release: () => {ramp.stop();try { listener?.remove(); } finally { player.release(); } }
     };
-  } catch (error) { try { listener?.remove(); } finally { player.release(); } throw error; }
+  } catch (error) { ramp.stop();try { listener?.remove(); } finally { player.release(); } throw error; }
 }
 export function useLocalEmergencyAlarm({ role, userId, demo, lang }) {
   const [active, setActive] = useState(null);
@@ -37,7 +38,7 @@ export function useLocalEmergencyAlarm({ role, userId, demo, lang }) {
     onChange: key => { setActive(key); setSoundError(false); if (!key) Vibration.cancel(); },
     onError: () => { setSoundError(true); try { Vibration.vibrate([0, 350, 350, 350], true); } catch (_) {} }
   });
-  useEffect(() => () => { controller.current.stop(); Vibration.cancel(); }, [role, userId, demo]);
+  useEffect(() => () => { controller.current.stop(); Vibration.cancel(); }, [userId, demo]);
   return { active, soundError, press: (key, activate) => controller.current.press(key, activate), stop: () => controller.current.stop() };
 }
 export default function EmergencyButton({ active, disabled = false, onPress, lang = 'hi' }) {
