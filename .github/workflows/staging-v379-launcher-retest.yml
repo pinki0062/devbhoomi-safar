@@ -1,4 +1,4 @@
-name: Staging v379 independent Home inspection and unchanged public QA
+name: Staging v379 stable boot and independent Home inspection
 on:
   push:
     branches:
@@ -298,20 +298,37 @@ jobs:
                   p=subprocess.run(adb+args,capture_output=True,text=True,timeout=t)
                   return p.returncode,p.stdout+'\n'+p.stderr
               except subprocess.TimeoutExpired:return -1,''
-          report={'expected_launcher':'com.google.android.apps.nexuslauncher','checks':[],'ready':False}
+          report={'known_system_launchers':['com.google.android.apps.nexuslauncher','com.android.launcher3'],'resolution_checks':[],'checks':[],'ready':False}
           def save(): (out/'launcher-preflight.json').write_text(json.dumps(report,indent=2)+'\n')
-          rc,home=call(['shell','cmd','package','resolve-activity','--brief','-a','android.intent.action.MAIN','-c','android.intent.category.HOME'])
-          component=next((l.strip() for l in reversed(home.splitlines()) if re.fullmatch(r'[\w.]+/[\w.$]+',l.strip())),None)
-          assert rc==0 and component,'Cannot resolve emulator Home launcher'
-          launcher=component.split('/')[0]
-          report['resolved_launcher']=launcher
-          assert launcher==report['expected_launcher'],'Unexpected emulator launcher; do not force-stop another package'
+          # sys.boot_completed can become 1 before the real Home activity is ready;
+          # FallbackHome/ResolverActivity are not launchers we may force-stop.
           save()
+          call(['shell','input','keyevent','KEYCODE_WAKEUP'])
+          call(['shell','wm','dismiss-keyguard'])
           time.sleep(25)
-          for attempt in range(1,4):
-              rc,_=call(['shell','am','force-stop',launcher])
-              assert rc==0,'Cannot restart the proven problematic launcher'
-              rc,start=call(['shell','am','start','-W','-a','android.intent.action.MAIN','-c','android.intent.category.HOME','-n',component],50)
+          for resolution_attempt in range(1,13):
+              rc,home=call(['shell','cmd','package','resolve-activity','--brief','--user','0','-a','android.intent.action.MAIN','-c','android.intent.category.HOME'])
+              component=next((l.strip() for l in reversed(home.splitlines()) if re.fullmatch(r'[\w.]+/[\w.$]+',l.strip())),None)
+              launcher=component.split('/')[0] if component else None
+              rc_sys,sys_pkgs=call(['shell','pm','list','packages','-s'])
+              system_verified=rc_sys==0 and launcher is not None and 'package:'+launcher in sys_pkgs.splitlines()
+              recognized=rc==0 and system_verified and launcher in report['known_system_launchers']
+              row=dict(attempt=resolution_attempt,resolved_component=component,system_package_verified=system_verified,known_launcher=recognized)
+              report['resolution_checks'].append(row);save()
+              print('LAUNCHER_RESOLUTION '+json.dumps(row),flush=True)
+              if recognized:break
+              time.sleep(10)
+          else:
+              raise RuntimeError('Real system Home launcher did not become ready after 12 checks; no package force-stopped')
+          report['resolved_launcher']=launcher;save()
+          for attempt in range(1,5):
+              restarted=False
+              # Only the Pixel Launcher that produced the documented ANR may be force-stopped.
+              if launcher=='com.google.android.apps.nexuslauncher':
+                  rc,_=call(['shell','am','force-stop','--user','0',launcher])
+                  assert rc==0,'Cannot restart the proven problematic launcher'
+                  restarted=True
+              rc,start=call(['shell','am','start','-W','--user','0','-a','android.intent.action.MAIN','-c','android.intent.category.HOME','-n',component],50)
               started=rc==0 and 'Status: ok' in start
               time.sleep(15)
               path='/sdcard/dsafar-launcher-check.xml'
@@ -327,10 +344,11 @@ jobs:
                       ready=any(n.get('package')==launcher for n in nodes)
                   except ET.ParseError:pass
               call(['shell','rm','-f',path])
-              row=dict(attempt=attempt,launcher_start_ok=started,launcher_ui_present=ready,system_error_dialog=dialog)
+              row=dict(attempt=attempt,launcher_start_ok=started,launcher_ui_present=ready,system_error_dialog=dialog,pixel_launcher_restarted=restarted)
               report['checks'].append(row);report['ready']=started and ready and not dialog;save()
               print('LAUNCHER_PREFLIGHT '+json.dumps(row),flush=True)
               if report['ready']:break
+              time.sleep(10)
           assert report['ready'],'Emulator launcher still unhealthy; app testing must not start'
           PY
           adb -s "$device" install --no-streaming staging-candidate/devbhoomi-safar-staging.apk
